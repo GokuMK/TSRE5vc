@@ -1,0 +1,246 @@
+{
+ "about": "Elf EN76 22WE (dynamic/pkp/elf_v1/22we-a.mmd), cab 1: power on, the devices start (the driver's TFT starts Windows: about two minutes), the TFT's pages (train configuration, the cars), driving to 80 km/h, dusk, power off",
+ "date": "2026-06-15",
+ "clock": "10:30:00",
+ "step": 0.1,
+ "end": 246,
+ "seed": 0,
+ "timetable": {
+  "number": "55324",
+  "category": "R",
+  "name": "",
+  "stations": [
+   {
+    "name": "Baltyk Miasto",
+    "fclt": "",
+    "km": 0.0,
+    "vmax": 60,
+    "depart": "10:35",
+    "tracks": 2
+   },
+   {
+    "name": "Calkowo Baltyckie",
+    "fclt": "po",
+    "km": 3.2,
+    "vmax": 100,
+    "arrive": "10:39",
+    "depart": "10:40",
+    "tracks": 2
+   },
+   {
+    "name": "Alakowice",
+    "fclt": "po",
+    "km": 5.6,
+    "vmax": 100,
+    "arrive": "10:43",
+    "depart": "10:43",
+    "tracks": 2
+   },
+   {
+    "name": "Baltyk Plaza",
+    "fclt": "",
+    "km": 7.9,
+    "vmax": 80,
+    "arrive": "10:46",
+    "tracks": 2
+   }
+  ]
+ },
+ "state": {
+  "name": "en76-006a",
+  "cab": 1,
+  "cabactive": 1,
+  "master": true,
+  "car_no": 4,
+  "power_no": 2,
+  "unit_no": 1,
+  "train_length": 75.0,
+  "mainctrl_pos_count": 6,
+  "car_name1": "en76-006a",
+  "car_name2": "en76-006b",
+  "car_name3": "en76-006c",
+  "car_name4": "en76-006d",
+  "code_1": "1a",
+  "code_2": "1b",
+  "code_3": "1c",
+  "code_4": "1d",
+  "doors_no_1": 2,
+  "doors_no_2": 2,
+  "doors_no_3": 2,
+  "doors_no_4": 2,
+  "eimp_c1_invno": 2,
+  "eimp_c2_invno": 2,
+  "compressors_no": 2,
+  "compressors_1_allow": true,
+  "compressors_1_work": false,
+  "compressors_1_car_no": 1,
+  "compressors_2_allow": true,
+  "compressors_2_work": false,
+  "compressors_2_car_no": 4,
+  "radio_channel": 3,
+  "light_level": 1.0,
+  "air_temperature": 18.0
+ },
+ "events": [
+  {
+   "at": 0,
+   "shot": "00-off",
+   "frames": {
+    "until": 150,
+    "every": 2
+   }
+  },
+  {
+   "at": 1,
+   "set": {
+    "battery": true,
+    "eimp_c1_batt": true,
+    "eimp_c2_batt": true
+   },
+   "note": "battery on: the devices start"
+  },
+  {
+   "at": 2,
+   "set": {
+    "radio": true,
+    "radio_fuse": true
+   }
+  },
+  {
+   "at": 4,
+   "set": {
+    "eimp_u1_pf": true,
+    "pantpress": 5.0,
+    "traction_voltage": 3000.0
+   }
+  },
+  {
+   "at": 6,
+   "set": {
+    "linebreaker": true,
+    "converter": true,
+    "voltage": 3000.0,
+    "compress": true,
+    "compressors_1_work": true,
+    "compressors_2_work": true,
+    "eimp_c1_ms": true,
+    "eimp_c2_ms": true,
+    "eimp_c1_conv": true,
+    "eimp_c2_conv": true
+   }
+  },
+  {
+   "at": 8,
+   "set": {
+    "direction": 1,
+    "lights_front": 21,
+    "lights_train_front": 21,
+    "lights_compartments": true
+   }
+  },
+  {
+   "at": 155,
+   "shot": "01-ready"
+  },
+  {
+   "at": 156,
+   "toggle": "universal1",
+   "note": "the train's configuration"
+  },
+  {
+   "at": 160,
+   "shot": "02-config"
+  },
+  {
+   "at": 161,
+   "toggle": "universal2",
+   "note": "a car's view"
+  },
+  {
+   "at": 165,
+   "shot": "03-car-view"
+  },
+  {
+   "at": 166,
+   "toggle": "universal4",
+   "note": "the next car"
+  },
+  {
+   "at": 170,
+   "shot": "04-next-car"
+  },
+  {
+   "at": 171,
+   "toggle": "universal5",
+   "note": "back to the configuration"
+  },
+  {
+   "at": 175,
+   "shot": "05-back-to-config"
+  },
+  {
+   "at": 176,
+   "toggle": "universal1",
+   "note": "back to the main page"
+  },
+  {
+   "at": 180,
+   "shot": "06-main"
+  },
+  {
+   "at": 192,
+   "set": {
+    "mainctrl_pos": 3,
+    "eimp_c1_inv1_act": true,
+    "eimp_c1_inv2_act": true,
+    "eimp_c2_inv1_act": true,
+    "eimp_c2_inv2_act": true,
+    "tractionforce": 120000.0,
+    "im": 300.0
+   },
+   "ramp": {
+    "velocity": [
+     0,
+     80,
+     40
+    ]
+   }
+  },
+  {
+   "at": 220,
+   "shot": "09-driving"
+  },
+  {
+   "at": 232,
+   "set": {
+    "mainctrl_pos": 0,
+    "tractionforce": 0.0,
+    "im": 0.0
+   }
+  },
+  {
+   "at": 235,
+   "set": {
+    "light_level": 0.2
+   },
+   "note": "dusk"
+  },
+  {
+   "at": 240,
+   "shot": "10-night"
+  },
+  {
+   "at": 241,
+   "set": {
+    "battery": false,
+    "converter": false,
+    "linebreaker": false,
+    "radio": false
+   }
+  },
+  {
+   "at": 245,
+   "shot": "11-power-off"
+  }
+ ]
+}

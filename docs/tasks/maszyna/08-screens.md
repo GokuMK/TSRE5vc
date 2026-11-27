@@ -347,3 +347,17 @@ rule stands: no root of TSRE's UI folder for content's paths.
 2026-11-28, the user's go for: the layout applied (scripting 07 and 08,
 the roadmaps), the tools in `extra/maszyna-screens/`, the harness, then
 the Impuls's review from it and the Elf's.
+
+- Done on `feature/maszyna-screens`: `extra/maszyna-screens/` (`screens.py`
+  the harness, `state.py`, `py3fix.py`, `contact.py`, `maszyna.sh`,
+  scenarios for the Impuls 31WE and the Elf 22WE). The harness draws
+  shapes as Pillow 4 did: the Elf's TFT froze in Pillow 9+ (MaSzyna's own
+  build too) whenever its traction bar was negative.
+- Reviews: `~/maszyna-displays/impuls-31we/review.md` (six screens: the
+  driver's TFT and its pages, ETCS, Aksel, Koliber, the logbook, the mirror
+  monitor) and `~/maszyna-displays/elf-22we/review.md` (the TFT, a speed and
+  recorder panel and a camera monitor in one texture, Ente, Koliber, the
+  logbook; against the Impuls). Starts seen: BIOS, GRUB and Linux with a
+  splash (Impuls TFT), Windows Embedded (Elf TFT), a Linux console log, a
+  maker's logo.
+- Next: the specification of the devices.
