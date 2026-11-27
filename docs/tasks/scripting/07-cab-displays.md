@@ -1,0 +1,113 @@
+# Task 07 - Cab displays and touch
+
+## Objective
+
+Displays (task 02: RmlUi documents drawn into textures) in 3D cabs: on the
+ridden cab's model, with the driven vehicle's data, and **touch**: a click
+on a display goes to its document. One mechanism for Open Rails' 3D cabs
+(S shapes, their `.sd`) and MaSzyna's cabs (`.e3d` models, their `.sd`, and
+the `.mmd`'s `pyscreen:` lines, task maszyna 08).
+
+The first content is MaSzyna's modern units (the Impuls, the Elf): their
+screens reviewed in task maszyna 08, TSRE's own displays written for them
+and shared as packs outside TSRE's repository. The start of a device (a PC
+starting, then its app) is task 08's template.
+
+Where it comes from: the roadmap's Later item "Cab displays" (task 02 left
+out cab displays, CVF screens, ETCS and "a click on a display"), and the
+user's decisions of 2026-11-27 in `../maszyna/08-screens.md` (both
+bindings; touch is a core feature, built here, continuing this group).
+
+## TSRE today
+
+- **Displays on cars:** a car pushes the displays of its outside model only
+  (`Eng.cpp:1891`, `RouteDisplays::pushCar`). The ridden 3D cab's model
+  (`VehicleDefinition::cab3DOf`) has none.
+- **`Input ( Eng )`** is read (`ShapeDisplays.cpp:84`) and reported as not
+  supported: the document gets the clock only (`UiShapeDisplays.cpp:95`).
+- **Texture overrides:** the S backends replace a texture per shape state
+  (task 02 step 5); `E3dShape` does not (`ComplexShape::setTextureOverride`
+  does nothing, `ComplexShape.h:378`).
+- **The cab picker** (`CabPicker`, driving 08) keeps each interactive part's
+  triangles with their texture coordinates and returns the hit's UV
+  (`CabPicker::Hit::uv`). The `.cvf` cabs and MaSzyna's
+  (`MaszynaCabControls::pickerJob`) both fill it, with the controls' parts
+  only, no screens.
+- **Mouse input into RmlUi** exists for the documents drawn over the view
+  (`Ui::Screen`, `UiScreen.cpp`: the HUD, menus), none for documents drawn
+  into textures.
+
+## Design (proposed)
+
+### 1. Displays on the ridden cab
+
+- The cab model's displays come from its `.sd` blocks (S cab shapes and
+  `.e3d` cab models alike) and, for MaSzyna, from the `.mmd`'s `pyscreen:`
+  lines (task maszyna 08's binding). All become `ShapeDisplays::Display`
+  entries; an `.sd` block wins over a `pyscreen:` on the same texture.
+- Pushed while the player rides that cab, on the cab shape's state of
+  that vehicle; textures freed out of view as other displays
+  (`core.rendering.displayKeepUnseen`).
+- `E3dShape::setTextureOverride`: by image name, per state, as the S
+  backends; also the replaceable skin slots, for MaSzyna's destination
+  signs on outside models (their binding is task maszyna 08's).
+
+### 2. `Input ( Eng )`
+
+- `eng.*`: the values the ridden vehicle's loco script publishes for its
+  displays, a `display` table in the script's output beside the cab
+  values. Each script chooses its names; MaSzyna's are chosen with the
+  displays' specifications (task maszyna 08).
+- With them the clock, `train.*` and `car.*`, as `Input ( Car )` has them.
+- Redrawn at the display's `RefreshRate`, as other displays.
+
+### 3. Touch
+
+- **Displays in the picker:** the parts drawn with a display's texture (or
+  a square's quad) join the cab picker with their UVs, marked as displays.
+- **A click:** the hit's UV becomes the texture's pixel, the document's
+  coordinates (the whole texture is the document's canvas, task 02), and
+  RmlUi gets the mouse move, button down and up, and the wheel, in that
+  document's context. A press held and moved drags within the document.
+- **Who gets it** (proposed): the nearest part, as now; on a display, the
+  document when it has something to click at that point (an element that
+  takes events), else the control behind or under it. MaSzyna's flat
+  controls lying on a screen (the Impuls TFT's `universal4`-`9`, `0`) then
+  give way to a TSRE display that has its own buttons, with no rule
+  special to MaSzyna.
+- **Hover:** mouse moves reach the document while the cursor is over it
+  (`:hover` styles); the cab's hover label (driving 08) is not shown over
+  a display.
+- **Commands:** a document's button sends a command to the ridden
+  vehicle's script (a Lua call in the UI state, carried to the script as
+  the cab's `cab.<i>` commands are); what the script does shows in
+  `eng.*`.
+- The driven or ridden cab only.
+
+### Not in this task
+
+CVF screens; ETCS (shared with MaSzyna's ETCS screens, its own task);
+touch on the route's displays (station boards); RmlUi on its own thread
+(the roadmap's Later item, which cabs with many screens make more
+pressing).
+
+## Steps (on the user's go)
+
+1. `E3dShape::setTextureOverride`; the ridden cab's model pushes its
+   `.sd` displays (S and `.e3d`); a test document on an OR_PSK 3D cab and
+   on a MaSzyna cab model.
+2. `Input ( Eng )`: the loco script's `display` table as `eng.*`; a first
+   set from the ENG scripts (speed, the brake pipe ...).
+3. Touch: displays in the picker, the UV to the document, RmlUi's mouse
+   events, who gets a click; commands from documents to the loco script;
+   the capture harness's mouse actions on a display.
+4. The guide (`docs/guides/displays.md`, both editions) once the format
+   has settled (with task maszyna 08's first displays).
+
+## Questions (for the build)
+
+1. **Who gets a click** on a display with a control lying on it: the
+   document when it has something clickable there, else the control
+   (design 3)?
+2. **A document's command:** its name in the UI's Lua (`tsre.command(name,
+   value)` was the working name) and how the loco script receives it.

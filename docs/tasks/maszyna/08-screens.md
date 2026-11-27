@@ -1,0 +1,349 @@
+# Task maszyna 08: MaSzyna screens (review, decisions, task split)
+
+## Objective
+
+MaSzyna vehicles get TSRE's own displays (RML, RCSS and Lua, scripting 02)
+in place of their Python screens: the cab's (`pyscreen:`) and the
+destination signs outside (`pydestinationsign:`). No Python in TSRE, and
+nothing of MaSzyna's changed, so MaSzyna keeps its own screens.
+
+The displays are **new work**. Each device's functions and design are
+reviewed into a specification, and TSRE's display is written from that
+specification. Our documents should be much shorter than the Python:
+HTML and CSS lay out, where the Python draws every pixel. The displays are
+made per vehicle, in the vehicle's `DISPLAYS` folder, and shared as packs
+that users download and install, as the MaSzyna `.sd` sets are. They are
+not in TSRE's repository.
+
+Review: [MaSzyna's Python screens](reports/python-screens.md).
+
+## The question (the user, 2026-11-27)
+
+The preferred way is converting them to RmlUi and TSRE's format:
+1. Can it be done at run time?
+2. If not, can a converter script do it, as for the seats: read the
+   Python screens, write `.sd` entries and `DISPLAYS` folders for the
+   MaSzyna vehicles (MaSzyna ignores those files)?
+3. Or is it complex enough that converting by hand is needed?
+
+The less preferred way is supporting the Python screens directly. Its big
+downside is maintaining another API and format. Would it force TSRE to
+ship a full Python?
+
+## The study's answers (2026-11-27)
+
+1. **Converting at run time: no.** A screen is a program, not a layout: a
+   Python 2 class over Pillow that draws at pixel positions, keeps memory
+   between refreshes, rolls random faults, reads the real date and files,
+   and in places computes physics. Converting it while TSRE runs would
+   need a Python-to-Lua compiler with Python's semantics and Pillow made
+   again. **Binding at run time: yes.** TSRE already reads `pyscreen:`
+   (`MaszynaCab::Screen`), so a screen can be matched to a TSRE display
+   while TSRE runs.
+2. **A converter: no.**
+   - Screens are declared exactly in the `.mmd`, so there is nothing to
+     find. The seats tool exists because seats must be found and checked
+     on plans by a person.
+   - A screen belongs to a vehicle, not a model: 13 of the 228 cab models
+     with screens carry different screens in different vehicles, and the
+     parameters differ by vehicle too.
+   - The documents can't be generated, for the reason in answer 1.
+3. **By hand, by family.** The timetable book (96 `.mmd`), the logbook (68)
+   and the Koliber radios (126) give at least one screen to 208 of the 227
+   cabs. The 21 vehicle TFTs (22,541 lines) are the long tail.
+4. **Python directly: a full CPython with Pillow.** The pack's scripts are
+   Python 2 while MaSzyna's source runs 3.14; there is no sandbox; the
+   screens expect MaSzyna's ~1,000-key dictionary; it is a second display
+   path. MaSzyna's new Lua screens (2026-11-10) are a raster API of their
+   own that nothing in the pack uses yet. Not now.
+
+## Decisions (the user, 2026-11-27)
+
+1. **Displays are made per vehicle, as new work, not ports.** No appdata.
+   The review gives each device's functions and design; TSRE's display is
+   written from that. Displays are shared as packs, downloaded and
+   installed by users like the MaSzyna `.sd` sets, not in TSRE's
+   repository. Shared display scripts in appdata may come later, as a
+   future step. The simulator's licence is
+   <https://eu07.pl/docs/inne/readme_pliki/licencja.html>; the code's is
+   in its repository (MPL 2.0).
+2. **Fonts:** the fonts RmlUi has now (Noto Sans, regular and bold). More
+   fonts in TSRE are an open item of the RmlUi task, and the library can
+   grow there.
+3. **No `scripts/`.** TSRE's displays follow TSRE's `DISPLAYS` folder rules.
+   The user reviewed `scripts/`: its pictures are either not for locos (the
+   station boards in `scripts/tablice/`) or can be remade in plain CSS.
+4. **The timetable book's columns** (km, line speed, track) are worked out
+   from the timetable and the TDB, until custom data is provided.
+5. **LED signs:** pixel fonts and an overlay texture (decided in another
+   task).
+6. **Split into tasks.** First, review the locos and choose one or two as
+   good candidates for research and a first development try.
+
+Also from the user, 2026-11-27: MaSzyna's current game root is downloaded
+to `/work/b/ORTS/MaSzyna26` (a raw extract, not reviewed yet; TSRE needs
+some file names' case fixed there). The native MaSzyna build was tested
+and runs well on this machine.
+
+### The user's second reply (2026-11-27)
+
+- **EMUs drive.** TSRE has internal workarounds that let MaSzyna's EMUs
+  run, and they seem to drive well; what is missing is a review comparing
+  their driving with MaSzyna's. (The first version of this document said
+  they waited for control cars: wrong.)
+- **Start with a modern unit** such as the Impuls or the Elf. It covers
+  more features and lets the display specification be settled early. A
+  simple first loco gives a fast first result, but a complex display may
+  later turn out to have other expectations.
+- **First, review whether they run in MaSzyna**, with screenshots of the
+  displays and button clicks.
+- **A work folder of its own**, as the humans task has, for the per-loco
+  reviews and files: `~/maszyna-displays` (outside the repository, one
+  folder per vehicle; the tools later moved to `extra/maszyna-screens/`).
+
+### The user's third reply (2026-11-27)
+
+- **Both bindings** of design 2 are supported: the `.mmd`'s `pyscreen:`
+  line and an `.sd` block.
+- **Touch for a screen's own buttons.** The Impuls TFT's page buttons are
+  cab controls lying on the screen in MaSzyna (`universal4`-`9`, `0`); TSRE
+  uses touch instead: a click on a display reaches its document, whose own
+  buttons handle it. Touch is not built yet (task 02 left "a click on a
+  display" for later): the cab picker's hit on the screen part, its UV,
+  the document's coordinates, RmlUi's mouse events. MaSzyna's control
+  parts lying on a screen with a TSRE display are then passed over by the
+  picker. The user (fourth reply): touch is a core feature and is built
+  in this work, continuing the RmlUi (scripting) task group.
+- **A shared PC template.** The devices simulate a PC starting (real ones
+  often run Windows; the Impuls TFT shows Linux): a shared RML template for
+  the start, each display then its own app. In MaSzyna it is a timeline in
+  each script: the Impuls TFT counts the seconds since power-on (from
+  `state['seconds']`) and shows BIOS pictures at 0 and 2 s, GRUB lines at
+  3-4 s, the kernel at 6-8 s, Tux at 8 s, a splash with a progress bar from
+  9 s, console lines at 14 s, a cursor at 17 s, the app at 21 s. The
+  template takes such a list of timed steps (pictures, lines of text,
+  progress bars, blanks) and the time since power-on.
+- **A harness for the Python screens outside the game** (the user's
+  question): practical, see "A harness for the originals" below. Game runs
+  are then for recording real states and checking TSRE against MaSzyna.
+
+## Design (after the decisions)
+
+### 1. Cab displays and touch (generic)
+
+Task scripting 07 (`../scripting/07-cab-displays.md`): displays on the
+ridden cab's model (S and `.e3d`), `Input ( Eng )` with the loco script's
+`display` table, `E3dShape` texture overrides, and touch (a click on a
+display goes to its document, whose own buttons replace MaSzyna's controls
+lying on the screen).
+
+### 2. Which display goes where
+
+A vehicle's display replaces the texture of a part of its cab model (or,
+for a sign, its outside model's replaceable skin 4). Two ways can say
+which part shows which document (question 2):
+- **The `.mmd`'s `pyscreen:` line, read at run time.** Its target submodel
+  gives the texture, its `updatetime` the refresh, its `parameters` reach
+  the document as `params.*`. The document is the vehicle's
+  `DISPLAYS/<script>.rml`, named after the screen's script. A pack is then
+  only the `DISPLAYS` folder, and the vehicles sharing a cab model with
+  different screens each keep their own.
+- **An `ESD_TSREDisplay` block in the cab model's `.sd`** (beside the
+  `.e3d`, shapes 18), TSRE's syntax as for S shapes, for a part MaSzyna
+  has no screen on. It wins over a `pyscreen:` on the same texture. It
+  holds for every vehicle with that model.
+
+A screen with no TSRE display keeps its part's own texture and is
+reported once through the displays' author messages
+(`Runtime::Reporting`).
+
+### 3. Data
+
+- **What TSRE has keeps TSRE's names:** the clock and date,
+  `train.number`, `.name`, `.category`, `.origin`, `.destination`,
+  `.stops` (names, times), `train.state` (at a stop), `car.number`.
+- **The timetable book's other columns** are worked out from the
+  timetable and the TDB until custom data exists: each stop's km along
+  the train's path, the line speed there, the track.
+- **What only MaSzyna's vehicles have** comes from their scripts as
+  `eng.*` (battery, converter, radio, its channel and volume, the main
+  switch, motor current, line voltage ...). Each display's specification
+  lists the values it needs, and its vehicle's script publishes them.
+  The names are chosen in the research, not taken from MaSzyna's
+  1,000-key dictionary.
+- **Night colours** (the screens switch at a light level of 0.35) come
+  from TSRE's sun and sky.
+
+### 4. Destination signs
+
+- `pydestinationsign:` becomes a Train display (`Input ( Car )`) on the
+  car's outside model, its texture that of replaceable skin 4.
+- Data: the train's number, name, category, origin, destination and
+  stops.
+- The LED look: pixel fonts and an overlay texture (decision 5). The
+  pixel fonts wait for more fonts in TSRE (decision 2).
+
+### 5. Fonts and pictures
+
+- Text in Noto Sans (decision 2).
+- Pictures: drawn in CSS where they can be. A display's own pictures live
+  in its `DISPLAYS` folder and are read through TexLib.
+- Nothing from MaSzyna's `scripts/` (decision 3).
+
+### 6. The originals as reference
+
+Native MaSzyna runs MaSzyna26 here, headless, with its screens
+(2026-11-27; details in `extra/maszyna-screens/README.md`):
+- `extra/maszyna-screens/maszyna.sh` starts the build
+  `../maszyna/cmake-build-review` (Release, Python 3.14) on its own Xvfb
+  display with the sound off, and sends keys, clicks and screenshots.
+- **Pillow** comes from the build's own environment
+  (`cmake-build-review/pyenv`, given as `PYTHONPATH`); the system's Python
+  has none, and without it no Python screen draws.
+- **36 of the pack's 145 Python files fail under Python 3**, MaSzyna's own
+  current build included: `from sys import maxint` (Koliber and its
+  variants, ETCS, Macrosystem, Pyrylandia, Traxx ...), tabs mixed with
+  spaces (the Impuls TFT), Python 2 `print` (six LED signs). The run gives
+  eu07 Python 3 copies of the ones it needs (`py3fix.py`: tabs as
+  Python 2 read them, `maxint` as `maxsize`); the content is not touched.
+- **Each screen in its own window** at its texture's size
+  (`python.displaywindows` with a `python.viewport` line per screen),
+  photographed one window at a time.
+- **Keys work** (Shift+Q hands the train to MaSzyna's AI driver, which
+  powers it up; digits toggle `universal0`-`9`). **Mouse clicks on cab
+  controls don't register yet** under Xvfb.
+- Slow on this machine's software rendering: about 30 s to the first
+  frame, then seconds per frame.
+
+### A harness for the originals
+
+The screens are separate from MaSzyna's C++ except for four things, all of
+which a small Python program can provide:
+- **The protocol:** MaSzyna runs `abstractscreenrenderer.py` and the
+  script into one namespace, builds the class named after the file with
+  the script's folder (`lookup_path`), switches it to RGBA, then calls
+  `render(state)` (bytes), `get_width`/`get_height` and `getCommands()`
+  (`PyInt.cpp`, `fetch_renderer`, `render_task::run`).
+- **The state:** one dictionary a refresh. The harness gives a dictionary
+  that answers a key it lacks with a default and logs every key read: per
+  script and page, the list of the data it needs (the specification's
+  data list). States come from hand-written scenarios (timelines: power
+  on, speeds, doors), from MaSzyna runs (a small eu07 patch logging
+  `GetTrainState` a refresh, as `extra/sound-compare` logs sounds), and
+  later from TSRE: the same input then drives the original and TSRE's
+  display, side by side.
+- **Files:** the MaSzyna root as the working folder (`./textures`,
+  `./fonts`, `./dynamic`, `from scripts import ...`), read only; the few
+  writes (three Koliber variants keep an odometer in `scripts/kilometry/`,
+  the logbook saves itself) go to a scratch folder.
+- **Python 3 with Pillow:** the build's `pyenv`, MaSzyna's own base class
+  (its Pillow 10 shims), the Python 3 fixes of `py3fix.py`.
+
+Deterministic: random numbers seeded, the real date fixed, time stepped by
+the scenario. Touches and the `universal` controls are inputs; the commands
+a script sends are logged. A frame costs milliseconds instead of the game's
+30 s load and seconds per frame. In `extra/maszyna-screens/`.
+
+### Cost
+
+An Elf cab has up to 7 screens. One redraw took 1-2.5 ms of CPU on QRhi
+(Steam Deck, 2026-11-03), on the thread that renders. At a second between
+redraws that is 1-2 % of it; at MaSzyna's 200 ms default for every
+screen, 4-9 %. Documents keep their own RefreshRate, and RmlUi on its own
+thread (the user's important future task, 2026-11-02) becomes relevant
+with these cabs.
+
+## Candidates (review, 2026-11-27)
+
+The drivable vehicles with screens, from MaSzyna26 (lines of Python and
+keys read in brackets; `.mmd` counts include liveries and variants).
+
+| Vehicle | `.mmd` | TSRE's model | Screens |
+|---|---|---|---|
+| **Impuls** (`impuls_v1`) | 29 | induction EMU | the main TFT `en63_renderer` (4,762, 133), ETCS, Koliber, the logbook, the mirror cameras' monitor, electronic timetables (Aksel, Ente, Macrosystem), a fire panel: 10,717 lines, 185 keys over its variants |
+| **Elf** (`elf_v1`) | 22 | induction EMU | seven TFT renderers (`en76*`, `en96`, `en62`, `skm`, `web`: 744 to 1,487 lines, 73 to 131 keys each), Koliber, the logbook, SRG radios, electronic timetables: 15,775 lines, 230 keys |
+| EN57AL/KM/AKL | 10, 8, 3 | induction EMUs | `screen_en57al` (2,129, 155) and similar, Aksel, tablets |
+| EP07P (`4e_v1/ep07p.mmd`) | 1 | series-motor electric | Koliber Hasler, R&G STI-4, the timetable book with its backlight |
+| ET22-2000 (`et22-2000_v2/201em.mmd`) | 1 | series-motor electric | one TFT with needles (299, 14) |
+| ET22 (`et22_v3`) | 14 | series-motor electric | the timetable book ×13, Tramex Koliber ×1 |
+| EP09 (`ep09_v1`) | 18 | series-motor electric | Koliber Hasler, Ente EP09, the timetable book, an Ente terminal, VO67, ETCS |
+| ST44 (`st44_v2`) | 2 | diesel-electric | the logbook, Pyrylandia, Koliber, Hasler Teloc |
+| 218M / SA134 (`21xm_v1`, `sa134_v1`) | 6 + 9 | diesel (`maszyna.diesel`) | 218M TFT (301, 42), ATM, Koliber, Pixel XC4 |
+
+**Chosen direction (the user): a modern unit first, the Impuls or the
+Elf.** The Impuls 31WE was run first (below); the Elf follows the same way.
+
+### The Impuls 31WE in MaSzyna (2026-11-27)
+
+`baltyk_skm1.scn`, vehicle `ED78-019A`; review and captures in
+`~/maszyna-displays/impuls-31we/`. Six screens: ETCS (`ekran1`), the main
+TFT (`ekran_prawy`), the Aksel timetable terminal (`ekran_lewy`), Koliber
+(`ekran_wlaczony`), the logbook (`okladka`), the mirror cameras' monitor
+(`ekran_lusterka`). Found:
+- **A screen is a texture atlas:** a script paints regions of the whole
+  texture and the model's UVs pick them (the mirrors' camera grid and
+  boot logo in one texture). This fits the displays' rule: the whole
+  texture is the canvas.
+- **The TFT's buttons are cab controls** in MaSzyna (`universal4`-`9`, `0`:
+  train status, faults, devices, brakes, the simplified brake test,
+  cruise control, headlights), parts lying on the screen. TSRE uses touch
+  instead (scripting 07).
+- **The devices boot** after power-up: the TFT and the Aksel terminal like
+  PCs (BIOS, GRUB, the kernel, a splash with a progress bar).
+- Captured so far: the boots, the logbook, the mirrors, the radio's blank
+  panel. Not yet: the TFT's pages, ETCS running, the radio on, the
+  timetable.
+
+## Tasks (the split)
+
+- **Maszyna 08 (this): review.** The families and candidates above; the
+  Impuls run in MaSzyna (feasibility: yes, with the limits of design 6);
+  the harness (`extra/maszyna-screens/`); the Impuls's and the Elf's
+  screens reviewed in `~/maszyna-displays/<vehicle>/review.md`.
+- **Then their specification:** per device, what it shows in each state
+  (off, starting, working, night, faults), its fields and their data, its
+  pages and touch buttons, the layout in words (pictures stay in the work
+  folder), and what TSRE has for each value.
+- **Scripting 07, cab displays and touch;** **scripting 08, the device
+  template** (generic, for ENG cabs too).
+- **The first displays:** written from the specifications, the binding of
+  design 2, the scripts' `eng.*` values, the pack.
+- **Later, each its own task:** more vehicles; the LED signs (after pixel
+  fonts); ETCS (shared with ENG cabs); a review comparing MaSzyna's EMUs'
+  driving in TSRE with MaSzyna's.
+
+## Where the work lives (the user, 2026-11-27)
+
+Decided after two proposals (a top-level `displays/` task folder would be
+confused with the station and train displays in `scripting/`):
+- **The generic parts continue the scripting (RmlUi) group**, beside
+  `02-displays.md` and `03-car-data.md`: `scripting/07-cab-displays.md`
+  (displays on the ridden 3D cab for S and `.e3d` cabs, `Input ( Eng )`,
+  touch, `E3dShape` texture overrides) and
+  `scripting/08-device-template.md` (the shared PC start template and the
+  app frame). The scripting roadmap's Later item "Cab displays" becomes
+  task 07.
+- **What is MaSzyna's stays in `maszyna/`:** this document (the bindings,
+  the packs) and its report, `reports/python-screens.md`.
+- **`extra/maszyna-screens/`** for the tools, as `extra/sound-compare/`
+  runs MaSzyna: the harness, `maszyna.sh`, `py3fix.py`, the state-log
+  patch, the scenarios.
+- **`~/maszyna-displays/<vehicle>/`**, outside the repository, for each
+  loco's review (`review.md`), its pictures, recorded states and the pack
+  being made. The Impuls 31WE's is `~/maszyna-displays/impuls-31we/`.
+
+## The shared PC template (the user, 2026-11-27)
+
+Task scripting 08 (`../scripting/08-device-template.md`): a template in
+TSRE's appdata for a device starting (BIOS, boot loader, the system's
+messages, a splash), each display then its own app. No new root: TSRE
+loads its templates when the UI starts and documents use them by name
+(RmlUi's template cache is global); Lua modules in TSRE's UI folder are
+already reachable with `require` (`UiRuntime.cpp:278`). The 2026-11-03
+rule stands: no root of TSRE's UI folder for content's paths.
+
+## Status
+
+2026-11-28, the user's go for: the layout applied (scripting 07 and 08,
+the roadmaps), the tools in `extra/maszyna-screens/`, the harness, then
+the Impuls's review from it and the Elf's.

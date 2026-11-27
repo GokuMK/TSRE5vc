@@ -53,6 +53,16 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   its step); the ET22 125.5 to 49.0 µs a step, `electric.lua` 75.2 to
   20.8. Next by gain: the values' copy, the scripts' per-step tables and
   strings, an allocator.
+- [ ] `07-cab-displays.md` (design 2026-11-28, from task maszyna 08's
+  decisions of 2026-11-27): displays on the ridden 3D cab's model (S and
+  `.e3d`), `Input ( Eng )` from the loco script's `display` table,
+  `E3dShape` texture overrides, and touch: a click on a display goes to
+  its document (the user: a core feature, built here). Was the Later item
+  "Cab displays"; CVF screens and ETCS stay later.
+- [ ] `08-device-template.md` (design 2026-11-28, the same decisions): a
+  shared template in TSRE's appdata for a device starting (BIOS, boot
+  loader, the system's messages, a splash), each display then its own
+  app; loaded by name when the UI starts, no new root.
 
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
@@ -79,9 +89,8 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   go: kerning from `GPOS` (no text is kerned today); more Noto fonts
   shipped; content's fonts in `DISPLAYS/FONTS`, loaded by TSRE (not
   `@font-face`), TSRE's own staying in `appdata/<version>/ui/fonts`.
-- Cab displays (a task of their own: task 02 left them out, with the CVF
-  screens, ETCS and clicking on a display): an RmlUi context drawn into a
-  texture on a 3D cab's screen part, `Input ( Eng )`'s data.
+- CVF screens and ETCS (task 02 left them out with the cab displays,
+  which are task 07 now).
 - Loco scripts on the simulation's Lua state (driving tasks, after the
   vehicle definitions).
 - Advanced signal scripts in Lua (MSTS `sigscr` stays on its own

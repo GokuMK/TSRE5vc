@@ -114,6 +114,14 @@ cars proper.
   model's lamps with a beam each through TSRE's car lights, the train's
   rules and the cab's switches; smoke presets fitted to MaSzyna's
   templates; the line voltage rule. In main (8c3d8284).
+- [ ] [08 - MaSzyna screens](08-screens.md) (the user, 2026-11-27): TSRE's
+  own displays in place of MaSzyna's Python screens, new work from a
+  review of each device, made per vehicle and shared as packs outside
+  TSRE's repository; [the review](reports/python-screens.md); the
+  `.mmd`'s `pyscreen:` lines and `.sd` blocks both bind them; modern units
+  first (the Impuls, the Elf); the harness in `extra/maszyna-screens/`;
+  the per-vehicle reviews in `~/maszyna-displays/`. The generic parts are
+  tasks scripting 07 (cab displays, touch) and 08 (the device template).
 - [ ] Brakes and the train lines (the user, 2026-11-13: next; a host task,
   MaSzyna's brakes as inspiration): ED and air blending (EP09, EW58), ED
   from the brake handles, `BrakeIntervention`, `Parking`, brake force by
