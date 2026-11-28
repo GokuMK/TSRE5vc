@@ -70,6 +70,11 @@ devices often run Windows; the Impuls TFT shows Linux.
   of simulation time since it came on, 0 while off), from a power value
   of the vehicle's (`eng.*`, task 07) named by the display. Power lost:
   dark; power back: the start again.
+- **Lengths** (the user, 2026-11-28): short in the development and test
+  stages (MaSzyna's starts take 20 s to over a minute; the Elf's Ente
+  terminal 96 s and a 10 s search). The documents' steps keep the real
+  times; the template plays them at a scale, one value in the template,
+  short for now. What players get is decided before packs are shared.
 - **Presets** in the template for the common starts (a BIOS table, a
   Windows-like and a Linux-like start), drawn in CSS so packs need no
   pictures for them; a pack can use its own pictures instead.

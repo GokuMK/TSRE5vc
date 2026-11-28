@@ -82,7 +82,7 @@ bindings; touch is a core feature, built here, continuing this group).
   special to MaSzyna.
 - **Frame keys:** some displays have hardware keys around the screen (the
   Elf's driver's display): cab controls whose presses reach the document as
-  keys (question 3).
+  keys, named in the cab's `.sd` (design 4).
 - **Hover:** mouse moves reach the document while the cursor is over it
   (`:hover` styles); the cab's hover label (driving 08) is not shown over
   a display.
@@ -91,6 +91,47 @@ bindings; touch is a core feature, built here, continuing this group).
   the cab's `cab.<i>` commands are); what the script does shows in
   `eng.*`.
 - The driven or ridden cab only.
+
+### 4. Named controls (the user, 2026-11-28)
+
+A cab's controls get TSRE names in a block of their own in the cab's
+`.sd`, not in the display's block, so the same names serve other uses:
+the windows and side doors that MaSzyna cabs have guessed so far (rule R5
+of `../sound/04-maszyna-cab-windows.md`). Proposed:
+
+```
+ESD_TSREControls (
+    Control ( universal1 Name ( tft.confirm ) )
+    Control ( universal2 Name ( tft.train ) )
+    Control ( universal4 Name ( tft.next ) )
+    Control ( universal5 Name ( tft.back ) )
+)
+ESD_TSREDisplay (
+    Name ( tft )
+    Document ( "en76_tft.rml" )
+    ...
+)
+```
+
+- **`Control ( <control> Name ( <name> ) )`**: the control as its cab names
+  it (a MaSzyna label such as `universal1`; an ENG or 3D cab control
+  likewise) and its TSRE name. Any cab kind: S, `.e3d`, glTF.
+- **A display's keys:** names `<display>.<key>`. The display's `Name`
+  (optional, by default its document's file name without the extension)
+  takes them: its document gets `confirm`, `next` ... as key events, press
+  and release, and handles them as it handles touch. Only that display
+  gets them, not the loco script; the control still moves and sounds as
+  it does now. Named keys keep a document free of a vehicle's numbering,
+  so it can be shared between vehicles and variants.
+- **TSRE's own names** for other controls (later, with their tasks): the
+  windows and side doors by the names their commands have (`windowLeft`,
+  `windowRight`); the block wins over rule R5, which stays for cabs
+  without one.
+- **Direct access also** (the user): a document may read a cab control by
+  its own label (`universal1`): its value, as MaSzyna's scripts read
+  `universal<n>` from their state; the press also goes on to the loco
+  script, as now. Fit for a display made for one vehicle, not for shared
+  ones.
 
 ### Not in this task
 
@@ -112,7 +153,9 @@ pressing).
 3. Touch: displays in the picker, the UV to the document, RmlUi's mouse
    events, who gets a click; commands from documents to the loco script;
    the capture harness's mouse actions on a display.
-4. The guide (`docs/guides/displays.md`, both editions) once the format
+4. Named controls (`ESD_TSREControls`): a display's keys; direct access to
+   a control's value.
+5. The guide (`docs/guides/displays.md`, both editions) once the format
    has settled (with task maszyna 08's first displays).
 
 ## Questions (for the build)
@@ -122,11 +165,6 @@ pressing).
    (design 3)?
 2. **A document's command:** its name in the UI's Lua (`tsre.command(name,
    value)` was the working name) and how the loco script receives it.
-3. **Keys on a display's frame** (found 2026-11-28 on the Elf, task maszyna
-   08: its driver's display has hardware keys around the screen, "8", "0",
-   up, down, "F", cab controls beside the picture, not touches on it): a
-   cab control whose press goes to a display's document as a key (the
-   document handles it as it handles touch). How the key and the document
-   are tied: by the binding (the `.mmd`'s `universal<n>` near the screen),
-   an entry in the display's `.sd` block, or the document naming the
-   controls it takes?
+3. **Keys on a display's frame:** decided (the user, 2026-11-28): named in
+   a generic block of the cab's `.sd` (design 4), with direct access to a
+   control's own label as well.
