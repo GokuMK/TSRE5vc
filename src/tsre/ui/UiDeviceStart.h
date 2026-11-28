@@ -57,7 +57,10 @@ void registerPlugin();
 // ends (none: at once). Off, neither. The times are the real device's,
 // played at the template's `timescale` (#tsre-device's attribute; 1
 // without the template). The body's class: `tsre-off`, `tsre-starting` or
-// `tsre-ready`; `tsre-blink` half of each second (a cursor's).
+// `tsre-ready`; `tsre-blink` half of each second (a cursor's). On each
+// change of the three (the first draw's too) the document gets a
+// `devicestate` event (its Lua: `ondevicestate`), `state` `off`,
+// `starting` or `ready`: an app resets itself there.
 class DeviceStart {
 public:
     // The document's start and app elements read (presets filled); author

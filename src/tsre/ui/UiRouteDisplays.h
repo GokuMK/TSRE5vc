@@ -172,7 +172,9 @@ public:
     static DisplayDocument::Car standingCar(const Sim::SimulationFrame *frame, int standing, int car);
     // An Eng display's values (task scripting 07): its car's, `car` from its
     // train's front, as its model publishes them in `frame` (a driven
-    // train's, a heard one's); none for another train.
+    // train's, a heard one's), with its train's `speed` (m/s, either way)
+    // and `distance` (m travelled) as the HUD has them; none for another
+    // train.
     static QVariantHash engValues(const Sim::SimulationFrame *frame, int train, int car);
     // Its cab's controls' values by label (task scripting 07: direct
     // access): the driven train's cab's, on its car; none elsewhere.

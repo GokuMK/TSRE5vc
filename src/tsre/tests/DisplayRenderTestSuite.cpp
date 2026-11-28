@@ -29,6 +29,7 @@
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
+#include <QScopedValueRollback>
 
 namespace TsreTests {
 
@@ -105,6 +106,9 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
     }
     QOpenGLExtraFunctions *f = context.extraFunctions();
     {
+        // Pictures uploaded for OpenGL, which draws here (a QRhi profile's
+        // would go to QRhi).
+        const QScopedValueRollback<QString> backend(Game::renderBackend, QString("opengl"));
         OpenGL3Renderer renderer;
         for (const QJsonValue &entry : cases.value("documents").toArray()) {
             const QJsonObject d = entry.toObject();
@@ -133,6 +137,9 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
             data.train.fields[TrainFields::Category] = train.value("category").toString();
             data.train.fields[TrainFields::Origin] = train.value("origin").toString();
             data.train.fields[TrainFields::Destination] = train.value("destination").toString();
+            // Its cars: a count (engines, numbered from 1).
+            for (int i = 0; i < train.value("cars").toInt(); ++i)
+                data.train.cars.push_back({i, QString::number(i + 1), QString(), "engine", QString()});
             const QString stem = QFileInfo(path).completeBaseName();
             bool loaded = true;
             int index = 0;
@@ -175,6 +182,8 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
                     document.draw(renderer, now, shown);
                 }
                 document.draw(renderer, now, shown);
+                if (document.waitsForPictures())
+                    qWarning().noquote() << "[tests:display-render] pictures still not loaded after 5 s:" << path;
                 const QString name = frame.value("name").toString(QString::number(index));
                 const QString png = QDir(out).filePath(stem + "-" + name + ".png");
                 const bool saved = document.texture() != 0

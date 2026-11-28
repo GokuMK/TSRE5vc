@@ -6,7 +6,8 @@ namespace TsreTests {
 // display-render (task scripting 08): a tool, not a test. Displays'
 // documents drawn into PNG files outside the game, frame by frame, for
 // their authors: `--test-cases <json>` names the documents, their size,
-// input and data (`eng`, `cab`, `car`, `train`, the clock), and each one's
+// input and data (`eng`, `cab`, `car`, `train` with `cars` a count, the
+// clock), and each one's
 // frames: its device's power (`on`; `at`: the start's seconds, the real
 // device's, played at the template's timescale; `onFor`: simulation
 // seconds), its frame keys pressed and released and its touches (document

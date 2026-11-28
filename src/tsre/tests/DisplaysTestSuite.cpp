@@ -321,12 +321,23 @@ void checkEngValues(TokenTest::Suite &test) {
                        && own.value("speed").toDouble() == 12.5 && own.value("pantograph1").typeId() == QMetaType::Bool
                        && own.value("mode").toString() == "drive",
                "a cab display's values: its car's in a driven train's frame, by kind");
+    // The train's speed and distance from the frame, as the HUD's.
+    frame.trains.resize(4);
+    frame.trains[3].state.speed = -15.0f;
+    frame.trains[3].state.travelled = 1234.5;
+    const QVariantHash moving = Ui::RouteDisplays::engValues(&frame, 3, 1);
+    test.check(moving.value("speed").toDouble() == 15.0 && moving.value("distance").toDouble() == 1234.5
+                       && moving.value("pantograph1").toBool(),
+               "and its train's speed (either way) and distance from the frame");
     test.check(Ui::RouteDisplays::engValues(&frame, 5, 0).value("speed").toDouble() == 3.0,
                "and in a heard train's");
-    test.check(Ui::RouteDisplays::engValues(&frame, 3, 0).isEmpty() && Ui::RouteDisplays::engValues(&frame, 3, 2).isEmpty()
+    QStringList trainOnly = Ui::RouteDisplays::engValues(&frame, 3, 0).keys();
+    trainOnly.sort();
+    test.check(trainOnly == QStringList({"distance", "speed"}) && Ui::RouteDisplays::engValues(&frame, 3, 2).isEmpty()
                        && Ui::RouteDisplays::engValues(&frame, 4, 0).isEmpty()
                        && Ui::RouteDisplays::engValues(nullptr, 3, 1).isEmpty(),
-               "none for another car or train, or without a frame");
+               "a car publishing nothing: its train's speed and distance only; none for a car or train not in "
+               "the frame, or without a frame");
 }
 
 // A cab display's power (task scripting 08): its vehicle's value by name
@@ -365,6 +376,14 @@ void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const Q
     test.check(loaded && document != nullptr, "a device document on TSRE's template loads");
     if (!loaded || document == nullptr)
         return;
+    // Its devicestate events, counted.
+    struct States final : Rml::EventListener {
+        QStringList seen;
+        void ProcessEvent(Rml::Event &event) override {
+            seen << QString::fromStdString(event.GetParameter<Rml::String>("state", ""));
+        }
+    } states;
+    document->AddEventListener("devicestate", &states);
     Ui::DeviceStart start;
     start.read(document);
     Rml::Element *splash = document->GetElementById("splash");
@@ -405,6 +424,9 @@ void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const Q
                QString("its steps in their times, a line in its own, the progress bar over its step, the app at the "
                        "end, off neither: %1 %2 %3 %4 %5 %6 %7").arg(before).arg(splashOnly).arg(line).arg(cursor)
                        .arg(ready && app).arg(off).arg(value()));
+    test.check(states.seen == QStringList({"starting", "ready", "off"}),
+               "its app told each change of its state (devicestate): " + states.seen.join(' '));
+    document->RemoveEventListener("devicestate", &states);
     start.apply(true, 0.2);
     const bool blinkOff = !document->IsClassSet("tsre-blink");
     start.apply(true, 0.7);

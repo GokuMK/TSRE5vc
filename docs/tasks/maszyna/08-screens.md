@@ -483,5 +483,22 @@ the Impuls's review from it and the Elf's.
   document. Then scripting 08 steps 1-2 (`../scripting/08-device-template.md`,
   Built): the `tsre-device` template, the start's steps by the device's
   power (`cabPower`, or the display's `Power`), five presets drawn in CSS,
-  the display-render tool (documents to PNGs outside the game). Next: the
-  Elf's displays (the TFT and the PESA panel) on the template.
+  the display-render tool (documents to PNGs outside the game). Then the
+  Elf's first displays, the TFT and the PESA panel, on the template, in its
+  pack (`~/maszyna-displays/elf-22we/pack`, `tft.rml`, `tft.lua`,
+  `pesa.rml`):
+  - **PESA:** its Linux console log, then the vehicle's `tacho.png` with a
+    CSS needle, the speed, the clock, the date, and the run's distance (no
+    odometer yet).
+  - **TFT:** a Windows-like start (the template's preset, maker PESA),
+    then the pages over the vehicle's page pictures, turned by the frame
+    keys as MaSzyna turns them. Every page has the four bars (demand,
+    force, HV current, line voltage), the indicators TSRE has values for
+    (main switch, doors, sanding, converter, direction) and cruise
+    control. The train strip shows units by four cars; the car views show
+    car numbers and doors.
+  - **Not shown yet, TSRE has no value:** the door lock, compartment
+    lights, the brake setting P/R, wheel slip, other cars' and units'
+    states, the light dots, the odometer, Vmax from the vehicle (fixed in
+    `tacho.png`).
+  - Checked by display-render sequences (`~/maszyna-displays/elf-22we/render`).

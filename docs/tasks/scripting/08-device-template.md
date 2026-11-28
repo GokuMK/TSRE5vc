@@ -165,3 +165,36 @@ The user's go for scripting 08 (2026-11-28, "Ok, proceed."):
   the repository); docs and examples in the guide once the format settles
   (scripting 07 step 5). Shutdown steps (a device staying on a moment after
   its power goes) are not built: off is dark at once.
+
+## Step 3 (2026-11-28): the first MaSzyna displays
+
+The Elf 22WE's TFT and PESA panel on the template, in its pack
+(`~/maszyna-displays/elf-22we/pack/.../elf_v1/DISPLAYS`: `tft.rml`,
+`tft.lua`, `pesa.rml`; task maszyna 08). What they needed of TSRE:
+- **`devicestate`:** a document gets the event on each change of its
+  start's state (`off`, `starting`, `ready`; the first draw's too), so an
+  app resets itself there without Lua on every redraw. The TFT's page goes
+  back to its main page.
+- **`eng.speed` and `eng.distance`** for cab displays, from the train in the
+  frame, as the HUD's `train.values` have them (m/s either way; m
+  travelled in the run).
+- **Pictures in a hidden element** (the app while its device starts) no
+  longer count as not loaded: they upload only when drawn, so a dark or
+  starting display was drawn every 250 ms. Only the pictures a draw uses
+  count now (`Display::draw`).
+- **display-render:** pictures uploaded for OpenGL whatever the profile's
+  backend (a QRhi profile's never reached the OpenGL drawer); `train.cars`
+  as a count.
+- **Live** (`~/maszyna-displays/elf-22we/captures/elf-start.json`, the Elf
+  in PSK_2026 on PRUDNIK):
+  - Both displays show their apps at once: the train was powered when
+    first seen.
+  - The PESA panel shows the run's clock and date; the TFT turns from its
+    main page to the confirmed page by the confirm key.
+  - A power cycle could not be made from the capture. Its commands reach
+    the cab's own car only: the Elf's pantographs are on other cars, and
+    its converter starts by itself and keeps the cab's 110 V while there
+    is line voltage (`cabPower` stays on, as MaSzyna's battery-or-converter
+    rule has it).
+  - The start's sequence is checked by the displays suite and
+    display-render instead.

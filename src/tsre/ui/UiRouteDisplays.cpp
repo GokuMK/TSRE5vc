@@ -412,6 +412,13 @@ QVariantHash RouteDisplays::engValues(const Sim::SimulationFrame *frame, int tra
     const QHash<QString, Sim::MessageValue> &own = *values;
     for (auto it = own.cbegin(); it != own.cend(); ++it)
         std::visit([&](const auto &v) { out.insert(it.key(), QVariant(v)); }, it.value());
+    // Its train's speed (m/s, either way) and the metres it travelled, as
+    // the HUD's train.values have them (task scripting 08).
+    if (size_t(train) < frame->trains.size()) {
+        const Sim::TrainState &state = frame->trains[size_t(train)].state;
+        out.insert("speed", double(std::abs(state.speed)));
+        out.insert("distance", state.travelled);
+    }
     return out;
 }
 

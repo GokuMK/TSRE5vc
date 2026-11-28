@@ -462,7 +462,11 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
     }
     const Runtime::Reporting reporting(file);
     fill(now, data);
-    model->device.ready = start->apply(model->device.on, model->device.onFor);
+    {
+        // Its start's state change runs its Lua (devicestate).
+        Script::State::Deadline deadline(Runtime::get()->lua());
+        model->device.ready = start->apply(model->device.on, model->device.onFor);
+    }
     model->handle.DirtyAllVariables();
     if (Rml::ElementDocument *document = display->document()) {
         // Its Lua, under a deadline of its own.

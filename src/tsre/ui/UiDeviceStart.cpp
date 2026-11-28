@@ -299,6 +299,10 @@ bool DeviceStart::apply(bool on, double onFor) {
         for (const char *name : {"tsre-off", "tsre-starting", "tsre-ready"})
             document->SetClass(name, now == name);
         state = now;
+        // Its app told (its Lua: ondevicestate): off, starting or ready.
+        Rml::Dictionary parameters;
+        parameters["state"] = now.mid(5).toStdString();
+        document->DispatchEvent("devicestate", parameters);
     }
     // A cursor's blink: hidden the second half of each second.
     const bool blink = on && std::fmod(std::max(0.0, onFor), 1.0) >= 0.5;
