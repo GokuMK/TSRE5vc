@@ -18,6 +18,7 @@
 #include <tsre/sim/SimulationInput.h>
 #include <tsre/tdb/TDB.h>
 #include <tsre/tdb/TRitem.h>
+#include <tsre/trains/CabControls.h>
 #include <tsre/trains/Eng.h>
 #include <tsre/trains/EngLib.h>
 #include <tsre/Game.h>
@@ -29,6 +30,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <variant>
 
 namespace Ui {
 
@@ -226,8 +228,10 @@ std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned
             key += "|" + platform.station.toLower();
         else if (d.input == ::ShapeDisplays::Display::Input::Train)
             key += "|" + QString::number(train);
-        // A car's own (task scripting 03).
-        const bool ownCar = d.input == ::ShapeDisplays::Display::Input::Car;
+        // A car's own (task scripting 03), and a cab's (Eng, task scripting
+        // 07: its car's values too).
+        const bool ownCar = d.input == ::ShapeDisplays::Display::Input::Car
+                || d.input == ::ShapeDisplays::Display::Input::Eng;
         if (ownCar)
             key += QString("|%1|%2|%3").arg(train).arg(car).arg(standing);
         Entry &entry = documents[key];
@@ -289,7 +293,8 @@ void RouteDisplays::frame(Renderer &renderer) {
         // A Car display's train made once a frame as a Train display's, its
         // car taken from it.
         // A standing train's car: its car only.
-        const bool ownCar = e.input == ::ShapeDisplays::Display::Input::Car;
+        const bool eng = e.input == ::ShapeDisplays::Display::Input::Eng;
+        const bool ownCar = e.input == ::ShapeDisplays::Display::Input::Car || eng;
         if (ownCar && e.standing >= 0) {
             DisplayDocument::Data own;
             own.car = standingCar(now.get(), e.standing, e.car);
@@ -309,12 +314,49 @@ void RouteDisplays::frame(Renderer &renderer) {
             DisplayDocument::Data own = found.value();
             if (e.car >= 0 && e.car < own.train.cars.size())
                 own.car = own.train.cars[e.car];
+            if (eng) {
+                own.eng = engValues(now.get(), e.train, e.car);
+                own.cab = cabValues(now.get(), e.train, e.car);
+            }
             e.document->draw(renderer, time, own);
         } else {
             e.document->draw(renderer, time, found.value());
         }
     }
     ++serial;
+}
+
+QVariantHash RouteDisplays::engValues(const Sim::SimulationFrame *frame, int train, int car) {
+    QVariantHash out;
+    if (frame == nullptr || train < 0 || car < 0)
+        return out;
+    const std::vector<QHash<QString, Sim::MessageValue>> *values = nullptr;
+    if (const Sim::DrivenFrame *driven = frame->drivenOf(train))
+        values = &driven->values;
+    for (const Sim::HeardFrame &heard : frame->heard)
+        if (values == nullptr && heard.train == train)
+            values = &heard.values;
+    if (values == nullptr || size_t(car) >= values->size())
+        return out;
+    const QHash<QString, Sim::MessageValue> &own = (*values)[size_t(car)];
+    for (auto it = own.cbegin(); it != own.cend(); ++it)
+        std::visit([&](const auto &v) { out.insert(it.key(), QVariant(v)); }, it.value());
+    return out;
+}
+
+QVariantHash RouteDisplays::cabValues(const Sim::SimulationFrame *frame, int train, int car) {
+    QVariantHash out;
+    const Sim::DrivenFrame *driven = frame != nullptr ? frame->drivenOf(train) : nullptr;
+    if (driven == nullptr || driven->cab != car || driven->cabControlsFor == nullptr)
+        return out;
+    const CabControls &controls = *driven->cabControlsFor;
+    for (int k = 0; k < controls.count() && size_t(k) < driven->cabControls.size(); ++k) {
+        const double value = driven->cabControls[size_t(k)];
+        const QString label = controls.label(k);
+        if (!label.isEmpty() && !std::isnan(value))
+            out.insert(label, value);
+    }
+    return out;
 }
 
 DisplayDocument::Car RouteDisplays::carOf(const Sim::Vehicle &vehicle, int index) {

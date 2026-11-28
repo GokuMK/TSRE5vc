@@ -122,6 +122,22 @@ class CabControls {
     // Its parts in a loaded cab shape, read from `shapePath` again for the
     // mouse.
     virtual std::unique_ptr<CabPose> bind(const ComplexShape &cab, const QString &shapePath) const = 0;
+    // The control using a part of its cab's model (task scripting 07: the
+    // .sd's ESD_TSREControlAlias), the part by its name in any case; with
+    // `control` (as its description names it: a .mmd label, a .cvf
+    // TYPE:order) only that one. -1 none, -2 several (a part serving two
+    // controls, none named).
+    virtual int controlOfPart(const QString &part, const QString &control) const {
+        (void)part;
+        (void)control;
+        return -1;
+    }
+    // A control as its description names it: a .mmd label, a .cvf
+    // TYPE:order; empty for none.
+    virtual QString label(int control) const {
+        (void)control;
+        return QString();
+    }
     // Its controls opening the cab to the outside (task sound 04); none
     // where it tells none (a .cvf's windows are the car's animations).
     virtual const std::vector<CabOpening> &openings() const {

@@ -497,6 +497,40 @@ int TsreTests::runMmdCabScriptSuite(bool verbose) {
                 return i;
         return -1;
     };
+    // A control by the part it uses (task scripting 07: the .sd's
+    // ESD_TSREControlAlias): any case, its label a check; a part serving
+    // two worked controls only with a label; none for a part no control
+    // uses or a label that does not use it.
+    {
+        int universal = -1, shared = -1, sharedOther = -1;
+        for (int i = 0; i < end.controls.size() && universal < 0; ++i)
+            if (end.controls[i].label.startsWith("universal") && !end.controls[i].submodel.isEmpty())
+                universal = i;
+        for (int i = 0; i < end.controls.size() && shared < 0; ++i)
+            for (int k = i + 1; k < end.controls.size(); ++k) {
+                const MaszynaCab::Control &a = end.controls[i], &b = end.controls[k];
+                if (!a.lamp && !b.lamp && MaszynaCabControls::worked(a.label) && MaszynaCabControls::worked(b.label)
+                        && a.label != b.label && !a.submodel.isEmpty()
+                        && a.submodel.compare(b.submodel, Qt::CaseInsensitive) == 0) {
+                    shared = i;
+                    sharedOther = k;
+                    break;
+                }
+            }
+        const bool byPart = universal >= 0
+                && controls->controlOfPart(end.controls[universal].submodel.toUpper(), QString()) == universal
+                && controls->controlOfPart(end.controls[universal].submodel, end.controls[universal].label) == universal
+                && controls->controlOfPart(end.controls[universal].submodel, "mainctrl") == -1
+                && controls->controlOfPart("no_such_part", QString()) == -1
+                && controls->label(universal) == end.controls[universal].label;
+        const bool several = shared < 0
+                || (controls->controlOfPart(end.controls[shared].submodel, QString()) == -2
+                    && controls->controlOfPart(end.controls[shared].submodel, end.controls[sharedOther].label)
+                            == sharedOther);
+        test.check(byPart && several, QString("a control by its part (%1), a shared part (%2) by its label too")
+                                              .arg(universal >= 0 ? end.controls[universal].label : QString("none"),
+                                                   shared >= 0 ? end.controls[shared].submodel : QString("none")));
+    }
     // The cab model bound: its parts for the mouse from the file read again.
     {
         const QFileInfo model(front.shape);

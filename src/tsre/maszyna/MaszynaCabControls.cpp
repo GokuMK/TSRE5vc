@@ -483,6 +483,26 @@ std::vector<CabOpening> MaszynaCabControls::findOpenings(const MaszynaCab::End &
     return out;
 }
 
+int MaszynaCabControls::controlOfPart(const QString &part, const QString &control) const {
+    int found = -1;
+    for (int k = 0; k < count(); ++k) {
+        const MaszynaCab::Control &c = cabEnd->controls[k];
+        if (c.lamp || !worked(c.label) || c.submodel.compare(part, Qt::CaseInsensitive) != 0)
+            continue;
+        if (!control.isEmpty() && c.label.compare(control, Qt::CaseInsensitive) != 0)
+            continue;
+        if (found >= 0 && cabEnd->controls[found].label != c.label)
+            return -2;
+        if (found < 0)
+            found = k;
+    }
+    return found;
+}
+
+QString MaszynaCabControls::label(int control) const {
+    return control >= 0 && control < count() ? cabEnd->controls[control].label : QString();
+}
+
 int MaszynaCabControls::count() const {
     return int(cabEnd->controls.size());
 }

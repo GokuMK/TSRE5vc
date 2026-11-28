@@ -6,6 +6,7 @@
 #include <tsre/renderer/rhi/RhiTextures.h>
 #include <tsre/renderer/rhi/RhiUiDrawer.h>
 #include <tsre/shape/SFileDocument.h>
+#include <tsre/shape/ShapeControls.h>
 #include <tsre/shape/ShapeDisplays.h>
 #include <tsre/sim/SimulationFrame.h>
 #include <tsre/sim/SimulationInput.h>
@@ -16,6 +17,7 @@
 #include <tsre/tdb/TSectionDAT.h>
 #include <tsre/ui/UiDisplay.h>
 #include <tsre/ui/UiRouteDisplays.h>
+#include <tsre/ui/UiShapeDisplays.h>
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/Game.h>
@@ -29,6 +31,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QMatrix4x4>
 #include <QThread>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
@@ -36,6 +39,7 @@
 #include <QTemporaryDir>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
 #include <lua.h>
@@ -104,6 +108,23 @@ div { position: absolute; }
 </style>
 </head>
 <body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; (car.tags | has('bike')) &amp;&amp; !(car.tags | has('bik')) ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="train.cars.size == 3 &amp;&amp; train.cars[car.index].number == car.number &amp;&amp; train.cars[0].kind == 'engine' ? '#00ff00' : '#ff00ff'"></div></body>
+</rml>)";
+
+// The same for a cab's display (Eng, task scripting 07): the corner blue
+// while its car's number is 7, its vehicle's pantograph1 flag up and its
+// mode text "drive"; the bound colour green while its speed is over 10 and a
+// value it has not reads 0, magenta else.
+const char *const EngDocument = R"(<rml>
+<head>
+<style>
+body, div { display: block; }
+body { margin: 0; width: 64px; height: 32px; background-color: #ff0000; }
+div { position: absolute; }
+#corner { left: 0; top: 0; width: 32px; height: 16px; }
+#value { left: 48px; top: 24px; width: 16px; height: 8px; }
+</style>
+</head>
+<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; eng.pantograph1 &amp;&amp; eng.mode == 'drive' ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="eng.speed &gt; 10 &amp;&amp; eng.missing == 0 ? '#00ff00' : '#ff00ff'"></div></body>
 </rml>)";
 
 // TSRE's functions (step 10), eight cells of 8 x 8 along the top, each
@@ -203,8 +224,69 @@ QByteArray readGl(QOpenGLExtraFunctions *f, unsigned int texture, int level, int
     return rows;
 }
 
+// Touch on a square (task scripting 07): where a ray meets it, in its
+// document's pixels (the texture's left at the mesh's +x, its top at +y; a
+// glTF model's square flipped in x), how far along the ray; none off it,
+// along its plane or behind the ray.
+void checkSquareHits(TokenTest::Suite &test) {
+    const QSize size(200, 100);
+    QMatrix4x4 msts;
+    msts.translate(1.0f, 2.0f, 3.0f);
+    msts.scale(2.0f, 1.0f, 1.0f);
+    const float origin[3] = {1.5f, 2.25f, 10.0f};
+    const float down[3] = {0.0f, 0.0f, -2.0f};
+    float distance = 0.0f, x = 0.0f, y = 0.0f;
+    const bool hit = Ui::ShapeDisplays::hitSquare(msts, size, origin, down, distance, x, y);
+    test.check(hit && std::fabs(distance - 3.5f) < 1e-4f && std::fabs(x - 50.0f) < 1e-3f && std::fabs(y - 25.0f) < 1e-3f,
+               QString("a ray meets a square: 50 25 at 3.5 lengths (%1 %2 at %3)").arg(x).arg(y).arg(distance));
+    QMatrix4x4 gltf;
+    gltf.translate(1.0f, 2.0f, 3.0f);
+    gltf.scale(-2.0f, 1.0f, 1.0f);
+    const bool flipped = Ui::ShapeDisplays::hitSquare(gltf, size, origin, down, distance, x, y);
+    test.check(flipped && std::fabs(x - 150.0f) < 1e-3f && std::fabs(y - 25.0f) < 1e-3f,
+               QString("a glTF model's square, flipped in x: 150 25 (%1 %2)").arg(x).arg(y));
+    const float off[3] = {3.5f, 2.25f, 10.0f};
+    const float along[3] = {1.0f, 0.0f, 0.0f};
+    const float away[3] = {0.0f, 0.0f, 1.0f};
+    test.check(!Ui::ShapeDisplays::hitSquare(msts, size, off, down, distance, x, y)
+                       && !Ui::ShapeDisplays::hitSquare(msts, size, origin, along, distance, x, y)
+                       && !Ui::ShapeDisplays::hitSquare(msts, size, origin, away, distance, x, y),
+               "none off the square, along its plane, or behind the ray");
+}
+
+// An Eng display's values (task scripting 07): its car's in a driven
+// train's frame, or a heard one's; none for another train or car.
+void checkEngValues(TokenTest::Suite &test) {
+    Sim::SimulationFrame frame;
+    frame.driven = {3};
+    auto driven = std::make_shared<Sim::DrivenFrame>();
+    driven->train = 3;
+    driven->values.resize(2);
+    driven->values[1].insert("speed", 12.5);
+    driven->values[1].insert("pantograph1", true);
+    driven->values[1].insert("mode", QString("drive"));
+    frame.drivenValues = {driven};
+    Sim::HeardFrame heard;
+    heard.train = 5;
+    heard.values.resize(1);
+    heard.values[0].insert("speed", 3.0);
+    frame.heard = {heard};
+    const QVariantHash own = Ui::RouteDisplays::engValues(&frame, 3, 1);
+    test.check(own.size() == 3 && own.value("speed").typeId() == QMetaType::Double
+                       && own.value("speed").toDouble() == 12.5 && own.value("pantograph1").typeId() == QMetaType::Bool
+                       && own.value("mode").toString() == "drive",
+               "a cab display's values: its car's in a driven train's frame, by kind");
+    test.check(Ui::RouteDisplays::engValues(&frame, 5, 0).value("speed").toDouble() == 3.0,
+               "and in a heard train's");
+    test.check(Ui::RouteDisplays::engValues(&frame, 3, 0).isEmpty() && Ui::RouteDisplays::engValues(&frame, 3, 2).isEmpty()
+                       && Ui::RouteDisplays::engValues(&frame, 4, 0).isEmpty()
+                       && Ui::RouteDisplays::engValues(nullptr, 3, 1).isEmpty(),
+               "none for another car or train, or without a frame");
+}
+
 void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &extraPath, const QString &trainPath,
-                 const QString &functionsPath, const QString &picturePath, const QString &carPath) {
+                 const QString &functionsPath, const QString &picturePath, const QString &carPath,
+                 const QString &engPath) {
     QOpenGLContext context;
     QSurfaceFormat format;
     format.setVersion(3, 3);
@@ -339,6 +421,29 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
                 && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 255, 0, 255, seenAgain);
         test.check(own && fewer, "OpenGL: a car's own display draws its car and its train's cars (car.number, "
                                  "car.tags | has, train.cars[car.index]): " + seen + " | " + seenAgain);
+        document.release(renderer);
+    }
+    {
+        // A cab's display (Eng, task scripting 07): its car and its
+        // vehicle's values by name, as a number, a flag and text; a name it
+        // has not 0; slower, the bound colour magenta.
+        OpenGL3Renderer renderer;
+        Ui::DisplayDocument document(engPath, QSize(64, 32), 0.0f, ::ShapeDisplays::Display::Input::Eng);
+        Ui::DisplayDocument::Data data;
+        data.car = {0, "7", "", "engine", "E1"};
+        data.eng.insert("speed", 12.5);
+        data.eng.insert("pantograph1", true);
+        data.eng.insert("mode", QString("drive"));
+        const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
+        document.draw(renderer, now, data);
+        QString seen, seenAgain;
+        const bool fast = document.texture() != 0 && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 0, 255, 0, seen);
+        data.eng.insert("speed", 5.0);
+        document.draw(renderer, now, data);
+        const bool slow = document.texture() != 0
+                && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 255, 0, 255, seenAgain);
+        test.check(fast && slow, "OpenGL: a cab's display draws its vehicle's values (eng.speed, eng.pantograph1, "
+                                 "eng.mode; a name it has not 0): " + seen + " | " + seenAgain);
         document.release(renderer);
     }
     {
@@ -478,7 +583,10 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
                 "\tESD_TSREDisplay ( Image ( \"x.ace\" ) )\r\n"
                 "\tESD_TSREDisplay ( Document ( \"c.rml\" ) Image ( \"Other.ace\" ) Surface ( glass ) Input ( train ) )\r\n"
                 "\tESD_TSREDisplay ( Document ( \"d.rml\" ) Image ( \"Car.ace\" ) Input ( Car ) )\r\n"
-                "\tESD_TSREDisplay ( Document ( \"e.rml\" ) Image ( \"Eng.ace\" ) Input ( ENG ) )\r\n)\r\n";
+                "\tESD_TSREDisplay ( Document ( \"e.rml\" ) Name ( screen ) Image ( \"Eng.ace\" ) Input ( ENG ) )\r\n"
+                "\tESD_TSREControlAlias ( screen.confirm pixy_8 )\r\n"
+                "\tESD_TSREControlAlias ( windowLeft \"okno l\" universal11 )\r\n"
+                "\tESD_TSREControlAlias ( lonely )\r\n)\r\n";
         QByteArray bytes("\xff\xfe", 2);
         bytes += QByteArray(reinterpret_cast<const char *>(text.utf16()), text.size() * 2);
         file.write(bytes);
@@ -487,11 +595,12 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     const auto values = [](const QVector<ShapeDisplays::Display> &displays) {
         QStringList out;
         for (const ShapeDisplays::Display &d : displays)
-            out << QString("%1 %2 %3 %4,%5,%6 %7,%8,%9 %10,%11,%12 %13x%14 %15 %16 %17 %18")
+            out << QString("%1 %2 %3 %4,%5,%6 %7,%8,%9 %10,%11,%12 %13x%14 %15 %16 %17 %18 %19")
                            .arg(d.document, d.image, d.hierarchy).arg(d.position[0]).arg(d.position[1])
                            .arg(d.position[2]).arg(d.rotation[0]).arg(d.rotation[1]).arg(d.rotation[2])
                            .arg(d.size[0]).arg(d.size[1]).arg(d.size[2]).arg(d.resolution[0]).arg(d.resolution[1])
-                           .arg(int(d.surface)).arg(double(d.refreshSeconds)).arg(int(d.input)).arg(d.square);
+                           .arg(int(d.surface)).arg(double(d.refreshSeconds)).arg(int(d.input)).arg(d.square)
+                           .arg(d.name);
         return out.join(" | ");
     };
     bool read = true, parsed = true;
@@ -520,8 +629,21 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
                 && b.resolution[1] == 256 && b.surface == ShapeDisplays::Display::Surface::Paper
                 && b.refreshSeconds == 0.0f && b.input == ShapeDisplays::Display::Input::None
                 && displays[3].input == ShapeDisplays::Display::Input::Car
-                && displays[4].input == ShapeDisplays::Display::Input::Eng;
+                && displays[4].input == ShapeDisplays::Display::Input::Eng && displays[4].name == "screen"
+                && ShapeDisplays::displayName(displays[4]) == "screen" && ShapeDisplays::displayName(displays[3]) == "d";
     }
+    // Its names for its cab's controls (task scripting 07): name, part,
+    // control; a line without a part left out and told; a display's key by
+    // its first dot.
+    QStringList aliasProblems;
+    const QVector<ShapeControls::Alias> aliases = ShapeControls::read(shapes + "/d.s", &aliasProblems);
+    QString display, key;
+    test.check(aliases.size() == 2 && aliases[0].name == "screen.confirm" && aliases[0].part == "pixy_8"
+                       && aliases[0].control.isEmpty() && aliases[1].name == "windowLeft" && aliases[1].part == "okno l"
+                       && aliases[1].control == "universal11" && aliasProblems.size() == 1
+                       && ShapeControls::displayKey(aliases[0].name, display, key) && display == "screen"
+                       && key == "confirm" && !ShapeControls::displayKey(aliases[1].name, display, key),
+               "ESD_TSREControlAlias lines read (name part [control]), one without a part told; a display's key");
     test.check(read, "the .sd's displays read, a texture and a square, the inputs Car and Eng (task scripting 03; "
                      "both headers):" + seen);
     test.check(parsed, "the parsed .sd's displays the same (the complex backend's)");
@@ -909,6 +1031,17 @@ void checkPaths(TokenTest::Suite &test, const QString &root) {
                        && opens(runtime->folder() + "/base.rcss") && !opens(elsewhere.filePath("x.rcss")),
                "files read in a loaded document's game folder and TSRE's UI folder, not elsewhere (Lua's "
                "context:LoadDocument's too)");
+    // A link the user put in the game folder (task scripting 07: MaSzyna's
+    // dynamic/ in TRAINS/TRAINSET): read through it as the game's, its
+    // target not around it.
+    QDir(elsewhere.path()).mkpath("pkp/DISPLAYS");
+    make(elsewhere.filePath("pkp/DISPLAYS/x.rml"));
+    const QString link = trainset + "/pkp";
+    const bool linked = QFile::link(elsewhere.filePath("pkp"), link);
+    test.check(linked && runtime->reads(link + "/DISPLAYS/x.rml") && opens(link + "/DISPLAYS/x.rml")
+                       && !opens(elsewhere.filePath("pkp/DISPLAYS/x.rml")) && !opens(elsewhere.filePath("x.rcss"))
+                       && joined(link + "/DISPLAYS/x.rml", "../../../../secret.rcss").isEmpty(),
+               "a link in the game folder read through, as the game's; its target not around it, no `..`");
     // A font only as TSRE loads it (Runtime::loadFont; its own, the same
     // face again here): not opened otherwise, as an @font-face does.
     const QString own = runtime->folder() + "/fonts/NotoSans-Regular.ttf";
@@ -963,6 +1096,11 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     carFile.open(QIODevice::WriteOnly);
     carFile.write(CarDocument);
     carFile.close();
+    const QString engPath = temporary.filePath("eng.rml");
+    QFile engFile(engPath);
+    engFile.open(QIODevice::WriteOnly);
+    engFile.write(EngDocument);
+    engFile.close();
     // A route's document and its picture, in their folders.
     QDir(temporary.path()).mkpath("ROUTES/R/DISPLAYS");
     QDir(temporary.path()).mkpath("ROUTES/R/TEXTURES");
@@ -979,7 +1117,9 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkPaths(test, temporary.path());
     checkRouteData(test);
     checkRedraws(test);
-    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath);
+    checkEngValues(test);
+    checkSquareHits(test);
+    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath);
     checkRhi(test, path);
 
     Ui::Runtime::stop();

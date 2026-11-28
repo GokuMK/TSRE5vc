@@ -472,6 +472,12 @@ the Impuls's review from it and the Elf's.
   frame keys named by part in the cab's `.sd` (`ESD_TSREControlAlias`);
   the Ente's
   passenger-information page live; starts short while in development.
-- The specs' questions are answered. Next, on the user's go: scripting 07
-  (cab displays, touch, named controls), scripting 08 (the template), then
-  the first displays.
+- The specs' questions are answered. The user's go for the build
+  (2026-11-28, "Ok, proceed."): scripting 07 steps 1-4 built
+  (`../scripting/07-cab-displays.md`, Built): the cab's displays, squares
+  on `.e3d` cabs, `Input ( Eng )`, touch on squares, `ESD_TSREControlAlias`
+  frame keys. Tried live on the Elf 22WE with test documents
+  (`~/maszyna-displays/elf-22we/pack`: the cab's `.sd` with the TFT and
+  PESA squares from `extra/maszyna-screens/squares.py`, the TFT's frame
+  keys named): drawn in their bezels, touched, keys reaching the TFT's
+  document. Next: scripting 08 (the template), then the Elf's displays.

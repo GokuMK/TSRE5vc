@@ -14,6 +14,13 @@ displays are written from those reviews; nothing here goes into TSRE.
 - `control-aliases.cpp`: what naming cab controls in a model's `.sd` runs
   into over a whole game root (by label, by part, by both; task scripting
   07 design 4), with TSRE's own `.mmd` reader; build and run in its header.
+- `squares.py`: display squares over regions of a cab screen's texture (a
+  device's area in the texture's pixels): an `ESD_TSREDisplay` block's
+  Position, Rotation and Size from the cab model's geometry (task scripting
+  07); `--offset` mm in front of the screen.
+- `test-root.py`: a TSRE game root for trying displays: a base root's
+  folders linked, overlay folders (a pack, a consist, a timetable) copied
+  over it; nothing written into the content.
 - `state.py`: the state MaSzyna gives a screen (`TTrain::GetTrainState`), every
   key with its type, off and zero.
 - `scenarios/`: one per vehicle reviewed.

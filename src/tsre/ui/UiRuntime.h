@@ -53,7 +53,10 @@ public:
     // Whether documents may read the file (task scripting 02's file access,
     // the user's 2026-11-03): inside TSRE's UI folder, the game folder
     // (Game::root) or a folder a display's document was loaded from
-    // (loadsFrom), symbolic links followed.
+    // (loadsFrom), either as written (cleaned: no `..`) or with symbolic
+    // links followed. A link the user put inside the game folder is the
+    // game's (task scripting 07: MaSzyna's dynamic/ linked into
+    // TRAINS/TRAINSET, its textures/ as TEXTURES).
     bool reads(const QString &path) const;
     // A display's document TSRE loads: its game folder becomes readable
     // (::ShapeDisplays::roots), its own folder for one outside a game's.

@@ -24,6 +24,7 @@
 #include <tsre/fileFunctions/RouteFiles.h>
 #include <QSet>
 #include <algorithm>
+#include <cmath>
 
 namespace Ui {
 
@@ -203,6 +204,55 @@ void ShapeDisplays::push(RenderQueue &queue, ComplexShape &shape, unsigned int s
         s.square->setSelectionId(selectionId);
         queue.submit(s.square, selectionId, RenderQueue::SUBMIT_ORDERED);
     }
+}
+
+bool ShapeDisplays::hitSquare(const QMatrix4x4 &square, QSize size, const float *origin, const float *direction,
+                              float &distance, float &x, float &y) {
+    bool invertible = false;
+    const QMatrix4x4 inverse = square.inverted(&invertible);
+    if (!invertible)
+        return false;
+    const QVector3D o = inverse.map(QVector3D(origin[0], origin[1], origin[2]));
+    const QVector3D d = inverse.mapVector(QVector3D(direction[0], direction[1], direction[2]));
+    if (std::fabs(d.z()) < 1e-9f)
+        return false;
+    // The ray's parameter is the same through an affine map.
+    const float t = -o.z() / d.z();
+    if (t <= 0.0f)
+        return false;
+    const QVector3D p = o + t * d;
+    if (std::fabs(p.x()) > 0.5f || std::fabs(p.y()) > 0.5f)
+        return false;
+    // The square's mesh: the texture's left (u 0) at x 0.5, its top (v 0)
+    // at y 0.5 (squareMesh).
+    distance = t;
+    x = (0.5f - p.x()) * float(size.width());
+    y = (0.5f - p.y()) * float(size.height());
+    return true;
+}
+
+ShapeDisplays::Touched ShapeDisplays::pick(const ComplexShape &shape, unsigned int stateId,
+                                           const QMatrix4x4 &placement, const float *origin,
+                                           const float *direction) {
+    Touched best;
+    if (origin == nullptr || direction == nullptr)
+        return best;
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        const ::ShapeDisplays::Display &d = blocks[i];
+        const std::shared_ptr<DisplayDocument> &document = docs[i];
+        if (!d.square || document == nullptr || document->failed())
+            continue;
+        Shown &s = shown[i];
+        if (s.part == -2)
+            s.part = squarePart(shape, d);
+        float distance = 0.0f, x = 0.0f, y = 0.0f;
+        if (!hitSquare(placement * squareMatrix(shape, stateId, s.part, d), documentSize(shape, d), origin,
+                       direction, distance, x, y))
+            continue;
+        if (best.document == nullptr || distance < best.distance)
+            best = {document, distance, x, y};
+    }
+    return best;
 }
 
 void ShapeDisplays::release(ComplexShape &shape, unsigned int stateId) {

@@ -270,6 +270,21 @@ void checkValues(TokenTest::Suite &test, const QString &game) {
                QString("the cab's values: %1 km/h, %2 mph, throttle %3, direction %4 (forward), main reservoir %5 "
                        "bar, pantographs %6 (the first raised), master key %7; no rule for a generic item: %8")
                        .arg(at(0)).arg(at(1)).arg(at(2)).arg(at(3)).arg(at(4)).arg(at(5)).arg(at(6)).arg(at(7)));
+    // A control by its part's name (task scripting 07: the .sd's
+    // ESD_TSREControlAlias): Open Rails' TYPE:order, with parameters and a
+    // sub-part after it, any case; TYPE:order as its label, a check.
+    {
+        const CabControls &cvf = *def->cab3DControlsAt(false);
+        bool named = cvf.count() == 8;
+        for (int k = 0; k < cvf.count(); ++k)
+            named = named && !cvf.label(k).isEmpty()
+                    && cvf.controlOfPart(cvf.label(k).toLower() + ":0:1-2", QString()) == k
+                    && cvf.controlOfPart(cvf.label(k), cvf.label(k)) == k;
+        test.check(named && cvf.controlOfPart(cvf.label(2), cvf.label(3)) == -1
+                           && cvf.controlOfPart("THROTTLE", QString()) == -1
+                           && cvf.controlOfPart("NOTHING:0", QString()) == -1,
+                   "a .cvf control by its part's name, TYPE:order (" + cvf.label(2) + "), its label a check");
+    }
     // A type added by a script sharing the module.
     const int adding = lua.lua().loadText("require(\"tsre.cabview\").types.ORTS_GENERIC_ITEM1 = function(v) return 1 end\n",
                                           "adding");

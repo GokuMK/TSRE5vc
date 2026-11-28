@@ -74,6 +74,7 @@
 #include <tsre/trains/Activity.h>
 #include <tsre/sound/SoundSystem.h>
 #include <tsre/trains/Consist.h>
+#include <tsre/ui/UiDisplayDocument.h>
 #include <tsre/ui/UiHud.h>
 #include <tsre/ui/UiLocoControls.h>
 #include <tsre/ui/UiRouteDisplays.h>
@@ -4263,17 +4264,71 @@ void cabSend(const CabControls *controls, int index, const Sim::MessageValue &va
 }
 }
 
+bool RouteEditorGLWidget::cabDisplayAt(Eng *eng, const QPointF &pixel, std::shared_ptr<Ui::DisplayDocument> &document,
+                                       QPointF &at) {
+    document.reset();
+    float origin[3], direction[3];
+    if (eng == nullptr || !cabRay(eng, pixel, origin, direction))
+        return false;
+    const Eng::CabTouch touch = eng->pickCabDisplay(origin, direction);
+    if (touch.document == nullptr)
+        return false;
+    const CabPicker::Hit hit = eng->pickCab(origin, direction);
+    const float length = std::sqrt(direction[0] * direction[0] + direction[1] * direction[1]
+                                   + direction[2] * direction[2]);
+    if (hit.control >= 0 && (touch.distance - hit.distance) * length > 0.05f)
+        return false;
+    document = touch.document;
+    at = QPointF(touch.x, touch.y);
+    return true;
+}
+
+// The mouse over a display, no button held: its document's hover (RmlUi's
+// :hover), the one it left told so.
+void RouteEditorGLWidget::cabDisplayHover(const QPointF &pixel) {
+    std::shared_ptr<Ui::DisplayDocument> document;
+    QPointF at;
+    Eng *eng = cabEng();
+    if (eng != nullptr && eng->ridingCabControls() != nullptr)
+        cabDisplayAt(eng, pixel, document, at);
+    const std::shared_ptr<Ui::DisplayDocument> before = cabHovered.lock();
+    if (before != nullptr && before != document)
+        before->touch(Ui::DisplayDocument::Touch::Leave, 0.0f, 0.0f);
+    if (document != nullptr)
+        document->touch(Ui::DisplayDocument::Touch::Move, float(at.x()), float(at.y()));
+    cabHovered = document;
+}
+
 bool RouteEditorGLWidget::cabPress(QMouseEvent *event) {
     Eng *eng = cabEng();
     const CabControls *controls = eng != nullptr ? eng->ridingCabControls() : nullptr;
     if (controls == nullptr)
         return false;
+    // A display's: its document gets the touch (task scripting 07).
+    std::shared_ptr<Ui::DisplayDocument> document;
+    QPointF at;
+    if (cabDisplayAt(eng, event->position() * Game::PixelRatio, document, at)) {
+        document->touch(Ui::DisplayDocument::Touch::Press, float(at.x()), float(at.y()));
+        cabTouched = document;
+        cabTouching = true;
+        cabTouchAt = at;
+        event->accept();
+        return true;
+    }
     float origin[3], direction[3];
     if (!cabRay(eng, event->position() * Game::PixelRatio, origin, direction))
         return false;
     const CabPicker::Hit hit = eng->pickCab(origin, direction);
     if (hit.control < 0)
         return false;
+    // A key on a display's frame (task scripting 07): its document gets it;
+    // the control is worked as before (it moves and sounds).
+    QString key;
+    if (const std::shared_ptr<Ui::DisplayDocument> keyed = eng->cabDisplayKey(hit.control, key)) {
+        keyed->key(key, true);
+        cabKeyed = keyed;
+        cabKeyName = key;
+    }
     cabGrab = CabGrab();
     cabGrab.eng = eng;
     cabGrab.control = hit.control;
@@ -4342,6 +4397,19 @@ bool RouteEditorGLWidget::cabPress(QMouseEvent *event) {
 // turns nearly a whole turn (ET22's main controller, 340°) ends close to
 // where it starts, and the mouse would jump from one end to the other.
 bool RouteEditorGLWidget::cabDrag(QMouseEvent *event) {
+    // A display touched: the mouse moved within its document while held.
+    if (cabTouching) {
+        const std::shared_ptr<Ui::DisplayDocument> touched = cabTouched.lock();
+        std::shared_ptr<Ui::DisplayDocument> document;
+        QPointF at;
+        if (touched != nullptr && cabDisplayAt(cabEng(), event->position() * Game::PixelRatio, document, at)
+                && document == touched) {
+            cabTouchAt = at;
+            touched->touch(Ui::DisplayDocument::Touch::Move, float(at.x()), float(at.y()));
+        }
+        event->accept();
+        return true;
+    }
     if (cabGrab.control < 0)
         return false;
     // Nothing more once the cab is gone or made again (coupling or cutting
@@ -4376,6 +4444,15 @@ bool RouteEditorGLWidget::cabDrag(QMouseEvent *event) {
 }
 
 bool RouteEditorGLWidget::cabRelease(QMouseEvent *event) {
+    if (cabTouching && event->button() == Qt::LeftButton) {
+        if (const std::shared_ptr<Ui::DisplayDocument> touched = cabTouched.lock())
+            touched->touch(Ui::DisplayDocument::Touch::Release, float(cabTouchAt.x()), float(cabTouchAt.y()));
+        cabTouched.reset();
+        cabTouching = false;
+        mouseClick = false;
+        event->accept();
+        return true;
+    }
     if (cabGrab.control < 0 || event->button() != Qt::LeftButton)
         return false;
     cabLetGo();
@@ -4387,6 +4464,10 @@ bool RouteEditorGLWidget::cabRelease(QMouseEvent *event) {
 // A held button let go (a released press); a drag simply ends. The
 // grabbed Eng read only while it is still the ridden driven cab's.
 void RouteEditorGLWidget::cabLetGo() {
+    if (const std::shared_ptr<Ui::DisplayDocument> keyed = cabKeyed.lock())
+        keyed->key(cabKeyName, false);
+    cabKeyed.reset();
+    cabKeyName.clear();
     const Eng *eng = cabGrab.eng != nullptr && cabGrab.eng == drivenCabEng() ? cabGrab.eng : nullptr;
     if (cabGrab.control >= 0 && !cabGrab.drag)
         cabSend(eng != nullptr ? eng->ridingCabControls() : nullptr, cabGrab.control, QString("release"));
@@ -4399,6 +4480,14 @@ bool RouteEditorGLWidget::cabWheel(QWheelEvent *event) {
     const CabControls *controls = eng != nullptr ? eng->ridingCabControls() : nullptr;
     if (controls == nullptr || event->angleDelta().y() == 0)
         return false;
+    // Over a display: its document's wheel (RmlUi: down positive).
+    std::shared_ptr<Ui::DisplayDocument> document;
+    QPointF at;
+    if (cabDisplayAt(eng, event->position() * Game::PixelRatio, document, at)) {
+        document->touch(Ui::DisplayDocument::Touch::Wheel, float(at.x()), float(at.y()),
+                        -float(event->angleDelta().y()) / 120.0f);
+        return true;
+    }
     float origin[3], direction[3];
     if (!cabRay(eng, event->position() * Game::PixelRatio, origin, direction))
         return false;
@@ -4444,6 +4533,11 @@ void RouteEditorGLWidget::cabHover() {
     if (!cabRay(eng, cabMouseAt, origin, direction))
         return;
     cabHoverAsked = true;
+    // Over a display: no control's name (its document has the mouse).
+    std::shared_ptr<Ui::DisplayDocument> document;
+    QPointF at;
+    if (cabDisplayAt(eng, cabMouseAt, document, at))
+        return;
     const CabPicker::Hit hit = eng->pickCab(origin, direction);
     // Nothing met: asked again next time while its parts are still read.
     if (hit.control < 0) {
@@ -5170,6 +5264,8 @@ void RouteEditorGLWidget::mouseMoveEvent(QMouseEvent *event) {
     cabHoverOff();
     if (cabDrag(event))
         return;
+    // Over the ridden cab's displays (task scripting 07): their hover.
+    cabDisplayHover(event->position() * Game::PixelRatio);
     if (currentViewMode == ViewMode::Map) {
         const QPointF position = event->position() * Game::PixelRatio;
         if (mapEditing && (event->buttons() & Qt::LeftButton)) {

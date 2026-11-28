@@ -59,10 +59,17 @@ bindings; touch is a core feature, built here, continuing this group).
 
 ### 2. `Input ( Eng )`
 
-- `eng.*`: the values the ridden vehicle's loco script publishes for its
-  displays, a `display` table in the script's output beside the cab
-  values. Each script chooses its names; MaSzyna's are chosen with the
-  displays' specifications (task maszyna 08).
+- `eng.*`: the values the vehicle's model publishes (`VehicleOutputs::
+  values`: what its cab and the HUD's `train.values` show; a loco
+  script's `out.values`), by name, as a number, a flag or text; a name it
+  has not reads 0. No table of their own (built 2026-11-28: the values a
+  script already publishes, reused): a script publishes more names where
+  its displays need them; MaSzyna's are chosen with the displays'
+  specifications (task maszyna 08). The display's car's values, a driven
+  train's or a heard one's (task sound 02), none for another train.
+- A document's Lua reads the driven train's cab values as the HUD's do,
+  through the UI's `train` global (`train.values`, `UiLocoControls`), and
+  sends with `train.command` (decided for the build, 2).
 - With them the clock, `train.*` and `car.*`, as `Input ( Car )` has them.
 - Redrawn at the display's `RefreshRate`, as other displays.
 
@@ -151,10 +158,13 @@ ESD_TSREDisplay (
 - **A display's keys:** names `<display>.<key>`. The display's `Name`
   (optional, by default its document's file name without the extension)
   takes them: its document gets `confirm`, `next` ... as key events, press
-  and release, and handles them as it handles touch. Only that display
-  gets them, not the loco script; the control still moves and sounds as
-  it does now. Named keys keep a document free of a vehicle's numbering,
-  so it can be shared between vehicles and variants.
+  and release (a `cabkey` event: `key`, `pressed`; its Lua `oncabkey`),
+  and handles them as it handles touch. The control is worked as before
+  (built 2026-11-28: it moves and sounds through its cab module, which
+  sends its command on; MaSzyna's loco scripts ignore universals), so the
+  key is not kept from the loco script. Named keys keep a document free
+  of a vehicle's numbering, so it can be shared between vehicles and
+  variants.
 - **TSRE's own names** for other controls (later, with their tasks): the
   windows and side doors by the names their commands have (`windowLeft`,
   `windowRight`); the lines win over rule R5, which stays for cabs
@@ -163,7 +173,8 @@ ESD_TSREDisplay (
   its own label (`universal1`): its value, as MaSzyna's scripts read
   `universal<n>` from their state; the press also goes on to the loco
   script, as now. Fit for a display made for one vehicle, not for shared
-  ones.
+  ones. Built as `cab.<label>`: the driven cab's controls' values by
+  their labels (`.mmd` labels, `.cvf` TYPE:order), on the cab's car.
 
 ### Not in this task
 
@@ -180,8 +191,8 @@ pressing).
 1. `E3dShape::setTextureOverride`; the ridden cab's model pushes its
    `.sd` displays (S and `.e3d`); a test document on an OR_PSK 3D cab and
    on a MaSzyna cab model.
-2. `Input ( Eng )`: the loco script's `display` table as `eng.*`; a first
-   set from the ENG scripts (speed, the brake pipe ...).
+2. `Input ( Eng )`: the vehicle's published values as `eng.*` (its
+   car's, as `Input ( Car )` has the car and its train).
 3. Touch: displays in the picker, the UV to the document, RmlUi's mouse
    events, who gets a click; commands from documents to the loco script;
    the capture harness's mouse actions on a display.
@@ -189,6 +200,52 @@ pressing).
    access to a control's value.
 5. The guide (`docs/guides/displays.md`, both editions) once the format
    has settled (with task maszyna 08's first displays).
+
+## Built (2026-11-28, `feature/maszyna-screens`)
+
+1. **The ridden cab's displays.** `Eng` pushes its 3D cab's displays as it
+   pushes its body's (`cabDisplays`, `RouteDisplays::overrideTextures` and
+   `pushCar` around the cab's submission, in the cab's own posed state
+   only; let go of before that state goes). `E3dShape::setTextureOverride`:
+   per state, by image (its material's or a repaint slot's texture, by file
+   name, any case, an extension or none), drawn by the state's copies, the
+   glow map left out; state 0 never. Squares on `.e3d` cabs work as on S
+   shapes (`ESD_TSREAxes ( glTF )`).
+2. **`Input ( Eng )`:** a car's data and `eng.*` (design 2);
+   `RouteDisplays::engValues` from a driven or heard train's frame.
+3. **Touch on squares:** `Ui::ShapeDisplays::pick` (`hitSquare`: a ray
+   against each square, the point in its document's pixels),
+   `Eng::pickCabDisplay`, `DisplayDocument::touch` (RmlUi's mouse move,
+   button, wheel, leave in its context; drawn again first). The editor's
+   cab mouse: a press, drag, release and wheel on a square go to its
+   document, a control standing more than 5 cm in front of it wins; the
+   mouse over a display gives its `:hover` and no control's name.
+   Touch on a replaced texture's parts comes with the first such display
+   (the Impuls TFT).
+4. **Named controls:** `ESD_TSREControlAlias` lines read by
+   `ShapeControls`; `CabControls::controlOfPart` and `label` (MaSzyna: the
+   worked control by its submodel, -2 for a shared part without its
+   control; `.cvf`: TYPE:order); `Eng::nameCabControls` as the cab is
+   posed (problems to the author's messages); a display's `Name`; a
+   control named `<display>.<key>` pressed: its document's `cabkey`
+   event; `cab.<label>` in Eng displays (direct access).
+- **Documents' file access:** a path inside the game folder as written
+  (cleaned, no `..`) is the game's, links followed or not: MaSzyna's
+  `dynamic/` linked into TRAINS/TRAINSET (and its `textures/` as TEXTURES)
+  would otherwise have kept every MaSzyna pack's documents out
+  (`Runtime::reads`, `loadsFrom`).
+- **Tools:** `extra/maszyna-screens/squares.py` (a region of a screen's
+  texture as a square's Position, Rotation, Size), `test-root.py` (a game
+  root of a base root's folders with overlays: a pack, a consist, a
+  timetable; copies, as documents read only inside the game folder).
+- **Checks:** suites e3d-shape (overrides), displays (Eng values and
+  drawing, square hits, `Name`, aliases, a link in the game folder),
+  cabview (a `.cvf` control by its part), mmd-cab-script (a MaSzyna
+  control by its part, ET22). Live: the Elf 22WE's cab (test documents
+  `tft`, `pesa` as squares over its screen part, `Input ( Eng )`), the
+  test root of OR_PSK_NEW with `~/maszyna-displays/elf-22we/pack` and
+  `root` (an Elf consist in the PSK_2026 timetable's second column),
+  capture `~/maszyna-displays/elf-22we/captures/cab-displays.json`.
 
 ## Decided for the build (the user, 2026-11-28, "Ok, proceed.")
 

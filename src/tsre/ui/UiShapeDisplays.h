@@ -86,6 +86,25 @@ public:
     // The state's overrides cleared and the squares retired.
     void release(ComplexShape &shape, unsigned int stateId);
 
+    // What a ray meets of its squares (task scripting 07: touch): the shape
+    // placed by `placement` (its space to the ray's) in its state; the
+    // nearest square met from either side, its document (null: none met),
+    // how far along the ray (in its direction's lengths) and the point in
+    // the document's pixels (its top left the origin).
+    struct Touched {
+        std::shared_ptr<DisplayDocument> document;
+        float distance = 0.0f;
+        float x = 0.0f, y = 0.0f;
+    };
+    Touched pick(const ComplexShape &shape, unsigned int stateId, const QMatrix4x4 &placement,
+                 const float *origin, const float *direction);
+    // Where a ray meets a square's plane (`square` its transform to the
+    // ray's space, squareMatrix's placed): the point in a `size` document's
+    // pixels and how far along the ray; false when it runs along the plane,
+    // meets it behind its origin, or meets it off the square.
+    static bool hitSquare(const QMatrix4x4 &square, QSize size, const float *origin, const float *direction,
+                          float &distance, float &x, float &y);
+
 private:
     std::vector<::ShapeDisplays::Display> blocks;
     std::vector<std::shared_ptr<DisplayDocument>> docs;

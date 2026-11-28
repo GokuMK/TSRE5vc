@@ -18,6 +18,7 @@
 
 #include <QSet>
 #include <RmlUi/Core.h>
+#include <cmath>
 #include <limits>
 #include <map>
 #include <vector>
@@ -62,6 +63,63 @@ private:
     Rml::VariableDefinition *text;
     Rml::String none;
 };
+
+// A vehicle's values (`eng`, task scripting 07): each a number, a flag or
+// text.
+struct ModelValue {
+    enum class Kind { Number, Flag, Text };
+    Kind kind = Kind::Number;
+    double number = 0.0;
+    bool flag = false;
+    Rml::String text;
+};
+struct ModelEng {
+    std::map<Rml::String, ModelValue> values;
+};
+
+// `eng.<name>`: its value as its kind, 0 for a name it has not (an
+// expression comparing it stays false, none fails).
+class EngDefinition final : public Rml::VariableDefinition {
+public:
+    EngDefinition(Rml::VariableDefinition *number, Rml::VariableDefinition *flag, Rml::VariableDefinition *text)
+        : Rml::VariableDefinition(Rml::DataVariableType::Struct), number(number), flag(flag), text(text) {}
+    Rml::DataVariable Child(void *ptr, const Rml::DataAddressEntry &address) override {
+        std::map<Rml::String, ModelValue> &values = static_cast<ModelEng *>(ptr)->values;
+        const auto found = values.find(address.name);
+        if (found == values.end()) {
+            none = 0.0;
+            return Rml::DataVariable(number, &none);
+        }
+        ModelValue &v = found->second;
+        switch (v.kind) {
+        case ModelValue::Kind::Flag: return Rml::DataVariable(flag, &v.flag);
+        case ModelValue::Kind::Text: return Rml::DataVariable(text, &v.text);
+        default: return Rml::DataVariable(number, &v.number);
+        }
+    }
+
+private:
+    Rml::VariableDefinition *number, *flag, *text;
+    double none = 0.0;
+};
+
+ModelEng modelEng(const QVariantHash &eng) {
+    ModelEng out;
+    for (auto it = eng.cbegin(); it != eng.cend(); ++it) {
+        ModelValue v;
+        if (it.value().typeId() == QMetaType::Bool) {
+            v.kind = ModelValue::Kind::Flag;
+            v.flag = it.value().toBool();
+        } else if (it.value().typeId() == QMetaType::QString) {
+            v.kind = ModelValue::Kind::Text;
+            v.text = it.value().toString().toStdString();
+        } else {
+            v.number = it.value().toDouble();
+        }
+        out.values[it.key().toStdString()] = v;
+    }
+    return out;
+}
 
 // A train's fields (TrainFields), as rows and trains have them.
 struct ModelFields {
@@ -181,6 +239,7 @@ struct DisplayDocument::Model {
     std::vector<ModelRow> departures, arrivals, trains;
     ModelTrain train;
     ModelCar car;
+    ModelEng eng, cab;
 };
 
 DisplayDocument::DisplayDocument(const QString &path, QSize size, float refreshSeconds,
@@ -193,8 +252,42 @@ DisplayDocument::~DisplayDocument() = default;
 bool DisplayDocument::due() const {
     if (broken)
         return false;
-    return !drawn || (seconds > 0.0f && last.elapsed() >= qint64(1000.0f * seconds))
+    return !drawn || touched || (seconds > 0.0f && last.elapsed() >= qint64(1000.0f * seconds))
             || (picturesPending && last.elapsed() >= PicturesRetry);
+}
+
+bool DisplayDocument::key(const QString &name, bool pressed) {
+    Rml::ElementDocument *document = !broken && display ? display->document() : nullptr;
+    if (document == nullptr)
+        return false;
+    const Runtime::Reporting reporting(file);
+    Script::State::Deadline deadline(Runtime::get()->lua());
+    Rml::Dictionary parameters;
+    parameters["key"] = name.toStdString();
+    parameters["pressed"] = pressed;
+    document->DispatchEvent("cabkey", parameters);
+    touched = true;
+    return true;
+}
+
+bool DisplayDocument::touch(Touch kind, float x, float y, float wheel) {
+    Rml::Context *context = !broken && display ? display->context() : nullptr;
+    if (context == nullptr)
+        return false;
+    const Runtime::Reporting reporting(file);
+    Script::State::Deadline deadline(Runtime::get()->lua());
+    const int px = int(std::floor(x)), py = int(std::floor(y));
+    if (kind != Touch::Leave)
+        context->ProcessMouseMove(px, py, 0);
+    switch (kind) {
+    case Touch::Press: context->ProcessMouseButtonDown(0, 0); break;
+    case Touch::Release: context->ProcessMouseButtonUp(0, 0); break;
+    case Touch::Wheel: context->ProcessMouseWheel(Rml::Vector2f(0.0f, wheel), 0); break;
+    case Touch::Leave: context->ProcessMouseLeave(); break;
+    case Touch::Move: break;
+    }
+    touched = true;
+    return true;
 }
 
 qint64 DisplayDocument::waiting() const {
@@ -202,6 +295,9 @@ qint64 DisplayDocument::waiting() const {
         return 0;
     if (!drawn)
         return std::numeric_limits<qint64>::max() / 2;
+    // Touched: before every other but one never drawn.
+    if (touched)
+        return std::numeric_limits<qint64>::max() / 4;
     const qint64 interval = seconds > 0.0f ? qint64(1000.0f * seconds) : PicturesRetry;
     return last.elapsed() - (picturesPending ? std::min(interval, PicturesRetry) : interval);
 }
@@ -234,9 +330,12 @@ void DisplayDocument::fill(const QDateTime &now, const Data &data) {
         for (const Row &row : data.trains)
             m.trains.push_back(modelRow(row));
     }
-    const bool car = takes == ::ShapeDisplays::Display::Input::Car;
+    const bool eng = takes == ::ShapeDisplays::Display::Input::Eng;
+    const bool car = takes == ::ShapeDisplays::Display::Input::Car || eng;
     m.train = takes == ::ShapeDisplays::Display::Input::Train || car ? modelTrain(data.train) : ModelTrain();
     m.car = car ? modelCar(data.car) : ModelCar();
+    m.eng = eng ? modelEng(data.eng) : ModelEng();
+    m.cab = eng ? modelEng(data.cab) : ModelEng();
 }
 
 void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data &data) {
@@ -254,6 +353,9 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         }
         Rml::VariableDefinition *text = constructor.GetDataTypeRegister()->GetDefinition<Rml::String>();
         constructor.RegisterCustomDataVariableDefinition<ModelExtra>(Rml::MakeUnique<ExtraDefinition>(text));
+        constructor.RegisterCustomDataVariableDefinition<ModelEng>(Rml::MakeUnique<EngDefinition>(
+                constructor.GetDataTypeRegister()->GetDefinition<double>(),
+                constructor.GetDataTypeRegister()->GetDefinition<bool>(), text));
         if (auto car = constructor.RegisterStruct<ModelCar>()) {
             car.RegisterMember("index", &ModelCar::index);
             car.RegisterMember("number", &ModelCar::number);
@@ -316,6 +418,8 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         constructor.Bind("trains", &m.trains);
         constructor.Bind("train", &m.train);
         constructor.Bind("car", &m.car);
+        constructor.Bind("eng", &m.eng);
+        constructor.Bind("cab", &m.cab);
         m.handle = constructor.GetModelHandle();
         // Its lists filled before it loads: its loops find their rows.
         fill(now, data);
@@ -341,6 +445,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
     display->draw(renderer);
     picturesPending = display->picturesPending();
     drawn = true;
+    touched = false;
     last.start();
 }
 

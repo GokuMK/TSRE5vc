@@ -42,6 +42,10 @@ class MaszynaCabControls : public CabControls {
     void fields(int control, QVector<QPair<QByteArray, QVariant>> &out) const override;
     std::unique_ptr<CabPose> bind(const ComplexShape &cab, const QString &shapePath) const override;
     const MaszynaCab::End &end() const { return *cabEnd; }
+    // The worked control (not a lamp) whose submodel is `part`, any case
+    // (MaSzyna's, which also finds <part>_off); its label checked.
+    int controlOfPart(const QString &part, const QString &control) const override;
+    QString label(int control) const override;
     // Its windows and side doors, found in its model once asked for.
     const std::vector<CabOpening> &openings() const override;
 

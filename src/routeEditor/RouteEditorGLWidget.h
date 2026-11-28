@@ -94,6 +94,7 @@ class Coords;
 QT_FORWARD_DECLARE_CLASS(QOpenGLShaderProgram)
 
 namespace Ui {
+class DisplayDocument;
 class Hud;
 class LocoControls;
 class Screen;
@@ -825,6 +826,22 @@ private:
     bool cabRelease(QMouseEvent *event);
     bool cabWheel(QWheelEvent *event);
     void cabLetGo();
+    // The ridden cab's displays under the mouse (task scripting 07: touch):
+    // the document of the nearest square at `pixel` and the point in its
+    // pixels, unless a control stands more than 5 cm in front of it (a
+    // control lying on the screen is passed over: the document gets every
+    // touch on it); false for none. The document pressed (its touch kept
+    // till released, where it was last), the one the mouse is over (told
+    // when the mouse leaves it).
+    bool cabDisplayAt(Eng *eng, const QPointF &pixel, std::shared_ptr<Ui::DisplayDocument> &document, QPointF &at);
+    void cabDisplayHover(const QPointF &pixel);
+    std::weak_ptr<Ui::DisplayDocument> cabTouched, cabHovered;
+    bool cabTouching = false;
+    QPointF cabTouchAt;
+    // A control named as a display's key, pressed (task scripting 07): its
+    // document and key, told when it is let go.
+    std::weak_ptr<Ui::DisplayDocument> cabKeyed;
+    QString cabKeyName;
     // The control named by the mouse resting on it (task driving 08): when
     // the mouse last moved over the view, where, whether the cab was asked
     // since; the name painted once into an atlas page, one quad by the
