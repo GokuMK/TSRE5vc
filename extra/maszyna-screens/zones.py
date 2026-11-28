@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Where a MaSzyna cab's touch zones lie on a screen, in the screen's texture pixels (task maszyna 08).
 
-    zones.py <cab model .e3d> <screen part> <texture size> <zone part prefix...>
+    zones.py <cab model .e3d> <screen part> <texture size: 1024 or 2048x1024> <zone part prefix...>
     e.g. zones.py .../impuls_v1/kabina_a_szczecin_ed78.e3d ekran_prawy 1024 pixy ekran_prawy_reflektory
 
 MaSzyna's touch buttons on a screen are cab controls: flat parts lying on the screen part, bound to labels in the
-.mmd (universal<n>, speedbutton<n>, inverterenable<n>_bt ...). Each zone part's points are mapped through the
-screen part's own position-to-UV plane (a least-squares fit over its vertices) into the texture's pixels, top row
-first. A zone outside the screen's rectangle lies over another region of the texture or off it.
+.mmd (universal<n>, speedbutton<n>, inverterenable<n>_bt ...). Each zone part's points are projected on the screen
+part's triangle they lie over and given that triangle's interpolated UV, in the texture's pixels, top row first (a
+screen part may hold several screens at different angles). A zone outside the screen's rectangle lies over another region of the texture or off it. Whole-number
+offsets in the screen's UVs (the texture repeating) are taken away first.
 Plain Python 3; reads the .e3d (SUB0/SUB1, VNT0/1/2, IDX1/2/4, TRA0) as extra/car-seats does.
 """
 import struct, sys
-path, screen, texsize = sys.argv[1], sys.argv[2], int(sys.argv[3])
+path, screen, size = sys.argv[1], sys.argv[2], sys.argv[3]
+texw, texh = (int(v) for v in size.split('x')) if 'x' in size else (int(size), int(size))
 prefixes = sys.argv[4:]
 b = open(path, 'rb').read()
 def chunks(off, end):
@@ -57,26 +59,64 @@ def walk(i, chain, depth):
         i = r['next'] if r['next'] > 0 else -1
 walk(0, [], 0)
 S = parts[screen]
-# least squares: u,v = a*x + b*y + c*z + d
-def solve(A, y):
-    # normal equations 4x4
-    n = len(A[0]); M = [[sum(A[k][i]*A[k][j] for k in range(len(A))) for j in range(n)] for i in range(n)]
-    v = [sum(A[k][i]*y[k] for k in range(len(A))) for i in range(n)]
-    for c in range(n):
-        p = max(range(c, n), key=lambda r: abs(M[r][c])); M[c], M[p] = M[p], M[c]; v[c], v[p] = v[p], v[c]
-        for r in range(n):
-            if r != c and M[c][c] != 0:
-                f = M[r][c]/M[c][c]; M[r] = [M[r][j]-f*M[c][j] for j in range(n)]; v[r] -= f*v[c]
-    return [v[i]/M[i][i] if M[i][i] else 0.0 for i in range(n)]
-A = [[p[0], p[1], p[2], 1.0] for p, _ in S]
-cu = solve(A, [t[0] for _, t in S]); cv = solve(A, [t[1] for _, t in S])
-def to_px(p):
-    u = cu[0]*p[0]+cu[1]*p[1]+cu[2]*p[2]+cu[3]; v = cv[0]*p[0]+cv[1]*p[1]+cv[2]*p[2]+cv[3]
-    return u*texsize, (1.0 - v)*texsize  # V up in .e3d: the texture's top row first
+# UVs may carry a whole-number offset (the texture repeats: v 1023.004-1023.999 is v 0.004-0.999)
+import math
+du = math.floor(min(t[0] for _, t in S))
+dv = math.floor(min(t[1] for _, t in S))
+S = [(p, (t[0] - du, t[1] - dv)) for p, t in S]
+tris = [S[k:k + 3] for k in range(0, len(S) - 2, 3)]
+
+
+def sub(a, b): return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+def dot(a, b): return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+def cross(a, b): return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def uv_at(p):
+    """The screen's UV under point p: p projected on the screen triangle it lies over (the nearest by distance
+    to the plane among those whose projection holds it, with a small tolerance)."""
+    best = None
+    for (a, ta), (b, tb), (c, tc) in tris:
+        n = cross(sub(b, a), sub(c, a))
+        nn = dot(n, n)
+        if nn == 0:
+            continue
+        d = dot(sub(p, a), n) / math.sqrt(nn)
+        q = sub(p, tuple(n[i] * dot(sub(p, a), n) / nn for i in range(3)))
+        v0, v1, v2 = sub(b, a), sub(c, a), sub(q, a)
+        d00, d01, d11, d20, d21 = dot(v0, v0), dot(v0, v1), dot(v1, v1), dot(v2, v0), dot(v2, v1)
+        den = d00 * d11 - d01 * d01
+        if den == 0:
+            continue
+        w1 = (d11 * d20 - d01 * d21) / den
+        w2 = (d00 * d21 - d01 * d20) / den
+        w0 = 1 - w1 - w2
+        inside = min(w0, w1, w2) >= -0.02
+        uv = (w0 * ta[0] + w1 * tb[0] + w2 * tc[0], w0 * ta[1] + w1 * tb[1] + w2 * tc[1])
+        # over a triangle first; else the triangle nearest in its plane's distance and how far outside it
+        rank = (0 if inside else 1, abs(d) if inside else abs(d) + max(0.0, -min(w0, w1, w2)))
+        if best is None or rank < best[0]:
+            best = (rank, uv, inside, d)
+    return best
+
+
 us = [t[0] for _, t in S]; vs = [t[1] for _, t in S]
-print('screen %s UV u %.3f-%.3f v %.3f-%.3f -> px x %.0f-%.0f' % (screen, min(us), max(us), min(vs), max(vs), min(us)*texsize, max(us)*texsize))
+print('screen %s (%d triangles) UV u %.3f-%.3f v %.3f-%.3f, texture %dx%d' % (screen, len(tris), min(us), max(us), min(vs), max(vs), texw, texh))
 for name in sorted(parts):
     if any(name.startswith(pf) for pf in prefixes):
-        px = [to_px(p) for p, _ in parts[name]]
+        px, over, gap = [], True, 0.0
+        for p, _ in parts[name]:
+            found = uv_at(p)
+            if found is None:
+                continue
+            _, t, inside, d = found
+            over = over and inside
+            gap = max(gap, abs(d))
+            px.append((t[0] * texw, (1.0 - t[1]) * texh))  # V up in .e3d: the texture's top row first
+        if not px:
+            print('%-28s no screen triangle' % name)
+            continue
         xs = [q[0] for q in px]; ys = [q[1] for q in px]
-        print('%-28s x %5.0f-%5.0f  y %5.0f-%5.0f' % (name, min(xs), max(xs), min(ys), max(ys)))
+        where = 'over the screen' if over else 'BESIDE the screen (extrapolated)'
+        print('%-28s x %5.0f-%5.0f  y %5.0f-%5.0f  %s, %.1f mm off its plane' % (
+            name, min(xs), max(xs), min(ys), max(ys), where, gap * 1000))

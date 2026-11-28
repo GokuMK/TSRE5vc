@@ -80,6 +80,9 @@ bindings; touch is a core feature, built here, continuing this group).
   controls lying on a screen (the Impuls TFT's `universal4`-`9`, `0`) then
   give way to a TSRE display that has its own buttons, with no rule
   special to MaSzyna.
+- **Frame keys:** some displays have hardware keys around the screen (the
+  Elf's driver's display): cab controls whose presses reach the document as
+  keys (question 3).
 - **Hover:** mouse moves reach the document while the cursor is over it
   (`:hover` styles); the cab's hover label (driving 08) is not shown over
   a display.
@@ -119,3 +122,11 @@ pressing).
    (design 3)?
 2. **A document's command:** its name in the UI's Lua (`tsre.command(name,
    value)` was the working name) and how the loco script receives it.
+3. **Keys on a display's frame** (found 2026-11-28 on the Elf, task maszyna
+   08: its driver's display has hardware keys around the screen, "8", "0",
+   up, down, "F", cab controls beside the picture, not touches on it): a
+   cab control whose press goes to a display's document as a key (the
+   document handles it as it handles touch). How the key and the document
+   are tied: by the binding (the `.mmd`'s `universal<n>` near the screen),
+   an entry in the display's `.sd` block, or the document naming the
+   controls it takes?
