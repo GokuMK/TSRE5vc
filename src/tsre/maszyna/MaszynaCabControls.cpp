@@ -19,6 +19,7 @@
 #include <QDebug>
 #include <QFileInfo>
 #include <QHash>
+#include <QSet>
 #include <QRegularExpression>
 #include <algorithm>
 #include <cmath>
@@ -505,8 +506,17 @@ QVector<ShapeDisplays::Display> MaszynaCabControls::displays(const ComplexShape 
         if (script.endsWith(QLatin1String(".py"), Qt::CaseInsensitive))
             script.chop(3);
         const QString document = folder.filePath(QLatin1String("DISPLAYS/") + script + QLatin1String(".rml"));
-        if (script.isEmpty() || !RouteFiles::exists(document))
+        if (script.isEmpty() || !RouteFiles::exists(document)) {
+            // For a pack's author (a vehicle with a DISPLAYS folder): which
+            // of its screens has no document yet, once, to the log only.
+            static QSet<QString> told;
+            if (!script.isEmpty() && folder.exists(QLatin1String("DISPLAYS")) && !told.contains(document)) {
+                told.insert(document);
+                qInfo().noquote() << "[displays]" << QFileInfo(vehicle->mmdPath).fileName() << "pyscreen" << script
+                                  << "on" << screen.target << "has no TSRE document" << document;
+            }
             continue;
+        }
         QString file;
         const QString image = cab.partImage(screen.target, &file);
         if (image.isEmpty()) {

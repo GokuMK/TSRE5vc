@@ -177,7 +177,8 @@ public:
     // An Eng display's values (task scripting 07): its car's, `car` from its
     // train's front, as its model publishes them in `frame` (a driven
     // train's, a heard one's), with its train's `speed` (m/s, either way)
-    // and `distance` (m travelled) as the HUD has them and its car's
+    // and `distance` (m travelled) as the HUD has them, an `odometer` (m:
+    // Odometer at the start, then the distance on) and its car's
     // `latitude` and `longitude` (degrees, by the route's projection, where
     // it has one); none for another train.
     static QVariantHash engValues(const Sim::SimulationFrame *frame, int train, int car);
@@ -195,6 +196,8 @@ public:
     // value (both count as on).
     static int powerOf(const Sim::SimulationFrame *frame, int train, int car, const QString &name);
     static constexpr double ApproachDistance = 500.0;
+    // An odometer's reading at a run's start (m): 100 000 km.
+    static constexpr double Odometer = 1.0e8;
 
 private:
     RouteDisplays() = default;

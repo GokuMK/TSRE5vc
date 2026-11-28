@@ -331,8 +331,9 @@ void checkEngValues(TokenTest::Suite &test) {
     frame.trains[3].state.travelled = 1234.5;
     const QVariantHash moving = Ui::RouteDisplays::engValues(&frame, 3, 1);
     test.check(moving.value("speed").toDouble() == 15.0 && moving.value("distance").toDouble() == 1234.5
-                       && moving.value("pantograph1").toBool(),
-               "and its train's speed (either way) and distance from the frame");
+                       && moving.value("odometer").toDouble() == Ui::RouteDisplays::Odometer + 1234.5
+                       && Ui::RouteDisplays::Odometer == 1.0e8 && moving.value("pantograph1").toBool(),
+               "and its train's speed (either way), distance and odometer (100 000 km on) from the frame");
     // Its car's latitude and longitude through the route's projection
     // (MSTS's default, IGH), from its front's place on the track.
     frame.trains[3].fronts.resize(2);
@@ -358,7 +359,7 @@ void checkEngValues(TokenTest::Suite &test) {
                "and in a heard train's");
     QStringList trainOnly = Ui::RouteDisplays::engValues(&frame, 3, 0).keys();
     trainOnly.sort();
-    test.check(trainOnly == QStringList({"distance", "speed"}) && Ui::RouteDisplays::engValues(&frame, 3, 2).isEmpty()
+    test.check(trainOnly == QStringList({"distance", "odometer", "speed"}) && Ui::RouteDisplays::engValues(&frame, 3, 2).isEmpty()
                        && Ui::RouteDisplays::engValues(&frame, 4, 0).isEmpty()
                        && Ui::RouteDisplays::engValues(nullptr, 3, 1).isEmpty(),
                "a car publishing nothing: its train's speed and distance only; none for a car or train not in "

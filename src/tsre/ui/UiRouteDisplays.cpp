@@ -441,6 +441,9 @@ QVariantHash RouteDisplays::engValues(const Sim::SimulationFrame *frame, int tra
         const Sim::TrainFrame &own = frame->trains[size_t(train)];
         out.insert("speed", double(std::abs(own.state.speed)));
         out.insert("distance", own.state.travelled);
+        // An odometer (m): 100 000 km at the start and the run's metres on
+        // (the user, 2026-11-28; TSRE keeps no mileage between runs).
+        out.insert("odometer", Odometer + own.state.travelled);
         // Its car's place on the globe (a terminal's GPS), by the route's
         // projection.
         if (Game::GeoCoordConverter != nullptr && size_t(car) < own.fronts.size()) {

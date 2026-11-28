@@ -153,9 +153,8 @@ which part shows which document (question 2):
   has no screen on. It wins over a `pyscreen:` on the same texture. It
   holds for every vehicle with that model.
 
-A screen with no TSRE display keeps its part's own texture and is
-reported once through the displays' author messages
-(`Runtime::Reporting`).
+A screen with no TSRE display keeps its part's own texture; where its
+vehicle has a `DISPLAYS` folder, it is logged once (2026-11-29).
 
 ### 3. Data
 
@@ -578,4 +577,15 @@ the Impuls's review from it and the Elf's.
     - the Elf's unit marks from cars A and D, its car view's per-car
       marks, the P/R setting, the lights' dots.
   - Still none: spring brakes, the door lock, wheel slip, per inverter
-    values, motor temperature, an odometer.
+    values, motor temperature.
+- **An odometer** (the user, 2026-11-29: "set default 100k km at start and
+  then increase by distance traveled"): cab displays' `eng.odometer`, in
+  metres, 100 000 km plus the train's distance this run
+  (`RouteDisplays::Odometer`). Nothing is kept between runs. The Elf's PESA
+  panel and the Impuls TFT show it.
+- **Screens without a document** (the user, 2026-11-29: log info for
+  vehicles that have a DISPLAYS folder, hidden from end users): a
+  `pyscreen:` line whose vehicle has a `DISPLAYS` folder but no document
+  for its script is logged once (`[displays] ... has no TSRE document`),
+  never shown in the messages window. Vehicles without the folder stay
+  silent.

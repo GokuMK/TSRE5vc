@@ -268,8 +268,10 @@ With the Elf's Ente terminal (task maszyna 08), the user's order of
   `MaszynaCabControls`):
   - The document is the vehicle's `DISPLAYS/<script>.rml`, named after
     the script's file (`scripts/rozklad_ente`: `rozklad_ente.rml`). A
-    screen without one keeps its texture, unreported, as most of the
-    pack's screens have no TSRE display.
+    screen without one keeps its texture. Where the vehicle has a
+    `DISPLAYS` folder (an author at work) it is logged once, never shown
+    to players (the user, 2026-11-29); most of the pack's screens have no
+    TSRE display yet.
   - The target part's texture is replaced at its size
     (`ComplexShape::partImage`, from the `.e3d`'s material).
   - It is `Input ( Eng )` and named after the script. It is redrawn at
