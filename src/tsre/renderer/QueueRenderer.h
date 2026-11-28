@@ -71,6 +71,9 @@ public:
         // The car it is part of (RenderQueue::setLampStatic), standing or
         // moving: the lamps' maps and tiles know the car by it.
         const void *lampOwner = nullptr;
+        // Moving without a car (RenderQueue::setLampMoving, people): drawn
+        // by the lamps reaching it each frame (task renderer 53).
+        bool lampMoving = false;
         // Animated (RenderQueue::setAnimated): no roof in the sky enclosure.
         bool animated = false;
         // Drawn and cast as vegetation (RenderItem::Material::vegetation):
@@ -277,7 +280,17 @@ protected:
     // A lamp's static shadow casters (task 46): those reaching its range
     // around centre and inside its light's view, into shadowCasters, grouped
     // as planShadowCasters groups them.
-    void planLampCasters(const float *centre, float range, const float *viewProjection);
+    // moving: casters moving without a car (gatherMovingCasters), those in
+    // reach and view taken too (a map drawn each frame: a train's head lamp).
+    void planLampCasters(const float *centre, float range, const float *viewProjection,
+                         const std::vector<const DrawInstance *> *moving = nullptr);
+    // The casters moving without a car (people; RenderQueue::setLampMoving,
+    // task renderer 53), gathered once a frame: their shadow level where
+    // they have one, else their view's parts.
+    void gatherMovingCasters(std::vector<const DrawInstance *> &casters) const;
+    // Casters already chosen (a lamp's tile's people) into shadowCasters,
+    // grouped as planLampCasters groups them.
+    void planGivenCasters(const std::vector<const DrawInstance *> &casters);
     // Static casters still loading within a lamp's reach (by their place):
     // what its map would miss.
     int lampShapesWaiting(const float *centre, float range) const;
@@ -313,6 +326,10 @@ protected:
     std::vector<DrawInstance> shadowOnlyInstances;
     // Cars' stand-ins for the lamps' tiles (setLampOnly).
     std::vector<DrawInstance> lampOnlyInstances;
+    // Instances moving without a car queued this frame (people): none, and
+    // gatherMovingCasters skips its walk through the queue (0.07 ms at
+    // Zawiercie's platform).
+    int lampMovingQueued = 0;
     std::vector<float> instanceMatrices;
     // orderByTexture's, kept from list to list: the packets by address
     // (open addressing; an entry of another walk's stamp is free), by slot

@@ -1015,6 +1015,10 @@ void Crowd::push(RenderQueue &queue) {
     const RenderQueue::Layer layer = queue.layer();
     queue.setLayer(RenderQueue::LAYER_SCENE);
     queue.setAnimated(true);
+    // Moving without a car: the lamps reaching them draw them each frame
+    // (task renderer 53; their cached maps hold only what stands still).
+    const bool lampMoving = queue.lampMovingEnabled();
+    queue.setLampMoving(true);
     for (std::unique_ptr<Kind> &kind : kinds)
         if (kind->impostorReady)
             syncImpostorTextures(*kind);
@@ -1061,6 +1065,7 @@ void Crowd::push(RenderQueue &queue) {
         queue.popTransform();
     }
     queue.setShadowCasting(casting);
+    queue.setLampMoving(lampMoving);
     queue.setAnimated(animated);
     queue.setLayer(layer);
     figures.pushMs = double(timer.nsecsElapsed()) / 1e6;

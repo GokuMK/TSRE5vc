@@ -128,6 +128,13 @@ public:
         currentLampStatic = lampStatic;
         currentLampOwner = owner;
     }
+    // Whether following submissions move on their own, without a car
+    // (people, task renderer 53): the lamps' cached maps cannot hold them, so
+    // the lamps reaching them draw them each frame, over their maps in tiles
+    // (as the moving cars, task 46 A) and into the trains' head lamps' maps.
+    // A new frame turns it off.
+    void setLampMoving(bool moving) { currentLampMoving = moving; }
+    bool lampMovingEnabled() const { return currentLampMoving; }
     // A train's car as boxes (task renderer 46 A): its world-to-box matrix
     // (three rows of a 3 x 4, the box to [-1, 1] cubed), its bounding
     // sphere and the car (the lamps whose maps hold it standing leave its
@@ -258,6 +265,7 @@ protected:
     quint64 lampOnlySignatureSum = 0;
     bool currentLampStatic = false;
     const void *currentLampOwner = nullptr;
+    bool currentLampMoving = false;
     std::vector<CarBox> carBoxList;
     std::vector<ShadowObject> shadowObjects;
     std::vector<ShadowObject> standingCars;
