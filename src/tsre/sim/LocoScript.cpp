@@ -618,6 +618,8 @@ public:
         lua_setfield(L, -2, "cab");
         lua_pushinteger(L, in.cabFacing);
         lua_setfield(L, -2, "cabFacing");
+        lua_pushinteger(L, in.place);
+        lua_setfield(L, -2, "place");
         lua_pushboolean(L, in.offline);
         lua_setfield(L, -2, "offline");
         // Nil while the host gives none.

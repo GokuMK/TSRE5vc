@@ -27,6 +27,7 @@ end
 function update(dt, inputs, state, out)
     auxiliaries.input(state, inputs, dt)
     eimc.update(state, dt, inputs)
+    eimc.inverters(state, dt, inputs)
     loco.update(dt, inputs, state, out)
     eimc.temperature(state, dt, inputs, out.values)
     -- MaSzyna's brakes (task driving 10 step 6): a loco no driver occupies

@@ -1719,6 +1719,50 @@ int TsreTests::runMaszynaScriptsSuite(bool verbose) {
                                "own %2 V), %3 V switched on (heating %4), %5 V off again")
                                .arg(off).arg(own, 0, 'f', 0).arg(on, 0, 'f', 0).arg(heating).arg(offAgain));
         }
+        // An Impuls 31WE (a b c d, task maszyna 08): its places from the
+        // cab's end, its motor cars' inverters numbered along the unit (a
+        // 1-2, d 3-4), the trailers none; inverter 3 disabled from the cab
+        // reaches d's first, d's force half a's at full throttle and its ED
+        // brake blocked; enabled again, the forces even.
+        if (QFileInfo::exists(pack + "/impuls_v1/31we-a_zachpom.fiz")) {
+            Sim::Vehicle a, b, c, d;
+            a.definition = MaszynaVehicles::definition(pack + "/impuls_v1", "31we-a_zachpom.mmd");
+            b.definition = MaszynaVehicles::definition(pack + "/impuls_v1", "31we-b_zachpom.mmd");
+            c.definition = MaszynaVehicles::definition(pack + "/impuls_v1", "31we-c_zachpom.mmd");
+            d.definition = MaszynaVehicles::definition(pack + "/impuls_v1", "31we-d_zachpom.mmd");
+            Sim::SimulationCore core(consist({a, b, c, d}));
+            core.step(0.01);
+            core.step(20.0);
+            const auto has = [&](int vehicle, const char *name) {
+                const Sim::VehicleOutputs *out = core.outputsOf(0, vehicle);
+                return out != nullptr && out->values.contains(QLatin1String(name));
+            };
+            const bool numbered = value(core, 0, "inverters") == 2 && value(core, 0, "inverterFirst") == 1
+                    && value(core, 3, "inverters") == 2 && value(core, 3, "inverterFirst") == 3
+                    && !has(1, "inverters") && !has(2, "inverters") && flagOf(core, 3, "inverter1Active");
+            core.command(0, -1, {"direction", 1.0});
+            core.command(0, -1, {"trainBrake", 0.0});
+            core.command(0, -1, {"inverterdisable3_bt", QString("press")});
+            core.step(0.5);
+            const bool disabled = !flagOf(core, 3, "inverter1Active") && flagOf(core, 3, "inverter2Active")
+                    && flagOf(core, 0, "inverter1Active") && flagOf(core, 0, "inverter2Active");
+            core.command(0, -1, {"throttle", 1.0});
+            core.step(3.0);
+            const double fa = std::fabs(value(core, 0, "force")), fd = std::fabs(value(core, 3, "force"));
+            core.command(0, -1, {"throttle", 0.0});
+            core.command(0, -1, {"inverterenable3_bt", QString("press")});
+            core.command(0, -1, {"throttle", 1.0});
+            core.step(3.0);
+            const double fa2 = std::fabs(value(core, 0, "force")), fd2 = std::fabs(value(core, 3, "force"));
+            test.check(numbered && disabled && fa > 0.0 && std::fabs(fd / fa - 0.5) < 0.05 && fd2 > 0.0
+                               && std::fabs(fd2 / fa2 - 1.0) < 0.05 && flagOf(core, 3, "inverter1Active"),
+                       QString("Impuls 31WE a+b+c+d: inverters a %1 from %2, d %3 from %4; inverter 3 off from the cab: "
+                               "d's force %5 of a's (%6 / %7 N), on again %8")
+                               .arg(value(core, 0, "inverters")).arg(value(core, 0, "inverterFirst"))
+                               .arg(value(core, 3, "inverters")).arg(value(core, 3, "inverterFirst"))
+                               .arg(fa > 0.0 ? fd / fa : -1.0, 0, 'f', 2).arg(fd, 0, 'f', 0).arg(fa, 0, 'f', 0)
+                               .arg(fa2 > 0.0 ? fd2 / fa2 : -1.0, 0, 'f', 2));
+        }
         // An offline loco: a second ET22 coupled without the control line
         // (AllowedFlag 99) is no unit of the cab's, so starts powered off:
         // its battery and converter off, its pantographs down; it puts

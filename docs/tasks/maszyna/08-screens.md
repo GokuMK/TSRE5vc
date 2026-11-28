@@ -576,8 +576,16 @@ the Impuls's review from it and the Elf's.
       has no spring brakes);
     - the Elf's unit marks from cars A and D, its car view's per-car
       marks, the P/R setting, the lights' dots.
-  - Still none: spring brakes, the door lock, wheel slip, per inverter
-    values (task 03's note: the inverters).
+  - Still none: spring brakes, the door lock, wheel slip.
+- **The inverters** (2026-11-29, task 03's note, built): MaSzyna's
+  inverters in `maszyna.eimc`, numbered along the unit from the driven
+  cab's end through a new `inputs.place` (each vehicle's place in the
+  cab's control group). The Impuls TFT's inverters page has a panel per
+  inverter (FT1-FT4 for a 31WE: state, permission, its share of its car's
+  current and force), and its FT n włącz / wyłącz buttons switch them
+  (`inverterenableN_bt`, `inverterdisableN_bt`). Its three-phase icon
+  follows them. The Elf's TFT marks an inverter off (`odl_s_1`,
+  `odl_s_2`) and both off (`przetwornica`).
 - **An odometer** (the user, 2026-11-29: "set default 100k km at start and
   then increase by distance traveled"): each driven car's `odometer` value,
   in metres, 100 000 km plus the train's distance this run
