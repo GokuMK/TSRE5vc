@@ -223,6 +223,6 @@ which a MaSzyna car ignores.
   TSRE's own; nothing in MaSzyna to follow.
 - Passenger views' windows.
 - Naming the windows and side doors instead of guessing them (the user,
-  2026-11-28): the cab's `.sd` block of named controls (`ESD_TSREControls`,
-  `../scripting/07-cab-displays.md` design 4) wins over rule R5, which
-  stays for cabs without one.
+  2026-11-28): the cab model's `.sd` naming controls by part
+  (`ESD_TSREControlAlias`, `../scripting/07-cab-displays.md` design 4)
+  wins over rule R5, which stays for cabs without it.

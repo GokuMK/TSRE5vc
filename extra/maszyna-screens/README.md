@@ -11,6 +11,9 @@ displays are written from those reviews; nothing here goes into TSRE.
   watch a screen in the cab, send keys and clicks, take screenshots.
 - `contact.py`: a contact sheet of one screen across a run's shots or frames.
 - `py3fix.py`: the two fixes the pack's Python 2 screens need under Python 3.
+- `control-aliases.cpp`: what naming cab controls in a model's `.sd` runs
+  into over a whole game root (by label, by part, by both; task scripting
+  07 design 4), with TSRE's own `.mmd` reader; build and run in its header.
 - `state.py`: the state MaSzyna gives a screen (`TTrain::GetTrainState`), every
   key with its type, off and zero.
 - `scenarios/`: one per vehicle reviewed.

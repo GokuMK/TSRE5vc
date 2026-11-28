@@ -376,10 +376,13 @@ assets (their photographs per unit).
 - **The logbook:** not in the first version; its part keeps its own
   texture. The journal across runs, its drivers and handwriting fonts are
   decided later, in a task of their own.
-- **Frame keys** (the user's second answer): a generic block in the cab's
-  `.sd` names the cab's controls (`ESD_TSREControls`, scripting 07 design
-  4), not the display's block, so the names serve other controls too (the
-  windows and doors guessed today); a display takes the keys named for it.
+- **Frame keys** (the user's second answer): lines of their own in the
+  cab model's `.sd` name the cab's controls by the model's part, the
+  control's label as an optional check (`ESD_TSREControlAlias ( name part
+  [control] )`, scripting 07 design 4, with the counts over the game root
+  that chose the part), not the display's block, so the names serve other
+  controls too (the windows and doors guessed today); a display takes the
+  keys named for it.
   A document may also read a control by its own label (`universal1`):
   fine for a display made for one vehicle, not for shared ones.
 - **The Ente's passenger-information page:** live, from TSRE's data, not
@@ -466,7 +469,8 @@ the Impuls's review from it and the Elf's.
   forum's 31WE thread, cab videos) are listed there.
 - The user's answers of 2026-11-28 (above, "The specs' questions"): the
   Elf's three devices as squares in the cab's `.sd`; the logbook later;
-  frame keys named in a generic `.sd` block; the Ente's
+  frame keys named by part in the cab's `.sd` (`ESD_TSREControlAlias`);
+  the Ente's
   passenger-information page live; starts short while in development.
 - The specs' questions are answered. Next, on the user's go: scripting 07
   (cab displays, touch, named controls), scripting 08 (the template), then
