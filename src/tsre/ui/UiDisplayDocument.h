@@ -64,8 +64,12 @@ void displayMessage(bool error, const QString &text, const QString &action = QSt
 // made for one vehicle). Every display also has `device` (task scripting
 // 08): `on` (its power: an Eng display's vehicle's value, RouteDisplays;
 // others always), `on_for` (seconds of simulation time since its power came
-// on, 0 while off) and `ready` (its start, DeviceStart, done: its app
-// shown). TSRE's
+// on, 0 while off), `ready` (its start, DeviceStart, done: its app
+// shown) and `time` (its own seconds since power on: on_for at the
+// template's timescale, so an app's own timings after the start play at
+// the start's pace). A display its cab's description gives (a MaSzyna
+// pyscreen line) has `params`: its parameters by name, as text (a name it
+// has not empty). TSRE's
 // functions for its expressions: UiDocumentFunctions. GUI thread only. On
 // each draw its document gets a `displayupdate` event (its Lua:
 // `ondisplayupdate`), `time` the clock's seconds after midnight. Drawn
@@ -121,6 +125,9 @@ public:
             double onFor = 86400.0;
         };
         Device device;
+        // A cab description's display's parameters (task scripting 07: a
+        // MaSzyna pyscreen line's), the document's params.<key>.
+        QMap<QString, QString> params;
     };
 
     // The document's file, its size in pixels, the seconds between its
@@ -143,6 +150,9 @@ public:
     bool due() const;
     // Its device's power now (RouteDisplays, each frame, for an Eng display).
     void powered(bool on) { poweredNow = on; }
+    // Its texture's rows bottom first (a texture an .e3d model takes, its v
+    // up; set before its first draw).
+    void setBottomRowFirst(bool bottomFirst) { bottomRows = bottomFirst; }
     // While its device starts it is drawn at least this often (ms).
     static constexpr qint64 StartRefresh = 250;
     // How long it is overdue (ms; 0 when not due); one never drawn longest.
@@ -202,6 +212,7 @@ private:
     bool touched = false;
     // Its power now, and as last drawn (on, its start done).
     bool poweredNow = true;
+    bool bottomRows = false;
     bool drawnOn = true;
     bool drawnReady = true;
     QElapsedTimer last;

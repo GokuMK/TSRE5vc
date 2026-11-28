@@ -17,6 +17,8 @@
 #include <tsre/tdb/TSectionDAT.h>
 #include <tsre/ui/UiDisplay.h>
 #include <tsre/ui/UiDeviceStart.h>
+#include <tsre/geo/GeoCoordinates.h>
+#include <tsre/map/OsmMapLayer.h>
 #include <tsre/ui/UiRouteDisplays.h>
 #include <tsre/ui/UiShapeDisplays.h>
 #include <tsre/ui/UiRuntime.h>
@@ -125,7 +127,7 @@ div { position: absolute; }
 #value { left: 48px; top: 24px; width: 16px; height: 8px; }
 </style>
 </head>
-<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; eng.pantograph1 &amp;&amp; eng.mode == 'drive' ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="eng.speed &gt; 10 &amp;&amp; eng.missing == 0 ? '#00ff00' : '#ff00ff'"></div></body>
+<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; eng.pantograph1 &amp;&amp; eng.mode == 'drive' ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="eng.speed &gt; 10 &amp;&amp; eng.missing == 0 &amp;&amp; params.tex == './a/b' &amp;&amp; params.none == '' ? '#00ff00' : '#ff00ff'"></div></body>
 </rml>)";
 
 // A device starting (task scripting 08), on TSRE's template: its start's
@@ -146,7 +148,7 @@ body { margin: 0; width: 64px; height: 32px; background-color: #ffff00; }
 <step at="0" style="background-color: #0000ff;"></step>
 <step at="10" style="background-color: #00ff00;"><div id="late" at="15"></div></step>
 </start>
-<app style="background-color: #ff00ff;"><div id="mark" data-style-background-color="device.ready &amp;&amp; device.on &amp;&amp; device.on_for &gt; 0 ? '#ff00ff' : '#000000'"></div></app>
+<app style="background-color: #ff00ff;"><div id="mark" data-style-background-color="device.ready &amp;&amp; device.on &amp;&amp; device.on_for &gt; 0 &amp;&amp; device.time &gt; 24 &amp;&amp; device.time &lt; 26 ? '#ff00ff' : '#000000'"></div></app>
 </body>
 </rml>)";
 
@@ -194,6 +196,7 @@ div { position: absolute; top: 0; width: 8px; height: 8px; }
 <div style="left: 40px;" data-style-background-color="(departures[0].time | minutes_until(clock)) == 25 &amp;&amp; ('13:59' | minutes_until(clock)) == -1 ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 48px;" data-style-background-color="(clock | cycle(4, true, false)) &amp;&amp; (clock | cycle(9, 'a', 'b', 'c')) == 'c' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 56px;" data-style-background-color="(departures[0].platform | format_time('HH:mm')) == '' &amp;&amp; (day | pad) == '' &amp;&amp; cycle(4, 'a', 'b') == '' ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 0px; top: 8px;" data-style-background-color="(departures[0].time | countdown(clock)) == '0:25:00' &amp;&amp; ('13:59' | countdown(clock)) == '' &amp;&amp; ('1:59:30' | countdown(clock)) == '11:59:30' ? '#00ff00' : '#ff00ff'"></div>
 </body>
 </rml>)";
 
@@ -329,6 +332,27 @@ void checkEngValues(TokenTest::Suite &test) {
     test.check(moving.value("speed").toDouble() == 15.0 && moving.value("distance").toDouble() == 1234.5
                        && moving.value("pantograph1").toBool(),
                "and its train's speed (either way) and distance from the frame");
+    // Its car's latitude and longitude through the route's projection
+    // (MSTS's default, IGH), from its front's place on the track.
+    frame.trains[3].fronts.resize(2);
+    // PRUDNIK's tile, the editor's convention (z minus MSTS's).
+    frame.trains[3].fronts[1].tileX = -5417;
+    frame.trains[3].fronts[1].tileZ = -14865;
+    std::unique_ptr<GeoWorldCoordinateConverter> converter(GeoWorldCoordinateConverter::Create(GeoProjectionType::InterruptedGoodeHomolosine, nullptr));
+    QVariantHash placed;
+    {
+        const QScopedValueRollback<GeoWorldCoordinateConverter *> route(Game::GeoCoordConverter, converter.get());
+        placed = Ui::RouteDisplays::engValues(&frame, 3, 1);
+    }
+    double latitude = 0.0, longitude = 0.0;
+    OsmMapLayer::toLatLon(converter.get(), -5417, -14865, 0.0, 0.0, latitude, longitude);
+
+    test.check(converter != nullptr && placed.contains("latitude") && std::abs(placed.value("latitude").toDouble() - latitude) < 1e-9
+                       && std::abs(placed.value("longitude").toDouble() - longitude) < 1e-9 && latitude > 30.0
+                       && latitude < 70.0 && !moving.contains("latitude"),
+               QString("and its car's latitude and longitude by the route's projection (%1 %2, expected %3 %4); none "
+                       "without one").arg(placed.value("latitude").toDouble()).arg(placed.value("longitude").toDouble())
+                       .arg(latitude).arg(longitude));
     test.check(Ui::RouteDisplays::engValues(&frame, 5, 0).value("speed").toDouble() == 3.0,
                "and in a heard train's");
     QStringList trainOnly = Ui::RouteDisplays::engValues(&frame, 3, 0).keys();
@@ -482,6 +506,16 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         const unsigned int again = display.draw(renderer);
         const bool changed = again == texture && laidOut(readGl(f, texture, 0, 64, 32), 64, 255, 255, 0, seen);
         test.check(changed, "OpenGL: a bound colour changed, drawn again into the same texture: " + seen);
+        // Its bottom row first (a texture an .e3d model takes, task scripting
+        // 07): the blue corner in the last rows.
+        display.setBottomRowFirst(true);
+        display.update();
+        display.draw(renderer);
+        const QByteArray flippedRows = readGl(f, texture, 0, 64, 32);
+        test.check(looks(at(flippedRows, 64, 4, 27), 0, 0, 255) && looks(at(flippedRows, 64, 4, 4), 255, 0, 0)
+                           && looks(at(flippedRows, 64, 60, 3), 255, 255, 0),
+                   "OpenGL: drawn bottom row first: " + text(at(flippedRows, 64, 4, 27)) + " "
+                           + text(at(flippedRows, 64, 4, 4)) + " " + text(at(flippedRows, 64, 60, 3)));
         display.release(renderer);
         test.check(display.texture() == 0 && !f->glIsTexture(texture), "OpenGL: the texture freed");
     }
@@ -590,6 +624,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         data.eng.insert("speed", 12.5);
         data.eng.insert("pantograph1", true);
         data.eng.insert("mode", QString("drive"));
+        data.params.insert("tex", "./a/b");
         const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
         document.draw(renderer, now, data);
         QString seen, seenAgain;
@@ -599,7 +634,8 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         const bool slow = document.texture() != 0
                 && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 255, 0, 255, seenAgain);
         test.check(fast && slow, "OpenGL: a cab's display draws its vehicle's values (eng.speed, eng.pantograph1, "
-                                 "eng.mode; a name it has not 0): " + seen + " | " + seenAgain);
+                                 "eng.mode; a name it has not 0) and its parameters (params.tex; one it has not "
+                                 "empty): " + seen + " | " + seenAgain);
         document.release(renderer);
     }
     {
@@ -652,7 +688,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         test.check(offFirst && stayOff && powerOn && blue && green && red && starting && app
                            && looks(mark, 255, 0, 255) && readyRests && powerOff && dark,
                    QString("OpenGL: a device's start drawn by its power's time (timescale %1): off black, its "
-                           "steps, a corner in its own time, the app (device.ready, device.on_for) at the end; due "
+                           "steps, a corner in its own time, the app (device.ready, device.on_for, device.time) at the end; due "
                            "on power changes and while starting, not off: %2 %3").arg(scale)
                            .arg(QString("%1%2%3%4%5%6%7%8%9%10%11").arg(offFirst).arg(stayOff).arg(powerOn).arg(blue)
                                 .arg(green).arg(red).arg(starting).arg(app).arg(readyRests).arg(powerOff).arg(dark))
@@ -676,12 +712,16 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         for (int cell = 0; cell < names.size(); ++cell)
             if (rows.isEmpty() || !looks(at(rows, 64, cell * 8 + 4, 4), 0, 255, 0))
                 failed << names[cell] + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, cell * 8 + 4, 4)));
+        // countdown (task scripting 08): the second row's first cell.
+        if (rows.isEmpty() || !looks(at(rows, 64, 4, 12), 0, 255, 0))
+            failed << "countdown" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 4, 12)));
         document.draw(renderer, QDateTime(QDate(2026, 11, 1), QTime(14, 0, 4)), data);
         const QByteArray later = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
         if (later.isEmpty() || !looks(at(later, 64, 6 * 8 + 4, 4), 255, 0, 255))
             failed << "cycle at 14:00:04" + (later.isEmpty() ? QString() : " " + text(at(later, 64, 6 * 8 + 4, 4)));
         test.check(failed.isEmpty(), "OpenGL: TSRE's functions in a document's expressions (format_time, format_date, "
-                                     "pad, default, add_minutes, minutes_until, cycle, the next turn drawn again); "
+                                     "pad, default, add_minutes, minutes_until, cycle, countdown, the next turn drawn "
+                                     "again); "
                                      "failed: " + failed.join(", "));
         document.release(renderer);
     }
@@ -771,6 +811,13 @@ void checkRhi(TokenTest::Suite &test, const QString &path) {
     sample.handle.DirtyVariable("colour");
     const bool changed = draw(rows) && laidOut(rows, 64, 255, 255, 0, seen);
     test.check(changed, "QRhi " + backend + ": a bound colour changed, drawn again: " + seen);
+    // Its bottom row first (a texture an .e3d model takes, task scripting
+    // 07): the blue corner in the last rows.
+    display.setBottomRowFirst(true);
+    const bool flipped = draw(rows) && looks(at(rows, 64, 4, 27), 0, 0, 255) && looks(at(rows, 64, 4, 4), 255, 0, 0)
+            && looks(at(rows, 64, 60, 3), 255, 255, 0);
+    test.check(flipped, "QRhi " + backend + ": drawn bottom row first: " + text(at(rows, 64, 4, 27)) + " "
+                                + text(at(rows, 64, 4, 4)) + " " + text(at(rows, 64, 60, 3)));
     drawer.reset();
     target.reset();
     pass.reset();

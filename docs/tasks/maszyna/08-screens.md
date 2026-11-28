@@ -502,3 +502,25 @@ the Impuls's review from it and the Elf's.
     states, the light dots, the odometer, Vmax from the vehicle (fixed in
     `tacho.png`).
   - Checked by display-render sequences (`~/maszyna-displays/elf-22we/render`).
+  - The TFT starts on the vehicle's own `bootowanie.png` (the user,
+    2026-11-28: "if it is available there, why not").
+- **The Ente terminal** (`rozklad_ente.rml`, `rozklad_ente.lua`), bound by
+  its `.mmd` line through TSRE's new `pyscreen:` binding (scripting 07),
+  so the pack is only its `DISPLAYS` folder for every `elf_v1` vehicle
+  with that screen:
+  - its 96 s start (black, grey, MaSzyna's console log in its colours,
+    white flashes, the Ente logo with its version line), then 10 s
+    searching for the timetable;
+  - the timetable page over MaSzyna's `podklad_ente.png`: the cab, the
+    train's number, the stop it stands at or runs to, the countdown to its
+    departure, TSRE's real delay, and the stops left with the current one
+    marked;
+  - the system state, live and drawn in CSS: lamps from the device's
+    power (PA and DVR grey), Wylogowany, GPS speed and position, the
+    units' numbers, an empty message box (only real faults);
+  - the route page;
+  - touch: Zamknij to the system state, the bottom bar's Trasa and
+    Rozkład. Live in the cab, a press on Zamknij turned the page.
+  - Not shown: the shutdown and login console (TSRE has no cab
+    activation); MaSzyna's made-up line numbers, running times and
+    faults; the km, line speed and track columns (the TDB, later).

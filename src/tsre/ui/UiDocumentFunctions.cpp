@@ -154,6 +154,29 @@ void registerDocumentFunctions(Rml::DataModelConstructor &constructor) {
             until += Day;
         return Rml::Variant(int(std::floor(until / 60.0)));
     });
+    // The time left from the clock to a time as H:MM:SS (task scripting 08:
+    // a terminal's countdown to its train's departure), the nearer way round
+    // midnight; empty once it passed: {{ train.departs | countdown(clock) }}.
+    constructor.RegisterTransformFunc("countdown", [](const Rml::VariantList &a) -> Rml::Variant {
+        if (a.size() != 2)
+            return wrong("countdown", "a time and the clock, as train.departs | countdown(clock)");
+        if (isEmpty(a[0]))
+            return Rml::Variant(Rml::String());
+        const int seconds = secondsOf(a[0]);
+        double now = 0.0;
+        if (seconds < 0 || a[1].GetType() == Rml::Variant::STRING || !a[1].GetInto(now))
+            return wrong("countdown", "not a time: " + text(seconds < 0 ? a[0] : a[1]));
+        double until = seconds - now;
+        if (until > Day / 2)
+            until -= Day;
+        else if (until <= -Day / 2)
+            until += Day;
+        if (until < 0.0)
+            return Rml::Variant(Rml::String());
+        const int left = int(std::floor(until));
+        return Rml::Variant(QString("%1:%2:%3").arg(left / 3600).arg(left / 60 % 60, 2, 10, QLatin1Char('0'))
+                                    .arg(left % 60, 2, 10, QLatin1Char('0')).toStdString());
+    });
     // One of the values in turn by a number (the clock: each `period`
     // seconds): {{ clock | cycle(4, 'Odjazdy', 'Departures') }},
     // data-if="clock | cycle(4, true, false)".

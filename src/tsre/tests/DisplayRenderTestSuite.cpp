@@ -137,9 +137,26 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
             data.train.fields[TrainFields::Category] = train.value("category").toString();
             data.train.fields[TrainFields::Origin] = train.value("origin").toString();
             data.train.fields[TrainFields::Destination] = train.value("destination").toString();
-            // Its cars: a count (engines, numbered from 1).
-            for (int i = 0; i < train.value("cars").toInt(); ++i)
-                data.train.cars.push_back({i, QString::number(i + 1), QString(), "engine", QString()});
+            data.train.departs = train.value("departs").toString();
+            data.train.arrives = train.value("arrives").toString();
+            data.train.delay = train.value("delay").toString();
+            data.train.platform = train.value("platform").toString();
+            // Its cars: a count (engines, numbered from 1), or their numbers.
+            if (train.value("cars").isArray()) {
+                const QJsonArray cars = train.value("cars").toArray();
+                for (int i = 0; i < cars.size(); ++i)
+                    data.train.cars.push_back({i, cars[i].toString(), QString(), "engine", QString()});
+            } else {
+                for (int i = 0; i < train.value("cars").toInt(); ++i)
+                    data.train.cars.push_back({i, QString::number(i + 1), QString(), "engine", QString()});
+            }
+            // Its stops: station, platform, arrives, departs, passed.
+            for (const QJsonValue &stopValue : train.value("stops").toArray()) {
+                const QJsonObject stop = stopValue.toObject();
+                data.train.stops.push_back({stop.value("station").toString(), stop.value("platform").toString(),
+                                            stop.value("arrives").toString(), stop.value("departs").toString(),
+                                            stop.value("passed").toBool()});
+            }
             const QString stem = QFileInfo(path).completeBaseName();
             bool loaded = true;
             int index = 0;

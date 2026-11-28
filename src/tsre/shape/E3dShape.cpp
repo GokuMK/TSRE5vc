@@ -763,6 +763,20 @@ QStringList E3dShape::imageNames() const {
     return names;
 }
 
+QString E3dShape::partImage(const QString &part, QString *file) const {
+    if (!isLoaded() || model == nullptr)
+        return QString();
+    const auto found = model->byName.constFind(part.toLower());
+    if (found == model->byName.constEnd() || found.value() < 0 || size_t(found.value()) >= model->parts.size())
+        return QString();
+    const Material *material = materialOf(model->parts[size_t(found.value())].material, -1);
+    if (material == nullptr || material->source == nullptr || material->source->base.isEmpty())
+        return QString();
+    if (file != nullptr)
+        *file = material->source->base;
+    return QFileInfo(material->source->base).fileName();
+}
+
 bool E3dShape::usedFiles(const QString &repaint, QStringList &found, QStringList &missing) const {
     if (!isLoaded())
         return true;

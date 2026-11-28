@@ -1393,6 +1393,7 @@ unsigned int Eng::poseCab(ComplexShape *cab) {
         posedCabControls = controls;
         cabPose = controls->bind(*cab, cab3DShapePath());
         nameCabControls(*controls);
+        cabScreens = controls->displays(*cab);
         cabPose->setStops(cabStops);
         cabClock = -1;
         // Its interactive parts' triangles for the mouse, on a worker: a
@@ -1492,6 +1493,32 @@ Eng::CabTouch Eng::pickCabDisplay(const float *origin, const float *direction) {
     touch.distance = met.distance;
     touch.x = met.x;
     touch.y = met.y;
+    // A replaced texture's (a display the cab's description gives): the
+    // picker's nearest part a screen's, the point's texture coordinates in
+    // its document's pixels (the texture's top row first).
+    const CabPicker::Hit hit = pickCab(origin, direction);
+    static const bool logged = qEnvironmentVariableIsSet("TSRE_CAB_LOG");
+    if (logged)
+        qInfo().noquote() << "[cab] display pick: part" << (hit.part >= 0 ? posedCab->partName(hit.part) : QString("-"))
+                          << "control" << hit.control << "uv" << hit.uv[0] << hit.uv[1] << "distance" << hit.distance
+                          << "square" << (touch.document != nullptr) << touch.distance;
+    if (hit.part < 0 || hit.control >= 0 || (touch.document != nullptr && touch.distance <= hit.distance))
+        return touch;
+    const QString part = posedCab->partName(hit.part);
+    const auto &definitions = cabDisplays->displays->definitions();
+    const auto &documents = cabDisplays->displays->documents();
+    for (size_t i = 0; i < definitions.size() && i < documents.size(); ++i) {
+        const ShapeDisplays::Display &d = definitions[i];
+        if (d.part.isEmpty() || d.part.compare(part, Qt::CaseInsensitive) != 0 || documents[i] == nullptr)
+            continue;
+        const QSize size = Ui::ShapeDisplays::documentSize(*posedCab, d);
+        const float u = hit.uv[0] - std::floor(hit.uv[0]), v = hit.uv[1] - std::floor(hit.uv[1]);
+        touch.document = documents[i];
+        touch.distance = hit.distance;
+        touch.x = u * float(size.width());
+        touch.y = (1.0f - v) * float(size.height());
+        break;
+    }
     return touch;
 }
 
@@ -1926,7 +1953,7 @@ void Eng::pushRenderItemBetween(RenderQueue &queue, const float *playerT, quint3
             pushLampStandIn(cab, state);
             if (state != 0)
                 Ui::RouteDisplays::instance().pushCar(cabDisplays, queue, *cab, state, displayTrain, displayCar,
-                                                      displayStanding, selectionId, place.distance);
+                                                      displayStanding, selectionId, place.distance, &cabScreens);
         }
         // Its shape's lights its ENG lights switch (task shapes 14), its
         // headlights lighting the track ahead of the cab.

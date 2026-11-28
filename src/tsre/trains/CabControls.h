@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 #include <tsre/trains/CabPicker.h>
+#include <tsre/shape/ShapeDisplays.h>
 
 class ComplexShape;
 
@@ -137,6 +138,15 @@ class CabControls {
     virtual QString label(int control) const {
         (void)control;
         return QString();
+    }
+    // The displays its description gives its cab model `cab` (task scripting
+    // 07; design 2 of task maszyna 08: a MaSzyna .mmd's pyscreen lines whose
+    // script has a TSRE document, the vehicle's DISPLAYS/<script>.rml, the
+    // target part's texture replaced); an .sd's display on the same image
+    // wins (RouteDisplays). None by default.
+    virtual QVector<ShapeDisplays::Display> displays(const ComplexShape &cab) const {
+        (void)cab;
+        return {};
     }
     // Its controls opening the cab to the outside (task sound 04); none
     // where it tells none (a .cvf's windows are the car's animations).

@@ -198,3 +198,17 @@ The Elf 22WE's TFT and PESA panel on the template, in its pack
     rule has it).
   - The start's sequence is checked by the displays suite and
     display-render instead.
+
+## The Ente terminal's additions (2026-11-28)
+
+The Elf's Ente terminal (`rozklad_ente.rml`, task maszyna 08) needed:
+- **`device.time`:** the device's own seconds since power on (`on_for` at
+  the template's timescale). An app's own timings after the start, like
+  the Ente's 10 s timetable search, play at the start's pace.
+- **`countdown(clock)`:** a time left as `H:MM:SS` (the departure
+  countdown), in the documents' functions and the guide.
+- **`eng.latitude`, `eng.longitude`:** the car's place by the route's
+  projection (its front's track pose, the editor's tile convention), for
+  the terminal's GPS box. PRUDNIK gives 50.3 N, 17.6 E.
+- **display-render:** a train's stops, booked times, delay and car numbers
+  in the JSON.

@@ -371,6 +371,9 @@ private:
     // state, as its body's are; let go of before that state goes
     // (dropCabDisplays).
     std::unique_ptr<Ui::PlacedDisplays> cabDisplays;
+    // Its ridden cab's displays from the cab's description (a MaSzyna
+    // .mmd's pyscreen lines, CabControls::displays), made as it is posed.
+    QVector<ShapeDisplays::Display> cabScreens;
     void dropCabDisplays();
     // Its 3D cab posed in a state of its own (task driving 08): the cab's
     // parts bound to the ridden cab's controls (CabControls::bind), posed

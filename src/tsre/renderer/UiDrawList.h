@@ -49,6 +49,9 @@ struct UiDrawList {
 
     int width = 0;
     int height = 0;
+    // Drawn into a texture with its bottom row first (task scripting 07: a
+    // texture an .e3d model takes, its v up), else its top row first.
+    bool bottomRowFirst = false;
     std::unordered_map<quint64, Geometry> geometries;
     // QImage::Format_RGBA8888_Premultiplied.
     std::unordered_map<quint64, QImage> textures;

@@ -22,6 +22,7 @@
 #include <tsre/trains/Eng.h>
 #include <tsre/trains/EngLib.h>
 #include <tsre/Game.h>
+#include <tsre/map/OsmMapLayer.h>
 #include <settings/SettingsAccess.h>
 
 #include <QDate>
@@ -158,8 +159,8 @@ void RouteDisplays::overrideTextures(const std::unique_ptr<PlacedDisplays> &plac
 
 void RouteDisplays::pushCar(std::unique_ptr<PlacedDisplays> &placed, RenderQueue &queue, ComplexShape &shape,
                             unsigned int stateId, int train, int car, int standing, quint32 selectionId,
-                            float distance) {
-    if (!placed && shape.displays().isEmpty()) {
+                            float distance, const QVector<::ShapeDisplays::Display> *described) {
+    if (!placed && shape.displays().isEmpty() && (described == nullptr || described->isEmpty())) {
         if (!shape.displayProblems().isEmpty())
             Ui::ShapeDisplays::report(shape);
         return;
@@ -170,7 +171,7 @@ void RouteDisplays::pushCar(std::unique_ptr<PlacedDisplays> &placed, RenderQueue
         placed = std::make_unique<PlacedDisplays>();
     PlacedDisplays &p = *placed;
     if (p.shape != &shape || p.state != stateId || p.train != train || p.car != car || p.standing != standing) {
-        std::unique_ptr<ShapeDisplays> bound = bind(shape, stateId, 0, 0, nullptr, train, car, standing);
+        std::unique_ptr<ShapeDisplays> bound = bind(shape, stateId, 0, 0, nullptr, train, car, standing, described);
         const bool sameState = p.shape == &shape && p.state == stateId;
         const bool kept = p.displays && bound && sameState && p.displays->documents() == bound->documents();
         if (!kept) {
@@ -191,15 +192,24 @@ void RouteDisplays::pushCar(std::unique_ptr<PlacedDisplays> &placed, RenderQueue
 }
 
 std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned int stateId, int tileX, int tileY,
-                                                   const float *matrix, int train, int car, int standing) {
+                                                   const float *matrix, int train, int car, int standing,
+                                                   const QVector<::ShapeDisplays::Display> *described) {
     Ui::ShapeDisplays::report(shape);
-    if (shape.displays().isEmpty())
+    // The shape's own, then its description's on images none of them takes.
+    QVector<::ShapeDisplays::Display> list = shape.displays();
+    if (described != nullptr)
+        for (const ::ShapeDisplays::Display &d : *described)
+            if (std::none_of(list.cbegin(), list.cend(), [&d](const ::ShapeDisplays::Display &own) {
+                    return !own.image.isEmpty() && own.image.compare(d.image, Qt::CaseInsensitive) == 0;
+                }))
+                list.push_back(d);
+    if (list.isEmpty())
         return nullptr;
     QMatrix4x4 object;
     if (matrix != nullptr)
         std::copy(matrix, matrix + 16, object.data());
     std::vector<std::shared_ptr<DisplayDocument>> bound;
-    for (const ::ShapeDisplays::Display &d : shape.displays()) {
+    for (const ::ShapeDisplays::Display &d : list) {
         const QString path = Ui::ShapeDisplays::documentPath(shape, d);
         if (path.isEmpty()) {
             bound.push_back(nullptr);
@@ -240,21 +250,29 @@ std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned
         const QString power = d.power.isEmpty() ? QString(DefaultPower) : d.power;
         if (eng)
             key += "|" + power;
+        for (auto it = d.params.cbegin(); it != d.params.cend(); ++it)
+            key += "|" + it.key() + "=" + it.value();
+        // A texture an .e3d model takes: drawn bottom row first.
+        const bool bottomUp = !d.square && shape.texturesBottomUp();
+        if (bottomUp)
+            key += "|bottom-up";
         Entry &entry = documents[key];
         if (!entry.document) {
             entry.document = std::make_shared<DisplayDocument>(path, size, d.refreshSeconds, d.input);
+            entry.document->setBottomRowFirst(bottomUp);
             entry.input = d.input;
             entry.platform = platform;
             entry.train = d.input == ::ShapeDisplays::Display::Input::Train || ownCar ? train : -1;
             entry.car = ownCar ? car : -1;
             entry.standing = ownCar ? standing : -1;
             entry.power = eng ? power : QString();
+            entry.params = d.params;
             qDebug() << "Display" << d.document << size << "at" << platform.station << platform.name
                      << platform.start << "for" << shape.getPathId().section('/', -1);
         }
         bound.push_back(entry.document);
     }
-    return std::make_unique<Ui::ShapeDisplays>(shape, std::move(bound));
+    return std::make_unique<Ui::ShapeDisplays>(list, std::move(bound));
 }
 
 void RouteDisplays::frame(Renderer &renderer) {
@@ -318,6 +336,7 @@ void RouteDisplays::frame(Renderer &renderer) {
             DisplayDocument::Data own;
             own.car = standingCar(now.get(), e.standing, e.car);
             own.device = device;
+            own.params = e.params;
             e.document->draw(renderer, time, own);
             continue;
         }
@@ -339,6 +358,7 @@ void RouteDisplays::frame(Renderer &renderer) {
                 own.cab = cabValues(now.get(), e.train, e.car);
             }
             own.device = device;
+            own.params = e.params;
             e.document->draw(renderer, time, own);
         } else {
             e.document->draw(renderer, time, found.value());
@@ -415,9 +435,20 @@ QVariantHash RouteDisplays::engValues(const Sim::SimulationFrame *frame, int tra
     // Its train's speed (m/s, either way) and the metres it travelled, as
     // the HUD's train.values have them (task scripting 08).
     if (size_t(train) < frame->trains.size()) {
-        const Sim::TrainState &state = frame->trains[size_t(train)].state;
-        out.insert("speed", double(std::abs(state.speed)));
-        out.insert("distance", state.travelled);
+        const Sim::TrainFrame &own = frame->trains[size_t(train)];
+        out.insert("speed", double(std::abs(own.state.speed)));
+        out.insert("distance", own.state.travelled);
+        // Its car's place on the globe (a terminal's GPS), by the route's
+        // projection.
+        if (Game::GeoCoordConverter != nullptr && size_t(car) < own.fronts.size()) {
+            const Sim::TrackPose &at = own.fronts[size_t(car)];
+            double latitude = 0.0, longitude = 0.0;
+            OsmMapLayer::toLatLon(Game::GeoCoordConverter, at.tileX, at.tileZ, at.x, at.z, latitude, longitude);
+            if (std::isfinite(latitude) && std::isfinite(longitude)) {
+                out.insert("latitude", latitude);
+                out.insert("longitude", longitude);
+            }
+        }
     }
     return out;
 }

@@ -295,8 +295,9 @@ void RhiUiDrawer::prepare(UiDrawList &list, QRhiResourceUpdateBatch *batch, QRhi
     commands.clear();
     size = frameSize;
     // A texture's first row is its framebuffer's top where y goes down
-    // (Vulkan, Metal, Direct3D), its bottom where it goes up (OpenGL).
-    rowsFromBottom = topRowFirst && rhi->isYUpInFramebuffer();
+    // (Vulkan, Metal, Direct3D), its bottom where it goes up (OpenGL); a
+    // list wanting its bottom row first the other way round.
+    rowsFromBottom = topRowFirst && rhi->isYUpInFramebuffer() != list.bottomRowFirst;
     if (list.width < 1 || list.height < 1)
         return;
     freeReleased(list);

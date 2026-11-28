@@ -1543,7 +1543,7 @@ unsigned int OpenGL3Renderer::drawUiTexture(UiDrawList &list, unsigned int textu
         f->glEnable(GL_SCISSOR_TEST);
     uiTextureDrawer.draw(list, [](int textureId, unsigned int &libraryTexture) {
         return resolveTexLibTexture(textureId, libraryTexture);
-    }, true);
+    }, !list.bottomRowFirst);
     f->glBindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
     f->glBindTexture(GL_TEXTURE_2D, texture);
     f->glGenerateMipmap(GL_TEXTURE_2D);

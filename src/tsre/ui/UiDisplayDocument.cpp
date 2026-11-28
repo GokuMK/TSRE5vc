@@ -233,6 +233,8 @@ struct ModelDevice {
     bool on = true;
     double onFor = 0.0;
     bool ready = true;
+    // Its own seconds since power on: onFor at the template's timescale.
+    double time = 0.0;
 };
 
 }
@@ -249,6 +251,7 @@ struct DisplayDocument::Model {
     ModelCar car;
     ModelEng eng, cab;
     ModelDevice device;
+    ModelExtra params;
 };
 
 DisplayDocument::DisplayDocument(const QString &path, QSize size, float refreshSeconds,
@@ -354,6 +357,7 @@ void DisplayDocument::fill(const QDateTime &now, const Data &data) {
     m.car = car ? modelCar(data.car) : ModelCar();
     m.eng = eng ? modelEng(data.eng) : ModelEng();
     m.cab = eng ? modelEng(data.cab) : ModelEng();
+    m.params = modelExtra(data.params);
     m.device.on = data.device.on;
     m.device.onFor = data.device.on ? std::max(0.0, data.device.onFor) : 0.0;
 }
@@ -363,6 +367,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         return;
     if (!display) {
         display = std::make_unique<Display>(pixels.width(), pixels.height());
+        display->setBottomRowFirst(bottomRows);
         model = std::make_unique<Model>();
         Rml::Context *context = display->context();
         Rml::DataModelConstructor constructor = context != nullptr ? context->CreateDataModel("display")
@@ -408,6 +413,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             device.RegisterMember("on", &ModelDevice::on);
             device.RegisterMember("on_for", &ModelDevice::onFor);
             device.RegisterMember("ready", &ModelDevice::ready);
+            device.RegisterMember("time", &ModelDevice::time);
         }
         if (auto train = constructor.RegisterStruct<ModelTrain>()) {
             train.RegisterMember("id", &ModelTrain::id);
@@ -446,6 +452,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         constructor.Bind("eng", &m.eng);
         constructor.Bind("cab", &m.cab);
         constructor.Bind("device", &m.device);
+        constructor.Bind("params", &m.params);
         m.handle = constructor.GetModelHandle();
         // Its lists filled before it loads: its loops find their rows.
         fill(now, data);
@@ -466,6 +473,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         // Its start's state change runs its Lua (devicestate).
         Script::State::Deadline deadline(Runtime::get()->lua());
         model->device.ready = start->apply(model->device.on, model->device.onFor);
+        model->device.time = model->device.on ? model->device.onFor / start->scale() : 0.0;
     }
     model->handle.DirtyAllVariables();
     if (Rml::ElementDocument *document = display->document()) {

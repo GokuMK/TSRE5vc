@@ -22,6 +22,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QDirIterator>
+#include <QImage>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QMap>
@@ -62,6 +63,97 @@ QStringList labels(const MaszynaCab::End &end) {
     for (const MaszynaCab::Control &c : end.controls)
         list << c.label;
     return list;
+}
+
+}
+
+namespace {
+
+// A cab model naming its parts' images (a screen's target's).
+class ScreensShape : public ComplexShape {
+public:
+    QString path = "mmd-cab-screens";
+    QMap<QString, QString> images;
+    float bounds[6] = {0, 0, 0, 0, 0, 0};
+    const QString &getPathId() const override { return path; }
+    bool isLoaded() const override { return true; }
+    float getSize() const override { return 1; }
+    const float *getBound() const override { return bounds; }
+    bool getBoxPoints(QVector<float> &) override { return false; }
+    void load() override {}
+    void reload() override {}
+    unsigned int newState() override { return 1; }
+    void setAnimated(unsigned int, bool) override {}
+    void updateSim(float, unsigned int) override {}
+    void pushRenderItem(RenderQueue &) override {}
+    void pushRenderItem(RenderQueue &, quint32, unsigned int) override {}
+    void invalidateRenderState(bool) override {}
+    QString partImage(const QString &part, QString *file) const override {
+        const QString found = images.value(part.toLower());
+        if (file != nullptr)
+            *file = found;
+        return found.isEmpty() ? QString() : QFileInfo(found).fileName();
+    }
+};
+
+// A cab's displays from its .mmd's pyscreen lines (task scripting 07,
+// design 2 of task maszyna 08): those with a document in the vehicle's
+// DISPLAYS, named after the script, on the target's image at its size,
+// redrawn at updatetime (the line's, else pyscreenupdatetime), the
+// parameters its params; none for a script without a document or a target
+// without an image.
+void checkScreenDisplays(TokenTest::Suite &test) {
+    QTemporaryDir folder;
+    QDir(folder.path()).mkpath("DISPLAYS");
+    QFile(folder.filePath("v.fiz")).open(QIODevice::WriteOnly);
+    QFile mmd(folder.filePath("v.mmd"));
+    mmd.open(QIODevice::WriteOnly);
+    mmd.write("cab1definition:\n"
+              "-1.2 1.5 7.3 1.2 1.5 8.55\n"
+              "pyscreen: { scripts/rozklad_ente target: ekran_ente parameters: tex=\"./a/b\"&tex2=c }\n"
+              "pyscreen: { scripts/koliber target: radio updatetime: 100 }\n"
+              "pyscreen: ekrany en76ks_renderer\n"
+              "pyscreen: brak scripts/brak\n"
+              "pyscreenupdatetime: 250\n");
+    mmd.close();
+    for (const char *name : {"DISPLAYS/rozklad_ente.rml", "DISPLAYS/en76ks_renderer.rml", "DISPLAYS/brak.rml"}) {
+        QFile document(folder.filePath(name));
+        document.open(QIODevice::WriteOnly);
+        document.write("<rml><body/></rml>");
+    }
+    QImage(64, 32, QImage::Format_RGBA8888).save(folder.filePath("ente.png"));
+    QImage(128, 64, QImage::Format_RGBA8888).save(folder.filePath("ekrany.png"));
+    const std::shared_ptr<const MaszynaVehicle> vehicle = MaszynaVehicle::read(folder.path(), "v");
+    if (vehicle == nullptr) {
+        test.check(false, "a vehicle with pyscreen lines read");
+        return;
+    }
+    ScreensShape cab;
+    cab.images.insert("ekran_ente", folder.filePath("ente.png"));
+    cab.images.insert("ekrany", folder.filePath("ekrany.png"));
+    cab.images.insert("radio", folder.filePath("ekrany.png"));
+    const MaszynaCabControls controls(vehicle, 1);
+    const QVector<ShapeDisplays::Display> displays = controls.displays(cab);
+    const auto params = [](const ShapeDisplays::Display &d) {
+        QStringList out;
+        for (auto it = d.params.cbegin(); it != d.params.cend(); ++it)
+            out << it.key() + "=" + it.value();
+        return out.join('&');
+    };
+    QStringList seen;
+    for (const ShapeDisplays::Display &d : displays)
+        seen << QString("%1 %2 %3 %4x%5 %6 %7").arg(d.name, d.image, d.part).arg(d.resolution[0]).arg(d.resolution[1])
+                        .arg(double(d.refreshSeconds)).arg(params(d));
+    test.check(displays.size() == 2 && displays[0].name == "rozklad_ente" && displays[0].image == "ente.png"
+                       && displays[0].part == "ekran_ente" && displays[0].resolution[0] == 64
+                       && displays[0].resolution[1] == 32 && std::abs(displays[0].refreshSeconds - 0.25f) < 1e-6f
+                       && displays[0].input == ShapeDisplays::Display::Input::Eng
+                       && params(displays[0]) == "tex=./a/b&tex2=c"
+                       && QFileInfo(displays[0].document) == QFileInfo(folder.filePath("DISPLAYS/rozklad_ente.rml"))
+                       && displays[1].name == "en76ks_renderer" && displays[1].image == "ekrany.png"
+                       && displays[1].resolution[0] == 128,
+               "a cab's displays from its pyscreen lines: a document's (rozklad_ente, en76ks_renderer), none "
+               "without a document (koliber) or a target's image (brak): " + seen.join(" | "));
 }
 
 }
@@ -188,8 +280,9 @@ int TsreTests::runMmdCabSuite(bool verbose) {
                "clock: analog, its three hands (TTrain's clock gauges)");
     test.check(two.screens.size() == 2 && two.screens[0].target == "timetable"
                        && two.screens[0].script == "scripts/timetable" && two.screens[1].target == "ekran"
-                       && two.screens[1].script == "scripts/sterownik" && two.screens[1].keys.size() == 1,
-               "Python screens, old and block");
+                       && two.screens[1].script == "scripts/sterownik" && two.screens[1].keys.size() == 1
+                       && two.screenUpdateMs == 50,
+               "Python screens, old and block; pyscreenupdatetime");
     const MaszynaCab::Control *coupling = find(two, "couplingdisconnect_sw");
     const MaszynaCab::Control *sand = find(two, "sand_bt");
     test.check(coupling != nullptr && coupling->submodel == "sprzeg2" && near(coupling->scale, -0.1f)
@@ -238,6 +331,7 @@ int TsreTests::runMmdCabSuite(bool verbose) {
     test.check(labels(none) == QStringList({"clock_seconds"}) && alone != nullptr && alone->word.isEmpty()
                        && alone->submodel == "ClockMhand",
                "clock_seconds: without clock: analog: a gauge as written, not the clock's");
+    checkScreenDisplays(test);
     return test.finish();
 }
 

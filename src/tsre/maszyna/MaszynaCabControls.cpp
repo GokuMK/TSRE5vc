@@ -13,6 +13,9 @@
 #include <tsre/maszyna/MaszynaVehicle.h>
 #include <tsre/math3d/GLMatrix.h>
 #include <tsre/shape/ComplexShape.h>
+#include <tsre/fileFunctions/RouteFiles.h>
+#include <tsre/texture/TexLib.h>
+#include <QDir>
 #include <QDebug>
 #include <QFileInfo>
 #include <QHash>
@@ -83,6 +86,13 @@ class MaszynaCabPose : public CabPose {
                 for (int part : {b.part, b.on})
                     if (part >= 0)
                         pickable.push_back({part, k});
+        }
+        // Its screens' parts, no control's (task scripting 07: a touch on a
+        // display's replaced texture, by the point's texture coordinates).
+        for (const MaszynaCab::Screen &screen : end.screens) {
+            const int part = byName.value(screen.target.toLower(), -1);
+            if (part >= 0)
+                pickable.push_back({part, -1});
         }
     }
 
@@ -479,6 +489,61 @@ std::vector<CabOpening> MaszynaCabControls::findOpenings(const MaszynaCab::End &
                 largest = &o;
         if (largest != nullptr)
             largest->main = true;
+    }
+    return out;
+}
+
+QVector<ShapeDisplays::Display> MaszynaCabControls::displays(const ComplexShape &cab) const {
+    QVector<ShapeDisplays::Display> out;
+    if (cabEnd == nullptr || vehicle == nullptr || vehicle->mmdPath.isEmpty())
+        return out;
+    const QDir folder = QFileInfo(vehicle->mmdPath).absoluteDir();
+    for (const MaszynaCab::Screen &screen : cabEnd->screens) {
+        // Its document: the vehicle's DISPLAYS/<script>.rml (the script's
+        // file name, "scripts/rozklad_ente" or "en76ks_renderer").
+        QString script = QFileInfo(screen.script).fileName();
+        if (script.endsWith(QLatin1String(".py"), Qt::CaseInsensitive))
+            script.chop(3);
+        const QString document = folder.filePath(QLatin1String("DISPLAYS/") + script + QLatin1String(".rml"));
+        if (script.isEmpty() || !RouteFiles::exists(document))
+            continue;
+        QString file;
+        const QString image = cab.partImage(screen.target, &file);
+        if (image.isEmpty()) {
+            qDebug().noquote() << "[displays] pyscreen" << script << "target" << screen.target
+                               << "has no texture in" << modelPath;
+            continue;
+        }
+        ShapeDisplays::Display d;
+        d.document = document;
+        d.name = script;
+        d.image = image;
+        d.part = screen.target;
+        d.input = ShapeDisplays::Display::Input::Eng;
+        // A screen: it shines (as the squares do).
+        d.surface = ShapeDisplays::Display::Surface::Glass;
+        const QSize size = TexLib::imageSize(file);
+        if (size.isValid() && !size.isEmpty()) {
+            d.resolution[0] = size.width();
+            d.resolution[1] = size.height();
+        }
+        int ms = cabEnd->screenUpdateMs > 0 ? cabEnd->screenUpdateMs : 200;
+        for (const auto &[key, value] : screen.keys) {
+            if (key == QLatin1String("updatetime") && value.toInt() > 0) {
+                ms = value.toInt();
+            } else if (key == QLatin1String("parameters")) {
+                // tex="./dynamic/..."&tex2="...": its params.<key>.
+                for (const QString &pair : value.split(QLatin1Char('&'), Qt::SkipEmptyParts)) {
+                    const int equals = pair.indexOf(QLatin1Char('='));
+                    QString v = equals >= 0 ? pair.mid(equals + 1).trimmed() : QString();
+                    if (v.size() >= 2 && v.startsWith(QLatin1Char('"')) && v.endsWith(QLatin1Char('"')))
+                        v = v.mid(1, v.size() - 2);
+                    d.params.insert((equals >= 0 ? pair.left(equals) : pair).trimmed(), v);
+                }
+            }
+        }
+        d.refreshSeconds = float(ms) / 1000.0f;
+        out.push_back(d);
     }
     return out;
 }

@@ -11,6 +11,7 @@
 #ifndef SHAPEDISPLAYS_H
 #define SHAPEDISPLAYS_H
 
+#include <QMap>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -63,6 +64,12 @@ struct Display {
     // vehicle's value of this name (a flag, a number not 0, text not
     // empty); empty: the vehicle's own (RouteDisplays::DefaultPower).
     QString power;
+    // A display a cab's description gives (task scripting 07: a MaSzyna
+    // .mmd's pyscreen line, CabControls::displays), not an .sd's: the part
+    // its replaced texture lies on (touch finds it there) and its
+    // parameters (the document's params.<key>).
+    QString part;
+    QMap<QString, QString> params;
 };
 
 // The displays of the shape's .sd (next to it), in the shape's own axes (its

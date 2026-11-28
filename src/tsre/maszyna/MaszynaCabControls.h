@@ -45,6 +45,12 @@ class MaszynaCabControls : public CabControls {
     // The worked control (not a lamp) whose submodel is `part`, any case
     // (MaSzyna's, which also finds <part>_off); its label checked.
     int controlOfPart(const QString &part, const QString &control) const override;
+    // Its end's pyscreen lines with a TSRE document (DISPLAYS/<script>.rml
+    // in the .mmd's folder): Input Eng, the target's texture replaced at its
+    // size, redrawn every updatetime (the line's, the end's
+    // pyscreenupdatetime, else 200 ms), its parameters the document's
+    // params.<key>.
+    QVector<ShapeDisplays::Display> displays(const ComplexShape &cab) const override;
     QString label(int control) const override;
     // Its windows and side doors, found in its model once asked for.
     const std::vector<CabOpening> &openings() const override;

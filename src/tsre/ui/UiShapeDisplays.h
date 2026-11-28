@@ -38,6 +38,10 @@ public:
     // The shape's displays (loaded) and a document for each, in its order
     // (null for none).
     ShapeDisplays(const ComplexShape &shape, std::vector<std::shared_ptr<DisplayDocument>> documents);
+    // These displays on the shape (its own and those its cab's description
+    // gives, task scripting 07) and a document for each.
+    ShapeDisplays(const QVector<::ShapeDisplays::Display> &displays,
+                  std::vector<std::shared_ptr<DisplayDocument>> documents);
     // Its squares retired; the state's overrides stay (release()).
     ~ShapeDisplays();
     ShapeDisplays(const ShapeDisplays &) = delete;
@@ -47,8 +51,9 @@ public:
     static std::vector<std::shared_ptr<DisplayDocument>> ownDocuments(const ComplexShape &shape);
     // A display's document's file (::ShapeDisplays::documentFile: in the
     // shape's documents folder or down from it, or from a root; empty, with
-    // `problem`, otherwise) and size: its resolution, else the replaced
-    // texture's, else 512 x 256.
+    // `problem`, otherwise; a cab description's display: its own, found by
+    // TSRE) and size: its resolution, else the replaced texture's, else
+    // 512 x 256.
     static QString documentPath(const ComplexShape &shape, const ::ShapeDisplays::Display &display,
                                 QString *problem = nullptr);
     static QSize documentSize(const ComplexShape &shape, const ::ShapeDisplays::Display &display);

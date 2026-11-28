@@ -29,6 +29,7 @@ struct Display::Private {
     Rml::ElementDocument *document = nullptr;
     std::string name;
     bool picturesPending = false;
+    bool bottomRowFirst = false;
     unsigned int texture = 0;
 };
 
@@ -89,10 +90,15 @@ void Display::update() {
     d->context->Update();
 }
 
+void Display::setBottomRowFirst(bool bottomFirst) {
+    d->bottomRowFirst = bottomFirst;
+}
+
 UiDrawList &Display::render() {
     if (d->context != nullptr) {
         const Rml::Vector2i size = d->context->GetDimensions();
         d->renderInterface->beginFrame(size.x, size.y);
+        d->renderInterface->list().bottomRowFirst = d->bottomRowFirst;
         d->context->Render();
     }
     return d->renderInterface->list();

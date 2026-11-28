@@ -53,7 +53,12 @@ MeshHandle squareMesh() {
 }
 
 ShapeDisplays::ShapeDisplays(const ComplexShape &shape, std::vector<std::shared_ptr<DisplayDocument>> documents)
-    : blocks(shape.displays().cbegin(), shape.displays().cend()), docs(std::move(documents)) {
+    : ShapeDisplays(shape.displays(), std::move(documents)) {
+}
+
+ShapeDisplays::ShapeDisplays(const QVector<::ShapeDisplays::Display> &displays,
+                             std::vector<std::shared_ptr<DisplayDocument>> documents)
+    : blocks(displays.cbegin(), displays.cend()), docs(std::move(documents)) {
     docs.resize(blocks.size());
     shown.resize(blocks.size());
 }
@@ -66,6 +71,9 @@ ShapeDisplays::~ShapeDisplays() {
 
 QString ShapeDisplays::documentPath(const ComplexShape &shape, const ::ShapeDisplays::Display &display,
                                     QString *problem) {
+    // A cab description's (a MaSzyna screen's): the vehicle's own document.
+    if (!display.part.isEmpty() && QDir::isAbsolutePath(display.document))
+        return display.document;
     return ::ShapeDisplays::documentFile(shape.getPathId(), display.document, problem);
 }
 
@@ -93,9 +101,6 @@ void ShapeDisplays::report(const ComplexShape &shape) {
                    }))
             //% "Shape %1: its display's Image %2 is not one of the shape's images; nothing shows it."
             displayMessage(false, qtTrId("displays.shape.image").arg(name, d.image), shapePath);
-        if (d.input == ::ShapeDisplays::Display::Input::Eng)
-            //% "Shape %1: its display's Input ( Eng ) is not supported yet; it shows the clock only."
-            displayMessage(false, qtTrId("displays.shape.input.eng").arg(name), shapePath);
         if (d.square && !d.hierarchy.isEmpty() && squarePart(shape, d) < 0)
             //% "Shape %1: its display's ShapeHierarchy %2 is not one of the shape's matrices; the square hangs on its root."
             displayMessage(false, qtTrId("displays.shape.hierarchy").arg(name, d.hierarchy), shapePath);
@@ -145,6 +150,9 @@ std::vector<std::shared_ptr<DisplayDocument>> ShapeDisplays::ownDocuments(const 
         const QString path = documentPath(shape, d);
         documents.push_back(path.isEmpty() ? nullptr
                 : std::make_shared<DisplayDocument>(path, documentSize(shape, d), d.refreshSeconds, d.input));
+        // A texture an .e3d model takes: drawn bottom row first.
+        if (documents.back() != nullptr)
+            documents.back()->setBottomRowFirst(!d.square && shape.texturesBottomUp());
     }
     return documents;
 }

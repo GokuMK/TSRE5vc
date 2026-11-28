@@ -246,6 +246,17 @@ public:
     // Its images' file names, as its `images` list has them (without a
     // folder); empty when not known (a display's Image checked).
     virtual QStringList imageNames() const;
+    // Its textures' first rows their bottom (v up: an .e3d model's): a
+    // display's texture replacing one is drawn so (task scripting 07).
+    virtual bool texturesBottomUp() const { return false; }
+    // The image a named part is drawn with (as imageNames has it) and its
+    // file (task scripting 07: a MaSzyna screen's target); empty for none or
+    // a shape that does not say.
+    virtual QString partImage(const QString &part, QString *file = nullptr) const {
+        Q_UNUSED(part);
+        Q_UNUSED(file);
+        return QString();
+    }
 
     virtual void pushRenderItem(RenderQueue &queue) = 0;
     // A ShapePart selection id (task shapes 13) picks a primitive: each is

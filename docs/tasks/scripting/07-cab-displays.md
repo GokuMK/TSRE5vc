@@ -220,8 +220,8 @@ pressing).
    cab mouse: a press, drag, release and wheel on a square go to its
    document, a control standing more than 5 cm in front of it wins; the
    mouse over a display gives its `:hover` and no control's name.
-   Touch on a replaced texture's parts comes with the first such display
-   (the Impuls TFT).
+   Touch on a replaced texture's parts: built with the `pyscreen:` binding
+   (below).
 4. **Named controls:** `ESD_TSREControlAlias` lines read by
    `ShapeControls`; `CabControls::controlOfPart` and `label` (MaSzyna: the
    worked control by its submodel, -2 for a shared part without its
@@ -259,3 +259,48 @@ pressing).
 3. **Keys on a display's frame:** named by the model's part in the cab's
    `.sd` (`ESD_TSREControlAlias`, design 4), with direct access to a
    control's own label as well.
+
+## Built: the `pyscreen:` binding and touch on replaced textures (2026-11-28)
+
+With the Elf's Ente terminal (task maszyna 08), the user's order of
+2026-11-28: the Ente first, then the Impuls TFT.
+- **`pyscreen:` lines** become displays (`CabControls::displays`,
+  `MaszynaCabControls`):
+  - The document is the vehicle's `DISPLAYS/<script>.rml`, named after
+    the script's file (`scripts/rozklad_ente`: `rozklad_ente.rml`). A
+    screen without one keeps its texture, unreported, as most of the
+    pack's screens have no TSRE display.
+  - The target part's texture is replaced at its size
+    (`ComplexShape::partImage`, from the `.e3d`'s material).
+  - It is `Input ( Eng )` and named after the script. It is redrawn at
+    the line's `updatetime`, else the end's `pyscreenupdatetime` (now
+    read), else MaSzyna's 200 ms.
+  - The line's `parameters` become the document's `params.<key>`.
+  - Eng passes them with its cab (`cabScreens`); `RouteDisplays` binds
+    them after the shape's own `.sd` displays. An `.sd` display on the
+    same image wins.
+- **Touch on a replaced texture:** the MaSzyna cab's picker also takes
+  its screens' parts (no control's). A hit on one with a display goes to
+  its document, at the point's texture coordinates (u from the left, v up
+  as `.e3d` has it, so the texture's top row first). A square or the
+  nearer part wins.
+- **Row order:** an `.e3d` model's textures have v up (their first row
+  their bottom), so a document replacing one is drawn bottom row first
+  (`ComplexShape::texturesBottomUp`, `UiDrawList::bottomRowFirst`, both
+  renderers' drawers; the Shape Viewer's documents too). Before this, the
+  Ente showed upside down.
+- **Glass:** a `pyscreen:` display shines as the squares do (Surface
+  Glass); lit as the cab, the Ente was dark.
+- **Removed:** the shape report's "Input ( Eng ) is not supported yet",
+  left over from scripting 02.
+- **`TSRE_CAB_LOG`** also logs what a press on the cab meets (part,
+  control, texture coordinates, distance).
+- **Live** (`~/maszyna-displays/elf-22we/captures/elf-ente.json`): the
+  Elf's Ente is drawn on its `ekran_ente` part from the `.mmd`'s line,
+  upright, with the PSK_2026 train's timetable. A press on its Zamknij key
+  (u 0.728, v 0.462: document (746, 551)) turned it to the system state.
+  The capture's later views frame the cab differently from its first, so
+  one press a run was checked.
+- **Checks:** mmd-cab: the binding on a made-up vehicle with four lines:
+  a document's, two without, a target without an image. displays:
+  `params`; a document drawn bottom row first on OpenGL and QRhi.

@@ -46,6 +46,9 @@ public:
     Rml::ElementDocument *document() const;
     // The document's scripts and bindings brought up to date.
     void update();
+    // Its texture's rows bottom first (task scripting 07: for an .e3d model,
+    // its v up), else top first.
+    void setBottomRowFirst(bool bottomFirst);
     // The document rendered into its draw list (what draw() hands the
     // renderer).
     UiDrawList &render();

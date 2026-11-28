@@ -109,6 +109,8 @@ public:
     bool partMatrix(unsigned int stateId, int part, float *out) const override;
     bool matrixByName(const QString &name, float *out) const override;
     QStringList imageNames() const override;
+    QString partImage(const QString &part, QString *file = nullptr) const override;
+    bool texturesBottomUp() const override { return true; }
     bool usedFiles(const QString &repaint, QStringList &found, QStringList &missing) const override;
 
     void pushRenderItem(RenderQueue &queue) override;
