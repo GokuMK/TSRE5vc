@@ -899,6 +899,10 @@ void SimulationCore::stepVehicles(int train, Driven &d, double dt) {
         d.outputs[v].values.insert("brakeCylinder", d.brakes[v]->cylinder());
         // The EP wire's demand, the train's (-1 without an EP cab).
         d.outputs[v].values.insert("epBrake", ep);
+        // Its odometer (m): OdometerStart at the run's start, then the
+        // train's distance on (the user, 2026-11-29: nothing kept between
+        // runs).
+        d.outputs[v].values.insert("odometer", OdometerStart + s.travelled);
         QHash<QString, MessageValue> &values = d.outputs[v].values;
         d.brakes[v]->values([&values](const char *name, double value) { values.insert(QLatin1String(name), value); });
     }

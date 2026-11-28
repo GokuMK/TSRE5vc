@@ -319,6 +319,30 @@ function M.command(name, value, s, from)
 end
 
 -- The controller's position (0 to MCPN) and the demand.
+-- The traction motors' temperature (task maszyna 08: the Impuls TFT's
+-- "Silniki: temperatura"). MaSzyna's script makes it up on the screen (a
+-- random start, a steady 10 + 0.92·Tout + 0.0097·I² °C: hundreds of degrees
+-- at a held 210 A). Here one thermal mass over the air: the rise it heads for
+-- grows with the copper losses, the current squared, TEMP_RISE at Imax held
+-- (120 K at Imax / 1.5, a continuous rating's), and it follows that over
+-- MaSzyna's time constant (70.6 min); without current it cools to the air.
+-- Cold at the start: the air's temperature. Its current: the ammeter's (the
+-- motors' share of Imax), none without an Imax.
+local TEMP_TAU = 4237
+local TEMP_RISE = 270
+
+function M.temperature(s, dt, inputs, o)
+    local m = s.maszynaEimc
+    local imax = s.config and s.config.maxCurrent or 0
+    if not m or imax <= 0 then return end
+    local air = inputs.airTemperature or 15
+    local share = math.min(math.abs(o.ammeter or 0) / imax, 1.5)
+    local target = air + TEMP_RISE * share * share
+    m.motorTemperature = m.motorTemperature or air
+    m.motorTemperature = m.motorTemperature + (target - m.motorTemperature) * math.min(1, dt / TEMP_TAU)
+    o.motorTemperature = m.motorTemperature
+end
+
 function M.values(s, o)
     local m = s.maszynaEimc
     if not m then return end

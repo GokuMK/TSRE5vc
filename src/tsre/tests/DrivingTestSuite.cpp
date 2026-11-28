@@ -999,6 +999,9 @@ int TsreTests::runDrivingSuite(bool verbose) {
         core.step(0.05);
         const bool charged = equal(valueOf(core, 0, 49, "brakePipe"), 90.0 * Psi, 1e-9)
                 && valueOf(core, 0, 49, "brakeCylinder") == 0.0;
+        // Each car's odometer: 100 000 km standing at the start.
+        const bool odometer = valueOf(core, 0, 49, "odometer") == Sim::SimulationCore::OdometerStart
+                && valueOf(core, 0, 0, "odometer") == Sim::SimulationCore::OdometerStart;
         core.command(0, -1, {"trainBrake", 0.5});
         double firstAt = -1.0, lastAt = -1.0;
         for (int i = 0; i < 6000; ++i) {
@@ -1025,9 +1028,9 @@ int TsreTests::runDrivingSuite(bool verbose) {
             if (chargedAt < 0.0 && valueOf(core, 0, 49, "brakePipe") > 89.5 * Psi)
                 chargedAt = i * 0.01;
         }
-        test.check(charged && firstAt >= 0.0 && lastAt > firstAt && lowest > 30.5 && highest < 34.5 && releasedAt > 0.0
-                           && chargedAt > releasedAt,
-                   QString("fifty cars: half service, cylinders %1 to %2 psi (32.5 expected), the first applying at "
+        test.check(charged && odometer && firstAt >= 0.0 && lastAt > firstAt && lowest > 30.5 && highest < 34.5
+                           && releasedAt > 0.0 && chargedAt > releasedAt,
+                   QString("fifty cars: odometers at 100 000 km, half service, cylinders %1 to %2 psi (32.5 expected), the first applying at "
                            "%3 s, the last at %4 s; released, the last empty at %5 s, its pipe charged at %6 s")
                            .arg(lowest, 0, 'f', 1).arg(highest, 0, 'f', 1).arg(firstAt).arg(lastAt).arg(releasedAt)
                            .arg(chargedAt));

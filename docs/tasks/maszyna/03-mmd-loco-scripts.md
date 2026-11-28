@@ -405,6 +405,26 @@ Each step ends with `build all`, `ctest` and the app suites.
   ET22's interlock done 2026-11-13 (`maszyna.dcmotors`: its main controller
   does not turn while the shunt lever is off 0, MaSzyna's `IncMainCtrl` and
   `DecMainCtrl`).
+- **Induction motors' inverters** (found in task 08, 2026-11-29; not
+  ported by `maszyna.eimc`):
+  - MaSzyna gives each induction vehicle `InvNo` inverters (`.fiz`; 56
+    vehicles have 2, 8 have 1; the Impuls and the Elf 2 per motor car).
+  - Each has `Activate` (the driver's choice: `inverterenableN_bt`,
+    `inverterdisableN_bt`, `invertertoggleN_bt`), `Error` (failures) and
+    `IsActive` = Activate and no error.
+  - The active share (`InvertersRatio`) scales the force, the current and
+    the power (Mover.cpp's `Ft = Fw · NPoweredAxles · InvertersRatio`). With
+    any inverter off, the ED brake is off.
+  - The screens read each one's states (`eimp_c<n>_inv<i>_act`, `_allow`,
+    `_error`).
+  - In TSRE a car pulls with its full force always, and has no state per
+    inverter.
+  - The vehicle's part is contained: the count, the states, the share, the
+    ED rule, the values. The buttons are not: N counts inverters along the
+    train from the active cab (MaSzyna walks the vehicles), and a TSRE
+    script knows neither its place in the train nor its neighbours'
+    counts. It needs the core first: each script told its place from the
+    active cab, or line messages addressed to one vehicle.
 - **Couplers' stiffness** from `kB`, `kC` (TSRE's default now).
 - **Gearboxes** (DieselEngine: 27 types), with Open Rails' ENGs.
 - **The cab task:** [04](04-cabs.md).

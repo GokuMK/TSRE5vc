@@ -487,6 +487,36 @@ int TsreTests::runMaszynaScriptsSuite(bool verbose) {
                    QString("EU44 on electric-induction-mmd.lua: %1 kN at a start (F0 %2), %3 kN at 200 km/h (Pmax/v %4) %5")
                            .arg(start / 1000.0, 0, 'f', 1).arg(f0 / 1000.0, 0, 'f', 1).arg(fast / 1000.0, 0, 'f', 1)
                            .arg(pmax / (200.0 / 3.6) / 1000.0, 0, 'f', 1).arg(run.problem));
+        // Its motors' temperature (task maszyna 08): from the air's, heading
+        // for air + 270 K · (I / Imax)² over 70.6 min; at full current an
+        // hour on it has risen 1 - e^(-3600/4237) of that; without current
+        // it falls back toward the air.
+        LocoRun hot(scripts, eu44);
+        hot.in.airTemperature = 10.0;
+        hot.step();
+        const double cold = hot.number("motorTemperature");
+        hot.until([&] { return hot.flag("mainPower"); }, 10.0);
+        hot.command("direction", 1.0);
+        hot.command("throttle", 1.0);
+        hot.step(50);
+        const double imax = fiz.number(u"Engine", u"Imax");
+        // An hour in 0.1 s steps (standing: the force steady once it has
+        // ramped up, in seconds).
+        hot.in.dt = 0.1;
+        for (int i = 0; i < 360; ++i)
+            hot.step(100);
+        const double share = std::min(std::abs(hot.number("ammeter")) / imax, 1.5);
+        const double hour = hot.number("motorTemperature");
+        const double expected = 10.0 + 270.0 * share * share * (1.0 - std::exp(-3600.0 / 4237.0));
+        hot.command("throttle", 0.0);
+        for (int i = 0; i < 360; ++i)
+            hot.step(100);
+        const double rested = hot.number("motorTemperature");
+        test.check(hot.has("motorTemperature") && std::abs(cold - 10.0) < 0.01 && share > 0.9
+                           && std::abs(hour - expected) < 0.05 * (expected - 10.0) && rested < hour && rested > 10.0,
+                   QString("EU44's motors: %1 °C cold in 10 °C air, %2 °C after an hour at %3 of Imax (%4 expected), "
+                           "%5 °C an hour after").arg(cold, 0, 'f', 1).arg(hour, 0, 'f', 1).arg(share, 0, 'f', 2)
+                           .arg(expected, 0, 'f', 1).arg(rested, 0, 'f', 1));
     }
 
     // An EN57 unit's motor car (6bs): on notch 2 (of 3) its relay steps

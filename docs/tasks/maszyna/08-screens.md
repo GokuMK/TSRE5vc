@@ -577,12 +577,30 @@ the Impuls's review from it and the Elf's.
     - the Elf's unit marks from cars A and D, its car view's per-car
       marks, the P/R setting, the lights' dots.
   - Still none: spring brakes, the door lock, wheel slip, per inverter
-    values, motor temperature.
+    values (task 03's note: the inverters).
 - **An odometer** (the user, 2026-11-29: "set default 100k km at start and
-  then increase by distance traveled"): cab displays' `eng.odometer`, in
-  metres, 100 000 km plus the train's distance this run
-  (`RouteDisplays::Odometer`). Nothing is kept between runs. The Elf's PESA
-  panel and the Impuls TFT show it.
+  then increase by distance traveled"): each driven car's `odometer` value,
+  in metres, 100 000 km plus the train's distance this run
+  (`SimulationCore::OdometerStart`, beside its `brakePipe`). Nothing is kept
+  between runs. The Elf's PESA panel and the Impuls TFT show it. (A first
+  version added it on the displays' side; moved to the vehicles' values,
+  where modelled values belong, the same day.)
+- **The motors' temperature** (the user asked whether MaSzyna's formula
+  makes sense):
+  - MaSzyna's Impuls TFT script makes it up on the screen: a random start
+    of 20-35 °C, then `T += ((10 − T + Tout)·0.000236 + 2.5·I²·9.17e‑7)·dt
+    − 1.94e‑5·Tout·dt` (I the unit's largest motor current). It settles at
+    10 + 0.92·Tout + 0.0097·I² over a 70.6 min time constant.
+  - It doesn't make sense held: at 210 A it heads for over 400 °C, and
+    without current it settles about 10 K above the air.
+  - TSRE's (`maszyna.eimc`, `motorTemperature`) is one thermal mass over the
+    air. It heads for air + 270 K · (I / Imax)²: 120 K at Imax / 1.5, a
+    continuous rating's rise. It follows that over MaSzyna's time constant
+    and cools to the air without current. It starts at the air's
+    temperature (cold motors).
+  - Checked by maszyna-scripts: an EU44 at full current gains 154.6 K in
+    an hour from 10 °C air, as the formula gives.
+  - The Impuls TFT shows it.
 - **Screens without a document** (the user, 2026-11-29: log info for
   vehicles that have a DISPLAYS folder, hidden from end users): a
   `pyscreen:` line whose vehicle has a `DISPLAYS` folder but no document

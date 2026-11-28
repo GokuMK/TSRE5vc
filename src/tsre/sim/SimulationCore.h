@@ -202,6 +202,9 @@ public:
     static constexpr double AuthorityMargin = 10.0;
     // The step while a train is driven (task driving 02's decision).
     static constexpr double DrivenStep = 0.01;
+    // A driven train's cars' odometer at a run's start (m): 100 000 km, the
+    // run's distance added (the user, 2026-11-29; its "odometer" value).
+    static constexpr double OdometerStart = 1.0e8;
     // The step while the run plays in real time (the user's decision of
     // 2026-10-23, done 2026-11-03: AI trains as smooth as a driven one;
     // measured: the same waits, stops and ends as at 0.1 s, times within a
