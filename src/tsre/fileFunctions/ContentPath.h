@@ -46,16 +46,23 @@ inline QString withExtension(const QString &path,const QString &extension) {
 // The file a texture name loads, as Open Rails picks it (SharedTextureManager):
 // for an .ace or a .dds name its .dds when there is one, else its .ace, else
 // the name as given. An .ace name's .dds is looked for in lowercase; a .dds
-// name as spelt, its .ace only when it is not there.
+// name as spelt, its .ace only when it is not there. TSRE's own step after
+// them (docs/tasks/textures/06-ktx2.md): the name's .ktx2 when none of the
+// files it could load is there, so an existing .ace or .dds always wins.
 inline QString textureSource(const QString &path) {
     const QString source=normalize(path);
     if(source.endsWith(".ace",Qt::CaseInsensitive)) {
         const QString dds=withExtension(source,"dds");
-        return QFileInfo(dds).isFile() ? dds : source;
+        if(QFileInfo(dds).isFile())return dds;
+        if(QFileInfo(source).isFile())return source;
+        const QString ktx2=withExtension(source,"ktx2");
+        return QFileInfo(ktx2).isFile() ? ktx2 : source;
     }
     if(source.endsWith(".dds",Qt::CaseInsensitive) && !QFileInfo(source).isFile()) {
         const QString ace=withExtension(source,"ace");
         if(QFileInfo(ace).isFile())return ace;
+        const QString ktx2=withExtension(source,"ktx2");
+        if(QFileInfo(ktx2).isFile())return ktx2;
     }
     return source;
 }
