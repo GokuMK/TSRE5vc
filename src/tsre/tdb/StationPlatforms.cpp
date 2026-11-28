@@ -11,6 +11,7 @@
 #include "StationPlatforms.h"
 
 #include <QHash>
+#include <QStringList>
 #include <algorithm>
 #include <cmath>
 
@@ -94,6 +95,29 @@ void sample(TDB &tdb, Platform &platform, double step) {
     }
     if (platform.points.size() < 6)
         platform.points.assign(platform.ends, platform.ends + 6);
+}
+
+Numbers numbers(const QString &name) {
+    QStringList found;
+    const int size = name.size();
+    for (int i = 0; i < size && found.size() < 2;) {
+        if (!name[i].isDigit()) {
+            ++i;
+            continue;
+        }
+        int end = i;
+        while (end < size && name[end].isDigit())
+            ++end;
+        // One letter ending it (1A, 4d), not a word's first (p1t1, 3tor).
+        if (end < size && name[end].isLetter() && (end + 1 == size || !name[end + 1].isLetterOrNumber()))
+            ++end;
+        found << name.mid(i, end - i);
+        i = end;
+    }
+    Numbers out;
+    out.platform = found.value(0);
+    out.edge = found.value(1);
+    return out;
 }
 
 }

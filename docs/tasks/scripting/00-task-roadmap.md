@@ -63,6 +63,12 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   shared template in TSRE's appdata for a device starting (BIOS, boot
   loader, the system's messages, a splash), each display then its own
   app; loaded by name when the UI starts, no new root.
+- [ ] `09-platform-light-board.md` (the user's, 2026-11-28; on
+  `feature/light-board`): OR_PSK's `tablicaswietlna_2.s` at Zawiercie,
+  four squares (the next train, the stations on its way, an analog clock
+  at the track's end); `platform_number` and `edge` read from platform
+  names (the first number and the second); `row.stops`, a row's stops
+  after this one.
 
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
