@@ -524,3 +524,34 @@ the Impuls's review from it and the Elf's.
   - Not shown: the shutdown and login console (TSRE has no cab
     activation); MaSzyna's made-up line numbers, running times and
     faults; the km, line speed and track columns (the TDB, later).
+- **The Impuls 31WE's driver's TFT** (`impuls_v1/DISPLAYS/en63_renderer.rml`
+  with its `.lua`, in `~/maszyna-displays/impuls-31we/pack`), bound by the
+  `.mmd`'s line on `ekran_prawy` for all 29 Impuls `.mmd` with that screen,
+  the variant from `params.zakladki`:
+  - its 21 s start on the vehicle's own pictures (`bootowanie_medcom_1-5`:
+    BIOS, the configuration table, GRUB, the boot menu, the kernel, Tux,
+    the MEDCOM splash with its progress bar, the init log, the cursor);
+  - the status page over `terminal.png`: clock, date, the speedometer's
+    needle and figures, the cruise mark and icon, direction, Mz, Ut and
+    Σ Idc bars, the current, the run's distance, the unit's diagram by its
+    cars, the status block (Kabina aktywna, Załączanie WS, Gotowy do
+    jazdy), the three newest messages;
+  - the tab bars: the main one by variant (all seven, the messages' count
+    where the variant shows it), the devices' on the device pages; by
+    touch: status, messages, inverters, cruise control; brakes and
+    headlights from the device bar;
+  - the cruise keypad: its keys send the loco script `speedbutton0`-`8`,
+    `speedinc_bt`, `speeddec_bt` (`train.command`);
+  - the messages from the train's real state, with the time each came
+    (D09 emergency, line voltage out of range, the controller in drive
+    with the main switch open, doors open, sanding);
+  - the headlights page from `lamps1` and `lamps2`;
+  - the inverters and brakes pages: their backgrounds, title and speed
+    only.
+  - Not yet: the dark theme (`ciemne_pixy`), per inverter and per car
+    values, the brake squares and the simplified brake test, motor
+    temperature, other units, the diagram's marks (car letters, main
+    switches, pantographs, wheels, doors).
+  - Live in the Impuls's cab (`~/maszyna-displays/impuls-31we/captures`):
+    the status page; a press on the Komunikaty tab, through MaSzyna's
+    touch-zone part lying on the screen, opened the messages.

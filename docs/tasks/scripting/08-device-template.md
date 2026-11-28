@@ -211,4 +211,4 @@ The Elf's Ente terminal (`rozklad_ente.rml`, task maszyna 08) needed:
   projection (its front's track pose, the editor's tile convention), for
   the terminal's GPS box. PRUDNIK gives 50.3 N, 17.6 E.
 - **display-render:** a train's stops, booked times, delay and car numbers
-  in the JSON.
+  in the JSON; a display's `params` (the Impuls's variant).

@@ -280,10 +280,13 @@ With the Elf's Ente terminal (task maszyna 08), the user's order of
     them after the shape's own `.sd` displays. An `.sd` display on the
     same image wins.
 - **Touch on a replaced texture:** the MaSzyna cab's picker also takes
-  its screens' parts (no control's). A hit on one with a display goes to
-  its document, at the point's texture coordinates (u from the left, v up
-  as `.e3d` has it, so the texture's top row first). A square or the
-  nearer part wins.
+  its screens' parts (no control's). A ray is met against the screen parts
+  alone (`CabPicker::pick`'s `accept`), so the controls lying on a screen
+  (MaSzyna's touch zones, the Impuls's `pixy_*`) are passed over; the
+  editor's 5 cm rule still lets a control well in front win. A hit goes to
+  its display's document at the point's texture coordinates (u from the
+  left, v up as `.e3d` has it, so the texture's top row first). A square
+  or the nearer screen wins.
 - **Row order:** an `.e3d` model's textures have v up (their first row
   their bottom), so a document replacing one is drawn bottom row first
   (`ComplexShape::texturesBottomUp`, `UiDrawList::bottomRowFirst`, both

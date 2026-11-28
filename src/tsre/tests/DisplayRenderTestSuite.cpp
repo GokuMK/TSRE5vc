@@ -121,6 +121,10 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
             Ui::DisplayDocument::Data data;
             values(d.value("eng").toObject(), data.eng);
             values(d.value("cab").toObject(), data.cab);
+            const QJsonObject params = d.value("params").toObject();
+            for (auto it = params.begin(); it != params.end(); ++it)
+                data.params.insert(it.key(), it.value().isString() ? it.value().toString()
+                                                                    : QString::number(it.value().toDouble()));
             const QJsonObject car = d.value("car").toObject();
             data.car.index = car.value("index").toInt();
             data.car.number = car.value("number").toString();

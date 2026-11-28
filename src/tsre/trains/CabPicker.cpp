@@ -71,7 +71,8 @@ CabPicker::Loaded CabPicker::load(const QString &shapePath, const CabView &view,
 }
 
 CabPicker::Hit CabPicker::pick(const float *origin, const float *direction,
-                               const std::function<bool(int part, float *matrix)> &place) const {
+                               const std::function<bool(int part, float *matrix)> &place,
+                               const std::function<bool(const Part &part)> &accept) const {
     Hit best;
     float bestDistance = std::numeric_limits<float>::max();
     const QVector3D from(origin[0], origin[1], origin[2]), way(direction[0], direction[1], direction[2]);
@@ -79,6 +80,8 @@ CabPicker::Hit CabPicker::pick(const float *origin, const float *direction,
     if (wayLength <= 0.0f)
         return best;
     for (const Part &part : list) {
+        if (accept && !accept(part))
+            continue;
         QMatrix4x4 m;
         if (!place(part.part, m.data()))
             continue;

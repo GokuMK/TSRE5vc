@@ -233,7 +233,10 @@ public:
     // ray's origin and direction in the view's space (the camera's tile, as
     // its placement); an interactive part's control (CabPicker), its parts
     // as posed. The parts' triangles are read on the first call.
-    CabPicker::Hit pickCab(const float *origin, const float *direction);
+    // Only the parts `accept` takes, where given (Eng::pickCabDisplay: the
+    // screens').
+    CabPicker::Hit pickCab(const float *origin, const float *direction,
+                           const std::function<bool(const CabPicker::Part &)> &accept = {});
     // What a ray meets of the ridden cab's displays it drew last (task
     // scripting 07: touch): as pickCab, the nearest square of the cab's
     // displays (Ui::ShapeDisplays::pick): its document (null for none), how

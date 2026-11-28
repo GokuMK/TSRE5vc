@@ -1460,7 +1460,8 @@ unsigned int Eng::poseCab(ComplexShape *cab) {
     return posedCabState;
 }
 
-CabPicker::Hit Eng::pickCab(const float *origin, const float *direction) {
+CabPicker::Hit Eng::pickCab(const float *origin, const float *direction,
+                             const std::function<bool(const CabPicker::Part &)> &accept) {
     if (!cabPlaced || posedCab == nullptr || cabPose == nullptr)
         return {};
     if (cabPicker == nullptr && cabPickerLoad.valid()
@@ -1477,7 +1478,7 @@ CabPicker::Hit Eng::pickCab(const float *origin, const float *direction) {
         const QMatrix4x4 placed = placement * posed;
         std::copy(placed.constData(), placed.constData() + 16, matrix);
         return true;
-    });
+    }, accept);
 }
 
 Eng::CabTouch Eng::pickCabDisplay(const float *origin, const float *direction) {
@@ -1494,9 +1495,11 @@ Eng::CabTouch Eng::pickCabDisplay(const float *origin, const float *direction) {
     touch.x = met.x;
     touch.y = met.y;
     // A replaced texture's (a display the cab's description gives): the
-    // picker's nearest part a screen's, the point's texture coordinates in
-    // its document's pixels (the texture's top row first).
-    const CabPicker::Hit hit = pickCab(origin, direction);
+    // nearest of the picker's screen parts (no control's: the controls lying
+    // on a screen, MaSzyna's touch zones, passed over; the widget lets a
+    // control well in front win), the point's texture coordinates in its
+    // document's pixels (the texture's top row first).
+    const CabPicker::Hit hit = pickCab(origin, direction, [](const CabPicker::Part &p) { return p.control < 0; });
     static const bool logged = qEnvironmentVariableIsSet("TSRE_CAB_LOG");
     if (logged)
         qInfo().noquote() << "[cab] display pick: part" << (hit.part >= 0 ? posedCab->partName(hit.part) : QString("-"))

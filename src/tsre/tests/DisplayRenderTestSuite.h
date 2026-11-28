@@ -7,7 +7,8 @@ namespace TsreTests {
 // documents drawn into PNG files outside the game, frame by frame, for
 // their authors: `--test-cases <json>` names the documents, their size,
 // input and data (`eng`, `cab`, `car`, `train` with its fields, `cars` a
-// count or the cars' numbers, `stops`, the clock), and each one's
+// count or the cars' numbers, `stops`, the clock; `params`, a cab
+// description's display's parameters), and each one's
 // frames: its device's power (`on`; `at`: the start's seconds, the real
 // device's, played at the template's timescale; `onFor`: simulation
 // seconds), its frame keys pressed and released and its touches (document
