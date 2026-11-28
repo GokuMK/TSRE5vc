@@ -343,6 +343,23 @@ progress bar) are drawn.
 The user, on the mirrors: skipping them also saves depending on MaSzyna's
 assets (their photographs per unit).
 
+## The displays' rules (the user, 2026-11-28, on the Impuls TFT's specification)
+
+- **Touch is the display's**, all of it in the document: every touch goes
+  to the document and its own buttons handle it; page changes stay in the
+  document; a button acting on the train makes the document's Lua send a
+  command to the loco script (the form the cab's controls already use: a
+  label and an action, e.g. `{"speedbutton3", "press"}`). MaSzyna's touch
+  zone parts are not used.
+- **Faults:** only those the simulation really has, at least for now; not
+  the random faults MaSzyna's scripts make up.
+- **Values a MaSzyna script models itself** (a motor temperature, air-spring
+  pressures, an odometer): the loco script gives them (`eng.*`).
+- **Variants:** all of a device's variants when they differ little (the
+  Impuls TFT's seven operator variants and dark theme: yes).
+- **Tabs MaSzyna only draws:** pages later, after a small research of what
+  the real devices show.
+
 ## Where the work lives (the user, 2026-11-27)
 
 Decided after two proposals (a top-level `displays/` task folder would be
@@ -391,4 +408,11 @@ the Impuls's review from it and the Elf's.
   logbook; against the Impuls). Starts seen: BIOS, GRUB and Linux with a
   splash (Impuls TFT), Windows Embedded (Elf TFT), a Linux console log, a
   maker's logo.
-- Next: the specification of the devices.
+- The Impuls TFT's specification: `~/maszyna-displays/impuls-31we/spec-tft.md`
+  (2026-11-28): every reachable page from the script's full reading and
+  the harness (scenarios `impuls-31we-pages`, `impuls-31we-dark`), the
+  start, touch (`zones.py` maps MaSzyna's touch zones on a screen), the
+  messages, the train diagram, the parameters, MaSzyna's faults not to
+  copy, the 153 keys and where TSRE has them.
+- Next: the other devices' specifications; a small research for the TFT's
+  drawn-only tabs.

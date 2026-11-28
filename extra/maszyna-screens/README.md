@@ -80,6 +80,8 @@ fixes (`--no-fix` reads them as they are).
 ```
 
 - `state`: over `state.py`'s neutral values; the keys as MaSzyna names them.
+- `parameters`: `{"<target part>": {"key": value}}` over the `.mmd`'s
+  `parameters:` of that screen (e.g. another `ciemne_pixy`).
 - `set`, `toggle` (a cab control's change: MaSzyna's screens react to the
   change of a `universal<n>`), `ramp` ([from, to, seconds]), `touch` (a click
   on a screen's part: texture coordinates 0-1, y up, as MaSzyna gives them),

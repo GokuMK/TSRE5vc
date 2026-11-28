@@ -346,6 +346,10 @@ def run(args):
         entries = read_screens(f.read().decode('latin-1'))
     if args.cab is not None:
         entries = [e for e in entries if e['cab'] in (0, args.cab)]
+    for target, values_over in scenario.get('parameters', {}).items():  # the scenario's parameters over the .mmd's
+        for entry in entries:
+            if entry['target'] == target:
+                entry['parameters'] = dict(entry['parameters'], **{k.lower(): str(v) for k, v in values_over.items()})
     screens, seen = [], set()
     for entry in entries:
         screen = Screen(entry, vehicle_dir)

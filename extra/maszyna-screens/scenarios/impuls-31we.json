@@ -10,49 +10,255 @@
   "category": "R",
   "name": "",
   "stations": [
-   {"name": "Baltyk Miasto", "fclt": "", "km": 0.0, "vmax": 60, "depart": "10:35", "tracks": 2},
-   {"name": "Calkowo Baltyckie", "fclt": "po", "km": 3.2, "vmax": 100, "arrive": "10:39", "depart": "10:40", "tracks": 2},
-   {"name": "Alakowice", "fclt": "po", "km": 5.6, "vmax": 100, "arrive": "10:43", "depart": "10:43", "tracks": 2},
-   {"name": "Baltyk Plaza", "fclt": "", "km": 7.9, "vmax": 80, "arrive": "10:46", "tracks": 2}
+   {
+    "name": "Baltyk Miasto",
+    "fclt": "",
+    "km": 0.0,
+    "vmax": 60,
+    "depart": "10:35",
+    "tracks": 2
+   },
+   {
+    "name": "Calkowo Baltyckie",
+    "fclt": "po",
+    "km": 3.2,
+    "vmax": 100,
+    "arrive": "10:39",
+    "depart": "10:40",
+    "tracks": 2
+   },
+   {
+    "name": "Alakowice",
+    "fclt": "po",
+    "km": 5.6,
+    "vmax": 100,
+    "arrive": "10:43",
+    "depart": "10:43",
+    "tracks": 2
+   },
+   {
+    "name": "Baltyk Plaza",
+    "fclt": "",
+    "km": 7.9,
+    "vmax": 80,
+    "arrive": "10:46",
+    "tracks": 2
+   }
   ]
  },
  "state": {
-  "name": "31we-027a", "cab": 1, "cabactive": 1, "master": true,
-  "car_no": 4, "power_no": 2, "unit_no": 1, "train_length": 75.0, "mainctrl_pos_count": 6,
-  "car_name1": "31we-027a", "car_name2": "31we-027b", "car_name3": "31we-027c", "car_name4": "31we-027d",
-  "code_1": "1a", "code_2": "1b", "code_3": "1c", "code_4": "1d",
-  "doors_no_1": 2, "doors_no_2": 2, "doors_no_3": 2, "doors_no_4": 2,
-  "eimp_c1_invno": 2, "eimp_c2_invno": 2,
-  "compressors_no": 2, "compressors_1_allow": true, "compressors_1_work": false, "compressors_1_car_no": 1,
-  "compressors_2_allow": true, "compressors_2_work": false, "compressors_2_car_no": 4,
-  "radio_channel": 3, "light_level": 1.0, "air_temperature": 18.0
+  "name": "31we-027a",
+  "cab": 1,
+  "cabactive": 1,
+  "master": true,
+  "car_no": 4,
+  "power_no": 2,
+  "unit_no": 1,
+  "train_length": 75.0,
+  "mainctrl_pos_count": 6,
+  "car_name1": "31we-027a",
+  "car_name2": "31we-027b",
+  "car_name3": "31we-027c",
+  "car_name4": "31we-027d",
+  "code_1": "1a",
+  "code_2": "1b",
+  "code_3": "1c",
+  "code_4": "1d",
+  "doors_no_1": 2,
+  "doors_no_2": 2,
+  "doors_no_3": 2,
+  "doors_no_4": 2,
+  "eimp_c1_invno": 2,
+  "eimp_c2_invno": 2,
+  "compressors_no": 2,
+  "compressors_1_allow": true,
+  "compressors_1_work": false,
+  "compressors_1_car_no": 1,
+  "compressors_2_allow": true,
+  "compressors_2_work": false,
+  "compressors_2_car_no": 4,
+  "radio_channel": 3,
+  "light_level": 1.0,
+  "air_temperature": 18.0
  },
  "events": [
-  {"at": 0, "shot": "00-off", "frames": {"until": 40, "every": 1}},
-  {"at": 1, "set": {"battery": true, "eimp_c1_batt": true, "eimp_c2_batt": true}, "note": "battery on: the devices start"},
-  {"at": 2, "set": {"radio": true, "radio_fuse": true}},
-  {"at": 4, "set": {"eimp_u1_pf": true, "pantpress": 5.0, "traction_voltage": 3000.0}},
-  {"at": 6, "set": {"linebreaker": true, "converter": true, "voltage": 3000.0, "compress": true,
-                    "compressors_1_work": true, "compressors_2_work": true,
-                    "eimp_c1_ms": true, "eimp_c2_ms": true, "eimp_c1_conv": true, "eimp_c2_conv": true}},
-  {"at": 8, "set": {"direction": 1, "lights_front": 21, "lights_train_front": 21, "lights_compartments": true}},
-  {"at": 45, "shot": "01-ready"},
-  {"at": 46, "toggle": "universal4"}, {"at": 50, "shot": "02-page-train-status"},
-  {"at": 51, "toggle": "universal5"}, {"at": 55, "shot": "03-page-faults"},
-  {"at": 56, "toggle": "universal6"}, {"at": 60, "shot": "04-page-devices"},
-  {"at": 61, "toggle": "universal7"}, {"at": 65, "shot": "05-page-brakes"},
-  {"at": 66, "toggle": "universal8"}, {"at": 70, "shot": "06-page-brake-test"},
-  {"at": 71, "toggle": "universal0"}, {"at": 75, "shot": "07-page-cruise-control"},
-  {"at": 76, "toggle": "universal9"}, {"at": 80, "shot": "08-headlights"},
-  {"at": 81, "toggle": "universal4", "note": "back to the train's status"},
-  {"at": 82, "set": {"mainctrl_pos": 3, "eimp_c1_inv1_act": true, "eimp_c1_inv2_act": true,
-                     "eimp_c2_inv1_act": true, "eimp_c2_inv2_act": true, "tractionforce": 120000.0, "im": 300.0},
-   "ramp": {"velocity": [0, 80, 40]}},
-  {"at": 110, "shot": "09-driving"},
-  {"at": 122, "set": {"mainctrl_pos": 0, "tractionforce": 0.0, "im": 0.0}},
-  {"at": 125, "set": {"light_level": 0.2}, "note": "dusk"},
-  {"at": 130, "shot": "10-night"},
-  {"at": 131, "set": {"battery": false, "converter": false, "linebreaker": false, "radio": false}},
-  {"at": 135, "shot": "11-power-off"}
+  {
+   "at": 0,
+   "shot": "00-off",
+   "frames": {
+    "until": 40,
+    "every": 1
+   }
+  },
+  {
+   "at": 1,
+   "set": {
+    "battery": true,
+    "eimp_c1_batt": true,
+    "eimp_c2_batt": true,
+    "eimp_c1_cv": 24.0,
+    "eimp_c2_cv": 24.0
+   },
+   "note": "battery on: the devices start"
+  },
+  {
+   "at": 2,
+   "set": {
+    "radio": true,
+    "radio_fuse": true
+   }
+  },
+  {
+   "at": 4,
+   "set": {
+    "eimp_u1_pf": true,
+    "pantpress": 5.0,
+    "traction_voltage": 3000.0
+   }
+  },
+  {
+   "at": 6,
+   "set": {
+    "linebreaker": true,
+    "converter": true,
+    "voltage": 3000.0,
+    "compress": true,
+    "compressors_1_work": true,
+    "compressors_2_work": true,
+    "eimp_c1_ms": true,
+    "eimp_c2_ms": true,
+    "eimp_c1_conv": true,
+    "eimp_c2_conv": true
+   }
+  },
+  {
+   "at": 8,
+   "set": {
+    "direction": 1,
+    "lights_front": 21,
+    "lights_train_front": 21,
+    "lights_compartments": true
+   }
+  },
+  {
+   "at": 45,
+   "shot": "01-ready"
+  },
+  {
+   "at": 46,
+   "toggle": "universal4"
+  },
+  {
+   "at": 50,
+   "shot": "02-page-train-status"
+  },
+  {
+   "at": 51,
+   "toggle": "universal5"
+  },
+  {
+   "at": 55,
+   "shot": "03-page-faults"
+  },
+  {
+   "at": 56,
+   "toggle": "universal6"
+  },
+  {
+   "at": 60,
+   "shot": "04-page-devices"
+  },
+  {
+   "at": 61,
+   "toggle": "universal7"
+  },
+  {
+   "at": 65,
+   "shot": "05-page-brakes"
+  },
+  {
+   "at": 66,
+   "toggle": "universal8"
+  },
+  {
+   "at": 70,
+   "shot": "06-page-brake-test"
+  },
+  {
+   "at": 71,
+   "toggle": "universal0"
+  },
+  {
+   "at": 75,
+   "shot": "07-page-cruise-control"
+  },
+  {
+   "at": 76,
+   "toggle": "universal9"
+  },
+  {
+   "at": 80,
+   "shot": "08-headlights"
+  },
+  {
+   "at": 81,
+   "toggle": "universal4",
+   "note": "back to the train's status"
+  },
+  {
+   "at": 82,
+   "set": {
+    "mainctrl_pos": 3,
+    "eimp_c1_inv1_act": true,
+    "eimp_c1_inv2_act": true,
+    "eimp_c2_inv1_act": true,
+    "eimp_c2_inv2_act": true,
+    "tractionforce": 120000.0,
+    "im": 300.0
+   },
+   "ramp": {
+    "velocity": [
+     0,
+     80,
+     40
+    ]
+   }
+  },
+  {
+   "at": 110,
+   "shot": "09-driving"
+  },
+  {
+   "at": 122,
+   "set": {
+    "mainctrl_pos": 0,
+    "tractionforce": 0.0,
+    "im": 0.0
+   }
+  },
+  {
+   "at": 125,
+   "set": {
+    "light_level": 0.2
+   },
+   "note": "dusk"
+  },
+  {
+   "at": 130,
+   "shot": "10-night"
+  },
+  {
+   "at": 131,
+   "set": {
+    "battery": false,
+    "converter": false,
+    "linebreaker": false,
+    "radio": false
+   }
+  },
+  {
+   "at": 135,
+   "shot": "11-power-off"
+  }
  ]
 }

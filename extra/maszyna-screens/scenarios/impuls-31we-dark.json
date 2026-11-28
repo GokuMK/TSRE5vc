@@ -1,0 +1,261 @@
+{
+ "about": "Impuls 31WE's TFT in the dark theme (ciemne_pixy=1, as the dark Impuls variants): every page, page 8 (u2) included",
+ "date": "2026-06-15",
+ "clock": "10:30:00",
+ "step": 0.1,
+ "end": 67,
+ "seed": 0,
+ "timetable": {
+  "number": "55324",
+  "category": "R",
+  "name": "",
+  "stations": [
+   {
+    "name": "Baltyk Miasto",
+    "fclt": "",
+    "km": 0.0,
+    "vmax": 60,
+    "depart": "10:35",
+    "tracks": 2
+   },
+   {
+    "name": "Calkowo Baltyckie",
+    "fclt": "po",
+    "km": 3.2,
+    "vmax": 100,
+    "arrive": "10:39",
+    "depart": "10:40",
+    "tracks": 2
+   },
+   {
+    "name": "Alakowice",
+    "fclt": "po",
+    "km": 5.6,
+    "vmax": 100,
+    "arrive": "10:43",
+    "depart": "10:43",
+    "tracks": 2
+   },
+   {
+    "name": "Baltyk Plaza",
+    "fclt": "",
+    "km": 7.9,
+    "vmax": 80,
+    "arrive": "10:46",
+    "tracks": 2
+   }
+  ]
+ },
+ "state": {
+  "name": "31we-027a",
+  "cab": 1,
+  "cabactive": 1,
+  "master": true,
+  "car_no": 4,
+  "power_no": 2,
+  "unit_no": 1,
+  "train_length": 75.0,
+  "mainctrl_pos_count": 6,
+  "car_name1": "31we-027a",
+  "car_name2": "31we-027b",
+  "car_name3": "31we-027c",
+  "car_name4": "31we-027d",
+  "code_1": "1a",
+  "code_2": "1b",
+  "code_3": "1c",
+  "code_4": "1d",
+  "doors_no_1": 2,
+  "doors_no_2": 2,
+  "doors_no_3": 2,
+  "doors_no_4": 2,
+  "eimp_c1_invno": 2,
+  "eimp_c2_invno": 2,
+  "compressors_no": 2,
+  "compressors_1_allow": true,
+  "compressors_1_work": false,
+  "compressors_1_car_no": 1,
+  "compressors_2_allow": true,
+  "compressors_2_work": false,
+  "compressors_2_car_no": 4,
+  "radio_channel": 3,
+  "light_level": 1.0,
+  "air_temperature": 18.0,
+  "eimp_pn1_bp": 5.0,
+  "eimp_pn2_bp": 5.0,
+  "eimp_pn3_bp": 5.0,
+  "eimp_pn4_bp": 5.0,
+  "eimp_pn1_sp": 8.0,
+  "eimp_pn2_sp": 8.0,
+  "eimp_pn3_sp": 8.0,
+  "eimp_pn4_sp": 8.0,
+  "eimp_pn1_rp": 5.0,
+  "eimp_pn2_rp": 5.0,
+  "eimp_pn3_rp": 5.0,
+  "eimp_pn4_rp": 5.0,
+  "eimp_pn1_cp": 6.0,
+  "eimp_pn2_cp": 6.0,
+  "eimp_pn3_cp": 6.0,
+  "eimp_pn4_cp": 6.0,
+  "eimp_pn1_mass": 45.0,
+  "eimp_pn2_mass": 45.0,
+  "eimp_pn3_mass": 45.0,
+  "eimp_pn4_mass": 45.0
+ },
+ "events": [
+  {
+   "at": 0,
+   "frames": {
+    "until": 22,
+    "every": 1,
+    "screens": [
+     "ekran_prawy"
+    ]
+   }
+  },
+  {
+   "at": 1,
+   "set": {
+    "battery": true,
+    "eimp_c1_batt": true,
+    "eimp_c2_batt": true,
+    "eimp_c1_cv": 24.0,
+    "eimp_c2_cv": 24.0
+   },
+   "note": "battery on"
+  },
+  {
+   "at": 2,
+   "set": {
+    "radio": true,
+    "radio_fuse": true
+   }
+  },
+  {
+   "at": 4,
+   "set": {
+    "eimp_u1_pf": true,
+    "pantpress": 5.0,
+    "traction_voltage": 3000.0,
+    "eimp_c1_uhv": 3000.0,
+    "eimp_c2_uhv": 3000.0
+   }
+  },
+  {
+   "at": 6,
+   "set": {
+    "linebreaker": true,
+    "converter": true,
+    "voltage": 3000.0,
+    "compress": true,
+    "compressors_1_work": true,
+    "compressors_2_work": true,
+    "epfuse": true,
+    "eimp_c1_ms": true,
+    "eimp_c2_ms": true,
+    "eimp_c1_conv": true,
+    "eimp_c2_conv": true,
+    "door_lock": true,
+    "lights_compartments": true
+   }
+  },
+  {
+   "at": 8,
+   "set": {
+    "direction": 1,
+    "lights_train_front": 21,
+    "lights_train_rear": 34
+   }
+  },
+  {
+   "at": 23,
+   "set": {
+    "door_step": true
+   }
+  },
+  {
+   "at": 25,
+   "shot": "d0-status"
+  },
+  {
+   "at": 26,
+   "toggle": "universal0"
+  },
+  {
+   "at": 28,
+   "shot": "d1-cruise"
+  },
+  {
+   "at": 29,
+   "toggle": "universal0"
+  },
+  {
+   "at": 30,
+   "toggle": "universal6"
+  },
+  {
+   "at": 32,
+   "shot": "d3-inverters"
+  },
+  {
+   "at": 33,
+   "toggle": "universal2",
+   "note": "u2: extra functions (page 8, dark theme only)"
+  },
+  {
+   "at": 35,
+   "shot": "d8-extra"
+  },
+  {
+   "at": 36,
+   "toggle": "universal7"
+  },
+  {
+   "at": 38,
+   "shot": "d6-brakes"
+  },
+  {
+   "at": 39,
+   "toggle": "universal9"
+  },
+  {
+   "at": 41,
+   "shot": "d7-headlights"
+  },
+  {
+   "at": 42,
+   "toggle": "universal5"
+  },
+  {
+   "at": 44,
+   "shot": "d2-messages"
+  },
+  {
+   "at": 45,
+   "toggle": "universal4"
+  },
+  {
+   "at": 46,
+   "set": {
+    "mainctrl_pos": 3,
+    "eimp_t_pd": 0.6,
+    "speedctrl": 100.0
+   },
+   "ramp": {
+    "velocity": [
+     0,
+     90,
+     20
+    ]
+   }
+  },
+  {
+   "at": 66,
+   "shot": "d0-driving"
+  }
+ ],
+ "parameters": {
+  "ekran_prawy": {
+   "ciemne_pixy": 1
+  }
+ }
+}
