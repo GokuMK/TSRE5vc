@@ -92,6 +92,7 @@
 #include <tsre/tests/SkyTestSuite.h>
 #include <tsre/tests/DxtCodecTestSuite.h>
 #include <tsre/tests/Ktx2TestSuite.h>
+#include <tsre/tests/TextureLoadBenchmark.h>
 #include <tsre/tests/TextureResidencyTestSuite.h>
 #include <tsre/tests/RhiShaderTestSuite.h>
 #include <tsre/tests/GltfPbrTestSuite.h>
@@ -4637,6 +4638,7 @@ QStringList TsreTests::listSuites() {
         "sky",
         "dxt-codec",
         "ktx2",
+        "texture-load-benchmark",
         "texture-residency",
         "gltf-pbr-gl",
         "consist-preview-gl",
@@ -4831,6 +4833,8 @@ int TsreTests::run(const TestRunOptions &opts) {
         return runDxtCodecSuite(opts.verbose);
     if (suite == "ktx2")
         return runKtx2Suite(opts.verbose);
+    if (suite == "texture-load-benchmark")
+        return runTextureLoadBenchmark(opts.casesFile, opts.verbose);
     if (suite == "texture-residency")
         return runTextureResidencySuite(opts.verbose);
     if (suite == "gltf-pbr-gl")
