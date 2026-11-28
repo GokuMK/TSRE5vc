@@ -284,7 +284,7 @@ void span(const Layout &layout, int first, int count, qint64 &start, qint64 &end
 }
 
 // The data format descriptor (Khronos Data Format 1.3, one basic block).
-QByteArray descriptor(KtxDocument::Format format, bool srgb, bool supercompressed) {
+QByteArray descriptor(KtxDocument::Format format, bool srgb) {
     struct Sample {
         int offset, bits, channel;
         quint32 upper;
@@ -308,7 +308,9 @@ QByteArray descriptor(KtxDocument::Format format, bool srgb, bool supercompresse
     put32(out, 2 | (blockSize << 16));               // version 1.3, block size
     put32(out, quint32(model) | (1u << 8) | ((srgb ? 2u : 1u) << 16)); // primaries BT.709, transfer, straight alpha
     put32(out, blockBytes ? (3u | (3u << 8)) : 0u);  // texel block 4x4 (or 1x1)
-    put32(out, supercompressed ? 0u : quint32(blockBytes ? blockBytes : pixelBytes)); // bytesPlane0
+    // bytesPlane0 sized also when supercompressed (KTX 2.0.4 on; ktx validate
+    // warns about 0, the older form).
+    put32(out, quint32(blockBytes ? blockBytes : pixelBytes));
     put32(out, 0);
     for (const Sample &sample : samples) {
         // An sRGB texture's alpha is linear.
@@ -577,7 +579,7 @@ bool KtxDocument::serialize(QByteArray &bytes, QString &error, const WriteOption
             stored[i].resize(qsizetype(length));
         }
     }
-    const QByteArray dfd = descriptor(format, srgb, options.supercompression != None);
+    const QByteArray dfd = descriptor(format, srgb);
     QVector<QPair<QByteArray, QByteArray>> entries = keyValues;
     entries.append({"KTXorientation", QByteArray("rd", 3)});
     entries.append({"KTXwriter", options.writer + QByteArray(1, '\0')});

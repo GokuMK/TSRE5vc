@@ -8,12 +8,14 @@
 #include <QFileInfo>
 #include <QMutex>
 #include <QHash>
+#include <QRegularExpression>
 #include <QSet>
 #include <QTextStream>
 #include <QThread>
 #include <QThreadPool>
 #include <algorithm>
 #include <atomic>
+#include <cstring>
 #include <vector>
 
 namespace KtxPack {
@@ -168,8 +170,17 @@ QString Report::text() const {
             after += f.bytesAfter;
             ++formats[formatName(f.format)];
         } else {
-            keptBytes += f.bytesBefore;
-            ++reasons[f.reason.section(':', 0, 0).left(80)];
+            if (f.outcome == Outcome::Kept)
+                keptBytes += f.bytesBefore;
+            // Grouped by the reason without its reader's prefix and the
+            // file's own details (a level count, a FourCC, a name).
+            QString reason = f.reason;
+            for (const char *prefix : {"DDS: ", "KTX2: "})
+                if (reason.startsWith(QLatin1String(prefix)))
+                    reason.remove(0, int(strlen(prefix)));
+            reason.replace(QRegularExpression("0x[0-9a-fA-F]+|[0-9]+"), "#");
+            reason.replace(QRegularExpression("name, [^,]+, would"), "name, #, would");
+            ++reasons[reason.left(100)];
         }
     }
     s << "DDS to KTX2: " << QDir::toNativeSeparators(folder) << '\n';
@@ -189,7 +200,7 @@ QString Report::text() const {
     formatLines.sort();
     for (const QString &line : formatLines)
         s << line << '\n';
-    s << "Kept as DDS: " << kept() << " (" << gigabytes(keptBytes) << " with the failed)\n";
+    s << "Kept as DDS: " << kept() << " (" << gigabytes(keptBytes) << ")\n";
     s << "Failed: " << failed() << "\n";
     if (!reasons.isEmpty()) {
         s << "\nWhy files stay DDS (count):\n";
