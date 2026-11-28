@@ -24,22 +24,23 @@ namespace {
 // MSTS and Open Rails names (.ace), MaSzyna's list.
 const char *const Shadowing[] = {"ace", "tga", "ktx", "png", "bmp", "jpg", "tex"};
 
-// The names in a folder, lower-cased, read once a folder by a run.
+// The names in a folder, lower-cased to as spelt, read once a folder by a
+// run.
 QMutex listedMutex;
-QHash<QString, QSet<QString>> listed;
+QHash<QString, QHash<QString, QString>> listed;
 
-QSet<QString> namesIn(const QString &folder) {
+QHash<QString, QString> namesIn(const QString &folder) {
     {
         QMutexLocker lock(&listedMutex);
         const auto found = listed.constFind(folder);
         if (found != listed.constEnd())
             return found.value();
     }
-    QSet<QString> names;
+    QHash<QString, QString> names;
     QDirIterator it(folder, QDir::Files | QDir::Hidden | QDir::System);
     while (it.hasNext()) {
         it.next();
-        names.insert(it.fileName().toLower());
+        names.insert(it.fileName().toLower(), it.fileName());
     }
     QMutexLocker lock(&listedMutex);
     listed.insert(folder, names);
@@ -88,12 +89,12 @@ bool sameAsSource(const QString &ktx2, const DdsDocument &dds, const KtxDocument
 
 QString shadowingFile(const QString &dds) {
     const QFileInfo info(dds);
-    const QSet<QString> names = namesIn(info.absolutePath());
+    const QHash<QString, QString> names = namesIn(info.absolutePath());
     const QString stem = info.completeBaseName().toLower();
     for (const char *extension : Shadowing) {
-        const QString name = stem + '.' + QLatin1String(extension);
-        if (names.contains(name))
-            return name;
+        const auto found = names.constFind(stem + '.' + QLatin1String(extension));
+        if (found != names.constEnd())
+            return found.value();
     }
     return QString();
 }

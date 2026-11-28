@@ -74,6 +74,14 @@ void forgetFolders();
 // With TSRE_MASZYNA_LOOKUP set, a line in the log: the lookups since the
 // last line, their time, the file checks and the folders listed.
 void logLookups(const QString &when);
+// For tests: a mode over the switch (checks, listing, lazy; empty: the
+// switch again), the folders forgotten; false for another name. And the
+// file checks and folder listings made so far.
+bool setLookupModeForTests(const QString &mode);
+struct LookupCounts {
+    qint64 checks = 0, listings = 0;
+};
+LookupCounts lookupCounts();
 
 // MaSzyna's sounds/ in the game root (task maszyna 05; the user, 2026-11-17):
 // SOUNDS (its own folder, or a link to MaSzyna's), else SOUND, Open Rails'

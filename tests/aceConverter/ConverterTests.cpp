@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
@@ -228,6 +229,37 @@ void commandTests(const QString &dir, const QString &app) {
         check(write(dir + "/vector.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\"><rect width=\"32\" height=\"32\" fill=\"red\"/><text x=\"2\" y=\"20\">A</text></svg>"),
               "write Qt SVG fixture");
         run({"vector.svg", "--output", "vector.ace"}, 0, true);
+    }
+    // KTX2 (docs/tasks/textures/06-ktx2.md): one DDS, and a folder, blocks
+    // kept; in a folder of their own, so the other fixtures stay.
+    {
+        QDir().mkpath(dir + "/ktx2pack/sub");
+        const QByteArray header = ddsHeader(4, 4, 4, 0x35545844);
+        QByteArray block(16, '\0');
+        block[0] = char(255); block[1] = char(255); block[9] = char(0xf8);
+        check(write(dir + "/one.dds", header + block), "write KTX2 CLI fixture");
+        run({"-i", "one.dds", "-o", "one.ktx2"}, 0);
+        check(QFile::exists(dir + "/one.ktx2") && QFile::exists(dir + "/one.dds"), "CLI DDS to KTX2 keeps the DDS");
+        run({"-i", "one.dds", "-o", "one.ktx2"}, 1);
+        run({"-i", "one.dds", "-o", "one.ktx2", "--overwrite", "--level", "5"}, 0);
+        run({"-i", "odd width.png", "-o", "odd.ktx2"}, 2);
+        run({"-i", "one.dds", "-o", "one.ktx2", "--level", "30", "--overwrite"}, 2);
+        run({"-i", "one.dds", "-o", "one.ace", "--level", "5"}, 2);
+        check(write(dir + "/ktx2pack/a.dds", header + block) && write(dir + "/ktx2pack/sub/b.dds", header + block),
+              "write KTX2 folder fixtures");
+        run({"--folder", "ktx2pack"}, 2);
+        run({"--folder", "ktx2pack", "--to", "png"}, 2);
+        run({"--folder", "ktx2pack", "--to", "ktx2", "--output", "x.ktx2"}, 2);
+        run({"--keep-source"}, 2);
+        run({"--folder", "no such folder", "--to", "ktx2"}, 1);
+        run({"--folder", "ktx2pack", "--to", "ktx2", "--dry-run"}, 0);
+        check(QFile::exists(dir + "/ktx2pack/a.dds") && !QFile::exists(dir + "/ktx2pack/a.ktx2") &&
+                  !QFile::exists(dir + "/ktx2pack-ktx2-report.txt"),
+              "CLI folder dry run writes nothing");
+        run({"--folder", "ktx2pack", "--to", "ktx2", "--threads", "2", "--level", "3"}, 0);
+        check(!QFile::exists(dir + "/ktx2pack/a.dds") && QFile::exists(dir + "/ktx2pack/sub/b.ktx2") &&
+                  QFile::exists(dir + "/ktx2pack-ktx2-report.txt"),
+              "CLI folder conversion deletes the DDS and writes its report");
     }
 }
 void guiTests(const QString &dir, const QString &snapshot) {

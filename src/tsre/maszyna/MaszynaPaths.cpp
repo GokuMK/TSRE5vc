@@ -36,7 +36,13 @@ const char *const TextureExtensions[] = {".dds", ".tga", ".ktx", ".png", ".bmp",
 enum class Mode { Checks, Listing, Lazy };
 constexpr int LazyLookups = 8;
 
+// A test's choice over the switch (-1: none).
+std::atomic<int> modeForTests{-1};
+
 Mode lookupMode() {
+    const int chosen = modeForTests.load();
+    if (chosen >= 0)
+        return Mode(chosen);
     static const Mode mode = [] {
         const QByteArray value = qgetenv("TSRE_MASZYNA_LOOKUP").trimmed().toLower();
         if (value == "listing")
@@ -256,6 +262,25 @@ QString findTexture(const QStringList &places, bool ktx2First) {
 void forgetFolders() {
     QMutexLocker lock(&foldersMutex);
     folders.clear();
+}
+
+bool setLookupModeForTests(const QString &mode) {
+    if (mode.isEmpty())
+        modeForTests = -1;
+    else if (mode == QLatin1String("checks"))
+        modeForTests = int(Mode::Checks);
+    else if (mode == QLatin1String("listing"))
+        modeForTests = int(Mode::Listing);
+    else if (mode == QLatin1String("lazy"))
+        modeForTests = int(Mode::Lazy);
+    else
+        return false;
+    forgetFolders();
+    return true;
+}
+
+LookupCounts lookupCounts() {
+    return {checksMade.load(), foldersListed.load()};
 }
 
 void logLookups(const QString &when) {
