@@ -422,5 +422,11 @@ the Impuls's review from it and the Elf's.
   (reference). The harness gives the scripts' user-data folder its own
   place (the logbook wrote to the user's `~/.local/share/MaSzyna` before;
   removed).
-- Next: the Elf's devices; the research for the TFT's drawn-only tabs (an
-  agent, in progress).
+- The Elf 22WE (2026-11-28): `~/maszyna-displays/elf-22we/spec-ekrany.md`
+  (the TFT with frame keys, the PESA speed and recorder panel, the camera
+  box: three devices in one texture), `spec-ente.md` (the Ente terminal: a
+  start, a search, the timetable, a passenger-information page, a shutdown
+  and a login console), notes of both scripts' full reading, a two-unit
+  scenario (`elf-22we-pages`). Against the Impuls in its `review.md`.
+- Next: the research for the Impuls TFT's drawn-only tabs (an agent, in
+  progress); the user's answers to the specs' questions.
