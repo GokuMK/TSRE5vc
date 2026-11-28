@@ -428,5 +428,12 @@ the Impuls's review from it and the Elf's.
   start, a search, the timetable, a passenger-information page, a shutdown
   and a login console), notes of both scripts' full reading, a two-unit
   scenario (`elf-22we-pages`). Against the Impuls in its `review.md`.
-- Next: the research for the Impuls TFT's drawn-only tabs (an agent, in
-  progress); the user's answers to the specs' questions.
+- The research for the Impuls TFT's drawn-only tabs (2026-11-28,
+  `~/maszyna-displays/impuls-31we/research-tabs.md`): no public description
+  of those pages found; nearest evidence per tab (MEDCOM's EN57AKM terminal,
+  its converter and charger datasheets, a Polish tender's monitor
+  requirements) and marked assumptions. The terminal is probably by MEDCOM
+  (the train's control system) on a DEUTA MFT (640×480, Linux; inferred
+  from MaSzyna's boot menu). Sources an agent could not read (the MaSzyna
+  forum's 31WE thread, cab videos) are listed there.
+- Next: the user's answers to the specs' questions.
