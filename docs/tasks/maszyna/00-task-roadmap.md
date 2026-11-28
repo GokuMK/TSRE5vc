@@ -136,7 +136,7 @@ cars proper.
   KTX2 with Zstandard, their blocks unchanged, at about a quarter of the
   size. MaSzyna reads the same files once it supports KTX2, which its team
   has promised; if that does not come, we add it to MaSzyna. Built on
-  `feature/ktx2` (2026-11-28, not merged): the pack's DDS converted to
+  `feature/ktx2` and merged into main (2026-11-28): the pack's DDS converted to
   14.1 GB of KTX2 (from 57.3 GB), the pack 81 GB to 40 GB.
 - [x] ~~Later: MaSzyna's C++ mover as a vehicle model~~: retired
   2026-11-11 (the user), after [the review](reports/mover-core-or-modules.md):
