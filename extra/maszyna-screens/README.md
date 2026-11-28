@@ -51,7 +51,10 @@ The output (`--out`):
 - `keys.json`: per screen, the state's keys it read, wrote, asked about and
   lacked, in all and per shot (since the shot before): its data list;
 - `screens.json`, `commands.log`, `errors.log` (tracebacks, once each),
-  `run.log`, `writes/` (files the scripts wrote: kept out of the content).
+  `run.log`, `writes/` (files the scripts wrote: kept out of the content;
+  `writes/user-data` is the scripts' user-data folder, `$XDG_DATA_HOME` and
+  `%APPDATA%` for them, where the logbook keeps its journal; `--user-data`
+  keeps it across runs).
 
 A key a script reads that the state lacks fails, as in MaSzyna (some keys exist
 only for what the train has: `compressors_<n>_*` up to `compressors_no`).

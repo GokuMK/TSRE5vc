@@ -414,5 +414,13 @@ the Impuls's review from it and the Elf's.
   start, touch (`zones.py` maps MaSzyna's touch zones on a screen), the
   messages, the train diagram, the parameters, MaSzyna's faults not to
   copy, the 153 keys and where TSRE has them.
-- Next: the other devices' specifications; a small research for the TFT's
-  drawn-only tabs.
+- The Impuls's other devices (2026-11-28): `spec-aksel.md` (the timetable
+  terminal: the driver's timetable table, the departure countdown),
+  `spec-koliber.md` (the radio), `spec-logbook.md` (a journal kept per
+  vehicle across sessions, each session's entry handwritten by a made-up
+  driver: questions on keeping data between runs), `spec-etcs.md`
+  (reference). The harness gives the scripts' user-data folder its own
+  place (the logbook wrote to the user's `~/.local/share/MaSzyna` before;
+  removed).
+- Next: the Elf's devices; the research for the TFT's drawn-only tabs (an
+  agent, in progress).

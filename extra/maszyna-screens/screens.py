@@ -15,7 +15,7 @@ Written to <folder>:
 - keys.json: per screen, the state's keys it read, wrote and asked for without them being there, in all and
   per shot label (what it read since the previous shot);
 - commands.log (what the scripts sent), errors.log (their tracebacks), writes/ (files they wrote, kept out of
-  the content).
+  the content; writes/user-data: the scripts' user-data folder, where the logbook keeps its journal).
 
 Deterministic: random numbers seeded, Python's hash seeded, the date and the clock the scenario's.
 Python 2 scripts are read with py3fix.py's fixes, and shapes drawn as Pillow 4 drew them (pillow4_shapes). Run it with a Python 3 that has Pillow (MaSzyna's build
@@ -324,6 +324,12 @@ def run(args):
                                                         scenario.get('clock', '12:00:00')))
     clock = Clock(start)
     install_clock(clock)
+    # the scripts' user data (the logbook's journal: $XDG_DATA_HOME/MaSzyna, %APPDATA%\\MaSzyna) in the run's output,
+    # or a folder kept across runs (--user-data), never the user's own
+    user_data = os.path.realpath(args.user_data) if args.user_data else os.path.join(out, 'writes', 'user-data')
+    os.makedirs(user_data, exist_ok=True)
+    os.environ['XDG_DATA_HOME'] = user_data
+    os.environ['APPDATA'] = user_data
     random.seed(scenario.get('seed', 0))
     real_open = install_writes_guard(content, out, log)
     os.chdir(content)
@@ -495,6 +501,8 @@ def main():
     parser.add_argument('--cab', type=int, help='only this cab\'s screens (and those before any cab)')
     parser.add_argument('--only', nargs='*', help='only screens whose name (target-script) holds one of these')
     parser.add_argument('--no-fix', action='store_true', help="read the scripts as they are, without py3fix's")
+    parser.add_argument('--user-data', help="the scripts' user-data folder (the logbook's journal), to keep it "
+                        "across runs [<out>/writes/user-data]")
     parser.add_argument('--strict-pillow', action='store_true',
                         help="this Pillow's own rules: no Pillow 4 behaviour for shapes given with corners reversed")
     args = parser.parse_args()
