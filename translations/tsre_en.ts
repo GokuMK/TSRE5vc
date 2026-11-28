@@ -4,88 +4,88 @@
 <context>
     <name></name>
     <message id="ace.converter.encoding.rgb">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="14"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="15"/>
         <source>RGB (24-bit, no alpha)</source>
         <translation>RGB (24-bit, no alpha)</translation>
     </message>
     <message id="ace.converter.encoding.rgba">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="16"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="17"/>
         <source>RGBA (8-bit alpha)</source>
         <translation>RGBA (8-bit alpha)</translation>
     </message>
     <message id="ace.converter.encoding.mask">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="18"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="19"/>
         <source>RGB + 1-bit mask</source>
         <translation>RGB + 1-bit mask</translation>
     </message>
     <message id="ace.converter.encoding.dxt1">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="20"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="21"/>
         <source>DXT1 (opaque)</source>
         <translation>DXT1 (opaque)</translation>
     </message>
     <message id="ace.converter.encoding.dxt1.mask">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="22"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="23"/>
         <source>DXT1 (1-bit alpha)</source>
         <translation>DXT1 (1-bit alpha)</translation>
     </message>
     <message id="ace.converter.encoding.dxt3">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="24"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="25"/>
         <source>DXT3 (4-bit alpha)</source>
         <translation>DXT3 (4-bit alpha)</translation>
     </message>
     <message id="ace.converter.encoding.dxt5">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="26"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="27"/>
         <source>DXT5 (interpolated alpha)</source>
         <translation>DXT5 (interpolated alpha)</translation>
     </message>
     <message id="ace.converter.encoding.rgb565">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="28"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="29"/>
         <source>RGB565 (16-bit, no alpha)</source>
         <translation>RGB565 (16-bit, no alpha)</translation>
     </message>
     <message id="ace.converter.encoding.argb1555">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="30"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="31"/>
         <source>ARGB1555 (1-bit alpha)</source>
         <translation>ARGB1555 (1-bit alpha)</translation>
     </message>
     <message id="ace.converter.encoding.argb4444">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="32"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="33"/>
         <source>ARGB4444 (4-bit alpha)</source>
         <translation>ARGB4444 (4-bit alpha)</translation>
     </message>
     <message id="ace.converter.encoding.dxt2">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="34"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="35"/>
         <source>DXT2 (premultiplied alpha)</source>
         <translation>DXT2 (premultiplied alpha)</translation>
     </message>
     <message id="ace.converter.encoding.dxt4">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="36"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="37"/>
         <source>DXT4 (premultiplied alpha)</source>
         <translation>DXT4 (premultiplied alpha)</translation>
     </message>
     <message id="ace.converter.encoding.indexed.rgb">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="38"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="39"/>
         <source>Indexed RGB (up to 256 colors)</source>
         <translation>Indexed RGB (up to 256 colors)</translation>
     </message>
     <message id="ace.converter.encoding.indexed.rgba">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="40"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="41"/>
         <source>Indexed RGBA (up to 256 colors)</source>
         <translation>Indexed RGBA (up to 256 colors)</translation>
     </message>
     <message id="ace.converter.filter.input.images">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="262"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="287"/>
         <source>Images</source>
         <oldsource>Images (%1);;All files (*)</oldsource>
         <translation>Images</translation>
     </message>
     <message id="ace.converter.filter.input.all.files">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="264"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="289"/>
         <source>All files</source>
         <translation>All files</translation>
     </message>
     <message id="ace.converter.filter.output.image">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="272"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="297"/>
         <source>%1 image</source>
         <oldsource>%1 image (*.%2)</oldsource>
         <translation>%1 image</translation>
@@ -1224,18 +1224,23 @@ Consist with this file name already exist. Overwrite?
         <source>Walk areas: recastnavigation © 2009 Mikko Mononen, &lt;a href=&quot;recast&quot;&gt;zlib licence&lt;/a&gt;.</source>
         <translation>Walk areas: recastnavigation © 2009 Mikko Mononen, &lt;a href=&quot;recast&quot;&gt;zlib licence&lt;/a&gt;.</translation>
     </message>
-    <message id="route.editor.about.window.label.rmlui">
+    <message id="route.editor.about.window.label.zstd">
         <location filename="../src/routeEditor/AboutWindow.cpp" line="88"/>
+        <source>Texture compression: zstd © Meta Platforms, Inc. and affiliates, &lt;a href=&quot;zstd&quot;&gt;BSD licence&lt;/a&gt;.</source>
+        <translation>Texture compression: zstd © Meta Platforms, Inc. and affiliates, &lt;a href=&quot;zstd&quot;&gt;BSD licence&lt;/a&gt;.</translation>
+    </message>
+    <message id="route.editor.about.window.label.rmlui">
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="98"/>
         <source>Game UI: RmlUi © The RmlUi Team, &lt;a href=&quot;rmlui&quot;&gt;MIT licence&lt;/a&gt;.</source>
         <translation>Game UI: RmlUi © The RmlUi Team, &lt;a href=&quot;rmlui&quot;&gt;MIT licence&lt;/a&gt;.</translation>
     </message>
     <message id="route.editor.about.window.label.style100">
-        <location filename="../src/routeEditor/AboutWindow.cpp" line="104"/>
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="114"/>
         <source>People&apos;s animations: &lt;a href=&quot;https://www.ianxmason.com/100style/&quot;&gt;The 100STYLE Dataset&lt;/a&gt; © Ian Mason, &lt;a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;&gt;CC BY 4.0&lt;/a&gt;, cut into loops and retargeted.</source>
         <translation>People&apos;s animations: &lt;a href=&quot;https://www.ianxmason.com/100style/&quot;&gt;The 100STYLE Dataset&lt;/a&gt; © Ian Mason, &lt;a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;&gt;CC BY 4.0&lt;/a&gt;, cut into loops and retargeted.</translation>
     </message>
     <message id="route.editor.about.window.button.browse">
-        <location filename="../src/routeEditor/AboutWindow.cpp" line="113"/>
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="123"/>
         <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="227"/>
         <source>Close</source>
         <translation>Close</translation>
@@ -13619,12 +13624,12 @@ Profile used at application startup: %1</translation>
         <translation>Saved %1</translation>
     </message>
     <message id="tsre.game.title.tsre">
-        <location filename="../src/tsre/Game.cpp" line="610"/>
+        <location filename="../src/tsre/Game.cpp" line="612"/>
         <source>TSRE</source>
         <translation>TSRE</translation>
     </message>
     <message id="tsre.game.text.welcome.in.tsre.this.is.experimental.version">
-        <location filename="../src/tsre/Game.cpp" line="613"/>
+        <location filename="../src/tsre/Game.cpp" line="615"/>
         <source>Welcome in TSRE!
 
 This is experimental version.
@@ -18627,55 +18632,61 @@ Missing local elevation files (downloaded automatically when supported):
         <source>Picked: %1 parts, materials %2.</source>
         <translation>Picked: %1 parts, materials %2.</translation>
     </message>
+    <message id="shape.materials.texture.filter.all.files">
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="754"/>
+        <source>All files</source>
+        <translation>All files</translation>
+    </message>
     <message id="shape.materials.texture.dialog">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="752"/>
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="802"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="758"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="808"/>
         <source>Texture</source>
         <translation>Texture</translation>
     </message>
     <message id="shape.materials.texture.filter">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="754"/>
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="804"/>
-        <source>Textures (*.ace *.dds *.png *.jpg *.jpeg *.bmp *.tga);;All files (*)</source>
-        <translation>Textures (*.ace *.dds *.png *.jpg *.jpeg *.bmp *.tga);;All files (*)</translation>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="752"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="810"/>
+        <source>Textures</source>
+        <oldsource>Textures (*.ace *.dds *.png *.jpg *.jpeg *.bmp *.tga);;All files (*)</oldsource>
+        <translation>Textures</translation>
     </message>
     <message id="shape.materials.error.copy">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="765"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="771"/>
         <source>Cannot copy %1 to %2.</source>
         <translation>Cannot copy %1 to %2.</translation>
     </message>
     <message id="shape.materials.pack.title">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="777"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="783"/>
         <source>Pack an ORM(C) texture</source>
         <translation>Pack an ORM(C) texture</translation>
     </message>
     <message id="shape.materials.pack.help">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="781"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="787"/>
         <source>Grayscale maps, one a channel; a channel without a map takes the value beside it. The maps are scaled to the largest.</source>
         <translation>Grayscale maps, one a channel; a channel without a map takes the value beside it. The maps are scaled to the largest.</translation>
     </message>
     <message id="shape.materials.pack.occlusion">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="784"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="790"/>
         <source>Occlusion (R)</source>
         <translation>Occlusion (R)</translation>
     </message>
     <message id="shape.materials.pack.roughness">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="786"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="792"/>
         <source>Roughness (G)</source>
         <translation>Roughness (G)</translation>
     </message>
     <message id="shape.materials.pack.metalness">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="788"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="794"/>
         <source>Metalness (B)</source>
         <translation>Metalness (B)</translation>
     </message>
     <message id="shape.materials.pack.clearcoat">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="790"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="796"/>
         <source>Clearcoat (A)</source>
         <translation>Clearcoat (A)</translation>
     </message>
     <message id="shape.materials.pack.out">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="818"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="824"/>
         <source>Texture file</source>
         <translation>Texture file</translation>
     </message>
@@ -19189,22 +19200,22 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>Cannot open the file.</translation>
     </message>
     <message id="maszyna.e3d.material.missing">
-        <location filename="../src/tsre/shape/E3dShape.cpp" line="181"/>
+        <location filename="../src/tsre/shape/E3dShape.cpp" line="182"/>
         <source>Model %1: its material or texture %2 was not found (tried from %3 and the shared folders).</source>
         <translation>Model %1: its material or texture %2 was not found (tried from %3 and the shared folders).</translation>
     </message>
     <message id="maszyna.e3d.material.vehicle">
-        <location filename="../src/tsre/shape/E3dShape.cpp" line="184"/>
+        <location filename="../src/tsre/shape/E3dShape.cpp" line="185"/>
         <source>Model %1: its material or texture %2 is a vehicle&apos;s; a model placed in a route takes its textures from %3.</source>
         <translation>Model %1: its material or texture %2 is a vehicle&apos;s; a model placed in a route takes its textures from %3.</translation>
     </message>
     <message id="maszyna.e3d.material.missing.tsre">
-        <location filename="../src/tsre/shape/E3dShape.cpp" line="187"/>
+        <location filename="../src/tsre/shape/E3dShape.cpp" line="188"/>
         <source>Model %1: its material or texture %2 was not found in %3 (names as written).</source>
         <translation>Model %1: its material or texture %2 was not found in %3 (names as written).</translation>
     </message>
     <message id="maszyna.e3d.sd.failed">
-        <location filename="../src/tsre/shape/E3dShape.cpp" line="271"/>
+        <location filename="../src/tsre/shape/E3dShape.cpp" line="272"/>
         <source>Model %1: its %2 could not be read: %3</source>
         <translation>Model %1: its %2 could not be read: %3</translation>
     </message>
@@ -19214,12 +19225,12 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>its .sd&apos;s ESD_TSREAxes ( %1 ) is neither MSTS nor glTF; its positions are read as MSTS</translation>
     </message>
     <message id="maszyna.e3d.load.failed">
-        <location filename="../src/tsre/shape/E3dShape.cpp" line="326"/>
+        <location filename="../src/tsre/shape/E3dShape.cpp" line="327"/>
         <source>Model %1 could not be read: %2</source>
         <translation>Model %1 could not be read: %2</translation>
     </message>
     <message id="maszyna.vehicles.unlisted">
-        <location filename="../src/tsre/trains/EngLib.cpp" line="157"/>
+        <location filename="../src/tsre/trains/EngLib.cpp" line="160"/>
         <source>%1: %2 of its liveries are not in its textures.txt and are not listed.</source>
         <translation>%1: %2 of its liveries are not in its textures.txt and are not listed.</translation>
     </message>
@@ -19623,34 +19634,34 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>Signal options set from the world file (TDB items %1).</translation>
     </message>
     <message id="ui.explore.wait.train.to">
-        <location filename="../src/explore/ExploreWait.cpp" line="145"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="149"/>
         <source>%1 to %2</source>
         <translation>%1 to %2</translation>
     </message>
     <message id="ui.explore.wait.until">
-        <location filename="../src/explore/ExploreWait.cpp" line="407"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="459"/>
         <source>until %1</source>
         <translation>until %1</translation>
     </message>
     <message id="ui.explore.wait.no.train">
-        <location filename="../src/explore/ExploreWait.cpp" line="412"/>
-        <location filename="../src/tsre/tests/ExploreWaitTestSuite.cpp" line="362"/>
-        <location filename="../src/tsre/tests/ExploreWaitTestSuite.cpp" line="380"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="464"/>
+        <location filename="../src/tsre/tests/ExploreWaitTestSuite.cpp" line="368"/>
+        <location filename="../src/tsre/tests/ExploreWaitTestSuite.cpp" line="386"/>
         <source>No train today</source>
         <translation>No train today</translation>
     </message>
     <message id="ui.explore.wait.waiting.until">
-        <location filename="../src/explore/ExploreWait.cpp" line="421"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="473"/>
         <source>Waiting until %1</source>
         <translation>Waiting until %1</translation>
     </message>
     <message id="ui.explore.wait.waiting.for">
-        <location filename="../src/explore/ExploreWait.cpp" line="424"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="476"/>
         <source>Waiting for %1</source>
         <translation>Waiting for %1</translation>
     </message>
     <message id="ui.explore.wait.left">
-        <location filename="../src/explore/ExploreWait.cpp" line="427"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="479"/>
         <source>%1 left</source>
         <translation>%1 left</translation>
     </message>

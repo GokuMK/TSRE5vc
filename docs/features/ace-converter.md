@@ -1,7 +1,9 @@
 # Ace Converter
 
-Ace Converter opens ACE, DDS and Qt-supported image files, previews their base
+Ace Converter opens ACE, DDS, KTX2 and Qt-supported image files, previews their base
 image, and exports ACE or a format supported by the installed Qt image writers.
+Its console also converts DDS to KTX2 without loss, one file or a whole folder
+(below). DDS and KTX2 are read-only in the window for now.
 It operates on full-resolution CPU pixels and does not need a route, game assets
 or an OpenGL context.
 
@@ -74,6 +76,44 @@ an encoding or write failure does not truncate the existing destination.
 Exit codes: 0 for success/help, 1 for conversion or I/O failure, 2 for invalid
 arguments. Completion goes to stdout and errors to stderr.
 
+## DDS to KTX2
+
+For MaSzyna's pack above all (textures task 06,
+`docs/tasks/textures/06-ktx2.md`): each DDS's blocks and mipmaps as they
+are, in a KTX2 file with one Zstandard frame a level (about a quarter of the
+size; `docs/features/textures-and-texlib.md` section 8 for the formats).
+
+```text
+TSRE5vc --aceconv --folder FOLDER --to ktx2 [--keep-source] [--level N]
+    [--threads N] [--dry-run] [--report FILE]
+TSRE5vc --aceconv --file x.dds --output x.ktx2 [--level N] [--overwrite]
+```
+
+- `--folder`: every `.dds` under the folder and its subfolders becomes the
+  `.ktx2` of its name beside it (one there is replaced). Each is written whole
+  or not at all, read back and compared with its DDS level by level (blocks
+  with the DDS's own bytes); only then is the DDS deleted, unless
+  `--keep-source`.
+- Kept as DDS, each with its reason in the report: a DDS with another file of
+  its name beside it in any case (`.ace .tga .ktx .png .bmp .jpg .tex`), which
+  would load in place of the `.ktx2` once the DDS is gone (for MSTS content it
+  would also take Open Rails' DDS away); DXT2 and DXT4 (premultiplied); a DDS
+  read with warnings (levels missing from the file, too many declared); a DX10
+  DDS or another format TSRE cannot read.
+- `--level`: Zstandard's level, 1 to 22 (default 19; 22 adds about 0.5%, below
+  19 the ratio drops to about 3.8). `--threads`: files at once (default: the
+  CPU's threads). `--dry-run`: what would be done, nothing written or deleted.
+- Progress every 10 seconds; at the end a report on stdout and in
+  `<folder>-ktx2-report.txt` beside the folder (`--report` elsewhere; a dry
+  run's only when asked for): totals, bytes before and after, formats, why
+  files stay DDS, each file kept or failed.
+- Exit 0, also with files kept; 1 when a file failed; 2 for bad arguments.
+- One file (`--file` with a `.ktx2` `--output`) follows the same rules and
+  keeps its DDS.
+
+MaSzyna (`eu07`) reads no KTX2 yet: convert the copy of the pack TSRE uses,
+and keep the original.
+
 ## ACE options
 
 | `--ace-format` | Pixel storage |
@@ -101,9 +141,10 @@ MSTS/MSRE compatibility qualifications for premultiplied and indexed alpha forma
 
 ## Import and preservation limits
 
-- ACE import uses `AceDocument`; DDS uses `DdsLib::loadImage`, which shares the
-  existing `DxtCodec` implementation. Ordinary images use `QImageReader` with
-  orientation metadata applied. Available ordinary formats depend on Qt plugins.
+- ACE import uses `AceDocument`; DDS uses `DdsLib::loadImage` over `DdsDocument`,
+  KTX2 `KtxDocument`, both sharing the existing `DxtCodec` implementation.
+  Ordinary images use `QImageReader` with orientation metadata applied.
+  Available ordinary formats depend on Qt plugins.
 - DDS supports legacy 2D DXT1–5 and 16/24/32-bit RGB with channel masks, including
   padded rows. It reports unsupported DX10 formats, cubemaps and volume textures.
   Import validates the base payload and reports the declared mip count; it does

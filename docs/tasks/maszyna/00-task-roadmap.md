@@ -131,6 +131,13 @@ cars proper.
   cars). First a comparison against MaSzyna (the same consist accelerating
   and braking in both), to be designed.
 - [ ] Control cars proper (after the brakes).
+- [ ] The pack's textures as KTX2 (the user, 2026-11-28): [textures task
+  06](../textures/06-ktx2.md). The DDS (57.3 GB of the 81 GB pack) become
+  KTX2 with Zstandard, their blocks unchanged, at about a quarter of the
+  size. MaSzyna reads the same files once it supports KTX2, which its team
+  has promised; if that does not come, we add it to MaSzyna. Built on
+  `feature/ktx2` and merged into main (2026-11-28): the pack's DDS converted to
+  14.1 GB of KTX2 (from 57.3 GB), the pack 81 GB to 40 GB.
 - [x] ~~Later: MaSzyna's C++ mover as a vehicle model~~: retired
   2026-11-11 (the user), after [the review](reports/mover-core-or-modules.md):
   modules for the engines; MaSzyna's brakes inspire a later host task.
