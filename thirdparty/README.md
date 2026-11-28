@@ -15,6 +15,7 @@ changes TSRE made; to update one, follow its README.
 | `recastnavigation/` | recastnavigation 1.6.0, walk areas and paths (Recast, Detour, DetourCrowd) | zlib | no |
 | `rmlui/` | RmlUi 6.3, the game UI (a subset) | MIT | no; one file replaced in the build |
 | `stb_vorbis/` | stb_vorbis 1.22, Ogg Vorbis decoding | MIT or public domain | no |
+| `zstd/` | zstd 1.6.0, Zstandard for KTX2 textures (part of its `lib/`) | BSD (of BSD or GPLv2) | no |
 
 `thirdparty/` is an include root: include them as `<earcut/earcut.hpp>`,
 `<miniaudio/miniaudio.h>`, `<miniz/miniz.h>`, stb_vorbis through
@@ -23,7 +24,8 @@ changes TSRE made; to update one, follow its README.
 the root, through `tsre_rmlui`), ozz's as `<ozz/animation/runtime/skeleton.h>`
 (its `include/` is the root, through `tsre_ozz`), recastnavigation's as
 `<Recast.h>`, `<DetourNavMesh.h>`, `<DetourCrowd.h>` (through
-`tsre_recast`). Their warnings are not ours
+`tsre_recast`), zstd's as `<zstd/zstd.h>` (through `tsre_zstd`). Their
+warnings are not ours
 to fix: it is a system include root (no warnings from these headers), and
 what TSRE compiles of them on its own (miniaudio's and stb_vorbis's
 implementations, in `src/tsre/sound/Miniaudio.cpp` and `StbVorbis.cpp`)
