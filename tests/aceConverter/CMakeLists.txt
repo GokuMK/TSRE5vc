@@ -9,6 +9,7 @@ qt_add_executable(tsre_ace_converter_tests
     "${PROJECT_SOURCE_DIR}/src/tsre/fileFunctions/ReadFile.cpp"
     "${PROJECT_SOURCE_DIR}/src/tsre/texture/DxtCodec.cpp"
     "${PROJECT_SOURCE_DIR}/src/tsre/texture/DdsImage.cpp"
+    "${PROJECT_SOURCE_DIR}/src/tsre/texture/DdsDocument.cpp"
 )
 target_include_directories(tsre_ace_converter_tests PRIVATE "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(tsre_ace_converter_tests PRIVATE Qt6::Widgets Qt6::OpenGL)

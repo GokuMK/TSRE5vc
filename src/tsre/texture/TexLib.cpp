@@ -90,10 +90,19 @@ int findTexture(const QString &key, bool failed = false) {
 void loadAceForUnreadableDds(Texture *texture) {
     if(texture == nullptr || (!texture->missing && !texture->error))
         return;
+    static QMutex warnedMutex;
+    static QSet<QString> warned;
     const QString dds = texture->pathid;
     const QString ace = ContentPath::withExtension(dds, "ace");
-    if(!QFileInfo(ace).isFile())
+    if(!QFileInfo(ace).isFile()) {
+        // Nothing to load instead: said once a file.
+        QMutexLocker lock(&warnedMutex);
+        if(!texture->errorMessage.isEmpty() && !warned.contains(dds)) {
+            warned.insert(dds);
+            qWarning().noquote() << "DDS:" << dds << texture->errorMessage;
+        }
         return;
+    }
     AceLoadOptions options;
     options.quality = Game::textureQuality;
     QString error;
@@ -102,8 +111,6 @@ void loadAceForUnreadableDds(Texture *texture) {
     texture->missing = false;
     texture->error = false;
     texture->errorMessage.clear();
-    static QMutex warnedMutex;
-    static QSet<QString> warned;
     QMutexLocker lock(&warnedMutex);
     if(!warned.contains(dds)) {
         warned.insert(dds);
