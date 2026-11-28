@@ -158,12 +158,13 @@ Bundle gatherFixed(const QString &root, const QString &route, const QString &loa
     // The loading screen the TRK names, else load.ace (Trk::loadingScreenFile;
     // fixed names before: PRUDNIK's Load.ace was not sent), with its .dds or
     // .ace beside it: the .dds is loaded first, its .ace when TSRE cannot
-    // read the .dds. Not details.ace (nothing shows it) nor the TRK's
+    // read the .dds; and its .ktx2, loaded when neither is there (textures
+    // task 06). Not details.ace (nothing shows it) nor the TRK's
     // Graphic (nothing loads it).
     if (!loadingScreen.isEmpty()) {
         const QString image = folder + "/" + loadingScreen;
         add(bundle, root, image);
-        for (const char *extension : {"dds", "ace"}) {
+        for (const char *extension : {"dds", "ace", "ktx2"}) {
             const QString beside = ContentPath::withExtension(image, QString::fromLatin1(extension));
             if (beside.compare(image, Qt::CaseInsensitive) != 0)
                 add(bundle, root, beside);

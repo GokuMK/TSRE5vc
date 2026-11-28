@@ -272,7 +272,7 @@ bool unwrap(QByteArray &bytes, Document &doc) {
 }
 bool looksLikeResource(const QString &value) {
     const QString v=value.toLower();
-    static const QStringList extensions={".s",".sd",".ace",".dds",".eng",".wag",".con",".srv",
+    static const QStringList extensions={".s",".sd",".ace",".dds",".ktx2",".eng",".wag",".con",".srv",
         ".trf",".pat",".sms",".wav",".cvf",".env",".inc",".raw",".ref",".haz",".png",
         ".jpg",".bmp",".tga",".gltf",".glb",".pmap"};
     for (const auto &ext:extensions) if (v.endsWith(ext)) return true;

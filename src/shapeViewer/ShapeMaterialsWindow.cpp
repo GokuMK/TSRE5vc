@@ -746,12 +746,18 @@ void ShapeMaterialsWindow::assign() {
 }
 
 void ShapeMaterialsWindow::chooseTexture(int slot) {
+    // The labels translated, the patterns not (docs/features/translations.md):
+    // the types TexLib loads.
+    //% "Textures"
+    const QString textures = qtTrId("shape.materials.texture.filter");
+    //% "All files"
+    const QString allFiles = qtTrId("shape.materials.texture.filter.all.files");
     const QString file = QFileDialog::getOpenFileName(
             this,
             //% "Texture"
             qtTrId("shape.materials.texture.dialog"), textureDirectory,
-            //% "Textures (*.ace *.dds *.png *.jpg *.jpeg *.bmp *.tga);;All files (*)"
-            qtTrId("shape.materials.texture.filter"));
+            textures + QStringLiteral(" (*.ace *.dds *.ktx2 *.png *.jpg *.jpeg *.bmp *.tga);;") + allFiles
+                    + QStringLiteral(" (*)"));
     if (file.isEmpty())
         return;
     const QFileInfo chosen(file);

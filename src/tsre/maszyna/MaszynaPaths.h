@@ -39,10 +39,12 @@ struct Lookup {
 
 // A name as content writes it, as MaSzyna reads it: lower case (MaSzyna's
 // rules only), with /, no leading slash, no known extension (in any case),
-// its :traits apart.
+// its :traits apart. ktx2: written with .ktx2, which its lookup then tries
+// first (a .ktx2 named directly; docs/tasks/textures/06-ktx2.md).
 struct Name {
     QString text;
     bool clampS = false, clampT = false;
+    bool ktx2 = false;
 };
 Name clean(const QString &name);
 Name clean(const QString &name, Lookup::Rules rules);
@@ -60,9 +62,26 @@ QString expectedPlace(const QString &name, const QString &vehicleFolder);
 QString expectedPlace(const QString &name, const Lookup &lookup);
 
 // The first of the places holding the name as a material, then with one of
-// the texture extensions; empty for none.
+// the texture extensions (.ktx2 last, or first with ktx2First); empty for
+// none. How a file's presence is found: TSRE_MASZYNA_LOOKUP, checks (the
+// default, file by file), listing (each folder's names read once) or lazy
+// (read from a folder's 8th lookup); the same files either way.
 QString findMaterial(const QStringList &places);
-QString findTexture(const QStringList &places);
+QString findTexture(const QStringList &places, bool ktx2First = false);
+// The folders' names read so far go (the trainsets or a model read again:
+// files may have come or gone).
+void forgetFolders();
+// With TSRE_MASZYNA_LOOKUP set, a line in the log: the lookups since the
+// last line, their time, the file checks and the folders listed.
+void logLookups(const QString &when);
+// For tests: a mode over the switch (checks, listing, lazy; empty: the
+// switch again), the folders forgotten; false for another name. And the
+// file checks and folder listings made so far.
+bool setLookupModeForTests(const QString &mode);
+struct LookupCounts {
+    qint64 checks = 0, listings = 0;
+};
+LookupCounts lookupCounts();
 
 // MaSzyna's sounds/ in the game root (task maszyna 05; the user, 2026-11-17):
 // SOUNDS (its own folder, or a link to MaSzyna's), else SOUND, Open Rails'

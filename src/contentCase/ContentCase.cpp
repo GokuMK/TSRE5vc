@@ -55,7 +55,7 @@ QString coverageOf(const QString &path) {
     if(maszynaVehicleFile(path))return "maszyna-vehicle-lookups";
     if(!familyOf(path).isEmpty())return "pending";
     const QString ext=QFileInfo(path).suffix().toLower();
-    static const QSet<QString> leaves={"ace","dds","wav","raw","png","jpg","jpeg","bmp","tga","thm"};
+    static const QSet<QString> leaves={"ace","dds","ktx2","wav","raw","png","jpg","jpeg","bmp","tga","thm"};
     static const QSet<QString> other={"exe","dll","pdf","rtf","htm","html","zip","rar","7z","log","bak","bk","asv","dtbak"};
     // Route databases and item tables contain no filename references. Their
     // stems are referenced by TRK, but their opaque payloads need no parser.
@@ -348,7 +348,7 @@ public:
         if(traits>=0)name.truncate(traits);
         while(name.startsWith('/'))name.remove(0,1);
         if(name.startsWith("textures/",Qt::CaseInsensitive))name.remove(0,9);
-        static const QStringList suffixes={".mat",".dds",".tga",".ktx",".png",".bmp",".jpg",".tex"};
+        static const QStringList suffixes={".mat",".dds",".tga",".ktx",".png",".bmp",".jpg",".tex",".ktx2"};
         for(const auto &suffix:suffixes)if(name.endsWith(suffix,Qt::CaseInsensitive)){name.chop(suffix.size());break;}
         if(name.isEmpty())return;
         if(name.startsWith("dynamic/",Qt::CaseInsensitive)) {

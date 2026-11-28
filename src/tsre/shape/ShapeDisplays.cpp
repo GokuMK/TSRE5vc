@@ -265,7 +265,7 @@ QString picturesFolder(const QString &documentPath) {
 }
 
 bool isPicture(const QString &path) {
-    static const QStringList kinds = {"ace", "dds", "png", "jpg", "jpeg", "bmp", "tga", "gif", "webp"};
+    static const QStringList kinds = {"ace", "dds", "ktx2", "png", "jpg", "jpeg", "bmp", "tga", "gif", "webp"};
     return kinds.contains(QFileInfo(path).suffix().toLower());
 }
 

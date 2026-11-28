@@ -139,6 +139,7 @@ bool E3dShape::read() {
         materials[i].name = model->materialNames[i];
         materials[i].source = MaszynaMaterial::find(materials[i].name, lookup);
     }
+    MaszynaPaths::logLookups(QFileInfo(pathid).fileName());
     return true;
 }
 

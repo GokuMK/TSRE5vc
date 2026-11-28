@@ -83,6 +83,16 @@ AboutWindow::AboutWindow(QWidget* parent) : QWidget(parent) {
         if (licence.open(QIODevice::ReadOnly))
             QMessageBox::information(this, "recastnavigation", QString::fromUtf8(licence.readAll()));
     });
+    QLabel* myLabel11 = new QLabel(
+        //% "Texture compression: zstd © Meta Platforms, Inc. and affiliates, <a href=\"zstd\">BSD licence</a>."
+        qtTrId("route.editor.about.window.label.zstd"));
+    myLabel11->setContentsMargins(5,0,0,0);
+    // The licence text ships with the program (resource from thirdparty/zstd/LICENSE).
+    connect(myLabel11, &QLabel::linkActivated, this, [this](const QString &) {
+        QFile licence(":/licences/zstd/LICENSE");
+        if (licence.open(QIODevice::ReadOnly))
+            QMessageBox::information(this, "zstd", QString::fromUtf8(licence.readAll()));
+    });
     QLabel* myLabel7 = new QLabel(
         //% "Game UI: RmlUi © The RmlUi Team, <a href=\"rmlui\">MIT licence</a>."
         qtTrId("route.editor.about.window.label.rmlui"));
@@ -124,6 +134,7 @@ AboutWindow::AboutWindow(QWidget* parent) : QWidget(parent) {
     mainLayout->addWidget(myLabel7);
     mainLayout->addWidget(myLabel8);
     mainLayout->addWidget(myLabel9);
+    mainLayout->addWidget(myLabel11);
     mainLayout->addWidget(myLabel10);
     mainLayout->addWidget(browse);
     

@@ -68,6 +68,24 @@ else()
     target_compile_options(tsre_lua PRIVATE -w)
 endif()
 
+# zstd 1.6.0 (thirdparty/zstd): Zstandard for KTX2 textures' levels
+# (src/tsre/texture/KtxDocument), compiled as C. No assembly, so Linux and
+# MinGW build the same code; no threads of its own. Its warnings are not
+# ours to fix.
+enable_language(C)
+file(GLOB TSRE_ZSTD_SRC CONFIGURE_DEPENDS
+    "./thirdparty/zstd/common/*.c"
+    "./thirdparty/zstd/compress/*.c"
+    "./thirdparty/zstd/decompress/*.c")
+add_library(tsre_zstd STATIC ${TSRE_ZSTD_SRC})
+target_include_directories(tsre_zstd SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty")
+target_compile_definitions(tsre_zstd PRIVATE ZSTD_DISABLE_ASM)
+if(MSVC)
+    target_compile_options(tsre_zstd PRIVATE /w)
+else()
+    target_compile_options(tsre_zstd PRIVATE -w)
+endif()
+
 # RmlUi 6.3 (thirdparty/rmlui) for the game UI (src/tsre/ui): its core, Lua
 # plugin and debugger, Lua compiled as C++. Its own font engine (enabled by
 # RMLUI_FONT_ENGINE_FREETYPE, after the library it normally uses) gets its
@@ -245,6 +263,8 @@ qt_add_resources(TSRE5vc recast_licence PREFIX "/licences/recastnavigation"
 qt_add_resources(TSRE5vc rmlui_licence PREFIX "/licences/rmlui"
     BASE "thirdparty/rmlui" FILES "thirdparty/rmlui/LICENSE.txt"
     "thirdparty/rmlui/Include/RmlUi/Core/Containers/LICENSE.txt" "thirdparty/rmlui/Source/Debugger/LICENSE.txt")
+qt_add_resources(TSRE5vc zstd_licence PREFIX "/licences/zstd"
+    BASE "thirdparty/zstd" FILES "thirdparty/zstd/LICENSE")
 target_include_directories(TSRE5vc PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -252,7 +272,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
 endif()
 
 target_link_libraries(TSRE5vc PRIVATE Qt6::Network Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::WebSockets
-    Qt6::GuiPrivate Qt6::ShaderTools Qt6::ShaderToolsPrivate Threads::Threads ${CMAKE_DL_LIBS} tsre_lua tsre_rmlui tsre_ozz tsre_recast)
+    Qt6::GuiPrivate Qt6::ShaderTools Qt6::ShaderToolsPrivate Threads::Threads ${CMAKE_DL_LIBS} tsre_lua tsre_rmlui tsre_ozz tsre_recast tsre_zstd)
 # miniaudio and stb_vorbis are not ours to fix: no warnings from their
 # implementations.
 if(MSVC)

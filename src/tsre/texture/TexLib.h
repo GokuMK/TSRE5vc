@@ -39,7 +39,7 @@ public:
     // 13: never bled as a cutout, mipmaps the means of its values).
     enum Use { Display, Editable, Data };
     // How addTex loads a texture it does not have yet: as the setting
-    // core.rendering.threadedTextureLoading says (every type: ACE, DDS and
+    // core.rendering.threadedTextureLoading says (every type: ACE, DDS, KTX2 and
     // images such as PNG; a caller that reads pixels at once asks for Now),
     // on a thread of its own
     // whatever the setting (the caller, say the render thread, never waits),
@@ -51,7 +51,7 @@ public:
     static int addTex(QString pathid, bool reload, Loading loading) {
         return addTex(pathid, reload, Display, loading);
     }
-    // The size an image file says in its header (ACE, DDS, PNG, JPEG, BMP,
+    // The size an image file says in its header (ACE, DDS, KTX2, PNG, JPEG, BMP,
     // TGA), read without loading the image; empty when it cannot tell.
     static QSize imageSize(QString pathid);
     static int addTex(Texture* texture, bool reload = false);

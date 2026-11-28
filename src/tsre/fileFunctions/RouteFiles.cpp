@@ -190,12 +190,20 @@ QString textureSource(const QString &path) {
         return ContentPath::textureSource(source);
     if (source.endsWith(".ace", Qt::CaseInsensitive)) {
         const QString dds = ContentPath::withExtension(source, "dds");
-        return exists(dds) ? dds : source;
+        if (exists(dds))
+            return dds;
+        if (exists(source))
+            return source;
+        const QString ktx2 = ContentPath::withExtension(source, "ktx2");
+        return exists(ktx2) ? ktx2 : source;
     }
     if (source.endsWith(".dds", Qt::CaseInsensitive) && !exists(source)) {
         const QString ace = ContentPath::withExtension(source, "ace");
         if (exists(ace))
             return ace;
+        const QString ktx2 = ContentPath::withExtension(source, "ktx2");
+        if (exists(ktx2))
+            return ktx2;
     }
     return source;
 }
