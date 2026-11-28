@@ -555,3 +555,27 @@ the Impuls's review from it and the Elf's.
   - Live in the Impuls's cab (`~/maszyna-displays/impuls-31we/captures`):
     the status page; a press on the Komunikaty tab, through MaSzyna's
     touch-zone part lying on the screen, opened the messages.
+- **More values for the screens** (the user, 2026-11-28: "ok, go ahead"):
+  - A cab display reads each of its train's cars' values:
+    `train.cars[i].eng.<name>`, as `eng` has its own car's.
+  - The MaSzyna brake publishes its setting: `brakeDelay`, MaSzyna's
+    flags G 1, P 2, R 4, Mg 8.
+  - Every car of a driven train has `epBrake`, the EP wire's demand (-1
+    without an EP cab).
+  - Already there, and now used: each car's `brakePipe`, `brakeCylinder`,
+    `auxiliaryReservoir` and `airBrakeForce` (Pa, N); the lamp values
+    `lamps1` and `lamps2`. A documents' function `bit(mask)` tests their
+    bits.
+  - With them:
+    - the Impuls's brake squares, wheels braked standing, main switches;
+    - its inverters page (each motor car's values: TSRE models no
+      inverters one by one);
+    - its brakes page (each car's pipe, cylinder, auxiliary reservoir,
+      setting, force);
+    - the simplified brake test (its five steps on the last car, 30 s
+      each; started standing, released, without cruise control: TSRE
+      has no spring brakes);
+    - the Elf's unit marks from cars A and D, its car view's per-car
+      marks, the P/R setting, the lights' dots.
+  - Still none: spring brakes, the door lock, wheel slip, per inverter
+    values, motor temperature, an odometer.

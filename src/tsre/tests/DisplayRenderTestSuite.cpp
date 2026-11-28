@@ -169,6 +169,16 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
                 Ui::DisplayDocument::Data shown = data;
                 values(frame.value("eng").toObject(), shown.eng);
                 values(frame.value("cab").toObject(), shown.cab);
+                // The train's cars' values (train.cars[i].eng), the first
+                // the display's own car's `eng` where not given.
+                const QJsonArray carValues = frame.contains("cars") ? frame.value("cars").toArray()
+                                                                    : d.value("cars").toArray();
+                for (int i = 0; i < shown.train.cars.size(); ++i) {
+                    if (i < carValues.size())
+                        values(carValues[i].toObject(), shown.train.cars[i].eng);
+                    else if (i == 0)
+                        shown.train.cars[i].eng = shown.eng;
+                }
                 shown.device.on = frame.value("on").toBool(true);
                 if (frame.contains("seconds"))
                     now = now.addMSecs(qint64(frame.value("seconds").toDouble() * 1000.0));

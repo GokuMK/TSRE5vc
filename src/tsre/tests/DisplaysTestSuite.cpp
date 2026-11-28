@@ -127,7 +127,7 @@ div { position: absolute; }
 #value { left: 48px; top: 24px; width: 16px; height: 8px; }
 </style>
 </head>
-<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; eng.pantograph1 &amp;&amp; eng.mode == 'drive' ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="eng.speed &gt; 10 &amp;&amp; eng.missing == 0 &amp;&amp; params.tex == './a/b' &amp;&amp; params.none == '' ? '#00ff00' : '#ff00ff'"></div></body>
+<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; eng.pantograph1 &amp;&amp; eng.mode == 'drive' ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="eng.speed &gt; 10 &amp;&amp; eng.missing == 0 &amp;&amp; params.tex == './a/b' &amp;&amp; params.none == '' &amp;&amp; train.cars[1].eng.brakeCylinder == 150000 &amp;&amp; train.cars[1].eng.missing == 0 ? '#00ff00' : '#ff00ff'"></div></body>
 </rml>)";
 
 // A device starting (task scripting 08), on TSRE's template: its start's
@@ -197,6 +197,7 @@ div { position: absolute; top: 0; width: 8px; height: 8px; }
 <div style="left: 48px;" data-style-background-color="(clock | cycle(4, true, false)) &amp;&amp; (clock | cycle(9, 'a', 'b', 'c')) == 'c' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 56px;" data-style-background-color="(departures[0].platform | format_time('HH:mm')) == '' &amp;&amp; (day | pad) == '' &amp;&amp; cycle(4, 'a', 'b') == '' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 0px; top: 8px;" data-style-background-color="(departures[0].time | countdown(clock)) == '0:25:00' &amp;&amp; ('13:59' | countdown(clock)) == '' &amp;&amp; ('1:59:30' | countdown(clock)) == '11:59:30' ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 8px; top: 8px;" data-style-background-color="(21 | bit(4)) &amp;&amp; (21 | bit(16)) &amp;&amp; !(21 | bit(2)) &amp;&amp; (34 | bit(2)) ? '#00ff00' : '#ff00ff'"></div>
 </body>
 </rml>)";
 
@@ -625,6 +626,9 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         data.eng.insert("pantograph1", true);
         data.eng.insert("mode", QString("drive"));
         data.params.insert("tex", "./a/b");
+        // Its train's other cars' values (train.cars[i].eng).
+        data.train.cars.resize(2);
+        data.train.cars[1].eng.insert("brakeCylinder", 150000.0);
         const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
         document.draw(renderer, now, data);
         QString seen, seenAgain;
@@ -634,8 +638,8 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         const bool slow = document.texture() != 0
                 && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 255, 0, 255, seenAgain);
         test.check(fast && slow, "OpenGL: a cab's display draws its vehicle's values (eng.speed, eng.pantograph1, "
-                                 "eng.mode; a name it has not 0) and its parameters (params.tex; one it has not "
-                                 "empty): " + seen + " | " + seenAgain);
+                                 "eng.mode; a name it has not 0), another car's (train.cars[1].eng.brakeCylinder) and "
+                                 "its parameters (params.tex; one it has not empty): " + seen + " | " + seenAgain);
         document.release(renderer);
     }
     {
@@ -715,12 +719,14 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         // countdown (task scripting 08): the second row's first cell.
         if (rows.isEmpty() || !looks(at(rows, 64, 4, 12), 0, 255, 0))
             failed << "countdown" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 4, 12)));
+        if (rows.isEmpty() || !looks(at(rows, 64, 12, 12), 0, 255, 0))
+            failed << "bit" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 12, 12)));
         document.draw(renderer, QDateTime(QDate(2026, 11, 1), QTime(14, 0, 4)), data);
         const QByteArray later = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
         if (later.isEmpty() || !looks(at(later, 64, 6 * 8 + 4, 4), 255, 0, 255))
             failed << "cycle at 14:00:04" + (later.isEmpty() ? QString() : " " + text(at(later, 64, 6 * 8 + 4, 4)));
         test.check(failed.isEmpty(), "OpenGL: TSRE's functions in a document's expressions (format_time, format_date, "
-                                     "pad, default, add_minutes, minutes_until, cycle, countdown, the next turn drawn "
+                                     "pad, default, add_minutes, minutes_until, cycle, countdown, bit, the next turn drawn "
                                      "again); "
                                      "failed: " + failed.join(", "));
         document.release(renderer);

@@ -356,6 +356,9 @@ void RouteDisplays::frame(Renderer &renderer) {
             if (eng) {
                 own.eng = engValues(now.get(), e.train, e.car);
                 own.cab = cabValues(now.get(), e.train, e.car);
+                // Its train's cars' values (a unit's other cars).
+                for (int i = 0; i < own.train.cars.size(); ++i)
+                    own.train.cars[i].eng = i == e.car ? own.eng : engValues(now.get(), e.train, i);
             }
             own.device = device;
             own.params = e.params;

@@ -58,7 +58,8 @@ void displayMessage(bool error, const QString &text, const QString &action = QSt
 // `arrives`, `departs`, `passed`: left already) and `extra`; for an Eng
 // display (a cab's, task scripting 07) also `eng`: the values its vehicle's
 // model publishes, by name (`eng.speed`: numbers, flags and text as the
-// model gives them; a name it has not 0) and, on the driven cab's car,
+// model gives them; a name it has not 0), each of its train's cars' too
+// (`train.cars[1].eng.brakeCylinder`) and, on the driven cab's car,
 // `cab`: its cab's controls' values by their labels as the cab's
 // description names them (`cab.universal1`; direct access, fit for a display
 // made for one vehicle). Every display also has `device` (task scripting
@@ -83,6 +84,9 @@ public:
     struct Car {
         int index = 0;
         QString number, tags, kind, name;
+        // Its values (an Eng display's train's cars, task maszyna 08: a
+        // unit's other cars on the cab's screens), as `eng` has its own.
+        QVariantHash eng;
     };
     // A train at a station or a platform: its time there (a list's: a
     // departure's, an arrival's; a platform's train its next), its booked

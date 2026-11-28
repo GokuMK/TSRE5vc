@@ -307,3 +307,11 @@ With the Elf's Ente terminal (task maszyna 08), the user's order of
 - **Checks:** mmd-cab: the binding on a made-up vehicle with four lines:
   a document's, two without, a target without an image. displays:
   `params`; a document drawn bottom row first on OpenGL and QRhi.
+
+## Each car's values (2026-11-28)
+
+An Eng display also has its train's cars' values: `train.cars[i].eng.<name>`
+(the frame's per-car values, `RouteDisplays::engValues` for each car;
+`DisplayDocument::Car::eng`). A unit's screens show its other cars' states
+from them: brake pressures, pantographs, main switches. The displays suite
+checks one car's value read so.

@@ -128,10 +128,11 @@ struct ModelFields {
 };
 
 // A car of the data model's train or row, and the data model's car (task
-// scripting 03).
+// scripting 03); an Eng display's train's cars' values.
 struct ModelCar {
     int index = 0;
     Rml::String number, tags, kind, name;
+    ModelEng eng;
 };
 
 // The data model's row.
@@ -188,7 +189,7 @@ void registerFields(Rml::StructHandle<T> &handle) {
 
 ModelCar modelCar(const DisplayDocument::Car &car) {
     return {car.index, car.number.toStdString(), car.tags.toStdString(), car.kind.toStdString(),
-            car.name.toStdString()};
+            car.name.toStdString(), modelEng(car.eng)};
 }
 
 ModelRow modelRow(const DisplayDocument::Row &row) {
@@ -387,6 +388,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             car.RegisterMember("tags", &ModelCar::tags);
             car.RegisterMember("kind", &ModelCar::kind);
             car.RegisterMember("name", &ModelCar::name);
+            car.RegisterMember("eng", &ModelCar::eng);
         }
         constructor.RegisterArray<std::vector<ModelCar>>();
         if (auto row = constructor.RegisterStruct<ModelRow>()) {

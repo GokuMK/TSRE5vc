@@ -177,6 +177,14 @@ void registerDocumentFunctions(Rml::DataModelConstructor &constructor) {
         return Rml::Variant(QString("%1:%2:%3").arg(left / 3600).arg(left / 60 % 60, 2, 10, QLatin1Char('0'))
                                     .arg(left % 60, 2, 10, QLatin1Char('0')).toStdString());
     });
+    // Whether a number has any of a mask's bits (task maszyna 08: a lamps
+    // value's lamps): data-if="eng.lamps1 | bit(4)".
+    constructor.RegisterTransformFunc("bit", [](const Rml::VariantList &a) -> Rml::Variant {
+        double value = 0.0, mask = 0.0;
+        if (a.size() != 2 || a[0].GetType() == Rml::Variant::STRING || !a[0].GetInto(value) || !a[1].GetInto(mask))
+            return wrong("bit", "a number and a mask, as eng.lamps1 | bit(4)");
+        return Rml::Variant((static_cast<long long>(value) & static_cast<long long>(mask)) != 0);
+    });
     // One of the values in turn by a number (the clock: each `period`
     // seconds): {{ clock | cycle(4, 'Odjazdy', 'Departures') }},
     // data-if="clock | cycle(4, true, false)".

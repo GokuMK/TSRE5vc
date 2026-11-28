@@ -13,7 +13,8 @@ namespace TsreTests {
 // device's, played at the template's timescale; `onFor`: simulation
 // seconds), its frame keys pressed and released and its touches (document
 // pixels) before the frame is drawn, a frame's own `eng` and `cab` values
-// over the document's. The PNGs go to `out` (relative to the JSON's folder;
+// over the document's, `cars` (the document's or a frame's) a list of the
+// train's cars' values (train.cars[i].eng). The PNGs go to `out` (relative to the JSON's folder;
 // default: its folder), named `<document>-<frame>.png`. Exit 1 when a
 // document does not load or a frame is not drawn.
 int runDisplayRenderSuite(const QString &casesFile, bool verbose);
