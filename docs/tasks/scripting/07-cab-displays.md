@@ -48,6 +48,11 @@ bindings; touch is a core feature, built here, continuing this group).
 - Pushed while the player rides that cab, on the cab shape's state of
   that vehicle; textures freed out of view as other displays
   (`core.rendering.displayKeepUnseen`).
+- The documents' roots as for other displays (`ShapeDisplays.cpp`,
+  `roots`): `[[Vehicle]]` is the deepest folder above the shape holding
+  `.eng`, `.wag` or `.mmd` files, so a MaSzyna vehicle's documents reach its
+  own pictures; `[[Textures]]` reaches MaSzyna's `textures/` (the game
+  root's `TEXTURES`). Both may be used (the user, 2026-11-28).
 - `E3dShape::setTextureOverride`: by image name, per state, as the S
   backends; also the replaceable skin slots, for MaSzyna's destination
   signs on outside models (their binding is task maszyna 08's).
@@ -87,6 +92,9 @@ bindings; touch is a core feature, built here, continuing this group).
 ### Not in this task
 
 CVF screens; ETCS (shared with MaSzyna's ETCS screens, its own task);
+camera views (mirror and camera monitors: a view rendered into a texture,
+a later task, the user 2026-11-28; MaSzyna's are still photographs, not
+ported);
 touch on the route's displays (station boards); RmlUi on its own thread
 (the roadmap's Later item, which cabs with many screens make more
 pressing).

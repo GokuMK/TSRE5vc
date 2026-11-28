@@ -73,6 +73,14 @@ devices often run Windows; the Impuls TFT shows Linux.
 - **Presets** in the template for the common starts (a BIOS table, a
   Windows-like and a Linux-like start), drawn in CSS so packs need no
   pictures for them; a pack can use its own pictures instead.
+- **The maker** (the user, 2026-11-28): the maker's name as text in the
+  template's own style (a generic name by default, or none), or a picture
+  when the display gives one: from the display's `DISPLAYS` folder,
+  `[[Textures]]` (MaSzyna's `textures/`) or `[[Vehicle]]` (a MaSzyna
+  vehicle's own folder), through TexLib (PNG, DDS, TGA, BMP, JPEG).
+
+Future extension: SVG pictures (RmlUi's SVG plugin; TSRE's RmlUi build has
+Core, Debugger and Lua only).
 
 ## Steps (on the user's go)
 

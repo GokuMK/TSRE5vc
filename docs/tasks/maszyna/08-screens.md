@@ -187,7 +187,9 @@ reported once through the displays' author messages
 
 - Text in Noto Sans (decision 2).
 - Pictures: drawn in CSS where they can be. A display's own pictures live
-  in its `DISPLAYS` folder and are read through TexLib.
+  in its `DISPLAYS` folder; MaSzyna's pictures in `TEXTURES`
+  (`[[Textures]]`) and in the vehicle's folder (`[[Vehicle]]`) may be used
+  (the user, 2026-11-28). All read through TexLib.
 - Nothing from MaSzyna's `scripts/` (decision 3).
 
 ### 6. The originals as reference
@@ -311,6 +313,35 @@ TFT (`ekran_prawy`), the Aksel timetable terminal (`ekran_lewy`), Koliber
 - **Later, each its own task:** more vehicles; the LED signs (after pixel
   fonts); ETCS (shared with ENG cabs); a review comparing MaSzyna's EMUs'
   driving in TSRE with MaSzyna's.
+
+## Mirror and camera monitors (the user, 2026-11-28)
+
+MaSzyna's mirror monitors are fakes: the Impuls's (`newag_lusterka`) is
+composed of still photographs per unit number and backgrounds chosen by
+season, tracks and platform; the Elf's camera box shows icons only. MaSzyna
+renders no camera into a texture (its "mirror" is a camera jump to the
+mirror's place). The user: **skip the fake mirrors**; TSRE goes the real
+render route (a view rendered into a texture), a later task.
+
+## Makers' names and logos (the user, 2026-11-28)
+
+MaSzyna's screens show makers' names and logos (MEDCOM, PESA, Ente, NEWAG,
+Deuta, Windows) as pictures pasted on the canvas (PNG, DDS), never drawn;
+only text lines (GRUB, the kernel, the console) and simple shapes (a
+progress bar) are drawn.
+- **The pictures may be used where TSRE reads them anyway:** MaSzyna's
+  `textures/` is TSRE's game-root `TEXTURES` (`[[Textures]]`: e.g.
+  `[[Textures]]/tabor/python/ente_boot.png`), and the vehicle's own folder
+  (the `.mmd`'s, `[[Vehicle]]`: e.g. `impuls_v1/screen/bootowanie_medcom_1-5.png`,
+  `elf_v1/ekran/bootowanie.png`). TEXTURES and SOUNDS are the global
+  folders TSRE supports. MaSzyna's `scripts/` is not one (decision 3).
+- **Without a picture**, the maker's name as text in the display's own
+  style (no logo artwork), or a generic name.
+- **The template** (scripting 08) takes the name as text and, if an author
+  gives one, a picture.
+
+The user, on the mirrors: skipping them also saves depending on MaSzyna's
+assets (their photographs per unit).
 
 ## Where the work lives (the user, 2026-11-27)
 

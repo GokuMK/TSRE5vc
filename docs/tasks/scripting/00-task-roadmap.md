@@ -91,6 +91,9 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   `@font-face`), TSRE's own staying in `appdata/<version>/ui/fonts`.
 - CVF screens and ETCS (task 02 left them out with the cab displays,
   which are task 07 now).
+- Camera views on displays (the user, 2026-11-28): mirror and camera
+  monitors as real renders, a view drawn into a texture at a low size and
+  rate; MaSzyna's mirror monitors (still photographs) are not ported.
 - Loco scripts on the simulation's Lua state (driving tasks, after the
   vehicle definitions).
 - Advanced signal scripts in Lua (MSTS `sigscr` stays on its own
