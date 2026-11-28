@@ -93,7 +93,8 @@ Core, Debugger and Lua only).
 2. The presets; an example display.
 3. Used by the first MaSzyna displays (task maszyna 08).
 
-## Questions (for the build)
+## Decided for the build (the user, 2026-11-28)
 
-1. **The power value:** named per display (in its `.sd` block or the
-   binding), or one per vehicle (its battery) unless named?
+1. **The power value:** one per vehicle by default, published by its loco
+   script (battery or converter); a display may name another `eng.*`
+   value in its `.sd` block.

@@ -190,13 +190,15 @@ pressing).
 5. The guide (`docs/guides/displays.md`, both editions) once the format
    has settled (with task maszyna 08's first displays).
 
-## Questions (for the build)
+## Decided for the build (the user, 2026-11-28, "Ok, proceed.")
 
-1. **Who gets a click** on a display with a control lying on it: the
-   document when it has something clickable there, else the control
-   (design 3)?
-2. **A document's command:** its name in the UI's Lua (`tsre.command(name,
-   value)` was the working name) and how the loco script receives it.
-3. **Keys on a display's frame:** decided (the user, 2026-11-28): named by
-   the model's part in the cab's `.sd` (`ESD_TSREControlAlias`, design 4),
-   with direct access to a control's own label as well.
+1. **Who gets a click:** the document gets every click on its display
+   (touch is the display's). Controls lying on the screen (the Impuls's
+   MaSzyna touch-zone parts) are passed over by the picker; nothing falls
+   through to them.
+2. **A document's command:** the HUD's own `train.command(name [, value])`
+   (`UiLocoControls`, task driving 02), queued to the driven train's cab
+   and reaching its loco script as the cab's commands do; no new API.
+3. **Keys on a display's frame:** named by the model's part in the cab's
+   `.sd` (`ESD_TSREControlAlias`, design 4), with direct access to a
+   control's own label as well.
