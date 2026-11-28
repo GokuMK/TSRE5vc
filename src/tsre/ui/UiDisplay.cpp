@@ -9,6 +9,7 @@
  */
 
 #include <tsre/ui/UiDisplay.h>
+#include <tsre/ui/UiDeviceStart.h>
 #include <tsre/ui/UiRenderInterface.h>
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/renderer/Renderer.h>
@@ -61,6 +62,8 @@ bool Display::load(const QString &path) {
         return false;
     Runtime::get()->loadsFrom(path);
     Script::State::Deadline deadline(Runtime::get()->lua());
+    // TSRE's templates (task scripting 08) before the first document.
+    Templates::load(d->context);
     Rml::ElementDocument *document = d->context->LoadDocument(path.toStdString());
     if (document == nullptr) {
         qWarning().noquote() << "[ui] the display's document did not load:" << path;

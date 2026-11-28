@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <type_traits>
 #include <variant>
 
 namespace Ui {
@@ -234,6 +235,11 @@ std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned
                 || d.input == ::ShapeDisplays::Display::Input::Eng;
         if (ownCar)
             key += QString("|%1|%2|%3").arg(train).arg(car).arg(standing);
+        // An Eng display's power value (task scripting 08).
+        const bool eng = d.input == ::ShapeDisplays::Display::Input::Eng;
+        const QString power = d.power.isEmpty() ? QString(DefaultPower) : d.power;
+        if (eng)
+            key += "|" + power;
         Entry &entry = documents[key];
         if (!entry.document) {
             entry.document = std::make_shared<DisplayDocument>(path, size, d.refreshSeconds, d.input);
@@ -242,6 +248,7 @@ std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned
             entry.train = d.input == ::ShapeDisplays::Display::Input::Train || ownCar ? train : -1;
             entry.car = ownCar ? car : -1;
             entry.standing = ownCar ? standing : -1;
+            entry.power = eng ? power : QString();
             qDebug() << "Display" << d.document << size << "at" << platform.station << platform.name
                      << platform.start << "for" << shape.getPathId().section('/', -1);
         }
@@ -279,6 +286,12 @@ void RouteDisplays::frame(Renderer &renderer) {
         }
         ++it;
     }
+    // Each cab display's power, seen or not (task scripting 08).
+    for (Entry &e : documents)
+        if (e.input == ::ShapeDisplays::Display::Input::Eng) {
+            followPower(e, now.get(), seconds);
+            e.document->powered(e.powerOn);
+        }
     // Those due, once none is erased (an erase may move the others).
     std::vector<Entry *> waiting;
     std::vector<Due> due;
@@ -295,9 +308,16 @@ void RouteDisplays::frame(Renderer &renderer) {
         // A standing train's car: its car only.
         const bool eng = e.input == ::ShapeDisplays::Display::Input::Eng;
         const bool ownCar = e.input == ::ShapeDisplays::Display::Input::Car || eng;
+        // Its device's power (an Eng display's; others always on).
+        DisplayDocument::Data::Device device;
+        if (eng) {
+            device.on = e.powerOn;
+            device.onFor = seconds - e.powerSince;
+        }
         if (ownCar && e.standing >= 0) {
             DisplayDocument::Data own;
             own.car = standingCar(now.get(), e.standing, e.car);
+            own.device = device;
             e.document->draw(renderer, time, own);
             continue;
         }
@@ -318,6 +338,7 @@ void RouteDisplays::frame(Renderer &renderer) {
                 own.eng = engValues(now.get(), e.train, e.car);
                 own.cab = cabValues(now.get(), e.train, e.car);
             }
+            own.device = device;
             e.document->draw(renderer, time, own);
         } else {
             e.document->draw(renderer, time, found.value());
@@ -326,10 +347,12 @@ void RouteDisplays::frame(Renderer &renderer) {
     ++serial;
 }
 
-QVariantHash RouteDisplays::engValues(const Sim::SimulationFrame *frame, int train, int car) {
-    QVariantHash out;
+namespace {
+
+// A car's published values in `frame`: a driven train's, a heard one's.
+const QHash<QString, Sim::MessageValue> *valuesOf(const Sim::SimulationFrame *frame, int train, int car) {
     if (frame == nullptr || train < 0 || car < 0)
-        return out;
+        return nullptr;
     const std::vector<QHash<QString, Sim::MessageValue>> *values = nullptr;
     if (const Sim::DrivenFrame *driven = frame->drivenOf(train))
         values = &driven->values;
@@ -337,8 +360,56 @@ QVariantHash RouteDisplays::engValues(const Sim::SimulationFrame *frame, int tra
         if (values == nullptr && heard.train == train)
             values = &heard.values;
     if (values == nullptr || size_t(car) >= values->size())
+        return nullptr;
+    return &(*values)[size_t(car)];
+}
+
+}
+
+int RouteDisplays::powerOf(const Sim::SimulationFrame *frame, int train, int car, const QString &name) {
+    const QHash<QString, Sim::MessageValue> *own = valuesOf(frame, train, car);
+    if (own == nullptr || own->isEmpty())
+        return -1;
+    const auto found = own->constFind(name);
+    if (found == own->cend())
+        return -2;
+    bool on = true;
+    std::visit([&](const auto &v) {
+        using T = std::decay_t<decltype(v)>;
+        if constexpr (std::is_same_v<T, bool>)
+            on = v;
+        else if constexpr (std::is_same_v<T, QString>)
+            on = !v.isEmpty();
+        else
+            on = double(v) != 0.0;
+    }, found.value());
+    return on ? 1 : 0;
+}
+
+void RouteDisplays::followPower(Entry &e, const Sim::SimulationFrame *frame, double seconds) {
+    const int value = e.standing >= 0 ? -1 : powerOf(frame, e.train, e.car, e.power);
+    if (value == -2 && e.power != DefaultPower)
+        //% "A cab display's Power names %1, which its vehicle does not publish: the display counts as on."
+        displayMessage(false, qtTrId("displays.power.none").arg(e.power));
+    const bool on = value != 0;
+    // First seen (or the clock gone back: another run): on since long
+    // before, else off.
+    if (!e.powerSeen || seconds < e.powerSince) {
+        e.powerSeen = true;
+        e.powerOn = on;
+        e.powerSince = on ? seconds - 86400.0 : seconds;
+    } else if (on != e.powerOn) {
+        e.powerOn = on;
+        e.powerSince = seconds;
+    }
+}
+
+QVariantHash RouteDisplays::engValues(const Sim::SimulationFrame *frame, int train, int car) {
+    QVariantHash out;
+    const QHash<QString, Sim::MessageValue> *values = valuesOf(frame, train, car);
+    if (values == nullptr)
         return out;
-    const QHash<QString, Sim::MessageValue> &own = (*values)[size_t(car)];
+    const QHash<QString, Sim::MessageValue> &own = *values;
     for (auto it = own.cbegin(); it != own.cend(); ++it)
         std::visit([&](const auto &v) { out.insert(it.key(), QVariant(v)); }, it.value());
     return out;

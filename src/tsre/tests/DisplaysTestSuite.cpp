@@ -16,6 +16,7 @@
 #include <tsre/tdb/TSection.h>
 #include <tsre/tdb/TSectionDAT.h>
 #include <tsre/ui/UiDisplay.h>
+#include <tsre/ui/UiDeviceStart.h>
 #include <tsre/ui/UiRouteDisplays.h>
 #include <tsre/ui/UiShapeDisplays.h>
 #include <tsre/ui/UiRuntime.h>
@@ -125,6 +126,50 @@ div { position: absolute; }
 </style>
 </head>
 <body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; eng.pantograph1 &amp;&amp; eng.mode == 'drive' ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="eng.speed &gt; 10 &amp;&amp; eng.missing == 0 ? '#00ff00' : '#ff00ff'"></div></body>
+</rml>)";
+
+// A device starting (task scripting 08), on TSRE's template: its start's
+// steps blue from 0 s, green from 10 s (a red corner from 15 s), its app
+// magenta from 20 s (the real device's seconds, played at the template's
+// timescale); off, black. A second start's step takes the linux preset with
+// its maker, a progress bar and a console line of its own time.
+const char *const DeviceDocument = R"(<rml>
+<head>
+<style>
+body { margin: 0; width: 64px; height: 32px; background-color: #ffff00; }
+#late { display: block; position: absolute; left: 0; top: 0; width: 8px; height: 8px; background-color: #ff0000; }
+#mark { display: block; position: absolute; left: 0; top: 24px; width: 8px; height: 8px; }
+</style>
+</head>
+<body template="tsre-device" data-model="display">
+<start end="20">
+<step at="0" style="background-color: #0000ff;"></step>
+<step at="10" style="background-color: #00ff00;"><div id="late" at="15"></div></step>
+</start>
+<app style="background-color: #ff00ff;"><div id="mark" data-style-background-color="device.ready &amp;&amp; device.on &amp;&amp; device.on_for &gt; 0 ? '#ff00ff' : '#000000'"></div></app>
+</body>
+</rml>)";
+
+const char *const PresetDocument = R"(<rml>
+<head><style>body { margin: 0; width: 64px; height: 32px; }</style></head>
+<body template="tsre-device" data-model="display">
+<start end="10">
+<step id="splash" at="2" until="6" preset="linux" maker="PESA" text="Loading"><line id="line" at="4">INIT</line></step>
+<step id="cursor" at="6" preset="cursor"></step>
+<step id="unknown" at="8" preset="nothing"></step>
+</start>
+<app id="app"></app>
+</body>
+</rml>)";
+
+// A document's own template named as TSRE's: refused, TSRE's kept.
+const char *const ImpostorTemplate = R"(<template name="tsre-device" content="impostor-content">
+<head></head>
+<body><div id="impostor"><div id="impostor-content"></div></div></body>
+</template>)";
+const char *const ImpostorDocument = R"(<rml>
+<head><link type="text/template" href="impostor.rml"/><style>body { width: 64px; height: 32px; }</style></head>
+<body template="tsre-device"><app id="app"></app></body>
 </rml>)";
 
 // TSRE's functions (step 10), eight cells of 8 x 8 along the top, each
@@ -284,9 +329,98 @@ void checkEngValues(TokenTest::Suite &test) {
                "none for another car or train, or without a frame");
 }
 
+// A cab display's power (task scripting 08): its vehicle's value by name
+// (a flag, a number, text), -2 a name it has not, -1 a vehicle without
+// values.
+void checkPowerValues(TokenTest::Suite &test) {
+    Sim::SimulationFrame frame;
+    frame.driven = {3};
+    auto driven = std::make_shared<Sim::DrivenFrame>();
+    driven->train = 3;
+    driven->values.resize(2);
+    driven->values[1].insert("cabPower", true);
+    driven->values[1].insert("converter", false);
+    driven->values[1].insert("lineVoltage", 3000.0);
+    driven->values[1].insert("mode", QString());
+    frame.drivenValues = {driven};
+    const auto power = [&](int car, const char *name) { return Ui::RouteDisplays::powerOf(&frame, 3, car, name); };
+    test.check(power(1, "cabPower") == 1 && power(1, "converter") == 0 && power(1, "lineVoltage") == 1
+                       && power(1, "mode") == 0 && power(1, "battery") == -2 && power(0, "cabPower") == -1
+                       && Ui::RouteDisplays::powerOf(nullptr, 3, 1, "cabPower") == -1
+                       && QString(Ui::RouteDisplays::DefaultPower) == "cabPower",
+               "a cab display's power: its vehicle's value (a flag, a number, text), a name it has not -2, a "
+               "vehicle without values -1; cabPower by default");
+}
+
+// The device's start in its document (task scripting 08): its steps and
+// lines shown in their times, a preset's content, maker and text, a
+// progress bar filling over its step, the app at the end; TSRE's template
+// kept over a document's own of its name.
+void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const QString &impostorPath) {
+    Ui::Display display(64, 32);
+    Rml::DataModelConstructor constructor = display.context() != nullptr
+            ? display.context()->CreateDataModel("display") : Rml::DataModelConstructor();
+    const bool loaded = constructor && display.load(presetPath);
+    Rml::ElementDocument *document = display.document();
+    test.check(loaded && document != nullptr, "a device document on TSRE's template loads");
+    if (!loaded || document == nullptr)
+        return;
+    Ui::DeviceStart start;
+    start.read(document);
+    Rml::Element *splash = document->GetElementById("splash");
+    Rml::Element *device = document->GetElementById("tsre-device");
+    const double scale = start.scale();
+    test.check(device != nullptr && std::abs(scale - device->GetAttribute<double>("timescale", 1.0)) < 1e-9
+                       && scale > 0.0 && std::abs(start.length() - 10.0 * scale) < 1e-9,
+               QString("the template's timescale %1, the start's length %2 s").arg(scale).arg(start.length()));
+    Rml::ElementList makers, texts, bars;
+    if (splash != nullptr) {
+        splash->GetElementsByClassName(makers, "tsre-maker");
+        splash->GetElementsByClassName(texts, "tsre-text");
+        splash->GetElementsByTagName(bars, "progress");
+    }
+    test.check(splash != nullptr && splash->IsClassSet("tsre-linux") && makers.size() == 1
+                       && makers[0]->GetInnerRML() == "PESA" && texts.size() == 1
+                       && texts[0]->GetInnerRML() == "Loading" && bars.size() == 1,
+               "a step's preset: the template's content and class, its maker and text");
+    const auto shown = [&](const char *id) {
+        // Hidden: display none (its style's display otherwise).
+        Rml::Element *e = document->GetElementById(id);
+        const Rml::Property *display = e != nullptr ? e->GetLocalProperty("display") : nullptr;
+        return e != nullptr && (display == nullptr || display->ToString() != "none");
+    };
+    const auto value = [&]() { return bars.empty() ? -1.0f : bars[0]->GetAttribute<float>("value", -1.0f); };
+    const bool readyEarly = start.apply(true, 1.0 * scale);
+    const bool before = !shown("splash") && !shown("app") && document->IsClassSet("tsre-starting");
+    start.apply(true, 3.0 * scale);
+    const bool splashOnly = shown("splash") && !shown("line") && !shown("cursor") && std::abs(value() - 0.25f) < 0.01f;
+    start.apply(true, 5.0 * scale);
+    const bool line = shown("splash") && shown("line") && std::abs(value() - 0.75f) < 0.01f;
+    start.apply(true, 6.5 * scale);
+    const bool cursor = !shown("splash") && shown("cursor") && !shown("app");
+    const bool ready = start.apply(true, 10.0 * scale);
+    const bool app = shown("app") && !shown("cursor") && document->IsClassSet("tsre-ready");
+    const bool off = !start.apply(false, 0.0) && !shown("app") && !shown("splash") && document->IsClassSet("tsre-off");
+    test.check(!readyEarly && before && splashOnly && line && cursor && ready && app && off,
+               QString("its steps in their times, a line in its own, the progress bar over its step, the app at the "
+                       "end, off neither: %1 %2 %3 %4 %5 %6 %7").arg(before).arg(splashOnly).arg(line).arg(cursor)
+                       .arg(ready && app).arg(off).arg(value()));
+    start.apply(true, 0.2);
+    const bool blinkOff = !document->IsClassSet("tsre-blink");
+    start.apply(true, 0.7);
+    test.check(blinkOff && document->IsClassSet("tsre-blink"), "a cursor's blink: tsre-blink the second half of a second");
+
+    Ui::Display other(64, 32);
+    const bool impostor = other.load(impostorPath);
+    Rml::ElementDocument *own = other.document();
+    test.check(impostor && own != nullptr && own->GetElementById("impostor") == nullptr
+                       && own->GetElementById("tsre-device") != nullptr && own->GetElementById("app") != nullptr,
+               "a document's own template named tsre-device refused: TSRE's used");
+}
+
 void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &extraPath, const QString &trainPath,
                  const QString &functionsPath, const QString &picturePath, const QString &carPath,
-                 const QString &engPath) {
+                 const QString &engPath, const QString &devicePath) {
     QOpenGLContext context;
     QSurfaceFormat format;
     format.setVersion(3, 3);
@@ -447,6 +581,63 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         document.release(renderer);
     }
     {
+        // A device starting (task scripting 08): its steps by its power's
+        // time (the template's timescale), the app at the end, off black;
+        // due again when its power changes, every StartRefresh while it
+        // starts, not while it stays off.
+        OpenGL3Renderer renderer;
+        Ui::DisplayDocument document(devicePath, QSize(64, 32), 0.0f, ::ShapeDisplays::Display::Input::Eng);
+        const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
+        Ui::DisplayDocument::Data data;
+        double scale = 0.2;
+        {
+            Ui::Display probe(64, 32);
+            if (probe.load(devicePath)) {
+                Ui::DeviceStart start;
+                start.read(probe.document());
+                scale = start.scale();
+            }
+        }
+        QStringList seen;
+        const auto drawn = [&](bool on, double seconds, int r, int g, int b, int cr, int cg, int cb) {
+            data.device.on = on;
+            data.device.onFor = seconds * scale;
+            document.powered(on);
+            document.draw(renderer, now, data);
+            if (document.texture() == 0)
+                return false;
+            const QByteArray rows = readGl(f, document.texture(), 0, 64, 32);
+            const Pixel middle = at(rows, 64, 40, 12), corner = at(rows, 64, 4, 4);
+            seen << text(middle) + text(corner);
+            return looks(middle, r, g, b) && looks(corner, cr, cg, cb);
+        };
+        const bool offFirst = drawn(false, 0.0, 0, 0, 0, 0, 0, 0);
+        const bool stayOff = !document.due();
+        document.powered(true);
+        const bool powerOn = document.due();
+        const bool blue = drawn(true, 1.0, 0, 0, 255, 0, 0, 255);
+        const bool green = drawn(true, 12.0, 0, 255, 0, 0, 255, 0);
+        const bool red = drawn(true, 16.0, 0, 255, 0, 255, 0, 0);
+        QThread::msleep(Ui::DisplayDocument::StartRefresh + 20);
+        const bool starting = document.due();
+        const bool app = drawn(true, 25.0, 255, 0, 255, 255, 0, 255);
+        const Pixel mark = at(readGl(f, document.texture(), 0, 64, 32), 64, 4, 28);
+        QThread::msleep(Ui::DisplayDocument::StartRefresh + 20);
+        const bool readyRests = !document.due();
+        document.powered(false);
+        const bool powerOff = document.due();
+        const bool dark = drawn(false, 0.0, 0, 0, 0, 0, 0, 0);
+        test.check(offFirst && stayOff && powerOn && blue && green && red && starting && app
+                           && looks(mark, 255, 0, 255) && readyRests && powerOff && dark,
+                   QString("OpenGL: a device's start drawn by its power's time (timescale %1): off black, its "
+                           "steps, a corner in its own time, the app (device.ready, device.on_for) at the end; due "
+                           "on power changes and while starting, not off: %2 %3").arg(scale)
+                           .arg(QString("%1%2%3%4%5%6%7%8%9%10%11").arg(offFirst).arg(stayOff).arg(powerOn).arg(blue)
+                                .arg(green).arg(red).arg(starting).arg(app).arg(readyRests).arg(powerOff).arg(dark))
+                           .arg(seen.join(' ') + " mark " + text(mark)));
+        document.release(renderer);
+    }
+    {
         // TSRE's functions: each cell green.
         OpenGL3Renderer renderer;
         Ui::DisplayDocument document(functionsPath, QSize(64, 32), 0.0f, ::ShapeDisplays::Display::Input::Station);
@@ -583,7 +774,7 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
                 "\tESD_TSREDisplay ( Image ( \"x.ace\" ) )\r\n"
                 "\tESD_TSREDisplay ( Document ( \"c.rml\" ) Image ( \"Other.ace\" ) Surface ( glass ) Input ( train ) )\r\n"
                 "\tESD_TSREDisplay ( Document ( \"d.rml\" ) Image ( \"Car.ace\" ) Input ( Car ) )\r\n"
-                "\tESD_TSREDisplay ( Document ( \"e.rml\" ) Name ( screen ) Image ( \"Eng.ace\" ) Input ( ENG ) )\r\n"
+                "\tESD_TSREDisplay ( Document ( \"e.rml\" ) Name ( screen ) Image ( \"Eng.ace\" ) Input ( ENG ) Power ( converter ) )\r\n"
                 "\tESD_TSREControlAlias ( screen.confirm pixy_8 )\r\n"
                 "\tESD_TSREControlAlias ( windowLeft \"okno l\" universal11 )\r\n"
                 "\tESD_TSREControlAlias ( lonely )\r\n)\r\n";
@@ -595,12 +786,12 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     const auto values = [](const QVector<ShapeDisplays::Display> &displays) {
         QStringList out;
         for (const ShapeDisplays::Display &d : displays)
-            out << QString("%1 %2 %3 %4,%5,%6 %7,%8,%9 %10,%11,%12 %13x%14 %15 %16 %17 %18 %19")
+            out << QString("%1 %2 %3 %4,%5,%6 %7,%8,%9 %10,%11,%12 %13x%14 %15 %16 %17 %18 %19 %20")
                            .arg(d.document, d.image, d.hierarchy).arg(d.position[0]).arg(d.position[1])
                            .arg(d.position[2]).arg(d.rotation[0]).arg(d.rotation[1]).arg(d.rotation[2])
                            .arg(d.size[0]).arg(d.size[1]).arg(d.size[2]).arg(d.resolution[0]).arg(d.resolution[1])
                            .arg(int(d.surface)).arg(double(d.refreshSeconds)).arg(int(d.input)).arg(d.square)
-                           .arg(d.name);
+                           .arg(d.name, d.power);
         return out.join(" | ");
     };
     bool read = true, parsed = true;
@@ -630,6 +821,7 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
                 && b.refreshSeconds == 0.0f && b.input == ShapeDisplays::Display::Input::None
                 && displays[3].input == ShapeDisplays::Display::Input::Car
                 && displays[4].input == ShapeDisplays::Display::Input::Eng && displays[4].name == "screen"
+                && displays[4].power == "converter" && a.power.isEmpty()
                 && ShapeDisplays::displayName(displays[4]) == "screen" && ShapeDisplays::displayName(displays[3]) == "d";
     }
     // Its names for its cab's controls (task scripting 07): name, part,
@@ -1101,6 +1293,17 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     engFile.open(QIODevice::WriteOnly);
     engFile.write(EngDocument);
     engFile.close();
+    const auto write = [&](const QString &name, const char *content) {
+        const QString file = temporary.filePath(name);
+        QFile out(file);
+        out.open(QIODevice::WriteOnly);
+        out.write(content);
+        return file;
+    };
+    const QString devicePath = write("device.rml", DeviceDocument);
+    const QString presetPath = write("preset.rml", PresetDocument);
+    write("impostor.rml", ImpostorTemplate);
+    const QString impostorPath = write("own-template.rml", ImpostorDocument);
     // A route's document and its picture, in their folders.
     QDir(temporary.path()).mkpath("ROUTES/R/DISPLAYS");
     QDir(temporary.path()).mkpath("ROUTES/R/TEXTURES");
@@ -1118,8 +1321,10 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkRouteData(test);
     checkRedraws(test);
     checkEngValues(test);
+    checkPowerValues(test);
     checkSquareHits(test);
-    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath);
+    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath);
+    checkDeviceStart(test, presetPath, impostorPath);
     checkRhi(test, path);
 
     Ui::Runtime::stop();

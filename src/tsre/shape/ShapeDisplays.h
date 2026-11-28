@@ -59,6 +59,10 @@ struct Display {
     // model publishes (task scripting 07: a cab's displays).
     enum class Input { None, Clock, Platform, Station, Train, Car, Eng };
     Input input = Input::None;
+    // Power (task scripting 08): an Eng display's device's power, its
+    // vehicle's value of this name (a flag, a number not 0, text not
+    // empty); empty: the vehicle's own (RouteDisplays::DefaultPower).
+    QString power;
 };
 
 // The displays of the shape's .sd (next to it), in the shape's own axes (its

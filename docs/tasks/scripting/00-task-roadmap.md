@@ -62,7 +62,10 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
 - [ ] `08-device-template.md` (design 2026-11-28, the same decisions): a
   shared template in TSRE's appdata for a device starting (BIOS, boot
   loader, the system's messages, a splash), each display then its own
-  app; loaded by name when the UI starts, no new root.
+  app; loaded by name when the UI starts, no new root. Steps 1-2 built
+  (2026-11-28, `feature/maszyna-screens`): `tsre-device.rml`, the start's
+  steps by `device.on_for` at a timescale, the power from `cabPower` or
+  `Power ( name )`, five presets, the display-render tool.
 
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's

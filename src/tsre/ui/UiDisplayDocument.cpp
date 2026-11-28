@@ -10,6 +10,7 @@
 
 #include <tsre/ui/UiDisplayDocument.h>
 #include <tsre/ui/UiDisplay.h>
+#include <tsre/ui/UiDeviceStart.h>
 #include <tsre/ui/UiDocumentFunctions.h>
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/script/ScriptState.h>
@@ -227,6 +228,13 @@ ModelTrain modelTrain(const DisplayDocument::Train &train) {
     return out;
 }
 
+// The data model's device (task scripting 08).
+struct ModelDevice {
+    bool on = true;
+    double onFor = 0.0;
+    bool ready = true;
+};
+
 }
 
 // The data model `display`.
@@ -240,6 +248,7 @@ struct DisplayDocument::Model {
     ModelTrain train;
     ModelCar car;
     ModelEng eng, cab;
+    ModelDevice device;
 };
 
 DisplayDocument::DisplayDocument(const QString &path, QSize size, float refreshSeconds,
@@ -252,7 +261,14 @@ DisplayDocument::~DisplayDocument() = default;
 bool DisplayDocument::due() const {
     if (broken)
         return false;
-    return !drawn || touched || (seconds > 0.0f && last.elapsed() >= qint64(1000.0f * seconds))
+    if (!drawn || touched || poweredNow != drawnOn)
+        return true;
+    // Off and drawn so: dark until its power comes back.
+    if (!poweredNow)
+        return picturesPending && last.elapsed() >= PicturesRetry;
+    const bool starting = !drawnReady;
+    return (seconds > 0.0f && last.elapsed() >= qint64(1000.0f * seconds))
+            || (starting && last.elapsed() >= StartRefresh)
             || (picturesPending && last.elapsed() >= PicturesRetry);
 }
 
@@ -295,10 +311,12 @@ qint64 DisplayDocument::waiting() const {
         return 0;
     if (!drawn)
         return std::numeric_limits<qint64>::max() / 2;
-    // Touched: before every other but one never drawn.
-    if (touched)
+    // Touched, its power changed: before every other but one never drawn.
+    if (touched || poweredNow != drawnOn)
         return std::numeric_limits<qint64>::max() / 4;
-    const qint64 interval = seconds > 0.0f ? qint64(1000.0f * seconds) : PicturesRetry;
+    qint64 interval = seconds > 0.0f ? qint64(1000.0f * seconds) : PicturesRetry;
+    if (!drawnReady)
+        interval = std::min(interval, StartRefresh);
     return last.elapsed() - (picturesPending ? std::min(interval, PicturesRetry) : interval);
 }
 
@@ -336,6 +354,8 @@ void DisplayDocument::fill(const QDateTime &now, const Data &data) {
     m.car = car ? modelCar(data.car) : ModelCar();
     m.eng = eng ? modelEng(data.eng) : ModelEng();
     m.cab = eng ? modelEng(data.cab) : ModelEng();
+    m.device.on = data.device.on;
+    m.device.onFor = data.device.on ? std::max(0.0, data.device.onFor) : 0.0;
 }
 
 void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data &data) {
@@ -384,6 +404,11 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             stop.RegisterMember("passed", &ModelStop::passed);
         }
         constructor.RegisterArray<std::vector<ModelStop>>();
+        if (auto device = constructor.RegisterStruct<ModelDevice>()) {
+            device.RegisterMember("on", &ModelDevice::on);
+            device.RegisterMember("on_for", &ModelDevice::onFor);
+            device.RegisterMember("ready", &ModelDevice::ready);
+        }
         if (auto train = constructor.RegisterStruct<ModelTrain>()) {
             train.RegisterMember("id", &ModelTrain::id);
             registerFields(train);
@@ -420,6 +445,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         constructor.Bind("car", &m.car);
         constructor.Bind("eng", &m.eng);
         constructor.Bind("cab", &m.cab);
+        constructor.Bind("device", &m.device);
         m.handle = constructor.GetModelHandle();
         // Its lists filled before it loads: its loops find their rows.
         fill(now, data);
@@ -430,9 +456,13 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             displayMessage(true, qtTrId("displays.document.load").arg(file));
             return;
         }
+        // Its device's start (task scripting 08).
+        start = std::make_unique<DeviceStart>();
+        start->read(display->document());
     }
     const Runtime::Reporting reporting(file);
     fill(now, data);
+    model->device.ready = start->apply(model->device.on, model->device.onFor);
     model->handle.DirtyAllVariables();
     if (Rml::ElementDocument *document = display->document()) {
         // Its Lua, under a deadline of its own.
@@ -446,6 +476,8 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
     picturesPending = display->picturesPending();
     drawn = true;
     touched = false;
+    drawnOn = model->device.on;
+    drawnReady = !model->device.on || model->device.ready;
     last.start();
 }
 

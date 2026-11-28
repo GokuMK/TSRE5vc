@@ -11,6 +11,7 @@
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/Game.h>
 #include <tsre/ui/UiDisplayDocument.h>
+#include <tsre/ui/UiDeviceStart.h>
 #include <tsre/fileFunctions/SimisDocument.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/shape/ShapeDisplays.h>
@@ -230,6 +231,12 @@ public:
             qWarning().noquote() << "[ui]" << fromRml(path) << "is compiled Lua, which documents cannot load";
             return 0;
         }
+        // TSRE's template names (task scripting 08): another file's refused,
+        // TSRE's kept.
+        if (Templates::refuses(name, file->peek(4096))) {
+            refused(QString("%1: a template named tsre-... (TSRE's names; TSRE's own template is used)").arg(name));
+            return 0;
+        }
         return reinterpret_cast<Rml::FileHandle>(file.release());
     }
 
@@ -293,6 +300,8 @@ bool Runtime::start(const QString &folder) {
         return false;
     }
     running = runtime.release();
+    // TSRE's display templates' style sheets (task scripting 08).
+    Templates::registerPlugin();
     // Fonts and contexts only TSRE's (task scripting 02's file access):
     // rmlui's LoadFontFace and CreateContext gone (rmlui's methods are the
     // global table LuaRmlUi).

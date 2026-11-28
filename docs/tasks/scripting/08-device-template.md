@@ -98,3 +98,70 @@ Core, Debugger and Lua only).
 1. **The power value:** one per vehicle by default, published by its loco
    script (battery or converter); a display may name another `eng.*`
    value in its `.sd` block.
+
+## Built (2026-11-28, `feature/maszyna-screens`; steps 1 and 2)
+
+The user's go for scripting 08 (2026-11-28, "Ok, proceed."):
+1. **The template:** `appdata/<version>/ui/tsre-device.rml` with
+   `tsre-device.rcss`. `Ui::Templates` (`UiDeviceStart.cpp`) loads TSRE's
+   `tsre-*.rml` into RmlUi's templates before the first display's document,
+   and an RmlUi plugin (`OnDocumentLoad`, before a document's first update)
+   puts the template's style sheet in front of the document's own, as
+   documents use it by `<body template="tsre-device">` without linking it.
+   A template file outside TSRE's UI folder naming itself `tsre-...` is
+   refused (the file access's messages); TSRE's is kept.
+2. **The start** (`Ui::DeviceStart`, on every display document):
+   - `<start end="s">` holds `<step at="s">` elements. Each step shows
+     until the next step's time, its own `until`, or the start's end.
+   - Any element inside with `at` (and `until`) shows within its step's
+     time: a console's lines.
+   - A `<progress>` fills over its own time or its step's.
+   - `<app>` shows from the end; off, nothing shows.
+   - The body's class is `tsre-off`, `tsre-starting` or `tsre-ready`, and
+     `tsre-blink` half of each second (`.tsre-cursor-mark`).
+   - The times are the real device's, played at `#tsre-device`'s
+     `timescale`: 0.2, five times as fast, for now.
+   - Without `end`, the app shows a second after the last step (reported).
+   - Shown and hidden by an inline `display: none`, set only on a change.
+     No Lua runs.
+3. **Power:**
+   - Every document has `device.on`, `device.on_for` and `device.ready`.
+   - An Eng display's power is its vehicle's published value: `cabPower`
+     (TSRE's and MaSzyna's loco scripts: the cab's low voltage and its
+     key), or the one its `.sd` block names (`Power ( converter )`). A
+     flag, a number not 0, or text not empty counts as on. A vehicle
+     without values, or without the value, counts as on; a named value it
+     lacks is reported.
+   - `RouteDisplays` follows each cab display's power every frame, seen
+     or not. A vehicle first seen powered has been on for a day, so its
+     start is long done; one powered while watched starts.
+   - A document is drawn when its power changes, at least every 250 ms
+     while starting, and not while it stays off.
+4. **Presets** (step 2), drawn in CSS, Noto Sans only:
+   - `bios` (the POST screen) and `bios-table` (the configuration table).
+   - `windows` (a Windows-like start: the maker, five dots, a line) and
+     `linux` (a splash: the maker, a progress bar, a line).
+   - `cursor`, and the class `tsre-console` for lines.
+   - A step's `maker` (text) or `maker-src` (a picture: `[[Vehicle]]`,
+     `[[Textures]]`, its `DISPLAYS`) and `text` fill the preset's
+     `.tsre-maker` and `.tsre-text`.
+   - An unknown preset is reported.
+- **Tool:** `--test-suite display-render --test-cases <json>`
+  (`DisplayRenderTestSuite.h`). Documents are drawn into PNGs outside the
+  game, frame by frame: power, the start's seconds, keys, touches, and
+  `eng`/`cab`/`car`/`train` values. Use it to write displays without the
+  cab's capture.
+- **Checks:** suite displays (54):
+  - `Power` read; the power values.
+  - The start drawn by its power's time on OpenGL: off black, its steps, a
+    line's own time, the app, and the redraw rules.
+  - A preset's content, maker, text and progress.
+  - The blink.
+  - A document's own `tsre-device` template refused.
+  - rmlui 43 (TSRE's other documents untouched).
+  - The presets drawn by display-render: BIOS, the table, GRUB lines,
+    blank, Windows-like, Linux-like, console, cursor, app.
+- **Left:** the example display is the Elf's (step 3, in its pack, outside
+  the repository); docs and examples in the guide once the format settles
+  (scripting 07 step 5). Shutdown steps (a device staying on a moment after
+  its power goes) are not built: off is dark at once.

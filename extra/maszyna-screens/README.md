@@ -21,6 +21,11 @@ displays are written from those reviews; nothing here goes into TSRE.
 - `test-root.py`: a TSRE game root for trying displays: a base root's
   folders linked, overlay folders (a pack, a consist, a timetable) copied
   over it; nothing written into the content.
+- TSRE's own `--test --test-suite display-render --test-cases <json>`
+  (scripting 08): a display's document drawn into PNGs outside the game,
+  frame by frame (its device's power and start time, keys, touches, its
+  `eng`/`cab` values); the JSON's form in `DisplayRenderTestSuite.h`. With
+  `--game-root` for documents reading `[[Vehicle]]` or `[[Textures]]`.
 - `state.py`: the state MaSzyna gives a screen (`TTrain::GetTrainState`), every
   key with its type, off and zero.
 - `scenarios/`: one per vehicle reviewed.

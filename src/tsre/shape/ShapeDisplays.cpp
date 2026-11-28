@@ -76,6 +76,8 @@ void field(Display &display, const QString &name, Values &values) {
                 : Display::Surface::Shape;
     } else if (name == "refreshrate") {
         display.refreshSeconds = values.number();
+    } else if (name == "power") {
+        display.power = values.string().trimmed();
     } else if (name == "input") {
         const QString input = values.string().trimmed().toLower();
         display.input = input == "clock" ? Display::Input::Clock

@@ -177,6 +177,16 @@ public:
     // Its cab's controls' values by label (task scripting 07: direct
     // access): the driven train's cab's, on its car; none elsewhere.
     static QVariantHash cabValues(const Sim::SimulationFrame *frame, int train, int car);
+    // An Eng display's device's power (task scripting 08): its vehicle's
+    // value named by its Power, else this one (published by TSRE's and
+    // MaSzyna's loco scripts: the cab's low voltage, its battery or
+    // converter, and its key).
+    static constexpr const char *DefaultPower = "cabPower";
+    // The power value `name` of a car (as engValues finds its values): 1 on
+    // (a flag up, a number not 0, text not empty), 0 off, -1 a vehicle
+    // without values (none published, not simulated), -2 one without that
+    // value (both count as on).
+    static int powerOf(const Sim::SimulationFrame *frame, int train, int car, const QString &name);
     static constexpr double ApproachDistance = 500.0;
 
 private:
@@ -195,8 +205,17 @@ private:
         // standing train.
         int car = -1;
         int standing = -1;
+        // An Eng display's power value's name (task scripting 08), whether
+        // its power was seen, on, and since when (simulation seconds; on
+        // when first seen: from a day before, its start long done).
+        QString power;
+        bool powerSeen = false;
+        bool powerOn = true;
+        double powerSince = 0.0;
     };
     QHash<QString, Entry> documents;
+    // Each Eng display's power followed (every frame, seen or not).
+    void followPower(Entry &entry, const Sim::SimulationFrame *frame, double seconds);
     // The frame counted (DisplayDocument::seen).
     unsigned int serial = 1;
     // The TDB's platform lines: their two ends (x, z), their track's

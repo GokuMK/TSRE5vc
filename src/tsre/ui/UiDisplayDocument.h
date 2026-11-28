@@ -29,6 +29,7 @@ class Renderer;
 namespace Ui {
 
 class Display;
+class DeviceStart;
 
 // A message for a display's author (TSRE's Errors and Messages, World), each
 // text once; GUI thread only.
@@ -60,7 +61,11 @@ void displayMessage(bool error, const QString &text, const QString &action = QSt
 // model gives them; a name it has not 0) and, on the driven cab's car,
 // `cab`: its cab's controls' values by their labels as the cab's
 // description names them (`cab.universal1`; direct access, fit for a display
-// made for one vehicle). TSRE's
+// made for one vehicle). Every display also has `device` (task scripting
+// 08): `on` (its power: an Eng display's vehicle's value, RouteDisplays;
+// others always), `on_for` (seconds of simulation time since its power came
+// on, 0 while off) and `ready` (its start, DeviceStart, done: its app
+// shown). TSRE's
 // functions for its expressions: UiDocumentFunctions. GUI thread only. On
 // each draw its document gets a `displayupdate` event (its Lua:
 // `ondisplayupdate`), `time` the clock's seconds after midnight. Drawn
@@ -108,6 +113,14 @@ public:
         // Its vehicle's values (Eng): bool, double or QString by name; its
         // cab's controls' values by label (the driven cab's car).
         QVariantHash eng, cab;
+        // Its device's power (task scripting 08): on, and since when
+        // (seconds of simulation time); on a day by default (a display
+        // without a power value: its start long done).
+        struct Device {
+            bool on = true;
+            double onFor = 86400.0;
+        };
+        Device device;
     };
 
     // The document's file, its size in pixels, the seconds between its
@@ -124,8 +137,14 @@ public:
     // It did not load (RmlUi, the file): never drawn.
     bool failed() const { return broken; }
     // To be drawn: never yet, its refresh time passed (wall time, the same
-    // at any simulation speed), or its pictures were not all there.
+    // at any simulation speed), or its pictures were not all there; its
+    // power changed since its last draw (powered), or its device is
+    // starting (at least every StartRefresh); not while it stays off.
     bool due() const;
+    // Its device's power now (RouteDisplays, each frame, for an Eng display).
+    void powered(bool on) { poweredNow = on; }
+    // While its device starts it is drawn at least this often (ms).
+    static constexpr qint64 StartRefresh = 250;
     // How long it is overdue (ms; 0 when not due); one never drawn longest.
     qint64 waiting() const;
     // Its next draw loads it (its file read and laid out: the costly one).
@@ -151,6 +170,8 @@ public:
     void draw(Renderer &renderer, const QDateTime &now, const Data &data);
     // 0 until drawn.
     unsigned int texture() const;
+    // Its device's start (task scripting 08); null until it loads.
+    const DeviceStart *deviceStart() const { return start.get(); }
     // The texture freed by the renderer that made it; the document stays
     // loaded and is due at once (drawn again when seen).
     void release(Renderer &renderer);
@@ -179,11 +200,16 @@ private:
     bool picturesPending = false;
     // Touched since its last draw.
     bool touched = false;
+    // Its power now, and as last drawn (on, its start done).
+    bool poweredNow = true;
+    bool drawnOn = true;
+    bool drawnReady = true;
     QElapsedTimer last;
     // Since it was last seen.
     QElapsedTimer sighted;
     std::unique_ptr<Display> display;
     std::unique_ptr<Model> model;
+    std::unique_ptr<DeviceStart> start;
     void fill(const QDateTime &now, const Data &data);
 };
 

@@ -480,4 +480,8 @@ the Impuls's review from it and the Elf's.
   (`~/maszyna-displays/elf-22we/pack`: the cab's `.sd` with the TFT and
   PESA squares from `extra/maszyna-screens/squares.py`, the TFT's frame
   keys named): drawn in their bezels, touched, keys reaching the TFT's
-  document. Next: scripting 08 (the template), then the Elf's displays.
+  document. Then scripting 08 steps 1-2 (`../scripting/08-device-template.md`,
+  Built): the `tsre-device` template, the start's steps by the device's
+  power (`cabPower`, or the display's `Power`), five presets drawn in CSS,
+  the display-render tool (documents to PNGs outside the game). Next: the
+  Elf's displays (the TFT and the PESA panel) on the template.
