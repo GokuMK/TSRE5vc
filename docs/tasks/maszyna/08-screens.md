@@ -312,7 +312,8 @@ TFT (`ekran_prawy`), the Aksel timetable terminal (`ekran_lewy`), Koliber
   design 2, the scripts' `eng.*` values, the pack.
 - **Later, each its own task:** more vehicles; the LED signs (after pixel
   fonts); ETCS (shared with ENG cabs); a review comparing MaSzyna's EMUs'
-  driving in TSRE with MaSzyna's.
+  driving in TSRE with MaSzyna's; the logbook (a journal across runs, its
+  drivers, handwriting fonts).
 
 ## Mirror and camera monitors (the user, 2026-11-28)
 
@@ -359,6 +360,25 @@ assets (their photographs per unit).
   Impuls TFT's seven operator variants and dark theme: yes).
 - **Tabs MaSzyna only draws:** pages later, after a small research of what
   the real devices show.
+
+## The specs' questions (the user, 2026-11-28, on the Elf)
+
+- **Several devices in one texture** (the Elf's `ekrany`: the TFT, the PESA
+  panel, the camera box): one display per device, each a square (task
+  scripting 02: a quad TSRE makes, placed by `Position`, `Size` and
+  `Rotation` on a matrix) in the cab model's `.sd`, lying over its device's
+  area of the screen part; each its own document at its device's
+  resolution (640×480, 800×600). It also exercises the `.sd` binding on a
+  MaSzyna (`.e3d`) cab. One document drawing all three: not modular. The
+  camera box's square waits for the real camera views (above): two squares
+  now. The screen part keeps its own texture under them; its `pyscreen:`
+  gets no document of its own.
+- **The logbook:** not in the first version; its part keeps its own
+  texture. The journal across runs, its drivers and handwriting fonts are
+  decided later, in a task of their own.
+- Open: how frame keys reach a document (scripting 07, question 3); the
+  Ente's passenger-information page (the user does not want it as a static
+  picture); the lengths of the starts and the shutdown.
 
 ## Where the work lives (the user, 2026-11-27)
 
@@ -436,4 +456,7 @@ the Impuls's review from it and the Elf's.
   (the train's control system) on a DEUTA MFT (640×480, Linux; inferred
   from MaSzyna's boot menu). Sources an agent could not read (the MaSzyna
   forum's 31WE thread, cab videos) are listed there.
-- Next: the user's answers to the specs' questions.
+- The user's answers of 2026-11-28 (above, "The specs' questions"): the
+  Elf's three devices as squares in the cab's `.sd`; the logbook later.
+- Next: the remaining questions (frame keys, the passenger-information
+  page, the starts' lengths).
