@@ -157,12 +157,20 @@ public:
     bool failed() const { return broken; }
     // The surface its body declares, surface="paper" or "glass" (task
     // maszyna 08: a paper timetable book bound by a .mmd's pyscreen line,
-    // which binds screens as glass), over its display's `fallback` for a
-    // replaced texture (a square keeps its .sd's Surface); known once it
-    // has loaded.
+    // which binds screens as glass), else `fallback`; known once it has
+    // loaded. An .sd's own Surface comes first (shownSurface).
     ::ShapeDisplays::Display::Surface surface(::ShapeDisplays::Display::Surface fallback) const {
         return ownSurface == 1 ? ::ShapeDisplays::Display::Surface::Paper
                : ownSurface == 0 ? ::ShapeDisplays::Display::Surface::Glass : fallback;
+    }
+    // A display's surface (the user, 2026-11-29: the .sd's author knows the
+    // part): its .sd's Surface where it states one, else what the document
+    // declares, else `fallback` (a replaced texture: its display's default,
+    // the part's own material for an .sd's, glass for a .mmd's screen; a
+    // square: glass).
+    ::ShapeDisplays::Display::Surface shownSurface(const ::ShapeDisplays::Display &display,
+                                                   ::ShapeDisplays::Display::Surface fallback) const {
+        return display.surfaceStated ? display.surface : surface(fallback);
     }
     // To be drawn: never yet, its refresh time passed (wall time, the same
     // at any simulation speed), or its pictures were not all there; its

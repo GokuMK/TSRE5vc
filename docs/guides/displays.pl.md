@@ -465,9 +465,10 @@ każdy pojazd i zapisuje wiersz rozkładu dla wszystkich.
 - Bez `Surface` części podmienionej tekstury zachowują własny materiał
   kształtu, łącznie z PBR.
 - Dokument może to określić sam na swoim body, `<body surface="paper">`
-  (albo `"glass"`), ponad blokiem dla podmienionej tekstury: papierowy
-  rozkład jazdy tam, gdzie powiązanie robi z ekranów szkło. Prostokąt
-  zachowuje to, co mówi jego blok.
+  (albo `"glass"`): liczy się to tam, gdzie jego blok nie podaje `Surface`
+  (prostokąt, podmieniona tekstura, papierowy rozkład jazdy tam, gdzie
+  powiązanie robi z ekranów szkło). Własne `Surface` bloku ma pierwszeństwo:
+  autor kształtu zna tę część.
 
 Tablica odjazdów z rozdziału 1 jest pokazana na oba sposoby, w dzień pod
 dachem peronu.

@@ -71,7 +71,8 @@ ShapeDisplays::~ShapeDisplays() {
 
 QString ShapeDisplays::documentPath(const ComplexShape &shape, const ::ShapeDisplays::Display &display,
                                     QString *problem) {
-    // A cab description's (a MaSzyna screen's): the vehicle's own document.
+    // A cab description's (a MaSzyna screen's): the vehicle's own document
+    // or TSRE's (::ShapeDisplays::tsreDocument).
     if (!display.part.isEmpty() && QDir::isAbsolutePath(display.document))
         return display.document;
     return ::ShapeDisplays::documentFile(shape.getPathId(), display.document, problem);
@@ -165,7 +166,7 @@ void ShapeDisplays::overrideTextures(ComplexShape &shape, unsigned int stateId) 
             continue;
         const unsigned int texture = document->texture();
         if (texture != shown[i].texture)
-            shape.setTextureOverride(stateId, d.image, texture, document->surface(d.surface));
+            shape.setTextureOverride(stateId, d.image, texture, document->shownSurface(d, d.surface));
         shown[i].texture = texture;
     }
 }
@@ -196,9 +197,11 @@ void ShapeDisplays::push(RenderQueue &queue, ComplexShape &shape, unsigned int s
             r.mesh.count = 6;
             r.mesh.primitive = RenderItem::PRIMITIVE_TRIANGLES;
             r.setVertexAttributes(RenderItem::VNTA);
-            // Glass unless paper.
-            ::ShapeDisplays::applySurface(r, d.surface == ::ShapeDisplays::Display::Surface::Paper
-                                                     ? d.surface : ::ShapeDisplays::Display::Surface::Glass);
+            // Glass unless paper (its .sd's, else its document's).
+            const ::ShapeDisplays::Display::Surface surface =
+                    document->shownSurface(d, ::ShapeDisplays::Display::Surface::Glass);
+            ::ShapeDisplays::applySurface(r, surface == ::ShapeDisplays::Display::Surface::Paper
+                                                     ? surface : ::ShapeDisplays::Display::Surface::Glass);
             r.material.surface = RenderItem::SURFACE_OPAQUE;
             r.material.doubleSided = true;
             r.shared = true;

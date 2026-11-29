@@ -74,6 +74,7 @@ void field(Display &display, const QString &name, Values &values) {
         display.surface = surface.compare("paper", Qt::CaseInsensitive) == 0 ? Display::Surface::Paper
                 : surface.compare("glass", Qt::CaseInsensitive) == 0 ? Display::Surface::Glass
                 : Display::Surface::Shape;
+        display.surfaceStated = true;
     } else if (name == "refreshrate") {
         display.refreshSeconds = values.number();
     } else if (name == "power") {
@@ -225,6 +226,14 @@ QString documentsFolder(const QString &shapePath) {
             return vehicleFolder(parts, i + 1) + "/DISPLAYS";
     }
     return QString();
+}
+
+QString tsreDocument(const QString &name) {
+    if (name.isEmpty() || name.startsWith(QLatin1Char('.')) || name.contains(QLatin1Char('/'))
+            || name.contains(QLatin1Char('\\')))
+        return QString();
+    const QFileInfo file(QString("appdata/") + Game::AppDataVersion + "/ui/displays/" + name + ".rml");
+    return file.isFile() ? file.absoluteFilePath() : QString();
 }
 
 SimisDocument::Roots roots(const QString &path) {

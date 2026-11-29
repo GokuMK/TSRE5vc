@@ -696,14 +696,26 @@ the Impuls's review from it and the Elf's.
     panel lit with channel 1).
   - Its variants (Hasler, Unicontrols Tramex) with their vehicles later.
 - **The timetable book** (2026-11-29; `~/maszyna-displays/et22/spec-timetable.md`):
-  MaSzyna's paper `timetable` (96 `.mmd`, over the Aksel's table
-  generator), first in the ET22's pack (`et22_v3/DISPLAYS/timetable.rml`
-  with its `.lua`): the title (number, name in capitals, route), the page's
-  number, a header row, the stations as the Aksel's rows, pages split as
-  MaSzyna splits them and the one holding the current stop shown; blank
-  where TSRE has no data (line number, km, line speeds, tracks, traction).
-  Paper: a document declares its own surface on its body
-  (`surface="paper"`; `DisplayDocument::surface`), over the glass the
-  `pyscreen:` binding gives screens. Checked by displays (the declared
-  surface), display-render (`render/book.json`) and live in the ET22's cab
-  (`captures/et22-book.json`: the sheet on its clip, lit as the cab).
+  the paper `timetable` of 96 `.mmd`: the title (number, name in capitals,
+  route), the page's number, a header row, the stations as the Aksel's
+  rows, pages split as MaSzyna splits them and the one holding the current
+  stop shown; blank where TSRE has no data (line number, km, line speeds,
+  tracks, traction).
+  - **Ships with TSRE** (the user, 2026-11-29: the Polish railways'
+    timetable design, not a MaSzyna layout):
+    `appdata/0.7/ui/displays/timetable.rml` with its `.lua` and TSRE's own
+    paper, `timetable-paper.png` (made by `extra/displays/paper.py`; no
+    MaSzyna picture). A `pyscreen:` screen whose vehicle has no
+    `DISPLAYS/<script>.rml` takes TSRE's document of that name
+    (`ShapeDisplays::tsreDocument`), so every cab with the book shows it;
+    the ET22 pack's first copy is gone. The Koliber stays in its vehicles'
+    packs: it needs MaSzyna's pictures (the user: not for appdata while
+    so).
+  - **Paper:** a document declares its own surface on its body
+    (`surface="paper"`; `DisplayDocument::surface`), over the glass the
+    `pyscreen:` binding gives screens; an `.sd` block's own `Surface`
+    comes first (`DisplayDocument::shownSurface`, the user: the shape's
+    author knows the part).
+  - Checked by displays (the declared surface, an `.sd`'s first), display-
+    render (`render/book.json`) and live in the ET22's cab
+    (`captures/et22-book.json`: the sheet on its clip, lit as the cab).

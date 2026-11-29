@@ -141,8 +141,8 @@ class CabControls {
     }
     // The displays its description gives its cab model `cab` (task scripting
     // 07; design 2 of task maszyna 08: a MaSzyna .mmd's pyscreen lines whose
-    // script has a TSRE document, the vehicle's DISPLAYS/<script>.rml, the
-    // target part's texture replaced); an .sd's display on the same image
+    // script has a TSRE document, the vehicle's DISPLAYS/<script>.rml or
+    // TSRE's own, the target part's texture replaced); an .sd's display on the same image
     // wins (RouteDisplays). None by default.
     virtual QVector<ShapeDisplays::Display> displays(const ComplexShape &cab) const {
         (void)cab;

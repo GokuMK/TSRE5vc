@@ -267,8 +267,11 @@ With the Elf's Ente terminal (task maszyna 08), the user's order of
 - **`pyscreen:` lines** become displays (`CabControls::displays`,
   `MaszynaCabControls`):
   - The document is the vehicle's `DISPLAYS/<script>.rml`, named after
-    the script's file (`scripts/rozklad_ente`: `rozklad_ente.rml`). A
-    screen without one keeps its texture. Where the vehicle has a
+    the script's file (`scripts/rozklad_ente`: `rozklad_ente.rml`), else
+    TSRE's own of that name, `appdata/<version>/ui/displays/<script>.rml`
+    (`ShapeDisplays::tsreDocument`; 2026-11-29: the timetable book, which
+    ships with TSRE; its paths are its own folder's, no game folder). A
+    screen without either keeps its texture. Where the vehicle has a
     `DISPLAYS` folder (an author at work) it is logged once, never shown
     to players (the user, 2026-11-29); most of the pack's screens have no
     TSRE display yet.
@@ -295,7 +298,11 @@ With the Elf's Ente terminal (task maszyna 08), the user's order of
   renderers' drawers; the Shape Viewer's documents too). Before this, the
   Ente showed upside down.
 - **Glass:** a `pyscreen:` display shines as the squares do (Surface
-  Glass); lit as the cab, the Ente was dark.
+  Glass); lit as the cab, the Ente was dark. A document may declare
+  itself paper on its body (task maszyna 08's timetable book); an `.sd`
+  block's own `Surface` comes before the document's (the user,
+  2026-11-29: the shape's author knows the part;
+  `DisplayDocument::shownSurface`).
 - **Removed:** the shape report's "Input ( Eng ) is not supported yet",
   left over from scripting 02.
 - **`TSRE_CAB_LOG`** also logs what a press on the cab meets (part,

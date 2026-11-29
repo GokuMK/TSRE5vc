@@ -732,6 +732,18 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
             failed << "cycle at 14:00:04" + (later.isEmpty() ? QString() : " " + text(at(later, 64, 6 * 8 + 4, 4)));
         test.check(document.surface(::ShapeDisplays::Display::Surface::Glass) == ::ShapeDisplays::Display::Surface::Paper,
                    "a document's body declaring its surface (surface=\"paper\") over its display's glass");
+        {
+            // An .sd's own Surface first (the user, 2026-11-29), the
+            // document's where the .sd states none.
+            ::ShapeDisplays::Display stated, unstated;
+            stated.surface = ::ShapeDisplays::Display::Surface::Glass;
+            stated.surfaceStated = true;
+            test.check(document.shownSurface(stated, stated.surface) == ::ShapeDisplays::Display::Surface::Glass
+                               && document.shownSurface(unstated, unstated.surface)
+                                          == ::ShapeDisplays::Display::Surface::Paper,
+                       "an .sd's Surface ( Glass ) over the document's surface=\"paper\"; the document's where the "
+                       ".sd states none");
+        }
         test.check(failed.isEmpty(), "OpenGL: TSRE's functions in a document's expressions (format_time, format_date, "
                                      "pad, default, add_minutes, minutes_until, cycle, countdown, bit, the sun, the next turn "
                                      "drawn again); "
@@ -868,12 +880,12 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     const auto values = [](const QVector<ShapeDisplays::Display> &displays) {
         QStringList out;
         for (const ShapeDisplays::Display &d : displays)
-            out << QString("%1 %2 %3 %4,%5,%6 %7,%8,%9 %10,%11,%12 %13x%14 %15 %16 %17 %18 %19 %20")
+            out << QString("%1 %2 %3 %4,%5,%6 %7,%8,%9 %10,%11,%12 %13x%14 %15 %16 %17 %18 %19 %20 %21")
                            .arg(d.document, d.image, d.hierarchy).arg(d.position[0]).arg(d.position[1])
                            .arg(d.position[2]).arg(d.rotation[0]).arg(d.rotation[1]).arg(d.rotation[2])
                            .arg(d.size[0]).arg(d.size[1]).arg(d.size[2]).arg(d.resolution[0]).arg(d.resolution[1])
                            .arg(int(d.surface)).arg(double(d.refreshSeconds)).arg(int(d.input)).arg(d.square)
-                           .arg(d.name, d.power);
+                           .arg(d.name, d.power).arg(d.surfaceStated);
         return out.join(" | ");
     };
     bool read = true, parsed = true;
@@ -894,6 +906,7 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
         const ShapeDisplays::Display &a = displays[0], &b = displays[1], &c = displays[2];
         read = read && a.document == "a.rml" && a.image == "Screen.ACE" && !a.square && a.refreshSeconds == 1.0f
                 && a.input == ShapeDisplays::Display::Input::Platform && a.surface == ShapeDisplays::Display::Surface::Shape
+                && !a.surfaceStated && b.surfaceStated && c.surfaceStated
                 && c.document == "c.rml" && c.surface == ShapeDisplays::Display::Surface::Glass
                 && c.input == ShapeDisplays::Display::Input::Train
                 && b.document == "b.rml" && b.square && b.hierarchy == "MAIN" && std::abs(b.position[0] + 0.2f) < 1e-5f
@@ -921,6 +934,19 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     test.check(read, "the .sd's displays read, a texture and a square, the inputs Car and Eng (task scripting 03; "
                      "both headers):" + seen);
     test.check(parsed, "the parsed .sd's displays the same (the complex backend's)");
+    {
+        // TSRE's own documents (the user, 2026-11-29: the timetable book
+        // ships with TSRE): by a plain name only, absolute.
+        const QString book = ShapeDisplays::tsreDocument("timetable");
+        test.check(QFileInfo(book).isAbsolute() && QFileInfo(book).isFile()
+                           && book.endsWith("/ui/displays/timetable.rml")
+                           && ShapeDisplays::tsreDocument("no-such-document").isEmpty()
+                           && ShapeDisplays::tsreDocument("../displays/timetable").isEmpty()
+                           && ShapeDisplays::tsreDocument("scripts/timetable").isEmpty()
+                           && ShapeDisplays::tsreDocument("").isEmpty(),
+                   "TSRE's own display documents by name (appdata's ui/displays: the timetable book); none for a "
+                   "missing name or a path: " + book);
+    }
     test.check(ShapeDisplays::documentsFolder("/g/ROUTES/PRUDNIK/SHAPES/x.s") == "/g/ROUTES/PRUDNIK/DISPLAYS"
                        && ShapeDisplays::documentsFolder("/g/TRAINS/TRAINSET/CD130/CABVIEW3D/c.s")
                                == "/g/TRAINS/TRAINSET/CD130/DISPLAYS"

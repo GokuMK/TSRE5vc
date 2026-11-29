@@ -459,8 +459,10 @@ per vehicle, and writes the row for all of them.
 - Without `Surface`, a replaced texture's parts keep the shape's own
   material, PBR included.
 - A document may say it itself on its body, `<body surface="paper">` (or
-  `"glass"`), over its block's for a replaced texture: a paper timetable
-  where the binding makes screens glass. A square keeps its block's.
+  `"glass"`): it counts where its block gives no `Surface` (a square, a
+  replaced texture, a paper timetable where the binding makes screens
+  glass). A block's own `Surface` comes first: the shape's author knows
+  the part.
 
 The departures board in section 1 is shown both ways, by day under the
 platform's roof.

@@ -51,6 +51,9 @@ struct Display {
     // them (a square: Glass).
     enum class Surface { Shape, Glass, Paper };
     Surface surface = Surface::Shape;
+    // Its .sd gave a Surface: it comes before what the document declares
+    // (DisplayDocument::shownSurface).
+    bool surfaceStated = false;
     // RefreshRate: the seconds between redraws; 0 draws it once.
     float refreshSeconds = 0.0f;
     // What it shows besides the clock: a platform's or a station's
@@ -102,6 +105,13 @@ void applySurface(RenderItem &item, Display::Surface surface);
 // (ROUTES/<route>/SHAPES/...), the trainset's for a car's or a cab's
 // (TRAINS/TRAINSET/<dir>/...); empty for others.
 QString documentsFolder(const QString &shapePath);
+// A document TSRE ships (the user, 2026-11-29: the timetable book, the
+// Polish railways' design, not a MaSzyna one): appdata/<version>/ui/
+// displays/<name>.rml as an absolute path; empty where TSRE has none of
+// that name (a plain file name only). A MaSzyna screen whose vehicle has no
+// document of its own takes it (MaszynaCabControls::displays). Its paths
+// are its own folder's (no game folder, no [[Vehicle]]).
+QString tsreDocument(const QString &name);
 // The roots a display's paths take (task scripting 02's file access, the
 // user's 2026-11-03): the game folder the content `path` (a shape's, a
 // document's) lies in, the trainset's folder for one in
