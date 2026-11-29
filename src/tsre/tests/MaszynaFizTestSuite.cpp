@@ -1754,14 +1754,31 @@ int TsreTests::runMaszynaScriptsSuite(bool verbose) {
             core.command(0, -1, {"throttle", 1.0});
             core.step(3.0);
             const double fa2 = std::fabs(value(core, 0, "force")), fd2 = std::fabs(value(core, 3, "force"));
+            // A cab's toggle switch (the Elf's invertertoggle1_bt: maszyna.cab
+            // sends a switch's position): false the inverter off, true on, a
+            // press toggles; its switch shown at the loco's value of its label.
+            core.command(0, -1, {"invertertoggle1_bt", false});
+            core.step(0.5);
+            const bool toggledOff = !flagOf(core, 0, "inverter1Active") && !flagOf(core, 0, "invertertoggle1_bt");
+            core.command(0, -1, {"invertertoggle1_bt", true});
+            core.step(0.5);
+            const bool toggledOn = flagOf(core, 0, "inverter1Active") && flagOf(core, 0, "invertertoggle1_bt");
+            core.command(0, -1, {"invertertoggle4_bt", QString("press")});
+            core.step(0.5);
+            const bool pressed = !flagOf(core, 3, "inverter2Active") && flagOf(core, 3, "inverter1Active");
+            core.command(0, -1, {"inverterenable4_bt", false});
+            core.step(0.5);
+            const bool anyClick = flagOf(core, 3, "inverter2Active");
             test.check(numbered && disabled && fa > 0.0 && std::fabs(fd / fa - 0.5) < 0.05 && fd2 > 0.0
-                               && std::fabs(fd2 / fa2 - 1.0) < 0.05 && flagOf(core, 3, "inverter1Active"),
+                               && std::fabs(fd2 / fa2 - 1.0) < 0.05 && toggledOff && toggledOn && pressed && anyClick,
                        QString("Impuls 31WE a+b+c+d: inverters a %1 from %2, d %3 from %4; inverter 3 off from the cab: "
-                               "d's force %5 of a's (%6 / %7 N), on again %8")
+                               "d's force %5 of a's (%6 / %7 N), on again %8; toggle switch 1 off %9, on %10, "
+                               "toggle 4 pressed %11, enable 4 at a switch's turn %12")
                                .arg(value(core, 0, "inverters")).arg(value(core, 0, "inverterFirst"))
                                .arg(value(core, 3, "inverters")).arg(value(core, 3, "inverterFirst"))
                                .arg(fa > 0.0 ? fd / fa : -1.0, 0, 'f', 2).arg(fd, 0, 'f', 0).arg(fa, 0, 'f', 0)
-                               .arg(fa2 > 0.0 ? fd2 / fa2 : -1.0, 0, 'f', 2));
+                               .arg(fa2 > 0.0 ? fd2 / fa2 : -1.0, 0, 'f', 2).arg(toggledOff).arg(toggledOn).arg(pressed)
+                               .arg(anyClick));
         }
         // An offline loco: a second ET22 coupled without the control line
         // (AllowedFlag 99) is no unit of the cab's, so starts powered off:

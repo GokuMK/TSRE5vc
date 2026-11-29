@@ -585,7 +585,9 @@ the Impuls's review from it and the Elf's.
   current and force), and its FT n włącz / wyłącz buttons switch them
   (`inverterenableN_bt`, `inverterdisableN_bt`). Its three-phase icon
   follows them. The Elf's TFT marks an inverter off (`odl_s_1`,
-  `odl_s_2`) and both off (`przetwornica`).
+  `odl_s_2`) and both off (`przetwornica`). The Elf's cab switches
+  (`invertertoggle1_bt`, `invertertoggle2_bt`) turn its car's inverters,
+  checked live (task 03).
 - **An odometer** (the user, 2026-11-29: "set default 100k km at start and
   then increase by distance traveled"): each driven car's `odometer` value,
   in metres, 100 000 km plus the train's distance this run

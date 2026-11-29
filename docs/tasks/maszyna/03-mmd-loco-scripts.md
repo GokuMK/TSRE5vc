@@ -437,8 +437,16 @@ Each step ends with `build all`, `ctest` and the app suites.
       (`maszynaInverterCount`, again every second) and works out its first
       number from the counts placed before it.
     - `inverterenableN_bt`, `inverterdisableN_bt` and `invertertoggleN_bt`
-      (pressed) reach the inverter numbered N: the cab's own, and the
-      others' through `maszynaInverter` on the control line.
+      reach the inverter numbered N: the cab's own, and the others' through
+      `maszynaInverter` on the control line. Enable and disable act at any
+      click. A toggle switch stands at its inverter's state
+      (`invertertoggleN_bt`, a value of the vehicle with inverter N); a
+      click turns both (MaSzyna's `Activate = !Activate`).
+    - The cabs' buttons (54 `.mmd`): the Elf's `invertertoggle1_bt` and
+      `invertertoggle2_bt` switches (`sw-wylaczenie_m1`, `_m2`: its own
+      car's two inverters); the Impuls's `inverterenableN_bt` and
+      `inverterdisableN_bt` are touch zones on its TFT, which TSRE's
+      display works with its own FT keys.
     - The active share scales the traction force (`s.motorShare` in
       `tsre.traction`); with any inverter off the ED brake is blocked
       (`s.dynamicBlocked`).
@@ -446,7 +454,12 @@ Each step ends with `build all`, `ctest` and the app suites.
       `inverter<i>Allowed`.
     - Checked by maszyna-scripts: an Impuls 31WE a+b+c+d numbers a's 1-2
       and d's 3-4; inverter 3 disabled from the cab halves d's force
-      (50 000 against a's 100 000 N), enabled again even.
+      (50 000 against a's 100 000 N), enabled again even; a toggle's
+      position turns it.
+    - Checked by mmd-cab-script: the Elf's switch through its cab
+      (`cab.<control>`) turns its inverter off and back on. Live (the
+      capture `elf-inverters.json` in the task's work folder): a click on
+      `sw-wylaczenie_m1` leaves `inverter1Active` 0.
 - **Couplers' stiffness** from `kB`, `kC` (TSRE's default now).
 - **Gearboxes** (DieselEngine: 27 types), with Open Rails' ENGs.
 - **The cab task:** [04](04-cabs.md).

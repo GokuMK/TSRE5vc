@@ -322,8 +322,6 @@ function M.update(s, dt, inputs, command)
     trainBrakeED(m, s, inputs)
 end
 
--- The train's doors from the cab's loco, the speed control's commands;
--- whether a command was these.
 -- An inverter by its number along the unit, where it is this vehicle's:
 -- on, off or toggled.
 local function setInverter(m, number, action)
@@ -381,6 +379,8 @@ function M.inverters(s, dt, inputs)
     s.dynamicBlocked = active < v.count
 end
 
+-- The train's doors from the cab's loco, the inverters, the speed
+-- control's commands; whether a command was these.
 function M.command(name, value, s, from)
     local m = s.maszynaEimc
     if m and name == "maszynaDoors" and from == "line" then
@@ -388,11 +388,21 @@ function M.command(name, value, s, from)
         return true
     end
     -- MaSzyna's inverter buttons, by their number along the unit: this
-    -- vehicle's own, and the rest of the unit's on the control line.
+    -- vehicle's own, and the rest of the unit's on the control line. A
+    -- cab's enable and disable act at any click (a push button's press, a
+    -- switch's turn: the .mmd sets no push type on most); a toggle switch's
+    -- position is the inverter's (on allowed: maszyna.cab sends it, shown
+    -- at invertertoggle<N>_bt), a press toggles (MaSzyna's
+    -- invertertoggle: Activate = !Activate).
     local kind, number = tostring(name):match("^inverter(%a+)(%d+)_bt$")
     if kind == "enable" or kind == "disable" or kind == "toggle" then
-        if value ~= "press" and value ~= true then return true end
-        local action = kind == "enable" and "on" or (kind == "disable" and "off" or "toggle")
+        if value == "release" then return true end
+        local action
+        if kind == "toggle" then
+            action = value == true and "on" or (value == false and "off" or "toggle")
+        else
+            action = kind == "enable" and "on" or "off"
+        end
         setInverter(m, tonumber(number), action)
         if from ~= "line" and line then line("maszynaInverter", number .. ":" .. action) end
         return true
@@ -440,7 +450,8 @@ end
 
 -- The controller's position (0 to MCPN) and the demand; the inverters:
 -- inverters (its count), inverterFirst (its first's number along the unit),
--- inverter<i>Active, inverter<i>Allowed.
+-- inverter<i>Active, inverter<i>Allowed, invertertoggle<N>_bt (its N-th
+-- along the unit allowed: the cab's switch's position).
 function M.values(s, o)
     local m = s.maszynaEimc
     if not m then return end
@@ -451,6 +462,9 @@ function M.values(s, o)
         for i = 1, v.count do
             o["inverter" .. i .. "Active"] = v.allow[i]
             o["inverter" .. i .. "Allowed"] = v.allow[i]
+            -- The cab's toggle switch for it shows it (maszyna.cab: a
+            -- switch at the loco's value of its label).
+            o["invertertoggle" .. (v.first + i - 1) .. "_bt"] = v.allow[i]
         end
     end
     o.controllerPosition = math.max((s.throttle and s.throttle.notch or 1) - 1, 0)

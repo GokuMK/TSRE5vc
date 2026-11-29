@@ -857,6 +857,57 @@ int TsreTests::runMmdCabScriptSuite(bool verbose) {
                            "switch off stops it %5")
                            .arg(hot).arg(starved).arg(noFuel).arg(started).arg(stopped));
     }
+    // The Elf 22WE's inverter switches (task maszyna 08): invertertoggle1_bt,
+    // a turned switch, at its inverter's state; a click turns it and the
+    // inverter off, another back on.
+    const QString elfFolder = QDir::cleanPath(Game::root) + "/dynamic/pkp/elf_v1";
+    const QString elfRow = MaszynaVehicles::firstRow(elfFolder, "22we-a");
+    if (!elfRow.isEmpty()) {
+        const auto elf = MaszynaVehicles::definition(elfFolder, elfRow);
+        const std::shared_ptr<const CabControls> elfControls = elf ? elf->cab3DControlsAt(false) : nullptr;
+        std::unique_ptr<Sim::VehicleModel> loco = elfControls ? scripts.make(elf) : nullptr;
+        test.check(loco != nullptr, "the Elf gets its script and its cab's controls");
+        if (!loco)
+            return test.finish();
+        const auto &elfEnd = static_cast<const MaszynaCabControls &>(*elfControls).end();
+        int toggle = -1;
+        for (int i = 0; i < elfEnd.controls.size(); ++i)
+            if (elfEnd.controls[i].label == QLatin1String("invertertoggle1_bt"))
+                toggle = i;
+        Sim::VehicleOutputs elfOut;
+        in.speed = 0.0;
+        in.place = 0;
+        const auto run = [&](double seconds) {
+            for (int i = 0; i < int(seconds / in.dt); ++i) {
+                elfOut.events.clear();
+                loco->step(in, elfOut);
+            }
+        };
+        const auto shown = [&] {
+            std::vector<double> v;
+            loco->cabValues(*elfControls, in.speed, v, nullptr);
+            return toggle >= 0 && size_t(toggle) < v.size() ? v[size_t(toggle)] : std::numeric_limits<double>::quiet_NaN();
+        };
+        const auto active = [&] { return Sim::Message{QString(), elfOut.values.value("inverter1Active", -1.0)}.number(); };
+        const auto click = [&] {
+            loco->command({QString("cab.%1").arg(toggle), QString("press")});
+            loco->command({QString("cab.%1").arg(toggle), QString("release")});
+        };
+        run(1.0);
+        const double shownOn = shown(), activeOn = active();
+        click();
+        run(0.1);
+        const double shownOff = shown(), activeOff = active();
+        click();
+        run(0.1);
+        const double shownBack = shown(), activeBack = active();
+        in.place = -1;
+        test.check(toggle >= 0 && shownOn == 1.0 && activeOn == 1.0 && shownOff == 0.0 && activeOff == 0.0
+                           && shownBack == 1.0 && activeBack == 1.0,
+                   QString("the Elf's inverter switch: on with its inverter (%1 %2), a click turns both off (%3 %4), "
+                           "another back on (%5 %6)")
+                           .arg(shownOn).arg(activeOn).arg(shownOff).arg(activeOff).arg(shownBack).arg(activeBack));
+    }
     // 4e grey (task sound 04): its drop window written the other way (0
     // open), shut at the start at 1, unlike MaSzyna, where it starts open.
     const QString greyFolder = QDir::cleanPath(Game::root) + "/dynamic/pkp/4e_v1";
