@@ -70,6 +70,10 @@ struct VehicleInputs {
     // toward its front, -1 toward its rear (Open Rails' rear cab): the
     // driver's left and right (doors, windows) on its own sides.
     int cabFacing = 1;
+    // Its place in its cab's control group (task maszyna 08: a unit's
+    // vehicles counted as MaSzyna counts them, from the driven cab's end of
+    // the group: 0 the first vehicle there); -1 outside the group.
+    int place = -1;
     // A loco no unit works (task driving 10): outside its train's control
     // group (another family's, its control lines cut, or cut out in its
     // consist). It starts completely powered off, not failed: a crew may

@@ -11,6 +11,7 @@
 #ifndef SHAPEDISPLAYS_H
 #define SHAPEDISPLAYS_H
 
+#include <QMap>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -30,6 +31,10 @@ struct Display {
     // The .rml file as written: in the documents folder (documentsFolder),
     // or from a root (documentFile).
     QString document;
+    // Its name (task scripting 07): the keys named `<name>.<key>` in the
+    // cab's ESD_TSREControlAlias lines are its; empty, its document's file
+    // name without its extension (displayName).
+    QString name;
     // A texture replaced: the image as the shape's `images` name it.
     QString image;
     // A square: the matrix it hangs on (empty: the root), its centre in
@@ -51,10 +56,20 @@ struct Display {
     // What it shows besides the clock: a platform's or a station's
     // departures and arrivals (a placed object's), its train's data (a
     // car's: given by its train), its train's and its car's (task scripting
-    // 03: a document per car); Eng reserved (the vehicle's own data, later:
-    // the clock only).
+    // 03: a document per car); Eng: a car's, and the values its vehicle's
+    // model publishes (task scripting 07: a cab's displays).
     enum class Input { None, Clock, Platform, Station, Train, Car, Eng };
     Input input = Input::None;
+    // Power (task scripting 08): an Eng display's device's power, its
+    // vehicle's value of this name (a flag, a number not 0, text not
+    // empty); empty: the vehicle's own (RouteDisplays::DefaultPower).
+    QString power;
+    // A display a cab's description gives (task scripting 07: a MaSzyna
+    // .mmd's pyscreen line, CabControls::displays), not an .sd's: the part
+    // its replaced texture lies on (touch finds it there) and its
+    // parameters (the document's params.<key>).
+    QString part;
+    QMap<QString, QString> params;
 };
 
 // The displays of the shape's .sd (next to it), in the shape's own axes (its
@@ -64,6 +79,9 @@ QVector<Display> read(const QString &shapePath);
 // An ESD_TSREDisplay block's values, its name read: false for one without a
 // document, or with neither an image nor a square.
 bool readBlock(FileBuffer *data, Display &display);
+// A display's name: its Name, else its document's file name without its
+// extension.
+QString displayName(const Display &display);
 // Why a block read so was left out (for the messages; translated).
 QString leftOut(const Display &display);
 // The displays of a parsed .sd's shape block (SFileComplex's); the blocks

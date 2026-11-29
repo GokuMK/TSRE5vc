@@ -20,6 +20,11 @@ class CvfCabControls : public CabControls {
     // {type, kind, units, style, min, max, order}.
     void fields(int control, QVector<QPair<QByteArray, QVariant>> &out) const override;
     std::unique_ptr<CabPose> bind(const ComplexShape &cab, const QString &shapePath) const override;
+    // The control a part's name gives (TYPE:order, Open Rails' 3D cab
+    // parts, with their parameters and sub-part after it); its TYPE:order
+    // checked.
+    int controlOfPart(const QString &part, const QString &control) const override;
+    QString label(int control) const override;
     const CabView &view() const { return *cabView; }
     // Dragged along its path (levers, switches of several states), not
     // clicked (two state switches, buttons).

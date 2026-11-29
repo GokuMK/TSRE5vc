@@ -486,6 +486,27 @@ void E3dShape::setRepaint(unsigned int stateId, const QString &repaint) {
     state[stateId].repaint = found.value();
 }
 
+QString E3dShape::imageKey(const QString &name) {
+    QString file = QString(name).replace(QLatin1Char('\\'), QLatin1Char('/')).section(QLatin1Char('/'), -1).toLower();
+    for (const char *extension : {".dds", ".ktx2", ".png", ".tga", ".bmp", ".jpg", ".jpeg", ".ace"})
+        if (file.endsWith(QLatin1String(extension))) {
+            file.chop(int(std::strlen(extension)));
+            break;
+        }
+    return file;
+}
+
+void E3dShape::setTextureOverride(unsigned int stateId, const QString &image, unsigned int textureObject,
+                                  ShapeDisplays::Display::Surface surface) {
+    if (stateId == 0 || stateId >= unsigned(state.size()))
+        return;
+    const QString key = imageKey(image);
+    if (textureObject == 0)
+        state[stateId].overrides.remove(key);
+    else
+        state[stateId].overrides[key] = {textureObject, surface};
+}
+
 void E3dShape::setClassLight(unsigned int stateId, const QString &partClass, float level) {
     if (stateId >= unsigned(state.size()))
         return;
@@ -742,6 +763,20 @@ QStringList E3dShape::imageNames() const {
     return names;
 }
 
+QString E3dShape::partImage(const QString &part, QString *file) const {
+    if (!isLoaded() || model == nullptr)
+        return QString();
+    const auto found = model->byName.constFind(part.toLower());
+    if (found == model->byName.constEnd() || found.value() < 0 || size_t(found.value()) >= model->parts.size())
+        return QString();
+    const Material *material = materialOf(model->parts[size_t(found.value())].material, -1);
+    if (material == nullptr || material->source == nullptr || material->source->base.isEmpty())
+        return QString();
+    if (file != nullptr)
+        *file = material->source->base;
+    return QFileInfo(material->source->base).fileName();
+}
+
 bool E3dShape::usedFiles(const QString &repaint, QStringList &found, QStringList &missing) const {
     if (!isLoaded())
         return true;
@@ -894,6 +929,8 @@ void E3dShape::addPacket(PacketSet &set, int part, const Material *material, int
     set.parts.push_back(part);
     set.glows.push_back(glows && p.section >= 0);
     set.emits.push_back((glows || dusk) && p.section < 0);
+    set.images.push_back(source == nullptr ? QString()
+                                           : imageKey(!source->base.isEmpty() ? source->base : source->baseName));
     if (restShowing[size_t(part)])
         set.atRest.push_back(item);
     if (lamps && restShowingLit[size_t(part)])
@@ -906,6 +943,7 @@ void E3dShape::startSet(PacketSet &set) {
     set.parts.clear();
     set.glows.clear();
     set.emits.clear();
+    set.images.clear();
     set.atRest.clear();
     set.atRestLit.clear();
     set.waiting.clear();
@@ -990,6 +1028,7 @@ void E3dShape::build(PacketSet &set, int level, int repaint, const PacketSet *co
             set.parts.push_back(part);
             set.glows.push_back(common->glows[size_t(k)]);
             set.emits.push_back(common->emits[size_t(k)]);
+            set.images.push_back(common->images[size_t(k)]);
             if (restShowing[size_t(part)])
                 set.atRest.push_back(common->all[k]);
             if (lamps && restShowingLit[size_t(part)])
@@ -1068,12 +1107,13 @@ void E3dShape::pushRenderItem(RenderQueue &queue, quint32 selectionId, unsigned 
         matchLights(s);
     const std::vector<unsigned char> &showing = !s.showing.empty() ? s.showing : lampsLit ? restShowingLit : restShowing;
     Pool *pool = nullptr;
-    if (s.posedParts > 0 || s.litClasses > 0 || s.wholeLight > 0.0f) {
+    if (s.posedParts > 0 || s.litClasses > 0 || s.wholeLight > 0.0f || !s.overrides.isEmpty()) {
         pool = &s.pools[keyOf(level, s.repaint)];
         if (pool->generation != set.generation) {
             retirePool(*pool);
             pool->generation = set.generation;
             pool->items.fill(nullptr, set.all.size());
+            pool->overridden.assign(size_t(set.all.size()), 0);
         }
     }
     for (int k = 0; k < set.all.size(); ++k) {
@@ -1088,12 +1128,37 @@ void E3dShape::pushRenderItem(RenderQueue &queue, quint32 selectionId, unsigned 
         // The shape lit whole (task maszyna 04), but what glows of its own.
         if (!set.emits[size_t(k)])
             light = std::max(light, s.wholeLight);
-        if (pool != nullptr && (moved || light > 0.0f)) {
+        // A display's document in its texture's place (task scripting 07).
+        const State::Override *shown = nullptr;
+        if (!s.overrides.isEmpty() && !set.images[size_t(k)].isEmpty()) {
+            const auto found = s.overrides.constFind(set.images[size_t(k)]);
+            if (found != s.overrides.constEnd())
+                shown = &found.value();
+        }
+        if (pool != nullptr && (moved || light > 0.0f || shown != nullptr)) {
             RenderItem *&own = pool->items[k];
             if (own == nullptr)
                 own = new RenderItem(*item);
             own->msMatrix = (moved ? s.world.data() : restWorld.data()) + size_t(part) * 16;
-            if (!set.emits[size_t(k)]) {
+            unsigned char &overridden = pool->overridden[size_t(k)];
+            if (overridden || shown != nullptr) {
+                // Its texture and material as the shared packet's, then the
+                // document's in place of its texture, glowing of nothing.
+                own->material.textured = item->material.textured;
+                own->material.textureId = item->material.textureId;
+                own->material.textureObject = item->material.textureObject;
+                own->material.textureAlpha = item->material.textureAlpha;
+                own->pbr = item->pbr;
+                overridden = shown != nullptr;
+            }
+            if (shown != nullptr) {
+                own->enableTextures(shown->texture);
+                own->material.textureId = -1;
+                own->material.textureAlpha = 0;
+                own->pbr.textures[RenderItem::Pbr::MAP_EMISSIVE] = -1;
+                std::fill(own->pbr.emissive, own->pbr.emissive + 3, 0.0f);
+                ShapeDisplays::applySurface(*own, shown->surface);
+            } else if (!set.emits[size_t(k)]) {
                 // As MaSzyna lights a section, and its cab model by its
                 // interior light: its texture (its colour without one) times
                 // the light, following the exposure as a lit interior.

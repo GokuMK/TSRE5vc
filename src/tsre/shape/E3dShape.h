@@ -85,6 +85,12 @@ public:
     void enableSubObjByNameQueue(unsigned int stateId, const QString& name, bool val) override;
     void updateSim(float deltaTime, unsigned int stateId = 0) override;
     void setRepaint(unsigned int stateId, const QString &repaint) override;
+    // A display's document in place of a texture (task scripting 07): every
+    // packet whose texture is `image` (its material's or a repaint slot's,
+    // by file name, any case, an extension or none), drawn by the state's
+    // copies; its glow map left out (a document is no TexLib texture).
+    void setTextureOverride(unsigned int stateId, const QString &image, unsigned int textureObject,
+                            ShapeDisplays::Display::Surface surface) override;
     // Its classes are the model's lit sections (E3dModel::sections).
     void setClassLight(unsigned int stateId, const QString &partClass, float level) override;
 
@@ -103,6 +109,12 @@ public:
     bool partMatrix(unsigned int stateId, int part, float *out) const override;
     bool matrixByName(const QString &name, float *out) const override;
     QStringList imageNames() const override;
+    // An image's name as overrides match it: its file name, lower case,
+    // without an image extension (a display's Image ( ekran ) and a part's
+    // ekran.dds the same).
+    static QString imageKey(const QString &name);
+    QString partImage(const QString &part, QString *file = nullptr) const override;
+    bool texturesBottomUp() const override { return true; }
     bool usedFiles(const QString &repaint, QStringList &found, QStringList &missing) const override;
 
     void pushRenderItem(RenderQueue &queue) override;
@@ -150,6 +162,9 @@ private:
         // Each packet's: in a section, and glowing when the section is lit;
         // glowing of its own (a lamp, a dusk part), whatever lights the shape.
         std::vector<unsigned char> glows, emits;
+        // Each packet's texture's file name (lower case, no extension):
+        // what a state's texture overrides look for.
+        std::vector<QString> images;
         QVector<RenderItem *> atRest;   // those a state hiding nothing draws
         QVector<RenderItem *> atRestLit; // the same while its lamps are on
         QVector<int> waiting;           // textures whose alpha is not known
@@ -164,6 +179,9 @@ private:
     // its light reaches.
     struct Pool {
         QVector<RenderItem *> items;
+        // Each copy drawn with a document last (its texture and material
+        // set back from the shared packet when no longer).
+        std::vector<unsigned char> overridden;
         unsigned generation = 0;
     };
 
@@ -193,6 +211,12 @@ private:
         float wholeLight = 0.0f;
         bool lightsStale = false;
         QHash<unsigned, Pool> pools;
+        // Its texture overrides (task scripting 07) by image (imageKey).
+        struct Override {
+            unsigned int texture = 0;
+            ShapeDisplays::Display::Surface surface = ShapeDisplays::Display::Surface::Shape;
+        };
+        QHash<QString, Override> overrides;
     };
 
     QString pathid, name, texPath;
@@ -249,7 +273,9 @@ private:
     // alphaTest: an opaque packet cut at the material's opacity; a blended
     // one keeping only what is below it (the rest the opaque packet draws).
     void addPacket(PacketSet &set, int part, const Material *material, int pass, bool alphaTest);
-    bool isCustom(const State &s) const { return s.posedParts > 0 || !s.showing.empty() || !s.lights.isEmpty(); }
+    bool isCustom(const State &s) const {
+        return s.posedParts > 0 || !s.showing.empty() || !s.lights.isEmpty() || !s.overrides.isEmpty();
+    }
     int levelOf(const State &s) const;
     static unsigned keyOf(int level, int repaint) { return unsigned(level) | unsigned(repaint + 2) << 8; }
 

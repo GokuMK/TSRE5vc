@@ -153,9 +153,8 @@ which part shows which document (question 2):
   has no screen on. It wins over a `pyscreen:` on the same texture. It
   holds for every vehicle with that model.
 
-A screen with no TSRE display keeps its part's own texture and is
-reported once through the displays' author messages
-(`Runtime::Reporting`).
+A screen with no TSRE display keeps its part's own texture; where its
+vehicle has a `DISPLAYS` folder, it is logged once (2026-11-29).
 
 ### 3. Data
 
@@ -187,7 +186,9 @@ reported once through the displays' author messages
 
 - Text in Noto Sans (decision 2).
 - Pictures: drawn in CSS where they can be. A display's own pictures live
-  in its `DISPLAYS` folder and are read through TexLib.
+  in its `DISPLAYS` folder; MaSzyna's pictures in `TEXTURES`
+  (`[[Textures]]`) and in the vehicle's folder (`[[Vehicle]]`) may be used
+  (the user, 2026-11-28). All read through TexLib.
 - Nothing from MaSzyna's `scripts/` (decision 3).
 
 ### 6. The originals as reference
@@ -310,7 +311,84 @@ TFT (`ekran_prawy`), the Aksel timetable terminal (`ekran_lewy`), Koliber
   design 2, the scripts' `eng.*` values, the pack.
 - **Later, each its own task:** more vehicles; the LED signs (after pixel
   fonts); ETCS (shared with ENG cabs); a review comparing MaSzyna's EMUs'
-  driving in TSRE with MaSzyna's.
+  driving in TSRE with MaSzyna's; the logbook (a journal across runs, its
+  drivers, handwriting fonts).
+
+## Mirror and camera monitors (the user, 2026-11-28)
+
+MaSzyna's mirror monitors are fakes: the Impuls's (`newag_lusterka`) is
+composed of still photographs per unit number and backgrounds chosen by
+season, tracks and platform; the Elf's camera box shows icons only. MaSzyna
+renders no camera into a texture (its "mirror" is a camera jump to the
+mirror's place). The user: **skip the fake mirrors**; TSRE goes the real
+render route (a view rendered into a texture), a later task.
+
+## Makers' names and logos (the user, 2026-11-28)
+
+MaSzyna's screens show makers' names and logos (MEDCOM, PESA, Ente, NEWAG,
+Deuta, Windows) as pictures pasted on the canvas (PNG, DDS), never drawn;
+only text lines (GRUB, the kernel, the console) and simple shapes (a
+progress bar) are drawn.
+- **The pictures may be used where TSRE reads them anyway:** MaSzyna's
+  `textures/` is TSRE's game-root `TEXTURES` (`[[Textures]]`: e.g.
+  `[[Textures]]/tabor/python/ente_boot.png`), and the vehicle's own folder
+  (the `.mmd`'s, `[[Vehicle]]`: e.g. `impuls_v1/screen/bootowanie_medcom_1-5.png`,
+  `elf_v1/ekran/bootowanie.png`). TEXTURES and SOUNDS are the global
+  folders TSRE supports. MaSzyna's `scripts/` is not one (decision 3).
+- **Without a picture**, the maker's name as text in the display's own
+  style (no logo artwork), or a generic name.
+- **The template** (scripting 08) takes the name as text and, if an author
+  gives one, a picture.
+
+The user, on the mirrors: skipping them also saves depending on MaSzyna's
+assets (their photographs per unit).
+
+## The displays' rules (the user, 2026-11-28, on the Impuls TFT's specification)
+
+- **Touch is the display's**, all of it in the document: every touch goes
+  to the document and its own buttons handle it; page changes stay in the
+  document; a button acting on the train makes the document's Lua send a
+  command to the loco script (the form the cab's controls already use: a
+  label and an action, e.g. `{"speedbutton3", "press"}`). MaSzyna's touch
+  zone parts are not used.
+- **Faults:** only those the simulation really has, at least for now; not
+  the random faults MaSzyna's scripts make up.
+- **Values a MaSzyna script models itself** (a motor temperature, air-spring
+  pressures, an odometer): the loco script gives them (`eng.*`).
+- **Variants:** all of a device's variants when they differ little (the
+  Impuls TFT's seven operator variants and dark theme: yes).
+- **Tabs MaSzyna only draws:** pages later, after a small research of what
+  the real devices show.
+
+## The specs' questions (the user, 2026-11-28, on the Elf)
+
+- **Several devices in one texture** (the Elf's `ekrany`: the TFT, the PESA
+  panel, the camera box): one display per device, each a square (task
+  scripting 02: a quad TSRE makes, placed by `Position`, `Size` and
+  `Rotation` on a matrix) in the cab model's `.sd`, lying over its device's
+  area of the screen part; each its own document at its device's
+  resolution (640×480, 800×600). It also exercises the `.sd` binding on a
+  MaSzyna (`.e3d`) cab. One document drawing all three: not modular. The
+  camera box's square waits for the real camera views (above): two squares
+  now. The screen part keeps its own texture under them; its `pyscreen:`
+  gets no document of its own.
+- **The logbook:** not in the first version; its part keeps its own
+  texture. The journal across runs, its drivers and handwriting fonts are
+  decided later, in a task of their own.
+- **Frame keys** (the user's second answer): lines of their own in the
+  cab model's `.sd` name the cab's controls by the model's part, the
+  control's label as an optional check (`ESD_TSREControlAlias ( name part
+  [control] )`, scripting 07 design 4, with the counts over the game root
+  that chose the part), not the display's block, so the names serve other
+  controls too (the windows and doors guessed today); a display takes the
+  keys named for it.
+  A document may also read a control by its own label (`universal1`):
+  fine for a display made for one vehicle, not for shared ones.
+- **The Ente's passenger-information page:** live, from TSRE's data, not
+  MaSzyna's static picture (`~/maszyna-displays/elf-22we/spec-ente.md`
+  section 7).
+- **Starts and shutdowns:** short in the development and test stages
+  (scripting 08: the real times kept in the steps, played at a scale).
 
 ## Where the work lives (the user, 2026-11-27)
 
@@ -347,3 +425,249 @@ rule stands: no root of TSRE's UI folder for content's paths.
 2026-11-28, the user's go for: the layout applied (scripting 07 and 08,
 the roadmaps), the tools in `extra/maszyna-screens/`, the harness, then
 the Impuls's review from it and the Elf's.
+
+- Done on `feature/maszyna-screens`: `extra/maszyna-screens/` (`screens.py`
+  the harness, `state.py`, `py3fix.py`, `contact.py`, `maszyna.sh`,
+  scenarios for the Impuls 31WE and the Elf 22WE). The harness draws
+  shapes as Pillow 4 did: the Elf's TFT froze in Pillow 9+ (MaSzyna's own
+  build too) whenever its traction bar was negative.
+- Reviews: `~/maszyna-displays/impuls-31we/review.md` (six screens: the
+  driver's TFT and its pages, ETCS, Aksel, Koliber, the logbook, the mirror
+  monitor) and `~/maszyna-displays/elf-22we/review.md` (the TFT, a speed and
+  recorder panel and a camera monitor in one texture, Ente, Koliber, the
+  logbook; against the Impuls). Starts seen: BIOS, GRUB and Linux with a
+  splash (Impuls TFT), Windows Embedded (Elf TFT), a Linux console log, a
+  maker's logo.
+- The Impuls TFT's specification: `~/maszyna-displays/impuls-31we/spec-tft.md`
+  (2026-11-28): every reachable page from the script's full reading and
+  the harness (scenarios `impuls-31we-pages`, `impuls-31we-dark`), the
+  start, touch (`zones.py` maps MaSzyna's touch zones on a screen), the
+  messages, the train diagram, the parameters, MaSzyna's faults not to
+  copy, the 153 keys and where TSRE has them.
+- The Impuls's other devices (2026-11-28): `spec-aksel.md` (the timetable
+  terminal: the driver's timetable table, the departure countdown),
+  `spec-koliber.md` (the radio), `spec-logbook.md` (a journal kept per
+  vehicle across sessions, each session's entry handwritten by a made-up
+  driver: questions on keeping data between runs), `spec-etcs.md`
+  (reference). The harness gives the scripts' user-data folder its own
+  place (the logbook wrote to the user's `~/.local/share/MaSzyna` before;
+  removed).
+- The Elf 22WE (2026-11-28): `~/maszyna-displays/elf-22we/spec-ekrany.md`
+  (the TFT with frame keys, the PESA speed and recorder panel, the camera
+  box: three devices in one texture), `spec-ente.md` (the Ente terminal: a
+  start, a search, the timetable, a passenger-information page, a shutdown
+  and a login console), notes of both scripts' full reading, a two-unit
+  scenario (`elf-22we-pages`). Against the Impuls in its `review.md`.
+- The research for the Impuls TFT's drawn-only tabs (2026-11-28,
+  `~/maszyna-displays/impuls-31we/research-tabs.md`): no public description
+  of those pages found; nearest evidence per tab (MEDCOM's EN57AKM terminal,
+  its converter and charger datasheets, a Polish tender's monitor
+  requirements) and marked assumptions. The terminal is probably by MEDCOM
+  (the train's control system) on a DEUTA MFT (640×480, Linux; inferred
+  from MaSzyna's boot menu). Sources an agent could not read (the MaSzyna
+  forum's 31WE thread, cab videos) are listed there.
+- The user's answers of 2026-11-28 (above, "The specs' questions"): the
+  Elf's three devices as squares in the cab's `.sd`; the logbook later;
+  frame keys named by part in the cab's `.sd` (`ESD_TSREControlAlias`);
+  the Ente's
+  passenger-information page live; starts short while in development.
+- The specs' questions are answered. The user's go for the build
+  (2026-11-28, "Ok, proceed."): scripting 07 steps 1-4 built
+  (`../scripting/07-cab-displays.md`, Built): the cab's displays, squares
+  on `.e3d` cabs, `Input ( Eng )`, touch on squares, `ESD_TSREControlAlias`
+  frame keys. Tried live on the Elf 22WE with test documents
+  (`~/maszyna-displays/elf-22we/pack`: the cab's `.sd` with the TFT and
+  PESA squares from `extra/maszyna-screens/squares.py`, the TFT's frame
+  keys named): drawn in their bezels, touched, keys reaching the TFT's
+  document. Then scripting 08 steps 1-2 (`../scripting/08-device-template.md`,
+  Built): the `tsre-device` template, the start's steps by the device's
+  power (`cabPower`, or the display's `Power`), five presets drawn in CSS,
+  the display-render tool (documents to PNGs outside the game). Then the
+  Elf's first displays, the TFT and the PESA panel, on the template, in its
+  pack (`~/maszyna-displays/elf-22we/pack`, `tft.rml`, `tft.lua`,
+  `pesa.rml`):
+  - **PESA:** its Linux console log, then the vehicle's `tacho.png` with a
+    CSS needle, the speed, the clock, the date, and the run's distance (no
+    odometer yet).
+  - **TFT:** a Windows-like start (the template's preset, maker PESA),
+    then the pages over the vehicle's page pictures, turned by the frame
+    keys as MaSzyna turns them. Every page has the four bars (demand,
+    force, HV current, line voltage), the indicators TSRE has values for
+    (main switch, doors, sanding, converter, direction) and cruise
+    control. The train strip shows units by four cars; the car views show
+    car numbers and doors.
+  - **Not shown yet, TSRE has no value:** the door lock, compartment
+    lights, the brake setting P/R, wheel slip, other cars' and units'
+    states, the light dots, the odometer, Vmax from the vehicle (fixed in
+    `tacho.png`).
+  - Checked by display-render sequences (`~/maszyna-displays/elf-22we/render`).
+  - The TFT starts on the vehicle's own `bootowanie.png` (the user,
+    2026-11-28: "if it is available there, why not").
+- **The Ente terminal** (`rozklad_ente.rml`, `rozklad_ente.lua`), bound by
+  its `.mmd` line through TSRE's new `pyscreen:` binding (scripting 07),
+  so the pack is only its `DISPLAYS` folder for every `elf_v1` vehicle
+  with that screen:
+  - its 96 s start (black, grey, MaSzyna's console log in its colours,
+    white flashes, the Ente logo with its version line), then 10 s
+    searching for the timetable;
+  - the timetable page over MaSzyna's `podklad_ente.png`: the cab, the
+    train's number, the stop it stands at or runs to, the countdown to its
+    departure, TSRE's real delay, and the stops left with the current one
+    marked;
+  - the system state, live and drawn in CSS: lamps from the device's
+    power (PA and DVR grey), Wylogowany, GPS speed and position, the
+    units' numbers, an empty message box (only real faults);
+  - the route page;
+  - touch: Zamknij to the system state, the bottom bar's Trasa and
+    Rozkład. Live in the cab, a press on Zamknij turned the page.
+  - Not shown: the shutdown and login console (TSRE has no cab
+    activation); MaSzyna's made-up line numbers, running times and
+    faults; the km, line speed and track columns (the TDB, later).
+- **The Impuls 31WE's driver's TFT** (`impuls_v1/DISPLAYS/en63_renderer.rml`
+  with its `.lua`, in `~/maszyna-displays/impuls-31we/pack`), bound by the
+  `.mmd`'s line on `ekran_prawy` for all 29 Impuls `.mmd` with that screen,
+  the variant from `params.zakladki`:
+  - its 21 s start on the vehicle's own pictures (`bootowanie_medcom_1-5`:
+    BIOS, the configuration table, GRUB, the boot menu, the kernel, Tux,
+    the MEDCOM splash with its progress bar, the init log, the cursor);
+  - the status page over `terminal.png`: clock, date, the speedometer's
+    needle and figures, the cruise mark and icon, direction, Mz, Ut and
+    Σ Idc bars, the current, the run's distance, the unit's diagram by its
+    cars, the status block (Kabina aktywna, Załączanie WS, Gotowy do
+    jazdy), the three newest messages;
+  - the tab bars: the main one by variant (all seven, the messages' count
+    where the variant shows it), the devices' on the device pages; by
+    touch: status, messages, inverters, cruise control; brakes and
+    headlights from the device bar;
+  - the cruise keypad: its keys send the loco script `speedbutton0`-`8`,
+    `speedinc_bt`, `speeddec_bt` (`train.command`);
+  - the messages from the train's real state, with the time each came
+    (D09 emergency, line voltage out of range, the controller in drive
+    with the main switch open, doors open, sanding);
+  - the headlights page from `lamps1` and `lamps2`;
+  - the inverters and brakes pages: their backgrounds, title and speed
+    only.
+  - Not yet: the dark theme (`ciemne_pixy`), per inverter and per car
+    values, the brake squares and the simplified brake test, motor
+    temperature, other units, the diagram's marks (car letters, main
+    switches, pantographs, wheels, doors).
+  - Live in the Impuls's cab (`~/maszyna-displays/impuls-31we/captures`):
+    the status page; a press on the Komunikaty tab, through MaSzyna's
+    touch-zone part lying on the screen, opened the messages.
+- **More values for the screens** (the user, 2026-11-28: "ok, go ahead"):
+  - A cab display reads each of its train's cars' values:
+    `train.cars[i].eng.<name>`, as `eng` has its own car's.
+  - The MaSzyna brake publishes its setting: `brakeDelay`, MaSzyna's
+    flags G 1, P 2, R 4, Mg 8.
+  - Every car of a driven train has `epBrake`, the EP wire's demand (-1
+    without an EP cab).
+  - Already there, and now used: each car's `brakePipe`, `brakeCylinder`,
+    `auxiliaryReservoir` and `airBrakeForce` (Pa, N); the lamp values
+    `lamps1` and `lamps2`. A documents' function `bit(mask)` tests their
+    bits.
+  - With them:
+    - the Impuls's brake squares, wheels braked standing, main switches;
+    - its inverters page (each motor car's values: TSRE models no
+      inverters one by one);
+    - its brakes page (each car's pipe, cylinder, auxiliary reservoir,
+      setting, force);
+    - the simplified brake test (its five steps on the last car, 30 s
+      each; started standing, released, without cruise control: TSRE
+      has no spring brakes);
+    - the Elf's unit marks from cars A and D, its car view's per-car
+      marks, the P/R setting, the lights' dots.
+  - Still none: spring brakes, the door lock, wheel slip.
+- **The inverters** (2026-11-29, task 03's note, built): MaSzyna's
+  inverters in `maszyna.eimc`, numbered along the unit from the driven
+  cab's end through a new `inputs.place` (each vehicle's place in the
+  cab's control group). The Impuls TFT's inverters page has a panel per
+  inverter (FT1-FT4 for a 31WE: state, permission, its share of its car's
+  current and force), and its FT n włącz / wyłącz buttons switch them
+  (`inverterenableN_bt`, `inverterdisableN_bt`). Its three-phase icon
+  follows them. The Elf's TFT marks an inverter off (`odl_s_1`,
+  `odl_s_2`) and both off (`przetwornica`). The Elf's cab switches
+  (`invertertoggle1_bt`, `invertertoggle2_bt`) turn its car's inverters,
+  checked live (task 03).
+- **An odometer** (the user, 2026-11-29: "set default 100k km at start and
+  then increase by distance traveled"): each driven car's `odometer` value,
+  in metres, 100 000 km plus the train's distance this run
+  (`SimulationCore::OdometerStart`, beside its `brakePipe`). Nothing is kept
+  between runs. The Elf's PESA panel and the Impuls TFT show it. (A first
+  version added it on the displays' side; moved to the vehicles' values,
+  where modelled values belong, the same day.)
+- **The motors' temperature** (the user asked whether MaSzyna's formula
+  makes sense):
+  - MaSzyna's Impuls TFT script makes it up on the screen: a random start
+    of 20-35 °C, then `T += ((10 − T + Tout)·0.000236 + 2.5·I²·9.17e‑7)·dt
+    − 1.94e‑5·Tout·dt` (I the unit's largest motor current). It settles at
+    10 + 0.92·Tout + 0.0097·I² over a 70.6 min time constant.
+  - It doesn't make sense held: at 210 A it heads for over 400 °C, and
+    without current it settles about 10 K above the air.
+  - TSRE's (`maszyna.eimc`, `motorTemperature`) is one thermal mass over the
+    air. It heads for air + 270 K · (I / Imax)²: 120 K at Imax / 1.5, a
+    continuous rating's rise. It follows that over MaSzyna's time constant
+    and cools to the air without current. It starts at the air's
+    temperature (cold motors).
+  - Checked by maszyna-scripts: an EU44 at full current gains 154.6 K in
+    an hour from 10 °C air, as the formula gives.
+  - The Impuls TFT shows it.
+- **Screens without a document** (the user, 2026-11-29: log info for
+  vehicles that have a DISPLAYS folder, hidden from end users): a
+  `pyscreen:` line whose vehicle has a `DISPLAYS` folder but no document
+  for its script is logged once (`[displays] ... has no TSRE document`),
+  never shown in the messages window. Vehicles without the folder stay
+  silent.
+- **The Impuls's Aksel timetable terminal** (the user, 2026-11-29: the small
+  items first, then the merge): `impuls_v1/DISPLAYS/rozklad_aksel.rml` with
+  its `.lua`, bound by the `.mmd`'s line on `ekran_lewy` (the Elf's,
+  EN57AKL's and EN57AL's `.mmd` name the same script and can take a copy):
+  - its 37 s start on MaSzyna's pictures (`[[Textures]]/tabor/python`:
+    MEDCOM's BIOS, Windows, Deuta-Werke);
+  - the header: the clock, the train's number, its route, "Tryb GPS"; while
+    it stands at a stop, every 3 s of 6, a band with "Do odjazdu: N min.",
+    "Odjazd!" or "Opóźnienie: N min." (minutes to the booked departure,
+    rounded up);
+  - the driver's timetable from the stop it stands at or runs to: the
+    stations (bold, by MaSzyna's name rule; " ; ph" where it stops),
+    arrivals and departures, a dash where it passes, the train's number on
+    the first row, the running times, the green dot where it stands;
+  - night while the sun is below the horizon: the night background, a
+    black table. For that, displays read a new `sun`, the sun's elevation in
+    degrees, from the view (`Game::sunElevation`; a day's 45° before any
+    view; the display-render tool's `sun`);
+  - without a timetable the login picture.
+  - Blank, TSRE has no value yet: the line number, km, line speed, tracks,
+    facilities, the traction columns. MaSzyna's made-up order number and
+    shortened running times are left out.
+  - Checked by display-render (`~/maszyna-displays/impuls-31we/render/aksel.json`)
+    and live in the Impuls's cab (`captures/impuls-aksel.json`).
+- **The Impuls TFT's train diagram and dark theme** (2026-11-29, the small
+  items):
+  - The diagram read from MaSzyna's own drawing: the harness's new
+    `--draw-log` notes every drawing call; `diagram/extract.py` (in the
+    work folder) runs the TFT for each unit size (2-6 cars) and theme,
+    switching one value on per shot, and diffs the shots; `gen.py` makes
+    the marks from that into the TFT's Lua (a table of RML by size and
+    theme, the one shown put into the document).
+  - Marks from TSRE's cars' values (`train.cars[i].eng`), the cars from the
+    cab's end (the display's own car first): the cars' letters from their
+    names, each motor car's main switch, pantographs and compressors of the
+    unit's front and rear halves (an odd unit's middle car counts for
+    both), wheels braked standing (each car's on its bogies), doors open
+    (the 45WE's middle car with two), heating icons (`sniezki=1`, the
+    unit's train heating).
+  - Not in TSRE: compartment lights, door locks and steps, wheel slip,
+    spring brakes; 2-3 units (one unit's diagram, up to six cars).
+  - The dark theme (`ciemne_pixy=1`: 31WE kmal, 45WE kmal and km): the
+    pages' `_ciemny` pictures, a white speedometer disc with its needle,
+    the speed in black and the set speed's triangle (blue on, grey off),
+    the brake squares on navy, the odometer's place, the door step icon
+    (off: no steps in TSRE), black labels on the white active tabs, the
+    diagram and the inverters' and brakes' panels mirrored (the cab's car
+    on the right), the extra functions page (Sterowanie; its step button
+    off).
+  - Checked by display-render (`render/diagram.json`: TSRE's diagrams
+    under MaSzyna's for every size and theme; `render/tft-dark.json`) and
+    live in the Impuls's cab (`captures/impuls-diagram.json`).
+  - Found on the way: a document's load ran under the Lua call limit;
+    loads now have their own (`../scripting/07-cab-displays.md`).

@@ -16,6 +16,7 @@
 #include <QMap>
 #include <QSize>
 #include <QString>
+#include <QVariantHash>
 #include <QVector>
 #include <algorithm>
 #include <memory>
@@ -28,6 +29,7 @@ class Renderer;
 namespace Ui {
 
 class Display;
+class DeviceStart;
 
 // A message for a display's author (TSRE's Errors and Messages, World), each
 // text once; GUI thread only.
@@ -37,7 +39,8 @@ void displayMessage(bool error, const QString &text, const QString &action = QSt
 // the displays that show the same document with the same inputs at the same
 // size (RouteDisplays). It binds the data model `display`: `time` and `date`
 // (the clock's), `clock` (seconds after midnight), `hours`, `minutes`,
-// `seconds`, `year`, `month` and `day` (numbers), `station`, `platform`, and `departures` and `arrivals`, lists
+// `seconds`, `year`, `month` and `day` (numbers), `sun` (the sun's elevation,
+// degrees), `station`, `platform`, and `departures` and `arrivals`, lists
 // of rows (`time`, `id`: the train's timetable name, `platform`, `delay`:
 // the minutes late, empty on time; the train's fields, TrainFields'
 // `category` … `destination`, `origin` and `destination` its own where it
@@ -53,7 +56,22 @@ void displayMessage(bool error, const QString &text, const QString &action = QSt
 // `departs` (booked, from at, or from its first stop while waiting),
 // `arrives` (booked, at next), `distance` (m to next, where known),
 // `delay`, `stops` (its stops on the route: `station`, `platform`,
-// `arrives`, `departs`, `passed`: left already) and `extra`. TSRE's
+// `arrives`, `departs`, `passed`: left already) and `extra`; for an Eng
+// display (a cab's, task scripting 07) also `eng`: the values its vehicle's
+// model publishes, by name (`eng.speed`: numbers, flags and text as the
+// model gives them; a name it has not 0), each of its train's cars' too
+// (`train.cars[1].eng.brakeCylinder`) and, on the driven cab's car,
+// `cab`: its cab's controls' values by their labels as the cab's
+// description names them (`cab.universal1`; direct access, fit for a display
+// made for one vehicle). Every display also has `device` (task scripting
+// 08): `on` (its power: an Eng display's vehicle's value, RouteDisplays;
+// others always), `on_for` (seconds of simulation time since its power came
+// on, 0 while off), `ready` (its start, DeviceStart, done: its app
+// shown) and `time` (its own seconds since power on: on_for at the
+// template's timescale, so an app's own timings after the start play at
+// the start's pace). A display its cab's description gives (a MaSzyna
+// pyscreen line) has `params`: its parameters by name, as text (a name it
+// has not empty). TSRE's
 // functions for its expressions: UiDocumentFunctions. GUI thread only. On
 // each draw its document gets a `displayupdate` event (its Lua:
 // `ondisplayupdate`), `time` the clock's seconds after midnight. Drawn
@@ -67,6 +85,9 @@ public:
     struct Car {
         int index = 0;
         QString number, tags, kind, name;
+        // Its values (an Eng display's train's cars, task maszyna 08: a
+        // unit's other cars on the cab's screens), as `eng` has its own.
+        QVariantHash eng;
     };
     // A stop of a train: its station, platform, booked arrival and
     // departure, whether the train has left it.
@@ -100,14 +121,31 @@ public:
         QString station, platform;
         QVector<Row> departures, arrivals, trains;
         Train train;
-        // The car the display is on (Car).
+        // The car the display is on (Car, Eng).
         Car car;
+        // Its vehicle's values (Eng): bool, double or QString by name; its
+        // cab's controls' values by label (the driven cab's car).
+        QVariantHash eng, cab;
+        // Its device's power (task scripting 08): on, and since when
+        // (seconds of simulation time); on a day by default (a display
+        // without a power value: its start long done).
+        struct Device {
+            bool on = true;
+            double onFor = 86400.0;
+        };
+        Device device;
+        // A cab description's display's parameters (task scripting 07: a
+        // MaSzyna pyscreen line's), the document's params.<key>.
+        QMap<QString, QString> params;
+        // The sun's elevation in degrees, negative below the horizon (a
+        // day's sun by default).
+        double sun = 45.0;
     };
 
     // The document's file, its size in pixels, the seconds between its
     // redraws (0: once) and what it takes besides the clock (the trains for Platform,
-    // the departures and arrivals for Station, the train for Train and Car,
-    // the car for Car).
+    // the departures and arrivals for Station, the train for Train, Car and
+    // Eng, the car for Car and Eng, its vehicle's values for Eng).
     DisplayDocument(const QString &path, QSize size, float refreshSeconds, ::ShapeDisplays::Display::Input input);
     // The texture stays: release() it with its renderer first.
     ~DisplayDocument();
@@ -118,19 +156,44 @@ public:
     // It did not load (RmlUi, the file): never drawn.
     bool failed() const { return broken; }
     // To be drawn: never yet, its refresh time passed (wall time, the same
-    // at any simulation speed), or its pictures were not all there.
+    // at any simulation speed), or its pictures were not all there; its
+    // power changed since its last draw (powered), or its device is
+    // starting (at least every StartRefresh); not while it stays off.
     bool due() const;
+    // Its device's power now (RouteDisplays, each frame, for an Eng display).
+    void powered(bool on) { poweredNow = on; }
+    // Its texture's rows bottom first (a texture an .e3d model takes, its v
+    // up; set before its first draw).
+    void setBottomRowFirst(bool bottomFirst) { bottomRows = bottomFirst; }
+    // While its device starts it is drawn at least this often (ms).
+    static constexpr qint64 StartRefresh = 250;
     // How long it is overdue (ms; 0 when not due); one never drawn longest.
     qint64 waiting() const;
     // Its next draw loads it (its file read and laid out: the costly one).
     bool unloaded() const { return !broken && !display; }
     // Its last draw left out pictures not yet loaded.
     bool waitsForPictures() const { return picturesPending; }
+    // A touch from its display (task scripting 07), at a point in its
+    // document's pixels: the mouse moved, the button pressed or released (a
+    // touch: the left button), the wheel turned (`wheel` steps, down
+    // positive, as RmlUi has them), or the mouse gone from it; given to its
+    // context as RmlUi's mouse input, its Lua run under the UI's deadline;
+    // drawn again first (due). False when it is not loaded yet (never drawn)
+    // or failed.
+    enum class Touch { Move, Press, Release, Wheel, Leave };
+    bool touch(Touch kind, float x, float y, float wheel = 0.0f);
+    // A key on its display's frame (task scripting 07): a cab control named
+    // `<display>.<key>` pressed or released; its document gets a `cabkey`
+    // event (its Lua: `oncabkey`), `key` its name, `pressed` true or false;
+    // drawn again first. False when it is not loaded yet or failed.
+    bool key(const QString &name, bool pressed);
     // Loaded on the first draw (its data model filled first), then its data
     // set to `now` and `data` and drawn into its texture.
     void draw(Renderer &renderer, const QDateTime &now, const Data &data);
     // 0 until drawn.
     unsigned int texture() const;
+    // Its device's start (task scripting 08); null until it loads.
+    const DeviceStart *deviceStart() const { return start.get(); }
     // The texture freed by the renderer that made it; the document stays
     // loaded and is due at once (drawn again when seen).
     void release(Renderer &renderer);
@@ -157,11 +220,19 @@ private:
     bool broken = false;
     bool drawn = false;
     bool picturesPending = false;
+    // Touched since its last draw.
+    bool touched = false;
+    // Its power now, and as last drawn (on, its start done).
+    bool poweredNow = true;
+    bool bottomRows = false;
+    bool drawnOn = true;
+    bool drawnReady = true;
     QElapsedTimer last;
     // Since it was last seen.
     QElapsedTimer sighted;
     std::unique_ptr<Display> display;
     std::unique_ptr<Model> model;
+    std::unique_ptr<DeviceStart> start;
     void fill(const QDateTime &now, const Data &data);
 };
 

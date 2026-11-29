@@ -216,6 +216,8 @@ gives empty text, except with `default`.
 | `default(text)` | `text` where the value is empty. | `{{ row.platform \| default('-') }}` |
 | `add_minutes(n)` | The time `n` minutes later. | `{{ row.time \| add_minutes(row.delay) }}`: the expected time |
 | `minutes_until(clock)` | Minutes from the clock to a time, negative once passed. | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
+| `countdown(clock)` | The time left from the clock to a time as `H:MM:SS`, empty once passed. | `{{ train.departs \| countdown(clock) }}` → `0:07:20` |
+| `bit(mask)` | Whether a number has any of the mask's bits. | `data-if="eng.lamps1 \| bit(4)"` |
 | `cycle(seconds, a, b, …)` | One of the values in turn by the clock, each for that many seconds. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
 | `has(word)` | Words separated by spaces hold the word: a car's tags. | `data-if="car.tags \| has('bike')"` |
 
@@ -265,6 +267,7 @@ Every document:
 | `date` | `yyyy-MM-dd`. |
 | `hours`, `minutes`, `seconds` | Numbers, for clock hands (`data-style-transform`). |
 | `year`, `month`, `day` | Numbers, for a date in another order (or `format_date`). |
+| `sun` | The sun's elevation in degrees, negative below the horizon: `data-if="sun &lt; 0"` for a night look. |
 
 With `Input ( Station )` (all the station's platforms), a station's
 boards:

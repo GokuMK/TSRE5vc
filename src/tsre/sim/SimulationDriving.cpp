@@ -103,6 +103,9 @@ struct Driven {
     // order.
     std::vector<int> lines;
     std::vector<char> controlled;
+    // Each vehicle's place in the control group from the cab's end of it
+    // (VehicleInputs::place), consist order; -1 outside.
+    std::vector<int> place;
     std::vector<char> offline;
     // The locos the cab's engine brake reaches (consist order): with an ENG
     // cab, Open Rails' loco group, the locos next to it in a row along
@@ -208,6 +211,7 @@ void SimulationCore::setUpControl(int train, Driven &d) const {
     d.controlled.assign(n, 0);
     d.offline.assign(n, 0);
     d.engineGroup.assign(n, 0);
+    d.place.assign(n, -1);
     if (d.cab < 0 || size_t(d.cab) >= n)
         return;
     // The cab's family (task driving 10): a .fiz vehicle's or an ENG's; the
@@ -233,6 +237,17 @@ void SimulationCore::setUpControl(int train, Driven &d) const {
         d.controlled[v] = own || (reached[v] && !rt.vehicles[v].controlOff && fiz(v) == cabFiz);
         d.offline[v] = !d.controlled[v] && rt.vehicles[v].type() >= 4;
     }
+    // The places: along the group from its end nearer the cab, as MaSzyna
+    // walks a unit from its occupied cab's end (its inverters' numbers).
+    size_t low = size_t(d.cab), high = size_t(d.cab);
+    while (low > 0 && reached[low - 1])
+        --low;
+    while (high + 1 < n && reached[high + 1])
+        ++high;
+    const bool fromLow = size_t(d.cab) - low <= high - size_t(d.cab);
+    for (size_t v = low; v <= high; ++v)
+        if (d.controlled[v])
+            d.place[v] = int(fromLow ? v - low : high - v);
     if (cabFiz)
         return;
     const auto engineLoco = [&](size_t v) { return !fiz(v) && rt.vehicles[v].type() >= 4; };
@@ -815,6 +830,7 @@ void SimulationCore::stepVehicles(int train, Driven &d, double dt) {
         input.brakeCylinder = d.brakes[v]->cylinder();
         input.cab = int(v) == d.cab;
         input.cabFacing = face;
+        input.place = v < d.place.size() ? d.place[v] : -1;
         input.offline = d.offline[v] != 0;
         input.edBrakePressure = d.brakes[v]->edPressure();
         input.trainHighVoltage = voltages[v].highVoltage;
@@ -897,6 +913,12 @@ void SimulationCore::stepVehicles(int train, Driven &d, double dt) {
         if (d.brakes[v]->twinPipe())
             d.outputs[v].values.insert("mainPipe", d.mainPipe.pressure[r]);
         d.outputs[v].values.insert("brakeCylinder", d.brakes[v]->cylinder());
+        // The EP wire's demand, the train's (-1 without an EP cab).
+        d.outputs[v].values.insert("epBrake", ep);
+        // Its odometer (m): OdometerStart at the run's start, then the
+        // train's distance on (the user, 2026-11-29: nothing kept between
+        // runs).
+        d.outputs[v].values.insert("odometer", OdometerStart + s.travelled);
         QHash<QString, MessageValue> &values = d.outputs[v].values;
         d.brakes[v]->values([&values](const char *name, double value) { values.insert(QLatin1String(name), value); });
     }

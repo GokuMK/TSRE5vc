@@ -58,11 +58,19 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   `.e3d`), `Input ( Eng )` from the loco script's `display` table,
   `E3dShape` texture overrides, and touch: a click on a display goes to
   its document (the user: a core feature, built here). Was the Later item
-  "Cab displays"; CVF screens and ETCS stay later.
+  "Cab displays"; CVF screens and ETCS stay later. Steps 1-4 built and
+  merged into main with task maszyna 08 (2026-11-29): the ridden cab's
+  displays, squares on `.e3d` cabs, `Input ( Eng )`, touch, named frame
+  keys, the `pyscreen:` binding, `sun`, a document load's own Lua limit;
+  step 5 (the guide's examples) once the format settles.
 - [ ] `08-device-template.md` (design 2026-11-28, the same decisions): a
   shared template in TSRE's appdata for a device starting (BIOS, boot
   loader, the system's messages, a splash), each display then its own
-  app; loaded by name when the UI starts, no new root.
+  app; loaded by name when the UI starts, no new root. Steps 1-2 built
+  (2026-11-28, `feature/maszyna-screens`): `tsre-device.rml`, the start's
+  steps by `device.on_for` at a timescale, the power from `cabPower` or
+  `Power ( name )`, five presets, the display-render tool. Merged into
+  main with task maszyna 08 (2026-11-29).
 - [ ] `09-platform-light-board.md` (the user's, 2026-11-28; on
   `feature/light-board`): OR_PSK's `tablicaswietlna_2.s` at Zawiercie,
   four squares (the next train, the stations on its way, an analog clock
@@ -97,6 +105,9 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   `@font-face`), TSRE's own staying in `appdata/<version>/ui/fonts`.
 - CVF screens and ETCS (task 02 left them out with the cab displays,
   which are task 07 now).
+- Camera views on displays (the user, 2026-11-28): mirror and camera
+  monitors as real renders, a view drawn into a texture at a low size and
+  rate; MaSzyna's mirror monitors (still photographs) are not ported.
 - Loco scripts on the simulation's Lua state (driving tasks, after the
   vehicle definitions).
 - Advanced signal scripts in Lua (MSTS `sigscr` stays on its own

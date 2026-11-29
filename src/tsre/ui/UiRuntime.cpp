@@ -11,6 +11,7 @@
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/Game.h>
 #include <tsre/ui/UiDisplayDocument.h>
+#include <tsre/ui/UiDeviceStart.h>
 #include <tsre/fileFunctions/SimisDocument.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/shape/ShapeDisplays.h>
@@ -230,6 +231,14 @@ public:
             qWarning().noquote() << "[ui]" << fromRml(path) << "is compiled Lua, which documents cannot load";
             return 0;
         }
+        // TSRE's template names (task scripting 08): another file's refused,
+        // TSRE's kept; a document's whole text read for them (a long comment
+        // first does not hide one), up to 4 MB.
+        const bool rml = name.endsWith(QLatin1String(".rml"), Qt::CaseInsensitive);
+        if (rml && Templates::refuses(name, file->peek(std::min<qint64>(file->size(), 4 << 20)))) {
+            refused(QString("%1: a template named tsre-... (TSRE's names; TSRE's own template is used)").arg(name));
+            return 0;
+        }
         return reinterpret_cast<Rml::FileHandle>(file.release());
     }
 
@@ -293,6 +302,8 @@ bool Runtime::start(const QString &folder) {
         return false;
     }
     running = runtime.release();
+    // TSRE's display templates' style sheets (task scripting 08).
+    Templates::registerPlugin();
     // Fonts and contexts only TSRE's (task scripting 02's file access):
     // rmlui's LoadFontFace and CreateContext gone (rmlui's methods are the
     // global table LuaRmlUi).
@@ -315,6 +326,7 @@ void Runtime::stop() {
         return;
     // RmlUi first: its Lua plugin lets go of the state, its fonts of Qt's.
     Rml::Shutdown();
+    Templates::forget();
     delete running;
     running = nullptr;
 }
@@ -427,16 +439,20 @@ bool Runtime::loadFont(const QString &path, bool fallback) {
 }
 
 bool Runtime::reads(const QString &path) const {
+    const QString written = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
     const QString file = realPath(path);
-    if (inside(file, realPath(uiFolder)) || (!Game::root.isEmpty() && inside(file, realPath(Game::root))))
+    const auto within = [&](const QString &folder) {
+        return inside(file, realPath(folder)) || inside(written, QDir::cleanPath(QFileInfo(folder).absoluteFilePath()));
+    };
+    if (within(uiFolder) || (!Game::root.isEmpty() && within(Game::root)))
         return true;
-    return std::any_of(readable.cbegin(), readable.cend(),
-                       [&file](const QString &folder) { return inside(file, folder); });
+    return std::any_of(readable.cbegin(), readable.cend(), within);
 }
 
 void Runtime::loadsFrom(const QString &document) {
     const QString game = ::ShapeDisplays::roots(document).game;
-    const QString folder = realPath(game.isEmpty() ? QFileInfo(document).absolutePath() : game);
+    const QString folder = QDir::cleanPath(QFileInfo(game.isEmpty() ? QFileInfo(document).absolutePath() : game)
+                                                   .absoluteFilePath());
     if (!readable.contains(folder))
         readable.push_back(folder);
 }

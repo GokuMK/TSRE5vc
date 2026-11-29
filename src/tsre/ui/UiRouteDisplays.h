@@ -73,8 +73,12 @@ public:
     // train gives it; -1 none), its place in it (task scripting 03: `car`
     // from its front, in the train or in standing train `standing`), shape
     // or state change.
+    // A cab's displays from its description (`described`, task scripting
+    // 07: a MaSzyna .mmd's pyscreen lines) besides its shape's own, an
+    // .sd's display on the same image winning.
     void pushCar(std::unique_ptr<PlacedDisplays> &placed, RenderQueue &queue, ComplexShape &shape,
-                 unsigned int stateId, int train, int car, int standing, quint32 selectionId, float distance);
+                 unsigned int stateId, int train, int car, int standing, quint32 selectionId, float distance,
+                 const QVector<::ShapeDisplays::Display> *described = nullptr);
 
     // A frame of the view, before its scene is gathered: the documents seen
     // in the frame before drawn when due, at most the frame's budget
@@ -170,6 +174,26 @@ public:
     };
     static Progress progress(const Sim::TrainPlan &plan, const Sim::TrainState *state, double now);
     static DisplayDocument::Car standingCar(const Sim::SimulationFrame *frame, int standing, int car);
+    // An Eng display's values (task scripting 07): its car's, `car` from its
+    // train's front, as its model publishes them in `frame` (a driven
+    // train's, a heard one's), with its train's `speed` (m/s, either way)
+    // and `distance` (m travelled) as the HUD has them and its car's
+    // `latitude` and `longitude` (degrees, by the route's projection, where
+    // it has one); none for another train.
+    static QVariantHash engValues(const Sim::SimulationFrame *frame, int train, int car);
+    // Its cab's controls' values by label (task scripting 07: direct
+    // access): the driven train's cab's, on its car; none elsewhere.
+    static QVariantHash cabValues(const Sim::SimulationFrame *frame, int train, int car);
+    // An Eng display's device's power (task scripting 08): its vehicle's
+    // value named by its Power, else this one (published by TSRE's and
+    // MaSzyna's loco scripts: the cab's low voltage, its battery or
+    // converter, and its key).
+    static constexpr const char *DefaultPower = "cabPower";
+    // The power value `name` of a car (as engValues finds its values): 1 on
+    // (a flag up, a number not 0, text not empty), 0 off, -1 a vehicle
+    // without values (none published, not simulated), -2 one without that
+    // value (both count as on).
+    static int powerOf(const Sim::SimulationFrame *frame, int train, int car, const QString &name);
     static constexpr double ApproachDistance = 500.0;
 
 private:
@@ -177,7 +201,8 @@ private:
     // A placed object's displays (`matrix` its own) or a car's (`matrix`
     // null, `train`, `car` and `standing` its, as pushCar has them).
     std::unique_ptr<ShapeDisplays> bind(ComplexShape &shape, unsigned int stateId, int tileX, int tileY,
-                                        const float *matrix, int train, int car = -1, int standing = -1);
+                                        const float *matrix, int train, int car = -1, int standing = -1,
+                                        const QVector<::ShapeDisplays::Display> *described = nullptr);
     // A document and what it shows.
     struct Entry {
         std::shared_ptr<DisplayDocument> document;
@@ -188,8 +213,19 @@ private:
         // standing train.
         int car = -1;
         int standing = -1;
+        // An Eng display's power value's name (task scripting 08), whether
+        // its power was seen, on, and since when (simulation seconds; on
+        // when first seen: from a day before, its start long done).
+        QString power;
+        // A cab description's display's parameters (params.<key>).
+        QMap<QString, QString> params;
+        bool powerSeen = false;
+        bool powerOn = true;
+        double powerSince = 0.0;
     };
     QHash<QString, Entry> documents;
+    // Each Eng display's power followed (every frame, seen or not).
+    void followPower(Entry &entry, const Sim::SimulationFrame *frame, double seconds);
     // The frame counted (DisplayDocument::seen).
     unsigned int serial = 1;
     // The TDB's platform lines: their two ends (x, z), their track's

@@ -9,6 +9,7 @@
  */
 
 #include <tsre/ui/UiDisplay.h>
+#include <tsre/ui/UiDeviceStart.h>
 #include <tsre/ui/UiRenderInterface.h>
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/renderer/Renderer.h>
@@ -28,6 +29,7 @@ struct Display::Private {
     Rml::ElementDocument *document = nullptr;
     std::string name;
     bool picturesPending = false;
+    bool bottomRowFirst = false;
     unsigned int texture = 0;
 };
 
@@ -60,7 +62,9 @@ bool Display::load(const QString &path) {
     if (d->context == nullptr)
         return false;
     Runtime::get()->loadsFrom(path);
-    Script::State::Deadline deadline(Runtime::get()->lua());
+    Script::State::Deadline deadline(Runtime::get()->lua(), Runtime::LoadMs);
+    // TSRE's templates (task scripting 08) before the first document.
+    Templates::load(d->context);
     Rml::ElementDocument *document = d->context->LoadDocument(path.toStdString());
     if (document == nullptr) {
         qWarning().noquote() << "[ui] the display's document did not load:" << path;
@@ -86,10 +90,15 @@ void Display::update() {
     d->context->Update();
 }
 
+void Display::setBottomRowFirst(bool bottomFirst) {
+    d->bottomRowFirst = bottomFirst;
+}
+
 UiDrawList &Display::render() {
     if (d->context != nullptr) {
         const Rml::Vector2i size = d->context->GetDimensions();
         d->renderInterface->beginFrame(size.x, size.y);
+        d->renderInterface->list().bottomRowFirst = d->bottomRowFirst;
         d->context->Render();
     }
     return d->renderInterface->list();
@@ -99,13 +108,20 @@ unsigned int Display::draw(Renderer &renderer) {
     if (d->context == nullptr)
         return 0;
     UiDrawList &list = render();
-    // Its pictures not yet uploaded before the draw (the renderers upload
-    // loaded ones as they draw, QRhi within a budget): maybe left out.
+    // Its pictures drawn this time not yet uploaded before the draw (the
+    // renderers upload loaded ones as they draw, QRhi within a budget):
+    // maybe left out. A hidden one (an app while its device starts, task
+    // scripting 08) is not uploaded and does not count.
     d->picturesPending = false;
-    for (const auto &[handle, texture] : list.libraryTextures) {
-        const auto found = TexLib::mtex.find(texture);
-        d->picturesPending = d->picturesPending || found == TexLib::mtex.end() || found->second == nullptr
-                || !found->second->glLoaded;
+    for (const UiDrawList::Draw &draw : list.draws) {
+        const auto library = list.libraryTextures.find(draw.texture);
+        if (library == list.libraryTextures.end())
+            continue;
+        const auto found = TexLib::mtex.find(library->second);
+        if (found == TexLib::mtex.end() || found->second == nullptr || !found->second->glLoaded) {
+            d->picturesPending = true;
+            break;
+        }
     }
     d->texture = renderer.drawUiTexture(list, d->texture);
     return d->texture;

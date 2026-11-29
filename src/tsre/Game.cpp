@@ -151,6 +151,7 @@ float Game::localLightsExposure = 1.0f;
 float Game::localLightsEmissiveGain = 1.0f;
 bool Game::animationFrozen = false;
 float Game::sunLightDirection[] = {-1.0,2.0,1.0};
+float Game::sunElevation = 45.0f;
 int Game::textureQuality = 1;
 float Game::snapableRadius = 20;
 bool Game::snapableOnlyRot = false;

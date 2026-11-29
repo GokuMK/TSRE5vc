@@ -78,7 +78,7 @@ struct MaszynaCab {
     };
 
     // A Python screen (pyscreen:): the submodel whose texture it draws in,
-    // its script, its block's other keys.
+    // its script, its block's other keys (updatetime, parameters).
     struct Screen {
         QString target, script;
         QVector<QPair<QString, QString>> keys;
@@ -106,6 +106,9 @@ struct MaszynaCab {
         // In the order read.
         QVector<Control> controls;
         QVector<Screen> screens;
+        // pyscreenupdatetime: its screens' redraw interval (ms); -1 not
+        // given (MaSzyna's default, 200).
+        int screenUpdateMs = -1;
     };
 
     End ends[3];

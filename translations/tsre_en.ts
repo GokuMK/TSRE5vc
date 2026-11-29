@@ -19088,6 +19088,36 @@ Missing local elevation files (downloaded automatically when supported):
         <source>%1, %2 m³/s</source>
         <translation>%1, %2 m³/s</translation>
     </message>
+    <message id="shapecontrols.alias.incomplete">
+        <location filename="../src/tsre/shape/ShapeControls.cpp" line="28"/>
+        <source>ESD_TSREControlAlias ( %1 ) left out: it needs a name and a part</source>
+        <translation>ESD_TSREControlAlias ( %1 ) left out: it needs a name and a part</translation>
+    </message>
+    <message id="shapecontrols.alias.several">
+        <location filename="../src/tsre/trains/Eng.cpp" line="1508"/>
+        <source>%1: ESD_TSREControlAlias ( %2 %3 ): the part serves several controls; name the control too</source>
+        <translation>%1: ESD_TSREControlAlias ( %2 %3 ): the part serves several controls; name the control too</translation>
+    </message>
+    <message id="shapecontrols.alias.none">
+        <location filename="../src/tsre/trains/Eng.cpp" line="1511"/>
+        <source>%1: ESD_TSREControlAlias ( %2 %3 %4 ): no control of the cab uses that part</source>
+        <translation>%1: ESD_TSREControlAlias ( %2 %3 %4 ): no control of the cab uses that part</translation>
+    </message>
+    <message id="devicestart.preset.none">
+        <location filename="../src/tsre/ui/UiDeviceStart.cpp" line="1"/>
+        <source>A display's start names the preset %1, which the template has not (step left as it is).</source>
+        <translation>A display's start names the preset %1, which the template has not (step left as it is).</translation>
+    </message>
+    <message id="devicestart.end.none">
+        <location filename="../src/tsre/ui/UiDeviceStart.cpp" line="1"/>
+        <source>A display's &lt;start&gt; has no end: its app shows at %1 s (its last step's).</source>
+        <translation>A display's &lt;start&gt; has no end: its app shows at %1 s (its last step's).</translation>
+    </message>
+    <message id="displays.power.none">
+        <location filename="../src/tsre/ui/UiRouteDisplays.cpp" line="1"/>
+        <source>A cab display's Power names %1, which its vehicle does not publish: the display counts as on.</source>
+        <translation>A cab display's Power names %1, which its vehicle does not publish: the display counts as on.</translation>
+    </message>
     <message id="displays.document.load">
         <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="326"/>
         <source>The display document %1 did not load (its errors are in the log).</source>

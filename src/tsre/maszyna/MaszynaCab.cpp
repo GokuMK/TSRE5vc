@@ -498,8 +498,11 @@ MaszynaCab MaszynaCab::read(const QString &folder, const QString &name, const QS
             isScreen = true;
             screen = reader.screen();
         } else if (bare == "pyscreenupdatetime") {
-            QByteArray skipped;
-            reader.word(label, skipped);
+            QByteArray ms;
+            if (reader.word(label, ms))
+                for (int n = 0; n < 3; ++n)
+                    if (state[n] == Reading)
+                        cab.ends[n].screenUpdateMs = ms.trimmed().toInt();
             continue;
         } else if (!isKnown(bare)) {
             continue;

@@ -220,6 +220,8 @@ pociąg nie ma) daje pusty tekst, z wyjątkiem `default`.
 | `default(tekst)` | `tekst`, gdy wartość jest pusta. | `{{ row.platform \| default('-') }}` |
 | `add_minutes(n)` | Czas o `n` minut późniejszy. | `{{ row.time \| add_minutes(row.delay) }}`: czas rzeczywisty |
 | `minutes_until(clock)` | Minuty od zegara do danego czasu, ujemne, gdy minął. | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
+| `bit(mask)` | Czy liczba ma którykolwiek bit maski. | `data-if="eng.lamps1 \| bit(4)"` |
+| `countdown(clock)` | Czas pozostały od zegara do danego czasu jako `H:MM:SS`, pusty, gdy minął. | `{{ train.departs \| countdown(clock) }}` → `0:07:20` |
 | `cycle(sekundy, a, b, …)` | Po kolei jedna z wartości według zegara, każda przez tyle sekund. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
 | `has(słowo)` | Słowa rozdzielone spacjami zawierają to słowo: znaczniki wagonu. | `data-if="car.tags \| has('bike')"` |
 
@@ -270,6 +272,7 @@ Każdy dokument:
 | `date` | `yyyy-MM-dd`. |
 | `hours`, `minutes`, `seconds` | Liczby, do wskazówek zegara (`data-style-transform`). |
 | `year`, `month`, `day` | Liczby, do daty w innym porządku (albo `format_date`). |
+| `sun` | Wysokość słońca w stopniach, ujemna pod horyzontem: `data-if="sun &lt; 0"` dla wyglądu nocnego. |
 
 Z `Input ( Station )` (wszystkie perony stacji), tablice stacji:
 

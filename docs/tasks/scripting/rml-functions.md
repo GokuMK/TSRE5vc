@@ -63,6 +63,8 @@ Already possible without a function: a list's first rows
 | `default(text)` | Text | `text` when the input is empty. | `{{ row.platform \| default('—') }}` | done (step 10) |
 | `add_minutes(n)` | A time | The time `n` minutes later (empty `n`: 0), past midnight too. | `{{ row.time \| add_minutes(row.delay) }}` → the expected time | done (step 10) |
 | `minutes_until(clock)` | A time | Minutes from the clock to it (negative when passed). | `{{ row.time \| minutes_until(clock) }} min` → `3 min` | done (step 10) |
+| `countdown(clock)` | A time | The time left from the clock to it as `H:MM:SS`; empty once passed. A terminal's countdown to its train's departure (task 08, the Ente). | `{{ train.departs \| countdown(clock) }}` → `0:07:20` | done (task 08) |
+| `bit(mask)` | A number | Whether it has any of the mask's bits: a lamps value's lamps (task maszyna 08). | `data-if="eng.lamps1 \| bit(4)"` | done (task maszyna 08) |
 | `cycle(period, a, b, …)` | The clock (a number) | One of the values in turn, each `period` seconds. The Lua example's PL/EN line without Lua; also `data-if="clock \| cycle(4, true, false)"`. The display must redraw often enough. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}` | done (step 10) |
 | `has(word)` | Words separated by spaces | True when they hold the word: a car's tags (task 03, `car.tags`). | `data-if="car.tags \| has('bike')"` | done (task 03) |
 | `truncate(length, end)` | Text | Cut to `length` characters, `end` added when cut. A fixed-width LED line. | `{{ row.id \| truncate(16, '…') }}` | proposed |

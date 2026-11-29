@@ -38,6 +38,10 @@ public:
     // The shape's displays (loaded) and a document for each, in its order
     // (null for none).
     ShapeDisplays(const ComplexShape &shape, std::vector<std::shared_ptr<DisplayDocument>> documents);
+    // These displays on the shape (its own and those its cab's description
+    // gives, task scripting 07) and a document for each.
+    ShapeDisplays(const QVector<::ShapeDisplays::Display> &displays,
+                  std::vector<std::shared_ptr<DisplayDocument>> documents);
     // Its squares retired; the state's overrides stay (release()).
     ~ShapeDisplays();
     ShapeDisplays(const ShapeDisplays &) = delete;
@@ -47,8 +51,9 @@ public:
     static std::vector<std::shared_ptr<DisplayDocument>> ownDocuments(const ComplexShape &shape);
     // A display's document's file (::ShapeDisplays::documentFile: in the
     // shape's documents folder or down from it, or from a root; empty, with
-    // `problem`, otherwise) and size: its resolution, else the replaced
-    // texture's, else 512 x 256.
+    // `problem`, otherwise; a cab description's display: its own, found by
+    // TSRE) and size: its resolution, else the replaced texture's, else
+    // 512 x 256.
     static QString documentPath(const ComplexShape &shape, const ::ShapeDisplays::Display &display,
                                 QString *problem = nullptr);
     static QSize documentSize(const ComplexShape &shape, const ::ShapeDisplays::Display &display);
@@ -85,6 +90,25 @@ public:
               unsigned int frame, float distance);
     // The state's overrides cleared and the squares retired.
     void release(ComplexShape &shape, unsigned int stateId);
+
+    // What a ray meets of its squares (task scripting 07: touch): the shape
+    // placed by `placement` (its space to the ray's) in its state; the
+    // nearest square met from either side, its document (null: none met),
+    // how far along the ray (in its direction's lengths) and the point in
+    // the document's pixels (its top left the origin).
+    struct Touched {
+        std::shared_ptr<DisplayDocument> document;
+        float distance = 0.0f;
+        float x = 0.0f, y = 0.0f;
+    };
+    Touched pick(const ComplexShape &shape, unsigned int stateId, const QMatrix4x4 &placement,
+                 const float *origin, const float *direction);
+    // Where a ray meets a square's plane (`square` its transform to the
+    // ray's space, squareMatrix's placed): the point in a `size` document's
+    // pixels and how far along the ray; false when it runs along the plane,
+    // meets it behind its origin, or meets it off the square.
+    static bool hitSquare(const QMatrix4x4 &square, QSize size, const float *origin, const float *direction,
+                          float &distance, float &x, float &y);
 
 private:
     std::vector<::ShapeDisplays::Display> blocks;

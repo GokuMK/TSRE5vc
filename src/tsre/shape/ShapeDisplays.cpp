@@ -53,6 +53,8 @@ template <class Values>
 void field(Display &display, const QString &name, Values &values) {
     if (name == "document") {
         display.document = values.string().trimmed();
+    } else if (name == "name") {
+        display.name = values.string().trimmed();
     } else if (name == "image") {
         display.image = values.string().trimmed();
     } else if (name == "shapehierarchy") {
@@ -74,6 +76,8 @@ void field(Display &display, const QString &name, Values &values) {
                 : Display::Surface::Shape;
     } else if (name == "refreshrate") {
         display.refreshSeconds = values.number();
+    } else if (name == "power") {
+        display.power = values.string().trimmed();
     } else if (name == "input") {
         const QString input = values.string().trimmed().toLower();
         display.input = input == "clock" ? Display::Input::Clock
@@ -202,6 +206,12 @@ QString vehicleFolder(const QStringList &parts, int trainset) {
             return folder;
     }
     return QStringList(parts.mid(0, trainset + 2)).join(QLatin1Char('/'));
+}
+
+QString displayName(const Display &display) {
+    if (!display.name.isEmpty())
+        return display.name;
+    return display.document.section(QLatin1Char('/'), -1).section(QLatin1Char('\\'), -1).section(QLatin1Char('.'), 0, -2);
 }
 
 QString documentsFolder(const QString &shapePath) {

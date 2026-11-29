@@ -431,6 +431,8 @@ void MaszynaBrake::values(const std::function<void(const char *, double)> &out) 
         out("controlReservoir", Hamulec->GetCRP() * Bar);
     out("valveChamber", Hamulec->GetVRP() * Bar);
     out("brakeForceRatio", forceRatio(lastVel));
+    // Its setting, MaSzyna's flags: G 1, P 2, R 4, Mg 8 (a cab's display).
+    out("brakeDelay", double(BrakeDelayFlag));
 }
 
 double MaszynaBrake::forceRatio(double vel) const {
