@@ -187,8 +187,12 @@ model's left) can be written as they are, with one line
   folder, no root) that the route's or the trainset's `DISPLAYS` folder
   lacks is looked up in TSRE's `assets/displays` folder (yours: documents
   you download or write for every game folder; TSRE does not ship it),
-  then in TSRE's own `appdata/<version>/ui/displays` (the timetable book,
-  `timetable.rml`). A shape outside a route and a trainset (`GLOBAL`)
+  then in TSRE's own `appdata/<version>/ui/displays`: the timetable book,
+  `timetable.rml`, and a cab radio's panel, `koliber.rml` (`Input ( Eng )`,
+  512 × 128: the radio switch's `cabRadio`, its channel and volume; a
+  square of 4:1 or a screen's texture, for example
+  `Document ( "koliber.rml" ) Image ( "radio.ace" ) Resolution ( 512 128 )
+  Surface ( Glass ) Input ( Eng )`). A shape outside a route and a trainset (`GLOBAL`)
   takes them too, and a document of your own in `DISPLAYS` always comes
   first. In a shared document, paths go down from its own folder
   (pictures too), roots name the game being run (`[[Textures]]`,

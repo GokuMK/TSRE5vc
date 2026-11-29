@@ -189,8 +189,12 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   folderu i korzenia), której nie ma w folderze `DISPLAYS` trasy albo
   zestawu taboru, TSRE szuka w swoim folderze `assets/displays` (Twoim:
   dokumenty pobrane albo napisane dla wszystkich folderów gry; TSRE go nie
-  dostarcza), a potem we własnym `appdata/<wersja>/ui/displays` (książka
-  rozkładu jazdy, `timetable.rml`). Kształt spoza trasy i zestawu taboru
+  dostarcza), a potem we własnym `appdata/<wersja>/ui/displays`: książka
+  rozkładu jazdy, `timetable.rml`, i panel radiotelefonu w kabinie,
+  `koliber.rml` (`Input ( Eng )`, 512 × 128: przełącznik radia `cabRadio`,
+  jego kanał i głośność; kwadrat 4:1 albo tekstura ekranu, na przykład
+  `Document ( "koliber.rml" ) Image ( "radio.ace" ) Resolution ( 512 128 )
+  Surface ( Glass ) Input ( Eng )`). Kształt spoza trasy i zestawu taboru
   (`GLOBAL`) też z nich korzysta, a własny dokument w `DISPLAYS` zawsze ma
   pierwszeństwo. W dokumencie wspólnym ścieżki prowadzą w dół od jego
   folderu (obrazy też), korzenie wskazują uruchomioną grę (`[[Textures]]`,

@@ -757,3 +757,23 @@ the Impuls's review from it and the Elf's.
     (`shared/render/koliber.json`: 15, the values arriving late and the
     radio on again without the bar) and live in the Elf's cab
     (`elf-22we/captures/elf-koliber.json`, twice).
+- **TSRE's own Koliber** (2026-11-29, the user: a generic one in pure
+  HTML/CSS for appdata, working in TSRE alone and for Open Rails locos;
+  named `koliber` so MaSzyna cabs without the assets pack fall back to it):
+  `appdata/0.7/ui/displays/koliber.rml` with its `.lua` (globals
+  `koliberTsre...`: one Lua state with the assets copy's `koliber...`).
+  - The same layout and data as the MaSzyna copy, no pictures: the panel
+    a vertical gradient (backlit; dark blue at night), unlit grey while not
+    working (the MaSzyna copy keeps its lit picture as MaSzyna does), a
+    loudspeaker drawn with borders, a framed "GPS", signal bars, frames
+    for the soft keys. TSRE's renderer has no shaders or layers, so
+    `vertical-gradient` and rounded borders, no `linear-gradient` or
+    `box-shadow`. Noto Sans only (pixel fonts with the template later).
+  - Checked by display-render (`shared/render/koliber-tsre.json`, 15) and
+    live in the Elf (`shared/captures/elf-koliber-sd.json`, its root with
+    `shared/sd-overlay`: a test `.sd` square `Document ( "koliber.rml" )`
+    at the PESA screen's place): with the assets pack both the `pyscreen:` radio and
+    the `.sd` square show MaSzyna's look, without it TSRE's.
+  - An `.sd` naming `koliber.rml` takes the assets copy where installed,
+    whose pictures need MaSzyna's textures in the game folder (the user
+    chose the shared name knowing it).
