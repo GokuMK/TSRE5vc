@@ -34,6 +34,9 @@ the go. Not built.
    place only stands up, held.)
 6. New: E held stands the player up: no collision with E held moving
    out, since the display looked at gets the keys.
+7. Walking (2026-11-30, second round): within 10 m ("20 m is an
+   overkill"); in the world only squares for now (the easy part);
+   reading only.
 
 ## Design
 
@@ -95,18 +98,17 @@ as now.
 **Walking** (the same task, the user's answer 3): the character's aim
 (the view's middle; the pointer captured) meeting a display becomes a
 `Usable` of a new kind, `Look`, labelled with the display's name or
-"Look closer", within 20 m (reading a board from a platform; the other
-usables keep 2.5 m); E takes the camera there as in the cab, the
+"Look closer", within 10 m (the user's; the other usables keep 2.5 m);
+E takes the camera there as in the cab, the
 character staying where it stands, and back as in the cab (E held, Esc).
-- Displays on cars (squares: the coaches' door panels) and on route
-  objects (station boards, platform screens; squares and replaced
-  textures).
-- Needs: a picker for those displays (`Ui::ShapeDisplays::pick` meets
-  squares on a placed shape; replaced textures on route and car shapes
-  need their triangles with texture coordinates on the CPU, as the cab's
-  picker reads the cab's).
-- No touch on them (route displays have none yet): reading only; the
-  keys go to the document as in the cab.
+- **Squares only for now** (the user's): on cars (the coaches' door
+  panels) and on route objects (platform screens, clocks, the light
+  board), met by `Ui::ShapeDisplays::pick` on each placed shape near the
+  ray. Replaced textures in the world (the departures boards) later:
+  they need their shapes' triangles with texture coordinates on the CPU,
+  as the cab's picker reads the cab's.
+- Reading only (the user's): no touch on them; the keys go to the
+  document as in the cab.
 
 **Built in this order:** the cab's E (controls, displays), the view and
 its way in and out, the keys to the display, the hint; then walking.
@@ -121,4 +123,6 @@ its way in and out, the keys to the display, the hint; then walking.
   while looking (the view stays on the display), touch while there, E
   held out part way, Esc (no menu), a key a test document takes and one
   it passes on; E on a button (the horn held), on a switch, on a lever
-  (nothing). Walking: a station board and a coach's door panel.
+  (nothing). Walking: a platform screen (a square) within 10 m and not
+  beyond, a coach's door panel; a departures board (a replaced texture)
+  not offered.
