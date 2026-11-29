@@ -155,6 +155,15 @@ public:
     ::ShapeDisplays::Display::Input input() const { return takes; }
     // It did not load (RmlUi, the file): never drawn.
     bool failed() const { return broken; }
+    // The surface its body declares, surface="paper" or "glass" (task
+    // maszyna 08: a paper timetable book bound by a .mmd's pyscreen line,
+    // which binds screens as glass), over its display's `fallback` for a
+    // replaced texture (a square keeps its .sd's Surface); known once it
+    // has loaded.
+    ::ShapeDisplays::Display::Surface surface(::ShapeDisplays::Display::Surface fallback) const {
+        return ownSurface == 1 ? ::ShapeDisplays::Display::Surface::Paper
+               : ownSurface == 0 ? ::ShapeDisplays::Display::Surface::Glass : fallback;
+    }
     // To be drawn: never yet, its refresh time passed (wall time, the same
     // at any simulation speed), or its pictures were not all there; its
     // power changed since its last draw (powered), or its device is
@@ -218,6 +227,8 @@ private:
     float seconds = 0.0f;
     ::ShapeDisplays::Display::Input takes = ::ShapeDisplays::Display::Input::None;
     bool broken = false;
+    // Its body's surface: -1 none declared, 0 glass, 1 paper.
+    int ownSurface = -1;
     bool drawn = false;
     bool picturesPending = false;
     // Touched since its last draw.

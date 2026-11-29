@@ -188,7 +188,7 @@ body { margin: 0; width: 64px; height: 32px; background-color: #ff0000; }
 div { position: absolute; top: 0; width: 8px; height: 8px; }
 </style>
 </head>
-<body data-model="display">
+<body data-model="display" surface="paper">
 <div style="left: 0px;" data-style-background-color="(departures[0].time | format_time('h:mm AP')) == '2:25 PM' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 8px;" data-style-background-color="(date | format_date('dd.MM.yyyy')) == '01.11.2026' &amp;&amp; (date | format_date('dddd', 'pl')) == 'niedziela' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 16px;" data-style-background-color="(day | pad(2)) == '01' &amp;&amp; year == 2026 &amp;&amp; month == 11 &amp;&amp; clock == 50400 ? '#00ff00' : '#ff00ff'"></div>
@@ -730,6 +730,8 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         const QByteArray later = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
         if (later.isEmpty() || !looks(at(later, 64, 6 * 8 + 4, 4), 255, 0, 255))
             failed << "cycle at 14:00:04" + (later.isEmpty() ? QString() : " " + text(at(later, 64, 6 * 8 + 4, 4)));
+        test.check(document.surface(::ShapeDisplays::Display::Surface::Glass) == ::ShapeDisplays::Display::Surface::Paper,
+                   "a document's body declaring its surface (surface=\"paper\") over its display's glass");
         test.check(failed.isEmpty(), "OpenGL: TSRE's functions in a document's expressions (format_time, format_date, "
                                      "pad, default, add_minutes, minutes_until, cycle, countdown, bit, the sun, the next turn "
                                      "drawn again); "

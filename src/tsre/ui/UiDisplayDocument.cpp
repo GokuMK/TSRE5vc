@@ -503,6 +503,10 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         // Its device's start (task scripting 08).
         start = std::make_unique<DeviceStart>();
         start->read(display->document());
+        if (const Rml::ElementDocument *body = display->document()) {
+            const QString surface = QString::fromStdString(body->GetAttribute<Rml::String>("surface", "")).toLower();
+            ownSurface = surface == QLatin1String("paper") ? 1 : surface == QLatin1String("glass") ? 0 : -1;
+        }
     }
     const Runtime::Reporting reporting(file);
     fill(now, data);

@@ -165,7 +165,7 @@ void ShapeDisplays::overrideTextures(ComplexShape &shape, unsigned int stateId) 
             continue;
         const unsigned int texture = document->texture();
         if (texture != shown[i].texture)
-            shape.setTextureOverride(stateId, d.image, texture, d.surface);
+            shape.setTextureOverride(stateId, d.image, texture, document->surface(d.surface));
         shown[i].texture = texture;
     }
 }

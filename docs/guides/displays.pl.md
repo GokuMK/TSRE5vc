@@ -464,6 +464,10 @@ każdy pojazd i zapisuje wiersz rozkładu dla wszystkich.
   ciemny, chyba że dosięga go lampa. Drukowana tablica.
 - Bez `Surface` części podmienionej tekstury zachowują własny materiał
   kształtu, łącznie z PBR.
+- Dokument może to określić sam na swoim body, `<body surface="paper">`
+  (albo `"glass"`), ponad blokiem dla podmienionej tekstury: papierowy
+  rozkład jazdy tam, gdzie powiązanie robi z ekranów szkło. Prostokąt
+  zachowuje to, co mówi jego blok.
 
 Tablica odjazdów z rozdziału 1 jest pokazana na oba sposoby, w dzień pod
 dachem peronu.
