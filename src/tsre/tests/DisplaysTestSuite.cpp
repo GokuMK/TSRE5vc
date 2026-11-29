@@ -935,17 +935,43 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
                      "both headers):" + seen);
     test.check(parsed, "the parsed .sd's displays the same (the complex backend's)");
     {
-        // TSRE's own documents (the user, 2026-11-29: the timetable book
-        // ships with TSRE): by a plain name only, absolute.
-        const QString book = ShapeDisplays::tsreDocument("timetable");
-        test.check(QFileInfo(book).isAbsolute() && QFileInfo(book).isFile()
-                           && book.endsWith("/ui/displays/timetable.rml")
-                           && ShapeDisplays::tsreDocument("no-such-document").isEmpty()
-                           && ShapeDisplays::tsreDocument("../displays/timetable").isEmpty()
-                           && ShapeDisplays::tsreDocument("scripts/timetable").isEmpty()
-                           && ShapeDisplays::tsreDocument("").isEmpty(),
-                   "TSRE's own display documents by name (appdata's ui/displays: the timetable book); none for a "
-                   "missing name or a path: " + book);
+        // Shared documents (the user, 2026-11-29, as the humans): the
+        // user's assets/displays first, then TSRE's appdata (the timetable
+        // book); by a plain name only, absolute.
+        QTemporaryDir shared;
+        const QString assets = shared.filePath("assets"), tsre = shared.filePath("tsre");
+        for (const QString &file : {assets + "/x.rml", assets + "/both.rml", tsre + "/both.rml", tsre + "/y.rml"}) {
+            QDir().mkpath(QFileInfo(file).path());
+            QFile made(file);
+            made.open(QIODevice::WriteOnly);
+        }
+        const QStringList folders = {assets, tsre};
+        const QStringList found = {ShapeDisplays::sharedDocument("x", folders),
+                                   ShapeDisplays::sharedDocument("both", folders),
+                                   ShapeDisplays::sharedDocument("y", folders)};
+        const bool none = ShapeDisplays::sharedDocument("z", folders).isEmpty()
+                && ShapeDisplays::sharedDocument("../tsre/y", folders).isEmpty()
+                && ShapeDisplays::sharedDocument("tsre/y", folders).isEmpty()
+                && ShapeDisplays::sharedDocument("", folders).isEmpty();
+        const bool linked = QFile::link(assets, shared.filePath("linked"));
+        const bool inside = ShapeDisplays::isShared(assets + "/x.rml", folders)
+                && linked && ShapeDisplays::isShared(shared.filePath("linked/x.rml"), folders)
+                && ShapeDisplays::isShared(assets + "/x.rml", {shared.filePath("linked"), tsre})
+                && ShapeDisplays::isShared(tsre + "/sub/q.rml", folders)
+                && ShapeDisplays::isShared(assets + "/", folders)
+                && !ShapeDisplays::isShared(shared.filePath("assets2/x.rml"), folders)
+                && !ShapeDisplays::isShared(shared.filePath("x.rml"), folders);
+        const QString book = ShapeDisplays::sharedDocument("timetable");
+        test.check(found == QStringList{assets + "/x.rml", assets + "/both.rml", tsre + "/y.rml"} && none && inside
+                           && ShapeDisplays::sharedFolders()
+                                      == QStringList{"assets/displays",
+                                                     QString("appdata/") + Game::AppDataVersion + "/ui/displays"}
+                           && QFileInfo(book).isAbsolute() && QFileInfo(book).isFile()
+                           && book.endsWith("/displays/timetable.rml") && ShapeDisplays::isShared(book)
+                           && !ShapeDisplays::isShared("/g/TRAINS/TRAINSET/T/DISPLAYS/t.rml"),
+                   "shared display documents by name: the assets' first, then TSRE's (appdata's ui/displays: the "
+                   "timetable book); none for a missing name or a path; which documents are shared: "
+                           + found.join(", ") + " " + book);
     }
     test.check(ShapeDisplays::documentsFolder("/g/ROUTES/PRUDNIK/SHAPES/x.s") == "/g/ROUTES/PRUDNIK/DISPLAYS"
                        && ShapeDisplays::documentsFolder("/g/TRAINS/TRAINSET/CD130/CABVIEW3D/c.s")
@@ -1303,6 +1329,30 @@ void checkPaths(TokenTest::Suite &test, const QString &root) {
                                   == route + "/secret.rcss",
                "[[Route]] in a document's path, told without a route; the includes keep `..`: " + noRoute);
 
+    // Shared documents (the user, 2026-11-29): an .sd's plain name its
+    // shape's folder lacks, or on a shape with no such folder (GLOBAL); the
+    // shape's own first; their roots the game being run's.
+    const QString book = ShapeDisplays::sharedDocument("timetable");
+    make(trainset + "/U/DISPLAYS/timetable.rml");
+    const QString globalShape = root + "/GLOBAL/SHAPES/g.s";
+    QString noFolder;
+    const QStringList sharedFiles = {ShapeDisplays::documentFile(carShape, "timetable.rml"),
+                                     ShapeDisplays::documentFile(routeShape, " timetable.rml"),
+                                     ShapeDisplays::documentFile(globalShape, "timetable.rml"),
+                                     ShapeDisplays::documentFile(trainset + "/U/u.s", "timetable.rml"),
+                                     ShapeDisplays::documentFile(carShape, "sub/timetable.rml"),
+                                     ShapeDisplays::documentFile(carShape, "[[Here]]/timetable.rml"),
+                                     ShapeDisplays::documentFile(globalShape, "none.rml", &noFolder)};
+    const SimisDocument::Roots bookRoots = ShapeDisplays::roots(book);
+    test.check(!book.isEmpty() && sharedFiles[0] == book && sharedFiles[1] == book && sharedFiles[2] == book
+                       && sharedFiles[3] == trainset + "/U/DISPLAYS/timetable.rml"
+                       && sharedFiles[4] == trainset + "/T/DISPLAYS/sub/timetable.rml"
+                       && sharedFiles[5] == trainset + "/T/DISPLAYS/timetable.rml" && sharedFiles[6].isEmpty()
+                       && noFolder.contains("no DISPLAYS folder") && bookRoots.game == Game::root
+                       && bookRoots.vehicle.isEmpty() && bookRoots.route == Game::routeFolder(),
+               "the .sd's Document by a plain name: the shape's own, else a shared one (a GLOBAL shape's too); a "
+               "path or a root never shared; a shared one's roots the game being run's: " + sharedFiles.join(", "));
+
     // RmlUi's paths, the files read.
     Ui::Runtime *runtime = Ui::Runtime::get();
     QTemporaryDir elsewhere;
@@ -1325,6 +1375,19 @@ void checkPaths(TokenTest::Suite &test, const QString &root) {
                                  joined(doc, elsewhere.filePath("x.rcss"))};
     test.check(std::all_of(outside.cbegin(), outside.cend(), [](const QString &path) { return path.isEmpty(); }),
                "a document's paths refused: `..`, a picture's `..`, an absolute path elsewhere: " + outside.join(", "));
+    // A shared document's: its own folder's, the game being run's roots.
+    const QString savedRoot = Game::root;
+    Game::root = root;
+    const QString bookFolder = QFileInfo(book).absolutePath();
+    const QStringList sharedJoins = {joined(book, "timetable.lua"), joined(book, "timetable-paper.png"),
+                                     joined(book, "[[Textures]]/k/p.png"), joined(book, "../displays/timetable.lua"),
+                                     joined(book, "[[Vehicle]]/p.png"), joined(bookFolder + "/", "[[Textures]]/k/p.png")};
+    Game::root = savedRoot;
+    test.check(sharedJoins[0] == bookFolder + "/timetable.lua" && sharedJoins[1] == bookFolder + "/timetable-paper.png"
+                       && sharedJoins[2] == root + "/TEXTURES/k/p.png" && sharedJoins[3].isEmpty()
+                       && sharedJoins[4].isEmpty() && sharedJoins[5] == root + "/TEXTURES/k/p.png",
+               "a shared document's paths: down from its folder (its pictures too), a root in the game being run "
+               "(from its folder too: RmlUi's base for pictures); no `..`, no [[Vehicle]]: " + sharedJoins.join(", "));
 
     QFile::copy(runtime->folder() + "/fonts/NotoSans-Regular.ttf", route + "/DISPLAYS/f.ttf");
     Rml::FileInterface *files = Rml::GetFileInterface();

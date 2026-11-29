@@ -268,10 +268,15 @@ With the Elf's Ente terminal (task maszyna 08), the user's order of
   `MaszynaCabControls`):
   - The document is the vehicle's `DISPLAYS/<script>.rml`, named after
     the script's file (`scripts/rozklad_ente`: `rozklad_ente.rml`), else
-    TSRE's own of that name, `appdata/<version>/ui/displays/<script>.rml`
-    (`ShapeDisplays::tsreDocument`; 2026-11-29: the timetable book, which
-    ships with TSRE; its paths are its own folder's, no game folder). A
-    screen without either keeps its texture. Where the vehicle has a
+    a shared one of that name (`ShapeDisplays::sharedDocument`,
+    2026-11-29, the user: as the humans' route, assets, appdata):
+    `assets/displays/<script>.rml` (the user's local folder: the Koliber
+    radio, drawn with MaSzyna's pictures), then TSRE's own
+    `appdata/<version>/ui/displays/<script>.rml` (the timetable book). A
+    shared document's paths are its own folder's, its roots the game being
+    run's (`Game::root`), no `[[Vehicle]]`. An `.sd`'s plain `Document`
+    takes them too (`ShapeDisplays::documentFile`). A screen without any
+    keeps its texture. Where the vehicle has a
     `DISPLAYS` folder (an author at work) it is logged once, never shown
     to players (the user, 2026-11-29); most of the pack's screens have no
     TSRE display yet.

@@ -450,7 +450,8 @@ bool Runtime::reads(const QString &path) const {
 }
 
 void Runtime::loadsFrom(const QString &document) {
-    const QString game = ::ShapeDisplays::roots(document).game;
+    // A shared document's own folder (its game's is Game::root, readable).
+    const QString game = ::ShapeDisplays::isShared(document) ? QString() : ::ShapeDisplays::roots(document).game;
     const QString folder = QDir::cleanPath(QFileInfo(game.isEmpty() ? QFileInfo(document).absolutePath() : game)
                                                    .absoluteFilePath());
     if (!readable.contains(folder))

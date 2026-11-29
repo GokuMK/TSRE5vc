@@ -675,7 +675,7 @@ the Impuls's review from it and the Elf's.
   things first, then merge, then koliber and timetable").
 - **The Koliber radio** (2026-11-29, after the merge; `spec-koliber.md` in
   the Impuls's work folder): `DISPLAYS/koliber.rml` with its `.lua` in both
-  packs (the Impuls's `scripts/koliber`, the Elf's own `koliber`), bound by
+  packs (the same day made one shared document: Shared documents, below) (the Impuls's `scripts/koliber`, the Elf's own `koliber`), bound by
   the `.mmd`'s line on `ekran_wlaczony`:
   - the panel's lit picture always; while the radio is on (the Impuls's
     copy: and the cab has power): the train's number, the clock, the three
@@ -691,7 +691,8 @@ the Impuls's review from it and the Elf's.
     MaSzyna's `radiochannelnext_sw`, `radiochannelprev_sw`,
     `radiovolumenext_sw`, `radiovolumeprev_sw` (maszyna.cab).
   - Checked by mmd-cab-script (the Elf's radio buttons off and on, the
-    channel at most 10), display-render (`render/koliber.json`) and live in
+    channel at most 10), display-render (`render/koliber.json`, since in
+    `shared/render/`) and live in
     the Elf's cab (`captures/elf-koliber.json`: its power key pressed, the
     panel lit with channel 1).
   - Its variants (Hasler, Unicontrols Tramex) with their vehicles later.
@@ -706,11 +707,9 @@ the Impuls's review from it and the Elf's.
     `appdata/0.7/ui/displays/timetable.rml` with its `.lua` and TSRE's own
     paper, `timetable-paper.png` (made by `extra/displays/paper.py`; no
     MaSzyna picture). A `pyscreen:` screen whose vehicle has no
-    `DISPLAYS/<script>.rml` takes TSRE's document of that name
-    (`ShapeDisplays::tsreDocument`), so every cab with the book shows it;
-    the ET22 pack's first copy is gone. The Koliber stays in its vehicles'
-    packs: it needs MaSzyna's pictures (the user: not for appdata while
-    so).
+    `DISPLAYS/<script>.rml` takes the shared document of that name
+    (below), so every cab with the book shows it; the ET22 pack's first
+    copy is gone.
   - **Paper:** a document declares its own surface on its body
     (`surface="paper"`; `DisplayDocument::surface`), over the glass the
     `pyscreen:` binding gives screens; an `.sd` block's own `Surface`
@@ -719,3 +718,42 @@ the Impuls's review from it and the Elf's.
   - Checked by displays (the declared surface, an `.sd`'s first), display-
     render (`render/book.json`) and live in the ET22's cab
     (`captures/et22-book.json`: the sheet on its clip, lit as the cab).
+- **Shared documents** (2026-11-29, the user: "route dir - assets humans -
+  appdata humans", the same for displays; MSTS and OR vehicles reach them
+  too):
+  - The order: the vehicle's or route's own `DISPLAYS`, then
+    `assets/displays` (TSRE's local folder: neither in git nor in
+    releases, a download, as the full humans set), then
+    `appdata/<version>/ui/displays` (TSRE's own)
+    (`ShapeDisplays::sharedDocument`). A `pyscreen:` screen by its
+    script's name; an `.sd`'s `Document` by a plain name (no folder, no
+    root) its folder lacks, a `GLOBAL` shape's too
+    (`ShapeDisplays::documentFile`).
+  - A shared document's paths go down from its own folder (pictures too);
+    its roots are the game being run's (`Game::root`: `[[Textures]]`,
+    `[[Game]]`), no `[[Vehicle]]` (`ShapeDisplays::roots`, `isShared`;
+    RmlUi gives a picture's base as the document's folder, so the folder
+    itself counts). The documents' rule no longer checks the game folder
+    (no `..`: a path stays below its folder or root); includes keep it.
+    Its own folder becomes readable when it loads (`Runtime::loadsFrom`).
+  - **The Koliber** is one shared document in the user's assets, not in
+    vehicle packs: `~/maszyna-displays/shared/pack/assets/displays/`
+    (`koliber.rml`, `koliber.lua`), installed into TSRE's
+    `assets/displays`; bound by every `.mmd` naming a `koliber` script
+    (`scripts/koliber` 81, the Elf's own `koliber` 20). It draws
+    MaSzyna's pictures from the game being run, so it stays out of
+    appdata (the user). The Impuls's and the Elf's copies are gone.
+  - Its rule (the user left it to me): the cab's power and the radio
+    (`device.on && eng.cabRadio`), MaSzyna's base copy; the Elf's own
+    reads no battery, but a radio needs power, and a vehicle publishing
+    no `cabPower` counts as powered.
+  - Found on the way: the volume's bar showed now and then when the
+    panel lit (live in the Elf, one run in two): a value not yet
+    published reads 0, so the first real value looked like a change.
+    The volume is now tracked only while the panel works (the radio's
+    buttons act only then).
+  - Checked by displays (the order with two folders, links, the roots,
+    the `.sd`'s fallback, a shared document's paths), display-render
+    (`shared/render/koliber.json`: 15, the values arriving late and the
+    radio on again without the bar) and live in the Elf's cab
+    (`elf-22we/captures/elf-koliber.json`, twice).

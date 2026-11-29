@@ -501,18 +501,19 @@ QVector<ShapeDisplays::Display> MaszynaCabControls::displays(const ComplexShape 
     const QDir folder = QFileInfo(vehicle->mmdPath).absoluteDir();
     for (const MaszynaCab::Screen &screen : cabEnd->screens) {
         // Its document: the vehicle's DISPLAYS/<script>.rml (the script's
-        // file name, "scripts/rozklad_ente" or "en76ks_renderer"), else
-        // TSRE's own of that name (ShapeDisplays::tsreDocument: the
-        // timetable book, "scripts/timetable" or "timetable").
+        // file name, "scripts/rozklad_ente" or "en76ks_renderer"), else the
+        // shared one of that name (ShapeDisplays::sharedDocument: the
+        // user's assets, Koliber's "koliber", then TSRE's, the timetable
+        // book's "timetable").
         QString script = QFileInfo(screen.script).fileName();
         if (script.endsWith(QLatin1String(".py"), Qt::CaseInsensitive))
             script.chop(3);
         const QString own = folder.filePath(QLatin1String("DISPLAYS/") + script + QLatin1String(".rml"));
         QString document = own;
         if (!script.isEmpty() && !RouteFiles::exists(own)) {
-            const QString tsre = ShapeDisplays::tsreDocument(script);
-            if (!tsre.isEmpty())
-                document = tsre;
+            const QString shared = ShapeDisplays::sharedDocument(script);
+            if (!shared.isEmpty())
+                document = shared;
         }
         if (script.isEmpty() || !RouteFiles::exists(document)) {
             // For a pack's author (a vehicle with a DISPLAYS folder): which

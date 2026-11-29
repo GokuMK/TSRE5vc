@@ -136,7 +136,7 @@ nazwach nie ma znaczenia. Plik `.sd` musi być plikiem tekstowym (Unicode).
 
 | Wpis | Wartości | Znaczenie |
 | --- | --- | --- |
-| `Document` | `"plik.rml"` | Dokument, w folderze `DISPLAYS` trasy albo zestawu taboru; może leżeć w podfolderze (`"tablice/odjazdy.rml"`), a ścieżka może zaczynać się od korzenia (`"[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rml"`: jeden dokument dla wielu zestawów taboru; rozdział 5, Ścieżki). Wymagany. |
+| `Document` | `"plik.rml"` | Dokument, w folderze `DISPLAYS` trasy albo zestawu taboru; może leżeć w podfolderze (`"tablice/odjazdy.rml"`), a ścieżka może zaczynać się od korzenia (`"[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rml"`: jeden dokument dla wielu zestawów taboru; rozdział 5, Ścieżki). Sama nazwa, której nie ma w folderze, to dokument wspólny (rozdział 5, Dokumenty wspólne). Wymagany. |
 | `Image` | `"nazwa.ace"` | Podmiana tekstury: obraz tekstury, tak jak nazywa go lista `images` kształtu (bez folderu). |
 | `ShapeHierarchy` | `"MACIERZ"` | Prostokąt: macierz, na której wisi. Opcjonalny: domyślnie korzeń kształtu. |
 | `Position` | `x y z` | Prostokąt: jego środek, w metrach, w układzie tej macierzy. |
@@ -183,7 +183,19 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   korzenia). Na przykład
   `<link type="text/rcss" href="[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rcss"/>`.
   Nie używaj `..` ani ścieżek bezwzględnych: `..` jest odrzucane, a
-  dokument nie czyta niczego poza folderem gry i folderem interfejsu TSRE.
+  dokument nie czyta niczego poza folderem gry, folderem interfejsu TSRE i
+  folderem wspólnym, w którym leży.
+- **Dokumenty wspólne:** samą nazwę w `Document` (`"timetable.rml"`: bez
+  folderu i korzenia), której nie ma w folderze `DISPLAYS` trasy albo
+  zestawu taboru, TSRE szuka w swoim folderze `assets/displays` (Twoim:
+  dokumenty pobrane albo napisane dla wszystkich folderów gry; TSRE go nie
+  dostarcza), a potem we własnym `appdata/<wersja>/ui/displays` (książka
+  rozkładu jazdy, `timetable.rml`). Kształt spoza trasy i zestawu taboru
+  (`GLOBAL`) też z nich korzysta, a własny dokument w `DISPLAYS` zawsze ma
+  pierwszeństwo. W dokumencie wspólnym ścieżki prowadzą w dół od jego
+  folderu (obrazy też), korzenie wskazują uruchomioną grę (`[[Textures]]`,
+  `[[Game]]`, `[[Route]]`…), a `[[Vehicle]]` jest odrzucany: nie ma jednego
+  pojazdu.
 - **Współdzielenie:** wyświetlacze, które pokazują ten sam dokument z tymi
   samymi danymi wejściowymi (ten sam peron, stacja albo pociąg) w tej samej
   rozdzielczości, dzielą jedną teksturę: tablice jednej stacji, wagony

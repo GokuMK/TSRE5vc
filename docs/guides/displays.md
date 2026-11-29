@@ -135,7 +135,7 @@ sensitive. The `.sd` must be a text (Unicode) file.
 
 | Entry | Values | Meaning |
 | --- | --- | --- |
-| `Document` | `"file.rml"` | The document, in the route's or the trainset's `DISPLAYS` folder; a subfolder is allowed (`"boards/odjazdy.rml"`), and so is a root (`"[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rml"`: one document for many trainsets; section 5, Paths). Required. |
+| `Document` | `"file.rml"` | The document, in the route's or the trainset's `DISPLAYS` folder; a subfolder is allowed (`"boards/odjazdy.rml"`), and so is a root (`"[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rml"`: one document for many trainsets; section 5, Paths). A plain name the folder lacks is a shared document (section 5, Shared documents). Required. |
 | `Image` | `"name.ace"` | A texture replacement: the texture image, as the shape's `images` list names it (no folder). |
 | `ShapeHierarchy` | `"MATRIX"` | A square: the matrix it hangs on. Optional: the shape's root. |
 | `Position` | `x y z` | A square: its centre, metres, in that matrix's space. |
@@ -181,7 +181,19 @@ model's left) can be written as they are, with one line
   (a train's: its trainset's folder) and `[[Here]]` (the same as none).
   For example `<link type="text/rcss" href="[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rcss"/>`.
   Do not use `..` or absolute paths: `..` is refused, and a document reads
-  nothing outside the game folder and TSRE's UI folder.
+  nothing outside the game folder, TSRE's UI folder and the shared folder
+  it lies in.
+- **Shared documents:** a plain `Document` name (`"timetable.rml"`: no
+  folder, no root) that the route's or the trainset's `DISPLAYS` folder
+  lacks is looked up in TSRE's `assets/displays` folder (yours: documents
+  you download or write for every game folder; TSRE does not ship it),
+  then in TSRE's own `appdata/<version>/ui/displays` (the timetable book,
+  `timetable.rml`). A shape outside a route and a trainset (`GLOBAL`)
+  takes them too, and a document of your own in `DISPLAYS` always comes
+  first. In a shared document, paths go down from its own folder
+  (pictures too), roots name the game being run (`[[Textures]]`,
+  `[[Game]]`, `[[Route]]`…), and `[[Vehicle]]` is refused: there is no
+  one vehicle.
 - **Sharing:** displays showing the same document, with the same inputs
   (the same platform, station or train) at the same resolution, share one
   texture: a station's boards, a train's cars.

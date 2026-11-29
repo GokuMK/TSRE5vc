@@ -72,7 +72,7 @@ ShapeDisplays::~ShapeDisplays() {
 QString ShapeDisplays::documentPath(const ComplexShape &shape, const ::ShapeDisplays::Display &display,
                                     QString *problem) {
     // A cab description's (a MaSzyna screen's): the vehicle's own document
-    // or TSRE's (::ShapeDisplays::tsreDocument).
+    // or a shared one (::ShapeDisplays::sharedDocument).
     if (!display.part.isEmpty() && QDir::isAbsolutePath(display.document))
         return display.document;
     return ::ShapeDisplays::documentFile(shape.getPathId(), display.document, problem);

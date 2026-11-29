@@ -105,29 +105,44 @@ void applySurface(RenderItem &item, Display::Surface surface);
 // (ROUTES/<route>/SHAPES/...), the trainset's for a car's or a cab's
 // (TRAINS/TRAINSET/<dir>/...); empty for others.
 QString documentsFolder(const QString &shapePath);
-// A document TSRE ships (the user, 2026-11-29: the timetable book, the
-// Polish railways' design, not a MaSzyna one): appdata/<version>/ui/
-// displays/<name>.rml as an absolute path; empty where TSRE has none of
-// that name (a plain file name only). A MaSzyna screen whose vehicle has no
-// document of its own takes it (MaszynaCabControls::displays). Its paths
-// are its own folder's (no game folder, no [[Vehicle]]).
-QString tsreDocument(const QString &name);
+// The shared documents' folders, searched in turn after a vehicle's or a
+// route's own DISPLAYS (the user, 2026-11-29, as the humans: the route's,
+// then assets/humans, then appdata's): assets/displays (local, the user's:
+// downloaded documents, such as those drawn with a game's pictures:
+// MaSzyna's Koliber radio), then appdata/<version>/ui/displays (TSRE's own:
+// the timetable book, the Polish railways' design). Relative to TSRE's
+// folder.
+QStringList sharedFolders();
+// A shared document by a plain name (no folder, no extension: "timetable"):
+// the first `folders`' <name>.rml as an absolute path; empty where none has
+// it. A vehicle's or route's document of its own comes first (documentFile,
+// MaszynaCabControls::displays).
+QString sharedDocument(const QString &name, const QStringList &folders = sharedFolders());
+// Whether a document lies in one of `folders` or below (or is that folder:
+// RmlUi's base for its pictures): a shared one, its paths' roots the game
+// being run's (roots).
+bool isShared(const QString &documentPath, const QStringList &folders = sharedFolders());
 // The roots a display's paths take (task scripting 02's file access, the
 // user's 2026-11-03): the game folder the content `path` (a shape's, a
 // document's) lies in, the trainset's folder for one in
 // TRAINS/TRAINSET/<dir> ([[Vehicle]]), the route being run or edited
-// ([[Route]]); no game folder for a path in neither ROUTES nor TRAINS.
+// ([[Route]]); a shared document's (isShared): the game being run
+// (Game::root) and no vehicle; no game folder for a path in neither ROUTES
+// nor TRAINS.
 SimisDocument::Roots roots(const QString &path);
 // A display's document file: its .sd's Document by the documents' rule
 // (SimisDocument::Rule::Documents), relative to the shape's documents
-// folder and down from it, or from a root; empty, with `problem`, for one
-// breaking the rule or a shape with no documents folder.
+// folder and down from it, or from a root; a plain name (`timetable.rml`)
+// not there, or on a shape with no documents folder: the shared document of
+// that name (sharedDocument). Empty, with `problem`, for one breaking the
+// rule, or a shape with no documents folder and no shared one.
 QString documentFile(const QString &shapePath, const QString &document, QString *problem = nullptr);
 // Where a document's pictures are (the user, 2026-11-01): its asset's
 // texture folder, as its shapes' textures (and glTF's) are: the route's
 // TEXTURES for a document in ROUTES/<route>/DISPLAYS, the trainset's own
 // folder for one in TRAINS/TRAINSET/<dir>/DISPLAYS (its subfolders too);
-// empty for a document elsewhere.
+// empty for a document elsewhere (a shared one's pictures are its own
+// folder's, or from a root).
 QString picturesFolder(const QString &documentPath);
 // A file name a picture's (an image format TexLib reads), by its extension.
 bool isPicture(const QString &path);

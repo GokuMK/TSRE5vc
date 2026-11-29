@@ -142,7 +142,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
     mmd.write("cab1definition:\n"
               "-1.2 1.5 7.3 1.2 1.5 8.55\n"
               "pyscreen: { scripts/rozklad_ente target: ekran_ente parameters: tex=\"./a/b\"&tex2=c }\n"
-              "pyscreen: { scripts/koliber target: radio updatetime: 100 }\n"
+              "pyscreen: { scripts/no_such_screen target: radio updatetime: 100 }\n"
               "pyscreen: ekrany en76ks_renderer\n"
               "pyscreen: brak scripts/brak\n"
               "pyscreenupdatetime: 250\n"
@@ -193,7 +193,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
                        && displays[1].name == "en76ks_renderer" && displays[1].image == "ekrany.png"
                        && displays[1].resolution[0] == 128,
                "a cab's displays from its pyscreen lines: a document's (rozklad_ente, en76ks_renderer), none "
-               "without a document (koliber) or a target's image (brak): " + seen.join(" | "));
+               "without a document here, in the assets or TSRE's (no_such_screen) or a target's image (brak): " + seen.join(" | "));
 }
 
 }
