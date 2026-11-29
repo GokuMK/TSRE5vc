@@ -9,7 +9,8 @@
 -- s.combined (nil without one: its split, a share of its travel, and
 -- `brake`, the lever its brake side moves), s.direction (-1, 0, 1),
 -- s.emergencyButton, s.headlight (0 to 2), s.horn, s.bailOff, s.bell,
--- s.sander, s.wipers, s.cabRadio, s.mirrors, s.cabLight, s.doors ({ left,
+-- s.sander, s.wipers, s.cabRadio (with s.radioChannel 1 to 10 and
+-- s.radioVolume 0 to 1), s.mirrors, s.cabLight, s.doors ({ left,
 -- right }) and s.windows ({ leftFront, rightFront, leftRear, rightRear }) on
 -- this loco's own sides, s.cabFacing (the way its driver faces, the script's
 -- update sets it from its inputs), s.brakeDemand (nil but for an automatic
@@ -69,6 +70,8 @@ function M.setup(s)
     s.horn = false
     s.bailOff = false
     for name in pairs(SWITCHES) do s[name] = false end
+    s.radioChannel = 1
+    s.radioVolume = 0.75
     s.doors = { left = false, right = false }
     s.windows = { leftFront = false, rightFront = false, leftRear = false, rightRear = false }
     s.cabFacing = 1
@@ -298,6 +301,26 @@ for name, sounds in pairs(SWITCHES) do
     end
 end
 
+-- The cab radio's channel, 1 to 10, and volume, 0 to 1 in eighths
+-- (MaSzyna's TTrain: its radio's channel and volume buttons, 0.75 at the
+-- start): "next" or "previous", "up" or "down", or a number; only while
+-- the radio is on (a radio off does nothing with its buttons).
+function M.commands.radioChannel(s, value)
+    if not s.cabRadio then return s.radioChannel end
+    local c = value == "next" and s.radioChannel + 1 or (value == "previous" and s.radioChannel - 1)
+              or tonumber(value)
+    if c then s.radioChannel = clamp(math.floor(c + 0.5), 1, 10) end
+    return s.radioChannel
+end
+
+function M.commands.radioVolume(s, value)
+    if not s.cabRadio then return s.radioVolume end
+    local v = value == "up" and s.radioVolume + 0.125 or (value == "down" and s.radioVolume - 0.125)
+              or tonumber(value)
+    if v then s.radioVolume = clamp(v, 0, 1) end
+    return s.radioVolume
+end
+
 -- The train's doors and the cab's windows, worked on the driver's left
 -- and right: this loco's own sides where the driver faces its front, the
 -- other way round where its rear (Open Rails' rear cab). The host opens the
@@ -355,6 +378,8 @@ function M.values(s, o)
     o.bailOff = s.bailOff
     o.combined = combinedPosition(s)
     for name in pairs(SWITCHES) do o[name] = s[name] end
+    o.radioChannel = s.radioChannel
+    o.radioVolume = s.radioVolume
     -- The doors and windows by the driver's sides; the windows on this
     -- loco's own sides too (the host moves their parts).
     o.doorsLeft = s.doors[ownSide(s, "left")]

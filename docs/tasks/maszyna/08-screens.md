@@ -671,3 +671,27 @@ the Impuls's review from it and the Elf's.
     live in the Impuls's cab (`captures/impuls-diagram.json`).
   - Found on the way: a document's load ran under the Lua call limit;
     loads now have their own (`../scripting/07-cab-displays.md`).
+- **Merged into main** (d03b773b, 2026-11-29, the user's order: "the small
+  things first, then merge, then koliber and timetable").
+- **The Koliber radio** (2026-11-29, after the merge; `spec-koliber.md` in
+  the Impuls's work folder): `DISPLAYS/koliber.rml` with its `.lua` in both
+  packs (the Impuls's `scripts/koliber`, the Elf's own `koliber`), bound by
+  the `.mmd`'s line on `ekran_wlaczony`:
+  - the panel's lit picture always; while the radio is on (the Impuls's
+    copy: and the cab has power): the train's number, the clock, the three
+    icons tinted with the text's colour, the channel with its name
+    (Pociagowy R1-R7, Ratunkowy, Manewrowy, Radiostop), the volume's bar
+    for 3 s after it changes (not at power-on, unlike MaSzyna), the five
+    soft keys (drawn: the radio's keys are cab controls); night below the
+    horizon (the dimmed picture, the colours swapped). Noto Sans for
+    MaSzyna's pixel fonts; its random fault left out.
+  - The cab radio's channel and volume, new in `tsre.controls`
+    (`radioChannel` 1-10, `radioVolume` 0-1 in eighths from 0.75, as
+    MaSzyna's TTrain; their buttons act only with the radio on), worked by
+    MaSzyna's `radiochannelnext_sw`, `radiochannelprev_sw`,
+    `radiovolumenext_sw`, `radiovolumeprev_sw` (maszyna.cab).
+  - Checked by mmd-cab-script (the Elf's radio buttons off and on, the
+    channel at most 10), display-render (`render/koliber.json`) and live in
+    the Elf's cab (`captures/elf-koliber.json`: its power key pressed, the
+    panel lit with channel 1).
+  - Its variants (Hasler, Unicontrols Tramex) with their vehicles later.
