@@ -165,6 +165,14 @@ The user's go for scripting 08 (2026-11-28, "Ok, proceed."):
   the repository); docs and examples in the guide once the format settles
   (scripting 07 step 5). Shutdown steps (a device staying on a moment after
   its power goes) are not built: off is dark at once.
+- **Review fixes (2026-11-29, before the merge):** the start's elements are
+  held as RmlUi's observers (one the document's Lua takes away or a
+  data-for makes again is passed over, not written through); the start
+  shows and hides its `<start>`, steps, timed elements and `<app>` by their
+  inline `display`, so those take no `data-if` (a child inside them may);
+  TSRE's templates are loaded again after the UI runtime stops and starts;
+  a document's whole text is read for a `tsre-` template name (up to 4 MB),
+  not its first 4 KB.
 
 ## Step 3 (2026-11-28): the first MaSzyna displays
 

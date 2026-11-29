@@ -108,6 +108,11 @@ void registerPlugin() {
     Rml::RegisterPlugin(&plugin);
 }
 
+void forget() {
+    templatesLoaded = false;
+    templateNames.clear();
+}
+
 void load(Rml::Context *context) {
     Runtime *runtime = Runtime::get();
     if (templatesLoaded || context == nullptr || runtime == nullptr)
@@ -163,7 +168,7 @@ void style(Rml::ElementDocument *document) {
 }
 
 void DeviceStart::show(Rml::Element *element, bool visible, int &shown) {
-    if (shown == int(visible))
+    if (element == nullptr || shown == int(visible))
         return;
     shown = int(visible);
     if (visible)
@@ -192,7 +197,7 @@ void DeviceStart::readStart(Rml::Element *start) {
         fillPreset(document, p);
 
     Block block;
-    block.element = start;
+    block.element = start->GetObserverPtr();
     block.end = number(start, "end");
     if (std::isnan(block.end)) {
         // Without an end: its last step's until, else a second after it.
@@ -219,10 +224,10 @@ void DeviceStart::readStart(Rml::Element *start) {
                 const double own = number(c, "until");
                 f = at;
                 u = std::isnan(own) ? until : own;
-                timed.push_back({c, f, u, false, -1});
+                timed.push_back({c->GetObserverPtr(), f, u, false, -1});
             }
             if (c->GetTagName() == "progress")
-                timed.push_back({c, f, u, true, -1});
+                timed.push_back({c->GetObserverPtr(), f, u, true, -1});
             inner(c, f, u);
         }
     };
@@ -236,9 +241,9 @@ void DeviceStart::readStart(Rml::Element *start) {
             const double f = std::isnan(at) ? 0.0 : at;
             const double u = std::isnan(own) ? block.end : own;
             if (!std::isnan(at))
-                timed.push_back({c, f, u, false, -1});
+                timed.push_back({c->GetObserverPtr(), f, u, false, -1});
             if (c->GetTagName() == "progress")
-                timed.push_back({c, f, u, true, -1});
+                timed.push_back({c->GetObserverPtr(), f, u, true, -1});
             inner(c, f, u);
             continue;
         }
@@ -250,7 +255,7 @@ void DeviceStart::readStart(Rml::Element *start) {
             u = own;
         else if (found + 1 != steps.end())
             u = std::isnan(number(*(found + 1), "at")) ? block.end : number(*(found + 1), "at");
-        timed.push_back({c, f, u, false, -1});
+        timed.push_back({c->GetObserverPtr(), f, u, false, -1});
         inner(c, f, u);
     }
 }
@@ -275,7 +280,8 @@ void DeviceStart::read(Rml::ElementDocument *read) {
         readStart(start);
     Rml::ElementList found;
     document->GetElementsByTagName(found, "app");
-    apps.assign(found.begin(), found.end());
+    for (Rml::Element *app : found)
+        apps.push_back(app->GetObserverPtr());
 }
 
 double DeviceStart::length() const {
@@ -311,24 +317,24 @@ bool DeviceStart::apply(bool on, double onFor) {
         blinking = blink;
     }
     for (Block &b : blocks)
-        show(b.element, on && !ready && t < b.end, b.shown);
+        show(b.element.get(), on && !ready && t < b.end, b.shown);
     for (Timed &e : timed) {
         if (e.progress) {
             const double span = e.until - e.from;
             const double value = span > 0.0 ? std::clamp((t - e.from) / span, 0.0, 1.0) : 1.0;
             // Its tenths of a percent: set when they change.
             const int step = int(std::lround(value * 1000.0));
-            if (step != e.shown) {
+            if (step != e.shown && e.element) {
                 e.shown = step;
                 e.element->SetAttribute("value", float(value));
             }
         } else {
-            show(e.element, t >= e.from && t < e.until, e.shown);
+            show(e.element.get(), t >= e.from && t < e.until, e.shown);
         }
     }
-    for (Rml::Element *app : apps) {
+    for (const Rml::ObserverPtr<Rml::Element> &app : apps) {
         int shown = appsShown;
-        show(app, ready, shown);
+        show(app.get(), ready, shown);
     }
     appsShown = int(ready);
     return ready;

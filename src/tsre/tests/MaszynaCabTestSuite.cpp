@@ -9,6 +9,7 @@
  */
 
 #include <tsre/tests/MaszynaCabTestSuite.h>
+#include <tsre/trains/CabPicker.h>
 #include <tsre/tests/TokenTestSupport.h>
 #include <tsre/maszyna/E3dFile.h>
 #include <tsre/maszyna/MaszynaCab.h>
@@ -102,6 +103,36 @@ public:
 // redrawn at updatetime (the line's, else pyscreenupdatetime), the
 // parameters its params; none for a script without a document or a target
 // without an image.
+// A screen's part (no control) in front of a control's: the mouse's own
+// pick passes over the screen (the control behind its glass still worked),
+// a display's pick (screens only) takes it.
+void checkScreenPick(TokenTest::Suite &test) {
+    const auto square = [](int part, int control, float z) {
+        CabPicker::Part p;
+        p.part = part;
+        p.control = control;
+        p.points = {-1, -1, z, 1, -1, z, 1, 1, z, -1, -1, z, 1, 1, z, -1, 1, z};
+        p.center[2] = z;
+        p.radius = 2.0f;
+        return p;
+    };
+    CabPicker picker;
+    picker.add(square(0, -1, 1.0f));
+    picker.add(square(1, 3, 1.01f));
+    const float origin[3] = {0.0f, 0.0f, 0.0f}, direction[3] = {0.0f, 0.0f, 1.0f};
+    const auto identity = [](int, float *m) {
+        std::fill(m, m + 16, 0.0f);
+        m[0] = m[5] = m[10] = m[15] = 1.0f;
+        return true;
+    };
+    const CabPicker::Hit plain = picker.pick(origin, direction, identity);
+    const CabPicker::Hit screen = picker.pick(origin, direction, identity,
+                                              [](const CabPicker::Part &p) { return p.control < 0; });
+    test.check(plain.control == 3 && plain.part == 1 && screen.control == -1 && screen.part == 0,
+               QString("a screen in front of a control: the mouse's pick the control (%1), a display's the screen "
+                       "(part %2)").arg(plain.control).arg(screen.part));
+}
+
 void checkScreenDisplays(TokenTest::Suite &test) {
     QTemporaryDir folder;
     QDir(folder.path()).mkpath("DISPLAYS");
@@ -114,7 +145,8 @@ void checkScreenDisplays(TokenTest::Suite &test) {
               "pyscreen: { scripts/koliber target: radio updatetime: 100 }\n"
               "pyscreen: ekrany en76ks_renderer\n"
               "pyscreen: brak scripts/brak\n"
-              "pyscreenupdatetime: 250\n");
+              "pyscreenupdatetime: 250\n"
+              "universal3: tft_up rot -30 0 0\n");
     mmd.close();
     for (const char *name : {"DISPLAYS/rozklad_ente.rml", "DISPLAYS/en76ks_renderer.rml", "DISPLAYS/brak.rml"}) {
         QFile document(folder.filePath(name));
@@ -133,6 +165,14 @@ void checkScreenDisplays(TokenTest::Suite &test) {
     cab.images.insert("ekrany", folder.filePath("ekrany.png"));
     cab.images.insert("radio", folder.filePath("ekrany.png"));
     const MaszynaCabControls controls(vehicle, 1);
+    // A frame key's alias by the model's part: the control's submodel, or
+    // its _off or _on part (a model with only those).
+    const int up = controls.controlOfPart("TFT_UP", QString());
+    test.check(up >= 0 && controls.controlOfPart("tft_up_off", QString()) == up
+                       && controls.controlOfPart("tft_up_on", "universal3") == up
+                       && controls.controlOfPart("tft_up_off", "universal4") == -1
+                       && controls.controlOfPart("tft_upper", QString()) == -1,
+               QString("a control by its model's part: its submodel, its _off and _on parts (%1)").arg(up));
     const QVector<ShapeDisplays::Display> displays = controls.displays(cab);
     const auto params = [](const ShapeDisplays::Display &d) {
         QStringList out;
@@ -332,6 +372,7 @@ int TsreTests::runMmdCabSuite(bool verbose) {
                        && alone->submodel == "ClockMhand",
                "clock_seconds: without clock: analog: a gauge as written, not the clock's");
     checkScreenDisplays(test);
+    checkScreenPick(test);
     return test.finish();
 }
 

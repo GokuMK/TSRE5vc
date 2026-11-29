@@ -58,14 +58,19 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   `.e3d`), `Input ( Eng )` from the loco script's `display` table,
   `E3dShape` texture overrides, and touch: a click on a display goes to
   its document (the user: a core feature, built here). Was the Later item
-  "Cab displays"; CVF screens and ETCS stay later.
+  "Cab displays"; CVF screens and ETCS stay later. Steps 1-4 built and
+  merged into main with task maszyna 08 (2026-11-29): the ridden cab's
+  displays, squares on `.e3d` cabs, `Input ( Eng )`, touch, named frame
+  keys, the `pyscreen:` binding, `sun`, a document load's own Lua limit;
+  step 5 (the guide's examples) once the format settles.
 - [ ] `08-device-template.md` (design 2026-11-28, the same decisions): a
   shared template in TSRE's appdata for a device starting (BIOS, boot
   loader, the system's messages, a splash), each display then its own
   app; loaded by name when the UI starts, no new root. Steps 1-2 built
   (2026-11-28, `feature/maszyna-screens`): `tsre-device.rml`, the start's
   steps by `device.on_for` at a timescale, the power from `cabPower` or
-  `Power ( name )`, five presets, the display-render tool.
+  `Power ( name )`, five presets, the display-render tool. Merged into
+  main with task maszyna 08 (2026-11-29).
 - [ ] `09-platform-light-board.md` (the user's, 2026-11-28; on
   `feature/light-board`): OR_PSK's `tablicaswietlna_2.s` at Zawiercie,
   four squares (the next train, the stations on its way, an analog clock

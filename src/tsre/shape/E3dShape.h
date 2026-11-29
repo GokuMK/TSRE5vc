@@ -109,6 +109,10 @@ public:
     bool partMatrix(unsigned int stateId, int part, float *out) const override;
     bool matrixByName(const QString &name, float *out) const override;
     QStringList imageNames() const override;
+    // An image's name as overrides match it: its file name, lower case,
+    // without an image extension (a display's Image ( ekran ) and a part's
+    // ekran.dds the same).
+    static QString imageKey(const QString &name);
     QString partImage(const QString &part, QString *file = nullptr) const override;
     bool texturesBottomUp() const override { return true; }
     bool usedFiles(const QString &repaint, QStringList &found, QStringList &missing) const override;
@@ -272,9 +276,6 @@ private:
     bool isCustom(const State &s) const {
         return s.posedParts > 0 || !s.showing.empty() || !s.lights.isEmpty() || !s.overrides.isEmpty();
     }
-    // An image's name as overrides match it: its file name, lower case,
-    // without an image extension.
-    static QString imageKey(const QString &name);
     int levelOf(const State &s) const;
     static unsigned keyOf(int level, int repaint) { return unsigned(level) | unsigned(repaint + 2) << 8; }
 

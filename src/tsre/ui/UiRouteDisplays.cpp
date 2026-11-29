@@ -22,6 +22,7 @@
 #include <tsre/trains/Eng.h>
 #include <tsre/trains/EngLib.h>
 #include <tsre/Game.h>
+#include <tsre/shape/E3dShape.h>
 #include <tsre/map/OsmMapLayer.h>
 #include <settings/SettingsAccess.h>
 
@@ -195,12 +196,14 @@ std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned
                                                    const float *matrix, int train, int car, int standing,
                                                    const QVector<::ShapeDisplays::Display> *described) {
     Ui::ShapeDisplays::report(shape);
-    // The shape's own, then its description's on images none of them takes.
+    // The shape's own, then its description's on images none of them takes
+    // (the names as the texture overrides match them: file name, lower case,
+    // no image extension; an .sd's Image ( ekran ) takes the part's ekran.dds).
     QVector<::ShapeDisplays::Display> list = shape.displays();
     if (described != nullptr)
         for (const ::ShapeDisplays::Display &d : *described)
             if (std::none_of(list.cbegin(), list.cend(), [&d](const ::ShapeDisplays::Display &own) {
-                    return !own.image.isEmpty() && own.image.compare(d.image, Qt::CaseInsensitive) == 0;
+                    return !own.image.isEmpty() && E3dShape::imageKey(own.image) == E3dShape::imageKey(d.image);
                 }))
                 list.push_back(d);
     if (list.isEmpty())

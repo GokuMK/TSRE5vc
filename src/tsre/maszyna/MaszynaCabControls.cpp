@@ -203,7 +203,7 @@ class MaszynaCabPose : public CabPose {
 
     bool interactive(int control) const override {
         for (const auto &[part, k] : pickable)
-            if (k == control)
+            if (k == control && control >= 0)
                 return true;
         return false;
     }
@@ -560,9 +560,16 @@ QVector<ShapeDisplays::Display> MaszynaCabControls::displays(const ComplexShape 
 
 int MaszynaCabControls::controlOfPart(const QString &part, const QString &control) const {
     int found = -1;
+    // The model's part as the pose binds it: the submodel, or its _off and
+    // _on parts (a model with only those).
+    const auto ofControl = [&part](const QString &submodel) {
+        return submodel.compare(part, Qt::CaseInsensitive) == 0
+               || (submodel + QLatin1String("_off")).compare(part, Qt::CaseInsensitive) == 0
+               || (submodel + QLatin1String("_on")).compare(part, Qt::CaseInsensitive) == 0;
+    };
     for (int k = 0; k < count(); ++k) {
         const MaszynaCab::Control &c = cabEnd->controls[k];
-        if (c.lamp || !worked(c.label) || c.submodel.compare(part, Qt::CaseInsensitive) != 0)
+        if (c.lamp || !worked(c.label) || !ofControl(c.submodel))
             continue;
         if (!control.isEmpty() && c.label.compare(control, Qt::CaseInsensitive) != 0)
             continue;

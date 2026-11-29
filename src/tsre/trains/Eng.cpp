@@ -1620,7 +1620,7 @@ std::vector<std::pair<int, QVector3D>> Eng::cabControlCentres() {
     std::copy(cabPlacement, cabPlacement + 16, placement.data());
     for (const CabPicker::Part &p : cabPicker->parts()) {
         QMatrix4x4 posed;
-        if (posedCab->partMatrix(posedCabState, p.part, posed.data()))
+        if (p.control >= 0 && posedCab->partMatrix(posedCabState, p.part, posed.data()))
             centres.push_back({p.control, (placement * posed).map(QVector3D(p.center[0], p.center[1], p.center[2]))});
     }
     return centres;

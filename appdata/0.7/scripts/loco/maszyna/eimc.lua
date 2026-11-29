@@ -101,7 +101,8 @@ function M.init(s, vehicle)
         local count = math.floor(tonumber(engine.InvNo) or 0)
         if count == 0 and (tonumber(engine.Pmax) or 0) > 0 then count = 1 end
         if count > 0 then
-            m.inverters = { count = count, allow = {}, counts = {}, place = nil, first = 1, announced = -1 }
+            m.inverters = { count = count, allow = {}, counts = {}, heard = {}, place = nil, first = 1, announced = -1,
+                            time = 0 }
             for i = 1, count do m.inverters.allow[i] = true end
         end
     end
@@ -357,9 +358,21 @@ function M.inverters(s, dt, inputs)
     if not v then return end
     local place = inputs.place or -1
     if place ~= v.place then
+        -- The group changed: its old counts forgotten (not at the first
+        -- step: counts heard before it are this group's).
+        if v.place ~= nil then
+            v.counts, v.heard = {}, {}
+        end
         v.place = place
-        v.counts = {}
         v.announced = -1
+    end
+    -- Counts not heard again for 3 s (each vehicle tells its own every
+    -- second): their vehicles left the group.
+    v.time = v.time + dt
+    for p, at in pairs(v.heard) do
+        if v.time - at > 3 then
+            v.counts[p], v.heard[p] = nil, nil
+        end
     end
     if place >= 0 then
         v.counts[place] = v.count
@@ -417,6 +430,7 @@ function M.command(name, value, s, from)
         local place, count = tostring(value):match("^(%d+):(%d+)$")
         if v and place then
             v.counts[tonumber(place)] = tonumber(count)
+            v.heard[tonumber(place)] = v.time
             numberInverters(v)
         end
         return true

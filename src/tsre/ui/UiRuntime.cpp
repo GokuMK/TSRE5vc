@@ -232,8 +232,10 @@ public:
             return 0;
         }
         // TSRE's template names (task scripting 08): another file's refused,
-        // TSRE's kept.
-        if (Templates::refuses(name, file->peek(4096))) {
+        // TSRE's kept; a document's whole text read for them (a long comment
+        // first does not hide one), up to 4 MB.
+        const bool rml = name.endsWith(QLatin1String(".rml"), Qt::CaseInsensitive);
+        if (rml && Templates::refuses(name, file->peek(std::min<qint64>(file->size(), 4 << 20)))) {
             refused(QString("%1: a template named tsre-... (TSRE's names; TSRE's own template is used)").arg(name));
             return 0;
         }
@@ -324,6 +326,7 @@ void Runtime::stop() {
         return;
     // RmlUi first: its Lua plugin lets go of the state, its fonts of Qt's.
     Rml::Shutdown();
+    Templates::forget();
     delete running;
     running = nullptr;
 }

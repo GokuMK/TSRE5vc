@@ -122,6 +122,13 @@ cars proper.
   first (the Impuls, the Elf); the harness in `extra/maszyna-screens/`;
   the per-vehicle reviews in `~/maszyna-displays/`. The generic parts are
   tasks scripting 07 (cab displays, touch) and 08 (the device template).
+  Built on `feature/maszyna-screens` and merged into main (2026-11-29): the
+  `pyscreen:` binding, touch on replaced textures, the cars' values on cab
+  displays, MaSzyna's inverters (cab buttons and the unit's numbering), the
+  odometer, the motors' temperature; packs outside the repository for the
+  Elf (TFT, PESA, Ente) and the Impuls (TFT with its diagram and dark
+  theme, Aksel). Next (the user): the Koliber radio and the timetable book,
+  the devices most cabs share.
 - [ ] Brakes and the train lines (the user, 2026-11-13: next; a host task,
   MaSzyna's brakes as inspiration): ED and air blending (EP09, EW58), ED
   from the brake handles, `BrakeIntervention`, `Parking`, brake force by

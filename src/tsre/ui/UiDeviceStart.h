@@ -13,6 +13,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <RmlUi/Core/ObserverPtr.h>
 #include <vector>
 
 namespace Rml {
@@ -33,7 +34,7 @@ namespace Templates {
 // TSRE's templates loaded once, through `context` (a display's).
 void load(Rml::Context *context);
 // A template file another may not be: one outside TSRE's UI folder whose
-// name starts with `tsre-` (its first bytes, `head`, read).
+// name starts with `tsre-` (its text, `head`, read).
 bool refuses(const QString &path, const QByteArray &head);
 // A document loaded with one of TSRE's templates (its body's `template`)
 // given the template's style sheet before its own (RmlUi merges the style
@@ -42,6 +43,9 @@ void style(Rml::ElementDocument *document);
 // Every document styled so as it loads, before its first update (an RmlUi
 // plugin's OnDocumentLoad): registered when RmlUi starts (Runtime::start).
 void registerPlugin();
+// RmlUi stopped (Runtime::stop): its templates gone, loaded again by the
+// next start's first display.
+void forget();
 }
 
 // A display's device start (task scripting 08): what its document shows
@@ -78,21 +82,24 @@ public:
     double length() const;
 
 private:
+    // The elements read, as RmlUi's observers: null once an element is gone
+    // (the document's Lua took it away; a data-for made it again), then
+    // passed over.
     struct Timed {
-        Rml::Element *element = nullptr;
+        Rml::ObserverPtr<Rml::Element> element;
         double from = 0.0, until = 0.0;
         bool progress = false;
         int shown = -1;
     };
     struct Block {
-        Rml::Element *element = nullptr;
+        Rml::ObserverPtr<Rml::Element> element;
         double end = 0.0;
         int shown = -1;
     };
     Rml::ElementDocument *document = nullptr;
     std::vector<Block> blocks;
     std::vector<Timed> timed;
-    std::vector<Rml::Element *> apps;
+    std::vector<Rml::ObserverPtr<Rml::Element>> apps;
     int appsShown = -1;
     double timescale = 1.0;
     QString state;

@@ -4467,6 +4467,14 @@ bool RouteEditorGLWidget::cabRelease(QMouseEvent *event) {
 // A held button let go (a released press); a drag simply ends. The
 // grabbed Eng read only while it is still the ridden driven cab's.
 void RouteEditorGLWidget::cabLetGo() {
+    // A display held: its document told the touch ended (the focus lost,
+    // the cab left), the mouse the view's again.
+    if (cabTouching) {
+        if (const std::shared_ptr<Ui::DisplayDocument> touched = cabTouched.lock())
+            touched->touch(Ui::DisplayDocument::Touch::Release, float(cabTouchAt.x()), float(cabTouchAt.y()));
+        cabTouched.reset();
+        cabTouching = false;
+    }
     if (const std::shared_ptr<Ui::DisplayDocument> keyed = cabKeyed.lock())
         keyed->key(cabKeyName, false);
     cabKeyed.reset();

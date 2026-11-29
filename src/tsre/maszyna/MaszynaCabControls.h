@@ -42,8 +42,9 @@ class MaszynaCabControls : public CabControls {
     void fields(int control, QVector<QPair<QByteArray, QVariant>> &out) const override;
     std::unique_ptr<CabPose> bind(const ComplexShape &cab, const QString &shapePath) const override;
     const MaszynaCab::End &end() const { return *cabEnd; }
-    // The worked control (not a lamp) whose submodel is `part`, any case
-    // (MaSzyna's, which also finds <part>_off); its label checked.
+    // The worked control (not a lamp) whose submodel is `part`, any case,
+    // or `part` its <submodel>_off or _on (the parts MaSzyna takes where
+    // the submodel is not in the model); its label checked.
     int controlOfPart(const QString &part, const QString &control) const override;
     // Its end's pyscreen lines with a TSRE document (DISPLAYS/<script>.rml
     // in the .mmd's folder): Input Eng, the target's texture replaced at its

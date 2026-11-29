@@ -80,7 +80,9 @@ CabPicker::Hit CabPicker::pick(const float *origin, const float *direction,
     if (wayLength <= 0.0f)
         return best;
     for (const Part &part : list) {
-        if (accept && !accept(part))
+        // A screen's part (no control) only where asked for: a control
+        // behind its glass stays the press's, the wheel's and the hover's.
+        if (accept ? !accept(part) : part.control < 0)
             continue;
         QMatrix4x4 m;
         if (!place(part.part, m.data()))
