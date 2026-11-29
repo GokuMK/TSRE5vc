@@ -10,6 +10,7 @@
 #include <tsre/shape/ShapeDisplays.h>
 #include <tsre/sim/SimulationFrame.h>
 #include <tsre/sim/SimulationInput.h>
+#include <tsre/tdb/StationPlatforms.h>
 #include <tsre/tdb/TDB.h>
 #include <tsre/tdb/TRitem.h>
 #include <tsre/tdb/TRnode.h>
@@ -1043,6 +1044,13 @@ void checkRouteData(TokenTest::Suite &test) {
                        && ten.departures[0].extra.value("kind") == "aglo" && ten.departures[0].extra.size() == 1
                        && ten.departures[1].fields[TrainFields::Number].isEmpty() && ten.departures[1].extra.isEmpty(),
                "a row has its train's fields (#tsre.<field>) and extras (#tsre.extra.<key>)");
+    // R 2 at Alpha (its second stop of three): Beta after it; R 3 ends
+    // there: none.
+    const QVector<Ui::DisplayDocument::Stop> &after = ten.departures.size() == 2 ? ten.departures[1].stops
+                                                                                 : QVector<Ui::DisplayDocument::Stop>();
+    test.check(after.size() == 1 && after[0].station == "Beta" && after[0].arrives == "10:33"
+                       && after[0].departs.isEmpty() && ten.arrivals.size() == 2 && ten.arrivals[1].stops.isEmpty(),
+               "a row has its train's stops after this one");
     // Timetable trains ending at Alpha: IR 4 booked to leave it (two times:
     // it runs on beyond the route), a departure there, its own destination
     // Opole; R 5 one time, an arrival only, its own origin Delta.
@@ -1334,6 +1342,38 @@ void checkPaths(TokenTest::Suite &test, const QString &root) {
     test.check(noFonts && noContexts && tags, "Lua's rmlui without LoadFontFace and CreateContext, RegisterTag kept");
 }
 
+namespace {
+
+// Platform numbers and edges read from platform names (PRUDNIK's forms):
+// the first number the platform's, the second its edge.
+void checkPlatformNumbers(TokenTest::Suite &test) {
+    struct Case {
+        const char *name, *platform, *edge;
+    };
+    const Case cases[] = {
+        {"Zawiercie p3t7", "3", "7"},
+        {"Myslowice p3_t4", "3", "4"},
+        {"Opole Gl Peron 2 Tor 2", "2", "2"},
+        {"Dytmarow Peron 1", "1", ""},
+        {"Kedzierzyn-Kozle Peron 1A", "1A", ""},
+        {"JSA tor 26", "26", ""},
+        {"Dabrowa Z Towarowa tor105", "105", ""},
+        {"Zawiercie Tow tor 4d", "4d", ""},
+        {"Sosnowiec Jezor t3", "3", ""},
+        {"Prudnik Towarowy 3", "3", ""},
+        {"Raszowa Peron", "", ""},
+    };
+    QStringList wrong;
+    for (const Case &c : cases) {
+        const StationPlatforms::Numbers n = StationPlatforms::numbers(QString::fromUtf8(c.name));
+        if (n.platform != QLatin1String(c.platform) || n.edge != QLatin1String(c.edge))
+            wrong << QString("%1: %2/%3").arg(c.name, n.platform, n.edge);
+    }
+    test.check(wrong.isEmpty(), "platform numbers and edges read from platform names " + wrong.join(", "));
+}
+
+}
+
 int TsreTests::runDisplaysSuite(bool verbose) {
     TokenTest::Suite test{"[tests:displays]", verbose};
     const QString folder = QDir::current().filePath(QString("appdata/") + Game::AppDataVersion + "/ui");
@@ -1395,6 +1435,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     pictureFile.write(PictureDocument);
     pictureFile.close();
 
+    checkPlatformNumbers(test);
     checkSdBlocks(test, temporary.path());
     checkPaths(test, temporary.path());
     checkRouteData(test);

@@ -13,6 +13,7 @@
 #include <tsre/ui/UiDeviceStart.h>
 #include <tsre/ui/UiDocumentFunctions.h>
 #include <tsre/ui/UiRuntime.h>
+#include <tsre/tdb/StationPlatforms.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/ErrorMessage.h>
 #include <tsre/ErrorMessagesLib.h>
@@ -135,26 +136,37 @@ struct ModelCar {
     ModelEng eng;
 };
 
-// The data model's row.
-struct ModelRow : ModelFields {
-    Rml::String time, id, platform, delay, arrives, departs;
-    ModelExtra extra;
-    std::vector<ModelCar> cars;
+// A stop of the data model's train or row.
+struct ModelStop {
+    Rml::String station, platform, platformNumber, edge, arrives, departs;
+    bool passed = false;
 };
 
-// A stop of the data model's train.
-struct ModelStop {
-    Rml::String station, platform, arrives, departs;
-    bool passed = false;
+// The data model's row.
+struct ModelRow : ModelFields {
+    Rml::String time, id, platform, platformNumber, edge, delay, arrives, departs;
+    ModelExtra extra;
+    std::vector<ModelStop> stops;
+    std::vector<ModelCar> cars;
 };
 
 // The data model's train (a car's display).
 struct ModelTrain : ModelFields {
-    Rml::String id, state, at, next, previous, platform, departs, arrives, distance, delay;
+    Rml::String id, state, at, next, previous, platform, platformNumber, edge, departs, arrives, distance, delay;
     std::vector<ModelStop> stops;
     ModelExtra extra;
     std::vector<ModelCar> cars;
 };
+
+// A platform's name, and its number and its edge read from it
+// (StationPlatforms::numbers: "Zawiercie p3t7" 3 and 7).
+template <typename T>
+void modelPlatform(T &out, const QString &platform) {
+    const StationPlatforms::Numbers numbers = StationPlatforms::numbers(platform);
+    out.platform = platform.toStdString();
+    out.platformNumber = numbers.platform.toStdString();
+    out.edge = numbers.edge.toStdString();
+}
 
 ModelExtra modelExtra(const QMap<QString, QString> &extra) {
     ModelExtra out;
@@ -192,16 +204,28 @@ ModelCar modelCar(const DisplayDocument::Car &car) {
             car.name.toStdString(), modelEng(car.eng)};
 }
 
+ModelStop modelStop(const DisplayDocument::Stop &stop) {
+    ModelStop out;
+    out.station = stop.station.toStdString();
+    modelPlatform(out, stop.platform);
+    out.arrives = stop.arrives.toStdString();
+    out.departs = stop.departs.toStdString();
+    out.passed = stop.passed;
+    return out;
+}
+
 ModelRow modelRow(const DisplayDocument::Row &row) {
     ModelRow out;
     modelFields(out, row.fields);
     out.time = row.time.toStdString();
     out.id = row.id.toStdString();
-    out.platform = row.platform.toStdString();
+    modelPlatform(out, row.platform);
     out.delay = row.delay.toStdString();
     out.arrives = row.arrives.toStdString();
     out.departs = row.departs.toStdString();
     out.extra = modelExtra(row.extra);
+    for (const DisplayDocument::Stop &stop : row.stops)
+        out.stops.push_back(modelStop(stop));
     for (const DisplayDocument::Car &car : row.cars)
         out.cars.push_back(modelCar(car));
     return out;
@@ -215,14 +239,13 @@ ModelTrain modelTrain(const DisplayDocument::Train &train) {
     out.at = train.at.toStdString();
     out.next = train.next.toStdString();
     out.previous = train.previous.toStdString();
-    out.platform = train.platform.toStdString();
+    modelPlatform(out, train.platform);
     out.departs = train.departs.toStdString();
     out.arrives = train.arrives.toStdString();
     out.distance = train.distance.toStdString();
     out.delay = train.delay.toStdString();
     for (const DisplayDocument::Stop &stop : train.stops)
-        out.stops.push_back({stop.station.toStdString(), stop.platform.toStdString(), stop.arrives.toStdString(),
-                             stop.departs.toStdString(), stop.passed});
+        out.stops.push_back(modelStop(stop));
     out.extra = modelExtra(train.extra);
     for (const DisplayDocument::Car &car : train.cars)
         out.cars.push_back(modelCar(car));
@@ -243,7 +266,7 @@ struct ModelDevice {
 // The data model `display`.
 struct DisplayDocument::Model {
     Rml::DataModelHandle handle;
-    Rml::String time, date, station, platform;
+    Rml::String time, date, station, platform, platformNumber, edge;
     // Seconds after midnight (the functions' clock: cycle, minutes_until).
     double clock = 0.0;
     double sun = 45.0;
@@ -341,7 +364,7 @@ void DisplayDocument::fill(const QDateTime &now, const Data &data) {
     m.clock = now.time().msecsSinceStartOfDay() / 1000.0;
     m.sun = data.sun;
     m.station = data.station.toStdString();
-    m.platform = data.platform.toStdString();
+    modelPlatform(m, data.platform);
     m.departures.clear();
     m.arrivals.clear();
     m.trains.clear();
@@ -393,21 +416,11 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             car.RegisterMember("eng", &ModelCar::eng);
         }
         constructor.RegisterArray<std::vector<ModelCar>>();
-        if (auto row = constructor.RegisterStruct<ModelRow>()) {
-            row.RegisterMember("time", &ModelRow::time);
-            row.RegisterMember("id", &ModelRow::id);
-            registerFields(row);
-            row.RegisterMember("platform", &ModelRow::platform);
-            row.RegisterMember("delay", &ModelRow::delay);
-            row.RegisterMember("arrives", &ModelRow::arrives);
-            row.RegisterMember("departs", &ModelRow::departs);
-            row.RegisterMember("extra", &ModelRow::extra);
-            row.RegisterMember("cars", &ModelRow::cars);
-        }
-        constructor.RegisterArray<std::vector<ModelRow>>();
         if (auto stop = constructor.RegisterStruct<ModelStop>()) {
             stop.RegisterMember("station", &ModelStop::station);
             stop.RegisterMember("platform", &ModelStop::platform);
+            stop.RegisterMember("platform_number", &ModelStop::platformNumber);
+            stop.RegisterMember("edge", &ModelStop::edge);
             stop.RegisterMember("arrives", &ModelStop::arrives);
             stop.RegisterMember("departs", &ModelStop::departs);
             stop.RegisterMember("passed", &ModelStop::passed);
@@ -419,6 +432,21 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             device.RegisterMember("ready", &ModelDevice::ready);
             device.RegisterMember("time", &ModelDevice::time);
         }
+        if (auto row = constructor.RegisterStruct<ModelRow>()) {
+            row.RegisterMember("time", &ModelRow::time);
+            row.RegisterMember("id", &ModelRow::id);
+            registerFields(row);
+            row.RegisterMember("platform", &ModelRow::platform);
+            row.RegisterMember("platform_number", &ModelRow::platformNumber);
+            row.RegisterMember("edge", &ModelRow::edge);
+            row.RegisterMember("delay", &ModelRow::delay);
+            row.RegisterMember("arrives", &ModelRow::arrives);
+            row.RegisterMember("departs", &ModelRow::departs);
+            row.RegisterMember("extra", &ModelRow::extra);
+            row.RegisterMember("stops", &ModelRow::stops);
+            row.RegisterMember("cars", &ModelRow::cars);
+        }
+        constructor.RegisterArray<std::vector<ModelRow>>();
         if (auto train = constructor.RegisterStruct<ModelTrain>()) {
             train.RegisterMember("id", &ModelTrain::id);
             registerFields(train);
@@ -427,6 +455,8 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             train.RegisterMember("next", &ModelTrain::next);
             train.RegisterMember("previous", &ModelTrain::previous);
             train.RegisterMember("platform", &ModelTrain::platform);
+            train.RegisterMember("platform_number", &ModelTrain::platformNumber);
+            train.RegisterMember("edge", &ModelTrain::edge);
             train.RegisterMember("departs", &ModelTrain::departs);
             train.RegisterMember("arrives", &ModelTrain::arrives);
             train.RegisterMember("distance", &ModelTrain::distance);
@@ -449,6 +479,8 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         constructor.Bind("day", &m.day);
         constructor.Bind("station", &m.station);
         constructor.Bind("platform", &m.platform);
+        constructor.Bind("platform_number", &m.platformNumber);
+        constructor.Bind("edge", &m.edge);
         constructor.Bind("departures", &m.departures);
         constructor.Bind("arrivals", &m.arrivals);
         constructor.Bind("trains", &m.trains);

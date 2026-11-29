@@ -47,6 +47,20 @@ std::vector<Platform> read(TDB &tdb);
 // its items lie on two nodes).
 void sample(TDB &tdb, Platform &platform, double step);
 
+// A platform's number and its edge, read from its name (displays: "peron 3
+// tor 7"; the user's rule, 2026-11-28): its first number the platform's,
+// its second the edge's (the track at the platform: "tor" in Poland and
+// Germany where one platform serves two tracks). A number is digits with
+// at most one letter ending it (1A, 4d; not the t of p1t1). "Zawiercie
+// p3t7": 3 and 7; "Dytmarow Peron 1", "JSA tor 26": 1, 26 and no edge (a
+// document takes a lone number as a platform's for passengers, or as a
+// track's for freight). Empty where the name has none.
+struct Numbers {
+    QString platform;
+    QString edge;
+};
+Numbers numbers(const QString &name);
+
 }
 
 #endif

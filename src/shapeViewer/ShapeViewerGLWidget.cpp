@@ -887,6 +887,16 @@ void ShapeViewerGLWidget::updateDisplays() {
                                              QString::fromUtf8("Częstochowa"), "1", "");
         first.arrives = "12:30";
         first.departs = "12:34";
+        // Its stops after Prudnik ("przez/via/über"), its last its
+        // destination.
+        auto after = [](const QString &station, const char *arrives) {
+            Ui::DisplayDocument::Stop s;
+            s.station = station;
+            s.arrives = arrives;
+            return s;
+        };
+        first.stops = {after("Nysa", "13:05"), after("Opole", "13:52"), after("Gliwice", "14:40"),
+                       after("Katowice", "15:05"), after(QString::fromUtf8("Częstochowa"), "16:10")};
         first.cars = {car(0, "", "", "engine"), car(1, "11", "A", "carriage"), car(2, "12", "WR", "carriage"),
                       car(3, "13", "B", "carriage"), car(4, "14", "B bike", "carriage"), car(5, "15", "B", "carriage")};
         // A long train: second class coaches up to its 13th vehicle (two rows

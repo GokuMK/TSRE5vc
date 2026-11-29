@@ -1,0 +1,221 @@
+/*
+Example (TSRE displays): the light board hung over a platform
+(tablicaswietlna_2.s), shared by tablica_swietlna_zegar_l.rml (the
+clock on the left) and tablica_swietlna_zegar_p.rml (on the right).
+
+A face is 1040 x 250 pixels (1.365 x 0.328 m): the header (platform
+and edge), the blue LCD band of five modules with the next train, and
+the analog clock at the track's end (away from the pole).
+*/
+body, div {
+    display: block;
+}
+span {
+    display: inline;
+}
+body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #040506;
+    color: #ffffff;
+    font-family: Noto Sans;
+}
+
+/* The header: "peron X  tor Y", each with its small English and German
+   word under it. At the end away from the clock. */
+#header {
+    position: absolute;
+    top: 2px;
+    height: 72px;
+}
+.zegar-p #header {
+    left: 30px;
+}
+.zegar-l #header {
+    right: 30px;
+}
+.sign {
+    display: inline-block;
+    margin-right: 56px;
+}
+.zegar-l .sign {
+    margin-right: 0;
+    margin-left: 56px;
+}
+.sign .word {
+    font-size: 42px;
+}
+.sign .number {
+    margin-left: 14px;
+    font-size: 46px;
+}
+.sign .small {
+    margin-top: -10px;
+    color: #b8bcc4;
+    font-size: 17px;
+}
+/* A platform name without numbers: shown whole. */
+.sign .name {
+    font-size: 36px;
+}
+
+/* The LCD band: five modules, the next train over them. */
+#band {
+    position: absolute;
+    top: 80px;
+    width: 790px;
+    height: 154px;
+    background-color: #1230d0;
+}
+.zegar-p #band {
+    left: 22px;
+}
+.zegar-l #band {
+    left: 228px;
+}
+.module {
+    position: absolute;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    background-color: #071466;
+}
+#m1 { left: 157px; }
+#m2 { left: 315px; }
+#m3 { left: 473px; }
+#m4 { left: 631px; }
+
+/* The first line: the time and the destination (an arriving train's
+   origin, "z/from/von" over it). */
+.from {
+    position: absolute;
+    left: 14px;
+    top: 4px;
+    color: #dfe5ff;
+    font-size: 15px;
+}
+.time {
+    position: absolute;
+    left: 10px;
+    top: 8px;
+    font-size: 64px;
+}
+.where {
+    position: absolute;
+    left: 196px;
+    top: 6px;
+    width: 584px;
+    height: 80px;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 60px;
+}
+/* Under it, smaller: the stations it calls at on the way. */
+.via {
+    position: absolute;
+    left: 196px;
+    top: 84px;
+    width: 584px;
+    height: 30px;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 22px;
+}
+.via .small {
+    margin-right: 12px;
+    color: #dfe5ff;
+    font-size: 16px;
+}
+/* The bottom line, only there: the train (its category, number and name,
+   else its timetable name), its operator, its delay (yellow). */
+.remark {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    height: 30px;
+    padding: 0 10px;
+    overflow: hidden;
+    white-space: nowrap;
+    background-color: #d9def2;
+    color: #1230d0;
+    font-size: 21px;
+    font-weight: bold;
+}
+.remark span {
+    margin-right: 18px;
+}
+.remark .operator {
+    font-weight: normal;
+}
+.remark.late {
+    background-color: #ffd23a;
+    color: #10184a;
+}
+
+/* The analog clock: its face, twelve ticks, two hands (drawn every few
+   seconds: no second hand). At the track's end, level with the band's
+   bottom. */
+#face {
+    position: absolute;
+    top: 54px;
+    width: 180px;
+    height: 180px;
+    border-radius: 90px;
+    background-color: #eeeeea;
+}
+.zegar-p #face {
+    left: 838px;
+}
+.zegar-l #face {
+    left: 22px;
+}
+.tick {
+    position: absolute;
+    left: 88px;
+    top: 0;
+    width: 4px;
+    height: 180px;
+}
+.tick div {
+    height: 16px;
+    background-color: #1a1a1a;
+}
+.h1 { transform: rotate(30deg); }
+.h2 { transform: rotate(60deg); }
+.h3 { transform: rotate(90deg); }
+.h4 { transform: rotate(120deg); }
+.h5 { transform: rotate(150deg); }
+.h6 { transform: rotate(180deg); }
+.h7 { transform: rotate(210deg); }
+.h8 { transform: rotate(240deg); }
+.h9 { transform: rotate(270deg); }
+.h10 { transform: rotate(300deg); }
+.h11 { transform: rotate(330deg); }
+.hand {
+    position: absolute;
+    transform-origin: 50% 100%;
+    background-color: #1a1a1a;
+}
+#hour {
+    left: 85px;
+    top: 44px;
+    width: 10px;
+    height: 46px;
+}
+#minute {
+    left: 87px;
+    top: 16px;
+    width: 6px;
+    height: 74px;
+}
+#pin {
+    position: absolute;
+    left: 84px;
+    top: 84px;
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background-color: #1a1a1a;
+}

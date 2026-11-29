@@ -89,19 +89,23 @@ public:
         // unit's other cars on the cab's screens), as `eng` has its own.
         QVariantHash eng;
     };
+    // A stop of a train: its station, platform, booked arrival and
+    // departure, whether the train has left it.
+    struct Stop {
+        QString station, platform, arrives, departs;
+        bool passed = false;
+    };
     // A train at a station or a platform: its time there (a list's: a
     // departure's, an arrival's; a platform's train its next), its booked
     // arrival and departure there (empty where it starts or ends), its
-    // cars (a platform's next two trains only).
+    // stops after this one (to its last on the route), its cars (a
+    // platform's next two trains only).
     struct Row {
         QString time, id, platform, delay, arrives, departs;
         TrainFields fields;
         QMap<QString, QString> extra;
+        QVector<Stop> stops;
         QVector<Car> cars;
-    };
-    struct Stop {
-        QString station, platform, arrives, departs;
-        bool passed = false;
     };
     struct Train {
         QString id, state, at, next, previous, platform, departs, arrives, distance, delay;

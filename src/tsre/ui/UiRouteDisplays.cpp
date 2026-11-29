@@ -679,6 +679,16 @@ DisplayDocument::Data RouteDisplays::data(::ShapeDisplays::Display::Input input,
                 to = k + 1 < stops.size() ? destination : QString();
             const TRitem *stopItem = item(stop.platformItem);
             row.platform = stopItem != nullptr ? stopItem->platformName.trimmed() : stop.platform;
+            // Its stops after this one (a board's "przez/via/über").
+            for (size_t j = k + 1; j < stops.size(); ++j) {
+                const TRitem *after = item(stops[j].platformItem);
+                DisplayDocument::Stop next;
+                next.station = stationOf(stops[j].platformItem);
+                next.platform = after != nullptr ? after->platformName.trimmed() : stops[j].platform;
+                next.arrives = stops[j].arrival >= 0 ? clockText(stops[j].arrival) : QString();
+                next.departs = stops[j].departure >= 0 ? clockText(stops[j].departure) : QString();
+                row.stops << next;
+            }
             row.delay = minutes > 0 ? QString::number(minutes) : QString();
             const int index = int(k);
             // It leaves here (its last stop too where a timetable books it
