@@ -77,6 +77,10 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   at the track's end); `platform_number` and `edge` read from platform
   names (the first number and the second); `row.stops`, a row's stops
   after this one.
+- [ ] `10-display-focus.md` (the user's, 2026-11-30; design, waiting for
+  answers): E on the display under the mouse in a cab takes the camera
+  in front of it (60 % of the view's width); E again or Esc back; the
+  walking character's displays later.
 
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
