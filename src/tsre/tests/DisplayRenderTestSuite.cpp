@@ -121,6 +121,7 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
             Ui::DisplayDocument::Data data;
             values(d.value("eng").toObject(), data.eng);
             values(d.value("cab").toObject(), data.cab);
+            data.sun = d.value("sun").toDouble(45.0);
             const QJsonObject params = d.value("params").toObject();
             for (auto it = params.begin(); it != params.end(); ++it)
                 data.params.insert(it.key(), it.value().isString() ? it.value().toString()
@@ -180,6 +181,7 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
                         shown.train.cars[i].eng = shown.eng;
                 }
                 shown.device.on = frame.value("on").toBool(true);
+                shown.sun = frame.value("sun").toDouble(data.sun);
                 if (frame.contains("seconds"))
                     now = now.addMSecs(qint64(frame.value("seconds").toDouble() * 1000.0));
                 // Loaded first (its keys and touches need it).

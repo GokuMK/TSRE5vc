@@ -8,12 +8,12 @@ namespace TsreTests {
 // their authors: `--test-cases <json>` names the documents, their size,
 // input and data (`eng`, `cab`, `car`, `train` with its fields, `cars` a
 // count or the cars' numbers, `stops`, the clock; `params`, a cab
-// description's display's parameters), and each one's
+// description's display's parameters; `sun`, the sun's elevation), and each one's
 // frames: its device's power (`on`; `at`: the start's seconds, the real
 // device's, played at the template's timescale; `onFor`: simulation
 // seconds), its frame keys pressed and released and its touches (document
 // pixels) before the frame is drawn, a frame's own `eng` and `cab` values
-// over the document's, `cars` (the document's or a frame's) a list of the
+// over the document's, `sun` its own, `cars` (the document's or a frame's) a list of the
 // train's cars' values (train.cars[i].eng). The PNGs go to `out` (relative to the JSON's folder;
 // default: its folder), named `<document>-<frame>.png`. Exit 1 when a
 // document does not load or a frame is not drawn.

@@ -267,6 +267,7 @@ Every document:
 | `date` | `yyyy-MM-dd`. |
 | `hours`, `minutes`, `seconds` | Numbers, for clock hands (`data-style-transform`). |
 | `year`, `month`, `day` | Numbers, for a date in another order (or `format_date`). |
+| `sun` | The sun's elevation in degrees, negative below the horizon: `data-if="sun &lt; 0"` for a night look. |
 
 With `Input ( Station )` (all the station's platforms), a station's
 boards:

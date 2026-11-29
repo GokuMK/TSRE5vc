@@ -39,7 +39,8 @@ void displayMessage(bool error, const QString &text, const QString &action = QSt
 // the displays that show the same document with the same inputs at the same
 // size (RouteDisplays). It binds the data model `display`: `time` and `date`
 // (the clock's), `clock` (seconds after midnight), `hours`, `minutes`,
-// `seconds`, `year`, `month` and `day` (numbers), `station`, `platform`, and `departures` and `arrivals`, lists
+// `seconds`, `year`, `month` and `day` (numbers), `sun` (the sun's elevation,
+// degrees), `station`, `platform`, and `departures` and `arrivals`, lists
 // of rows (`time`, `id`: the train's timetable name, `platform`, `delay`:
 // the minutes late, empty on time; the train's fields, TrainFields'
 // `category` … `destination`, `origin` and `destination` its own where it
@@ -132,6 +133,9 @@ public:
         // A cab description's display's parameters (task scripting 07: a
         // MaSzyna pyscreen line's), the document's params.<key>.
         QMap<QString, QString> params;
+        // The sun's elevation in degrees, negative below the horizon (a
+        // day's sun by default).
+        double sun = 45.0;
     };
 
     // The document's file, its size in pixels, the seconds between its

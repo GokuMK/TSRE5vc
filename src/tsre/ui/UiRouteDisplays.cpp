@@ -337,6 +337,7 @@ void RouteDisplays::frame(Renderer &renderer) {
             own.car = standingCar(now.get(), e.standing, e.car);
             own.device = device;
             own.params = e.params;
+            own.sun = Game::sunElevation;
             e.document->draw(renderer, time, own);
             continue;
         }
@@ -349,6 +350,7 @@ void RouteDisplays::frame(Renderer &renderer) {
                     : takes == ::ShapeDisplays::Display::Input::Train
                     ? trainData(e.train, *Game::trackDB, in.get(), now.get(), seconds)
                     : data(e.input, e.platform, *Game::trackDB, in.get(), now.get(), seconds));
+        found.value().sun = Game::sunElevation;
         if (ownCar) {
             DisplayDocument::Data own = found.value();
             if (e.car >= 0 && e.car < own.train.cars.size())

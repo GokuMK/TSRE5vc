@@ -2723,6 +2723,9 @@ void RouteEditorGLWidget::applyClouds() {
 // NaN where there is nothing to tell), when it changes noticeably.
 void RouteEditorGLWidget::reportEnvironment(float sunElevation, float sunAzimuth, float moonElevation,
                                             float moonFraction) {
+    // The displays' sun (task maszyna 08: a timetable terminal's night look).
+    if (!std::isnan(sunElevation))
+        Game::sunElevation = sunElevation;
     const float values[4] = {sunElevation, sunAzimuth, moonElevation, moonFraction};
     bool changed = false;
     for (int i = 0; i < 4; ++i) {

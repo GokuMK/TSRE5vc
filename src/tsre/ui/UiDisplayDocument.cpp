@@ -246,6 +246,7 @@ struct DisplayDocument::Model {
     Rml::String time, date, station, platform;
     // Seconds after midnight (the functions' clock: cycle, minutes_until).
     double clock = 0.0;
+    double sun = 45.0;
     int hours = 0, minutes = 0, seconds = 0, year = 0, month = 0, day = 0;
     std::vector<ModelRow> departures, arrivals, trains;
     ModelTrain train;
@@ -338,6 +339,7 @@ void DisplayDocument::fill(const QDateTime &now, const Data &data) {
     m.month = now.date().month();
     m.day = now.date().day();
     m.clock = now.time().msecsSinceStartOfDay() / 1000.0;
+    m.sun = data.sun;
     m.station = data.station.toStdString();
     m.platform = data.platform.toStdString();
     m.departures.clear();
@@ -437,6 +439,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         registerDocumentFunctions(constructor);
         constructor.Bind("time", &m.time);
         constructor.Bind("clock", &m.clock);
+        constructor.Bind("sun", &m.sun);
         constructor.Bind("date", &m.date);
         constructor.Bind("hours", &m.hours);
         constructor.Bind("minutes", &m.minutes);

@@ -272,6 +272,7 @@ Każdy dokument:
 | `date` | `yyyy-MM-dd`. |
 | `hours`, `minutes`, `seconds` | Liczby, do wskazówek zegara (`data-style-transform`). |
 | `year`, `month`, `day` | Liczby, do daty w innym porządku (albo `format_date`). |
+| `sun` | Wysokość słońca w stopniach, ujemna pod horyzontem: `data-if="sun &lt; 0"` dla wyglądu nocnego. |
 
 Z `Input ( Station )` (wszystkie perony stacji), tablice stacji:
 

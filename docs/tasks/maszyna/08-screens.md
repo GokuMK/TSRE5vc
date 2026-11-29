@@ -617,3 +617,27 @@ the Impuls's review from it and the Elf's.
   for its script is logged once (`[displays] ... has no TSRE document`),
   never shown in the messages window. Vehicles without the folder stay
   silent.
+- **The Impuls's Aksel timetable terminal** (the user, 2026-11-29: the small
+  items first, then the merge): `impuls_v1/DISPLAYS/rozklad_aksel.rml` with
+  its `.lua`, bound by the `.mmd`'s line on `ekran_lewy` (the Elf's,
+  EN57AKL's and EN57AL's `.mmd` name the same script and can take a copy):
+  - its 37 s start on MaSzyna's pictures (`[[Textures]]/tabor/python`:
+    MEDCOM's BIOS, Windows, Deuta-Werke);
+  - the header: the clock, the train's number, its route, "Tryb GPS"; while
+    it stands at a stop, every 3 s of 6, a band with "Do odjazdu: N min.",
+    "Odjazd!" or "Opóźnienie: N min." (minutes to the booked departure,
+    rounded up);
+  - the driver's timetable from the stop it stands at or runs to: the
+    stations (bold, by MaSzyna's name rule; " ; ph" where it stops),
+    arrivals and departures, a dash where it passes, the train's number on
+    the first row, the running times, the green dot where it stands;
+  - night while the sun is below the horizon: the night background, a
+    black table. For that, displays read a new `sun`, the sun's elevation in
+    degrees, from the view (`Game::sunElevation`; a day's 45° before any
+    view; the display-render tool's `sun`);
+  - without a timetable the login picture.
+  - Blank, TSRE has no value yet: the line number, km, line speed, tracks,
+    facilities, the traction columns. MaSzyna's made-up order number and
+    shortened running times are left out.
+  - Checked by display-render (`~/maszyna-displays/impuls-31we/render/aksel.json`)
+    and live in the Impuls's cab (`captures/impuls-aksel.json`).

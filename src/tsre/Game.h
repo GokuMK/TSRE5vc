@@ -202,6 +202,9 @@ public:
     // Shader animation (water waves) stands still, for repeatable captures.
     static bool animationFrozen;
     static float sunLightDirection[];
+    // The sun's elevation in degrees (negative below the horizon), as the
+    // view last worked it out (a day's sun before any view): displays' sun.
+    static float sunElevation;
     static int textureQuality;
     static float snapableRadius;
     static bool snapableOnlyRot;

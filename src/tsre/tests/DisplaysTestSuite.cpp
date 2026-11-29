@@ -198,6 +198,7 @@ div { position: absolute; top: 0; width: 8px; height: 8px; }
 <div style="left: 56px;" data-style-background-color="(departures[0].platform | format_time('HH:mm')) == '' &amp;&amp; (day | pad) == '' &amp;&amp; cycle(4, 'a', 'b') == '' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 0px; top: 8px;" data-style-background-color="(departures[0].time | countdown(clock)) == '0:25:00' &amp;&amp; ('13:59' | countdown(clock)) == '' &amp;&amp; ('1:59:30' | countdown(clock)) == '11:59:30' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 8px; top: 8px;" data-style-background-color="(21 | bit(4)) &amp;&amp; (21 | bit(16)) &amp;&amp; !(21 | bit(2)) &amp;&amp; (34 | bit(2)) ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 16px; top: 8px;" data-style-background-color="sun &lt; 0 &amp;&amp; sun &gt; -7 ? '#00ff00' : '#ff00ff'"></div>
 </body>
 </rml>)";
 
@@ -708,6 +709,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         data.departures[0].time = "14:25";
         data.departures[0].id = "T1";
         data.departures[0].delay = "5";
+        data.sun = -6.5;
         document.draw(renderer, QDateTime(QDate(2026, 11, 1), QTime(14, 0)), data);
         const QStringList names = {"format_time", "format_date", "pad, year, month, clock", "default", "add_minutes",
                                    "minutes_until", "cycle", "empty in, wrong arguments"};
@@ -721,13 +723,15 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
             failed << "countdown" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 4, 12)));
         if (rows.isEmpty() || !looks(at(rows, 64, 12, 12), 0, 255, 0))
             failed << "bit" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 12, 12)));
+        if (rows.isEmpty() || !looks(at(rows, 64, 20, 12), 0, 255, 0))
+            failed << "sun" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 20, 12)));
         document.draw(renderer, QDateTime(QDate(2026, 11, 1), QTime(14, 0, 4)), data);
         const QByteArray later = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
         if (later.isEmpty() || !looks(at(later, 64, 6 * 8 + 4, 4), 255, 0, 255))
             failed << "cycle at 14:00:04" + (later.isEmpty() ? QString() : " " + text(at(later, 64, 6 * 8 + 4, 4)));
         test.check(failed.isEmpty(), "OpenGL: TSRE's functions in a document's expressions (format_time, format_date, "
-                                     "pad, default, add_minutes, minutes_until, cycle, countdown, bit, the next turn drawn "
-                                     "again); "
+                                     "pad, default, add_minutes, minutes_until, cycle, countdown, bit, the sun, the next turn "
+                                     "drawn again); "
                                      "failed: " + failed.join(", "));
         document.release(renderer);
     }
