@@ -15,7 +15,10 @@ Written to <folder>:
 - keys.json: per screen, the state's keys it read, wrote and asked for without them being there, in all and
   per shot label (what it read since the previous shot);
 - commands.log (what the scripts sent), errors.log (their tracebacks), writes/ (files they wrote, kept out of
-  the content; writes/user-data: the scripts' user-data folder, where the logbook keeps its journal).
+  the content; writes/user-data: the scripts' user-data folder, where the logbook keeps its journal);
+- with --draw-log, <label>/<screen>.draw.json at each shot: what the screen's last refresh drew, in order (text,
+  lines, shapes with their points, fill and width; pictures pasted with their file names and places), to read a
+  device's layout from its script's drawing (diff two shots to see what a value changes).
 
 Deterministic: random numbers seeded, Python's hash seeded, the date and the clock the scenario's.
 Python 2 scripts are read with py3fix.py's fixes, and shapes drawn as Pillow 4 drew them (pillow4_shapes). Run it with a Python 3 that has Pillow (MaSzyna's build
@@ -247,6 +250,64 @@ def pillow4_shapes(ImageDraw):
         setattr(ImageDraw.ImageDraw, name, shape)
 
 
+# --- the draw log (--draw-log) --------------------------------------------------------------------------------
+
+DRAWN = {'log': None}
+
+
+def plain(value):
+    """A drawing call's argument as JSON: points and colours as lists, a font as its size, a picture its file."""
+    if isinstance(value, (list, tuple)):
+        return [plain(v) for v in value]
+    if isinstance(value, (int, float, str, bool)) or value is None:
+        return round(value, 2) if isinstance(value, float) else value
+    if hasattr(value, 'size') and hasattr(value, 'getbbox') and not hasattr(value, 'mode'):
+        return 'font %s' % value.size
+    if hasattr(value, 'mode') and hasattr(value, 'size'):
+        name = getattr(value, 'filename', '') or getattr(value, 'drawn_from', '')
+        return 'image ' + (os.path.basename(name) if name else '%dx%d' % value.size)
+    return repr(value)
+
+
+def install_draw_log(Image, ImageDraw):
+    """Each drawing call and paste noted in DRAWN['log'] while a screen refreshes."""
+    for name in ('text', 'line', 'rectangle', 'rounded_rectangle', 'polygon', 'ellipse', 'point', 'arc',
+                 'pieslice', 'chord', 'multiline_text'):
+        original = getattr(ImageDraw.ImageDraw, name, None)
+        if original is None:
+            continue
+
+        def call(self, *args, _original=original, _name=name, **kwargs):
+            if DRAWN['log'] is not None and not getattr(self, 'noting', False):
+                DRAWN['log'].append({'call': _name, 'args': plain(args),
+                                     **{k: plain(v) for k, v in kwargs.items()}})
+            # a call made by another (multiline_text's text) not noted again
+            self.noting = True
+            try:
+                return _original(self, *args, **kwargs)
+            finally:
+                self.noting = False
+
+        setattr(ImageDraw.ImageDraw, name, call)
+    paste = Image.Image.paste
+
+    def pasted(self, im, box=None, mask=None):
+        if DRAWN['log'] is not None and hasattr(im, 'mode'):
+            DRAWN['log'].append({'call': 'paste', 'image': plain(im), 'box': plain(box)})
+        return paste(self, im, box, mask)
+
+    Image.Image.paste = pasted
+    # a copy keeps its picture's name
+    copy = Image.Image.copy
+
+    def copied(self):
+        out = copy(self)
+        out.drawn_from = getattr(self, 'filename', '') or getattr(self, 'drawn_from', '')
+        return out
+
+    Image.Image.copy = copied
+
+
 class State(dict):
     """A refresh's dictionary: notes the keys read and written; a key not there fails, as in MaSzyna."""
 
@@ -298,6 +359,7 @@ class Screen:
         self.notes = {'read': set(), 'written': set(), 'missing': set(), 'asked': set()}
         self.notes_since = {'read': set(), 'written': set(), 'missing': set(), 'asked': set()}
         self.notes_by_label = {}
+        self.drawn = []
 
     def describe(self):
         return {'target': self.entry['target'], 'script': self.script, 'cab': self.entry['cab'],
@@ -339,6 +401,8 @@ def run(args):
     from PIL import Image, ImageDraw  # after the clock and the hooks
     if not args.strict_pillow:
         pillow4_shapes(ImageDraw)
+    if args.draw_log:
+        install_draw_log(Image, ImageDraw)
 
     namespace = {'__name__': '__main__', '__builtins__': builtins}
     base = os.path.realpath(args.base)
@@ -401,6 +465,9 @@ def run(args):
         nonlocal label_previous
         for screen in screens:
             save(screen, os.path.join(out, label, screen.name + '.png'))
+            if args.draw_log:
+                with real_open(os.path.join(out, label, screen.name + '.draw.json'), 'w', encoding='utf-8') as f:
+                    json.dump(screen.drawn, f, indent=0, ensure_ascii=False)
             screen.notes_by_label[label] = {k: sorted(v) for k, v in screen.notes_since.items()}
             for v in screen.notes_since.values():
                 v.clear()
@@ -449,6 +516,7 @@ def run(args):
             refresh['touches'] = list(screen.touches)
             screen.touches.clear()
             st = State(refresh, notes)
+            DRAWN['log'] = [] if args.draw_log else None
             try:
                 data = screen.renderer.render(st)
                 w, h = screen.renderer.get_width(), screen.renderer.get_height()
@@ -462,6 +530,9 @@ def run(args):
                 if not screen.errors or screen.errors[-1] != text:  # once while it repeats; counted in screens.json
                     errorlog.write('[%.1f s] %s\n%s\n' % (t, screen.name, text))
                 screen.errors.append(text)
+            if DRAWN['log'] is not None:
+                screen.drawn = DRAWN['log']
+                DRAWN['log'] = None
             for k in notes:
                 screen.notes[k] |= notes[k]
                 screen.notes_since[k] |= notes[k]
@@ -503,6 +574,8 @@ def main():
     parser.add_argument('--no-fix', action='store_true', help="read the scripts as they are, without py3fix's")
     parser.add_argument('--user-data', help="the scripts' user-data folder (the logbook's journal), to keep it "
                         "across runs [<out>/writes/user-data]")
+    parser.add_argument('--draw-log', action='store_true',
+                        help="at each shot, what each screen's last refresh drew (<label>/<screen>.draw.json)")
     parser.add_argument('--strict-pillow', action='store_true',
                         help="this Pillow's own rules: no Pillow 4 behaviour for shapes given with corners reversed")
     args = parser.parse_args()

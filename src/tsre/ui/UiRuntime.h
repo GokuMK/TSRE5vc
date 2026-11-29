@@ -45,6 +45,13 @@ public:
     static Runtime *get();
 
     Script::State &lua();
+    // A document's load runs its scripts and makes its event handlers (Lua)
+    // between RmlUi parsing and styling it (C++), all under one deadline:
+    // this much, not the call limit. The Impuls TFT's display (task maszyna
+    // 08) took 76 ms to load on the test box (Release), 242 ms with its 700
+    // diagram elements: past the 100 ms limit, its handlers made after that
+    // failed and its touches did nothing.
+    static constexpr int LoadMs = 1000;
     const QString &folder() const { return uiFolder; }
     // A font file for documents (its family, style and weight read from
     // it); a fallback face fills characters other faces lack. The only way a

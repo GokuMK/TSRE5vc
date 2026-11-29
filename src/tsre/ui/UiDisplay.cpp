@@ -62,7 +62,7 @@ bool Display::load(const QString &path) {
     if (d->context == nullptr)
         return false;
     Runtime::get()->loadsFrom(path);
-    Script::State::Deadline deadline(Runtime::get()->lua());
+    Script::State::Deadline deadline(Runtime::get()->lua(), Runtime::LoadMs);
     // TSRE's templates (task scripting 08) before the first document.
     Templates::load(d->context);
     Rml::ElementDocument *document = d->context->LoadDocument(path.toStdString());

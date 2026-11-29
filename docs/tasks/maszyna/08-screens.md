@@ -641,3 +641,33 @@ the Impuls's review from it and the Elf's.
     shortened running times are left out.
   - Checked by display-render (`~/maszyna-displays/impuls-31we/render/aksel.json`)
     and live in the Impuls's cab (`captures/impuls-aksel.json`).
+- **The Impuls TFT's train diagram and dark theme** (2026-11-29, the small
+  items):
+  - The diagram read from MaSzyna's own drawing: the harness's new
+    `--draw-log` notes every drawing call; `diagram/extract.py` (in the
+    work folder) runs the TFT for each unit size (2-6 cars) and theme,
+    switching one value on per shot, and diffs the shots; `gen.py` makes
+    the marks from that into the TFT's Lua (a table of RML by size and
+    theme, the one shown put into the document).
+  - Marks from TSRE's cars' values (`train.cars[i].eng`), the cars from the
+    cab's end (the display's own car first): the cars' letters from their
+    names, each motor car's main switch, pantographs and compressors of the
+    unit's front and rear halves (an odd unit's middle car counts for
+    both), wheels braked standing (each car's on its bogies), doors open
+    (the 45WE's middle car with two), heating icons (`sniezki=1`, the
+    unit's train heating).
+  - Not in TSRE: compartment lights, door locks and steps, wheel slip,
+    spring brakes; 2-3 units (one unit's diagram, up to six cars).
+  - The dark theme (`ciemne_pixy=1`: 31WE kmal, 45WE kmal and km): the
+    pages' `_ciemny` pictures, a white speedometer disc with its needle,
+    the speed in black and the set speed's triangle (blue on, grey off),
+    the brake squares on navy, the odometer's place, the door step icon
+    (off: no steps in TSRE), black labels on the white active tabs, the
+    diagram and the inverters' and brakes' panels mirrored (the cab's car
+    on the right), the extra functions page (Sterowanie; its step button
+    off).
+  - Checked by display-render (`render/diagram.json`: TSRE's diagrams
+    under MaSzyna's for every size and theme; `render/tft-dark.json`) and
+    live in the Impuls's cab (`captures/impuls-diagram.json`).
+  - Found on the way: a document's load ran under the Lua call limit;
+    loads now have their own (`../scripting/07-cab-displays.md`).

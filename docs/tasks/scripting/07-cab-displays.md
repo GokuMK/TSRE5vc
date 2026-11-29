@@ -317,3 +317,14 @@ An Eng display also has its train's cars' values: `train.cars[i].eng.<name>`
 `DisplayDocument::Car::eng`). A unit's screens show its other cars' states
 from them: brake pressures, pantographs, main switches. The displays suite
 checks one car's value read so.
+
+## A document's load and the Lua limit (2026-11-29)
+
+A document's load runs its scripts and makes its event handlers (Lua) while
+RmlUi parses and styles it (C++), all under one Lua deadline. It had the
+call limit, 100 ms: the Impuls TFT took 76 ms to load on the test box
+(Release) and 242 ms with its train diagrams' 700 elements, and every
+handler made after the limit failed (its touches did nothing). Loads now
+have `Runtime::LoadMs`, a second (displays, the HUD, the loco controls);
+every run after the load keeps the call limit. The TFT's diagrams were also
+taken out of the document: its Lua puts in the one shown.

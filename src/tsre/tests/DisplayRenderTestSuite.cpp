@@ -146,11 +146,18 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
             data.train.arrives = train.value("arrives").toString();
             data.train.delay = train.value("delay").toString();
             data.train.platform = train.value("platform").toString();
-            // Its cars: a count (engines, numbered from 1), or their numbers.
+            // Its cars: a count (engines, numbered from 1), their numbers, or
+            // each one's number, name and kind.
             if (train.value("cars").isArray()) {
                 const QJsonArray cars = train.value("cars").toArray();
-                for (int i = 0; i < cars.size(); ++i)
-                    data.train.cars.push_back({i, cars[i].toString(), QString(), "engine", QString()});
+                for (int i = 0; i < cars.size(); ++i) {
+                    const QJsonObject c = cars[i].toObject();
+                    if (cars[i].isObject())
+                        data.train.cars.push_back({i, c.value("number").toString(), c.value("tags").toString(),
+                                                   c.value("kind").toString("engine"), c.value("name").toString()});
+                    else
+                        data.train.cars.push_back({i, cars[i].toString(), QString(), "engine", QString()});
+                }
             } else {
                 for (int i = 0; i < train.value("cars").toInt(); ++i)
                     data.train.cars.push_back({i, QString::number(i + 1), QString(), "engine", QString()});

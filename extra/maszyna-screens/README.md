@@ -69,7 +69,12 @@ The output (`--out`):
   `run.log`, `writes/` (files the scripts wrote: kept out of the content;
   `writes/user-data` is the scripts' user-data folder, `$XDG_DATA_HOME` and
   `%APPDATA%` for them, where the logbook keeps its journal; `--user-data`
-  keeps it across runs).
+  keeps it across runs);
+- with `--draw-log`, `<shot label>/<screen>.draw.json`: what the screen's last
+  refresh drew, in order (text, lines and shapes with their points, fill and
+  width; pictures pasted with their file names and places). Two shots diffed
+  give what one value changes and where: the Impuls TFT's train diagram was
+  read so (`~/maszyna-displays/impuls-31we/diagram/extract.py`).
 
 A key a script reads that the state lacks fails, as in MaSzyna (some keys exist
 only for what the train has: `compressors_<n>_*` up to `compressors_no`).

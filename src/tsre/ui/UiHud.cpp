@@ -66,7 +66,7 @@ bool Hud::load() {
         model->handle = constructor.GetModelHandle();
     }
     const QString path = Runtime::get()->folder() + "/hud.rml";
-    Script::State::Deadline deadline(Runtime::get()->lua());
+    Script::State::Deadline deadline(Runtime::get()->lua(), Runtime::LoadMs);
     model->document = context->LoadDocument(path.toStdString());
     if (model->document == nullptr) {
         qWarning().noquote() << "[ui] the HUD document did not load:" << path;
