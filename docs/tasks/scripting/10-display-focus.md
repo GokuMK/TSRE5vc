@@ -1,7 +1,7 @@
 # Task 10 - A closer look at a display (E)
 
 Status: built (2026-11-30, the user's go: "Ok, proceed."), on
-`feature/maszyna-screens`; not merged.
+`feature/maszyna-screens`; merged into main 2b3ecc11 (2026-11-30).
 
 ## What TSRE has already
 
