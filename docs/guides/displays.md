@@ -169,7 +169,9 @@ model's left) can be written as they are, with one line
   `TEXTURES` for a route's document, the trainset's own folder for a
   train's. Formats: ACE, DDS, PNG, JPG, BMP, TGA. Pictures load in the
   background; a display drawn before its pictures arrive is drawn again
-  as soon as they are there.
+  as soon as they are there. A picture is drawn as its file stores it, top
+  row first; MaSzyna's DDS pictures are stored bottom row first, so a
+  document turns one over: `transform: scale(1, -1)`.
 - **Stylesheets and scripts** (`.rcss`, `.lua`) are read next to the
   document.
 - **Paths:** a path in a document (a stylesheet, a script, a picture) and
@@ -247,6 +249,7 @@ gives empty text, except with `default`.
 | `bit(mask)` | Whether a number has any of the mask's bits. | `data-if="eng.lamps1 \| bit(4)"` |
 | `cycle(seconds, a, b, …)` | One of the values in turn by the clock, each for that many seconds. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
 | `has(word)` | Words separated by spaces hold the word: a car's tags. | `data-if="car.tags \| has('bike')"` |
+| `seven_segment(place, places)` | The lit segments of one place of a seven-segment display, as class names `seg-a` to `seg-g` (`seg-dp`: a point): the value right-aligned on `places` places, `place` from 0 on the left; a number without its fraction and leading zeros, text as given (digits, `-`, letters such as `E`, `r`). Digits drawn in CSS without a font: each place an element holding seven segments, one rule per segment showing it (`.seg-a .a { display: block; }`). | `data-attr-class="'digit ' + (speed \| seven_segment(0, 3))"` |
 
 The clock goes into `cycle` and `minutes_until` as `clock`: RmlUi works an
 expression out again only when data in it changes. RmlUi's own functions

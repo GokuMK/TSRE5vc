@@ -201,6 +201,8 @@ const char *const FunctionsDocument = R"(<rml>
 body, div { display: block; }
 body { margin: 0; width: 64px; height: 32px; background-color: #ff0000; }
 div { position: absolute; top: 0; width: 8px; height: 8px; }
+.seg.seg-a.seg-b.seg-c { background-color: #00ff00; }
+.seg.seg-a.seg-b.seg-c.seg-d { background-color: #ff00ff; }
 </style>
 </head>
 <body data-model="display" surface="paper">
@@ -215,6 +217,9 @@ div { position: absolute; top: 0; width: 8px; height: 8px; }
 <div style="left: 0px; top: 8px;" data-style-background-color="(departures[0].time | countdown(clock)) == '0:25:00' &amp;&amp; ('13:59' | countdown(clock)) == '' &amp;&amp; ('1:59:30' | countdown(clock)) == '11:59:30' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 8px; top: 8px;" data-style-background-color="(21 | bit(4)) &amp;&amp; (21 | bit(16)) &amp;&amp; !(21 | bit(2)) &amp;&amp; (34 | bit(2)) ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 16px; top: 8px;" data-style-background-color="sun &lt; 0 &amp;&amp; sun &gt; -7 ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 24px; top: 8px;" data-style-background-color="(87 | seven_segment(0, 3)) == '' &amp;&amp; (87.9 | seven_segment(2, 3)) == 'seg-a seg-b seg-c' &amp;&amp; (87 | seven_segment(1, 3)) == 'seg-a seg-b seg-c seg-d seg-e seg-f seg-g' &amp;&amp; ((0 - 5.5) | seven_segment(1, 3)) == 'seg-g' &amp;&amp; (1234 | seven_segment(0, 3)) == 'seg-a seg-b seg-d seg-e seg-g' ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 32px; top: 8px;" data-style-background-color="('12.5' | seven_segment(1, 3)) == 'seg-a seg-b seg-d seg-e seg-g seg-dp' &amp;&amp; ('Err' | seven_segment(0, 3)) == 'seg-a seg-d seg-e seg-f seg-g' &amp;&amp; ('Err' | seven_segment(2, 3)) == 'seg-e seg-g' &amp;&amp; (87 | seven_segment(3, 3)) == '' &amp;&amp; (departures[0].platform | seven_segment(0, 1)) == '' ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 40px; top: 8px;" data-attr-class="'seg ' + (87 | seven_segment(2, 3)) + ''"></div>
 </body>
 </rml>)";
 
@@ -767,6 +772,14 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
             failed << "bit" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 12, 12)));
         if (rows.isEmpty() || !looks(at(rows, 64, 20, 12), 0, 255, 0))
             failed << "sun" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 20, 12)));
+        // seven_segment (the Koliber's speed indicators): its values, then
+        // its classes on an element (a 7 lit: green; an 8 would be magenta).
+        if (rows.isEmpty() || !looks(at(rows, 64, 28, 12), 0, 255, 0))
+            failed << "seven_segment numbers" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 28, 12)));
+        if (rows.isEmpty() || !looks(at(rows, 64, 36, 12), 0, 255, 0))
+            failed << "seven_segment text, wrong arguments" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 36, 12)));
+        if (rows.isEmpty() || !looks(at(rows, 64, 44, 12), 0, 255, 0))
+            failed << "seven_segment classes" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 44, 12)));
         document.draw(renderer, QDateTime(QDate(2026, 11, 1), QTime(14, 0, 4)), data);
         const QByteArray later = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
         if (later.isEmpty() || !looks(at(later, 64, 6 * 8 + 4, 4), 255, 0, 255))
@@ -976,6 +989,27 @@ void checkDisplayFocus(TokenTest::Suite &test) {
                            "one by 85 %% of its height (%1 m), never nearer than its view's near plane allows "
                            "(%2 m: a smaller one zoomed, %3), from the side the view is on")
                            .arg(tallDistance).arg(DisplayFocus::NearShare * 0.2f).arg(smallZoom));
+    }
+    {
+        // A display lying flat on a desk (a cab radio): its top towards -z,
+        // the eye above it. Looked at from 89 degrees, heading towards its
+        // top (not straight down: the camera has no roll); one on a ceiling
+        // from below, heading away from its top.
+        DisplayFocus::View view;
+        view.eye[1] = 1.0f;
+        DisplayFocus::Face desk;
+        desk.across[0] = 0.2f;
+        desk.up[2] = -0.1f;
+        DisplayFocus::Face ceiling = desk;
+        ceiling.centre[1] = 2.0f;
+        float eye[3], forward[3], ceilingEye[3], ceilingForward[3];
+        const bool both = DisplayFocus::lookAt(desk, view, eye, forward)
+                && DisplayFocus::lookAt(ceiling, view, ceilingEye, ceilingForward);
+        const float c = std::cos(DisplayFocus::MostSteep), s = std::sin(DisplayFocus::MostSteep);
+        test.check(both && eye[1] > 0.0f && near(forward, 0.0f, -s, -c) && ceilingEye[1] < 2.0f
+                           && near(ceilingForward, 0.0f, s, c),
+                   "a display lying flat looked at from 89 degrees, heading towards its top (from above) or away "
+                   "from it (from below): upright in a view without roll");
     }
     {
         // A view-projection's view: from (1, 2, 3) towards -z, 60 degrees

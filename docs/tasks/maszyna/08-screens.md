@@ -777,3 +777,75 @@ the Impuls's review from it and the Elf's.
   - An `.sd` naming `koliber.rml` takes the assets copy where installed,
     whose pictures need MaSzyna's textures in the game folder (the user
     chose the shared name knowing it).
+- **The Koliber's variants** (2026-11-30, the user: "ok, let's do those
+  koliber variants"; `~/maszyna-displays/impuls-31we/spec-koliber.md`
+  section 4, the work in `~/maszyna-displays/shared/variants`): MaSzyna's
+  three Koliber scripts with a speed indicator, each one shared document in
+  the user's assets beside `koliber.rml`, bound by its script's name:
+  `koliber_hasler_elektroniczny` (15 `.mmd`: eleven EP09s, two EP07s, an
+  EU07, the ST45), `koliber_unicontrols_tramex_ic` (9: EU07s and an EP07,
+  screen `ekran_wlaczony_dorsz`), `koliber_unicontrols_tramex` (1: the
+  ET22 201ek).
+  - Their texture is 512x256: the Koliber's panel on top, as the base
+    copy, an electronic speed indicator below it: an LCD (the Hasler: the
+    date, the time HH:MM, the odometer in km; the Tramex: "Czas:" and
+    HH:MM:SS) and the speed on three seven-segment digits with a point
+    after it. The Tramex IC differs by its picture and a darker red.
+  - The panel is one RmlUi template for the four documents,
+    `koliber-panel.rml` (`maszyna-koliber`); a document gives its own
+    picture (the template's content, drawn under the panel).
+  - The digits are lit over the ones printed in the picture, slanted as
+    they are (about 10 degrees; MaSzyna draws a slanted LCD font beside
+    them): blocks in CSS, each digit's lit segments its classes from TSRE's
+    new `seven_segment` function (the user, 2026-11-30: a TSRE function, so
+    documents without Lua draw digits without a font;
+    `../scripting/rml-functions.md`), whole km/h without leading zeros. The
+    LCD's pixel font is Noto Sans bold.
+  - Rules: the speed indicator while the cab has power (`device.on`); the
+    panel as the base copy (the power and the radio). MaSzyna's variants
+    draw both with the battery or the converter and read no radio switch;
+    the indicator is not the radio's.
+  - Night by the sun, as the base copy: MaSzyna's variants turn the
+    panel's night colours on with the cab control `universal3`, which only
+    the ET22 201ek has, as its right door.
+  - The odometer is TSRE's (`eng.odometer`); MaSzyna's script makes one up
+    (a random 1 to 499,000 km kept in a file per vehicle).
+  - Found: MaSzyna's DDS pictures are stored bottom row first (its
+    screens' `openimage` turns them over); TSRE draws a picture as its file
+    stores it, so the documents turn theirs over (`transform: scale(1,
+    -1)`, the template's `flipped`; the guide says so). The base copy's
+    plain panel picture was upside down until now, unseen.
+  - Checked by display-render (`shared/render/koliber-variants.json`: 27
+    frames; `koliber.json` again for the base copy: its 12 frames within
+    40 levels of a pixel of the last renders, the picture turned over)
+    against MaSzyna's scripts in the harness
+    (`extra/maszyna-screens/scenarios/koliber-variants.json`;
+    `shared/compare/koliber-variants-tsre-vs-maszyna.png`).
+  - The harness: a ramp no longer holds its key after a later `set`
+    (`screens.py`). The capture harness's key actions take modifiers
+    (`["key", "Alt+R"]`: the cab radio).
+  - No copies of the variants in appdata: an `.mmd` naming one without
+    the assets pack keeps its texture.
+  - Against MaSzyna itself (the user asked, 2026-11-30: the Tramex IC's
+    picture looked off): native MaSzyna on the EP07-1024
+    (`wrzosy_eie8310.scn`, `extra/maszyna-screens/maszyna.sh`): its in-game
+    Tramex IC screen (a `python.viewport` window) has the same pixels as
+    the harness's and TSRE's document at every point sampled
+    (`shared/variants/maszyna-live/`): the IC's dark green panel, striped
+    below, is MaSzyna's own picture. In that cab the IC script is a second
+    radio part (`ekran_wlaczony_dorsz`) beside the base Koliber
+    (`ekran_wlaczony`). MaSzyna's camera could not be turned onto it under
+    Xvfb (its scenario panel takes the keys; panning with the mouse
+    overshoots). TSRE's cab of the same vehicle
+    (`shared/variants/captures/tramex-ic-find.json`): the texture's lower
+    half lies on the Unicontrols speedometer left of the windscreen, the
+    LCD line ("Czas:" and the time) on the strip under its dial, the red
+    digits in the dial's small window; no part seen shows its upper half
+    (the radio panel's area), so that part's look is not seen in this cab.
+  - Found on the way: the Python 3 base class in the MaSzyna checkout
+    (`staticFiles/python/local/abstractscreenrenderer.py`) uses `time`,
+    which a screen's `from time import time` replaces in the namespace the
+    screens share (the EP07's `screen_tablet.py`): every later picture load
+    fails. Not fixed there (the run used a copy with `import time as
+    _maszyna_time`). `maszyna.sh` gives the variants a writable
+    `scripts/kilometry` (their odometer files; the content is read only).

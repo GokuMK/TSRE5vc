@@ -135,6 +135,12 @@ As designed, with these additions:
 - **Over at once:** another camera, the cab left or made again, walking
   over, the display gone. While a menu has the keys, E and Esc are the
   menu's.
+- **A display lying flat** (found 2026-11-30 with the Koliber's variants:
+  the ET22 201ek's radio on its desk): looked at from 89 degrees, heading
+  towards its top (`DisplayFocus::MostSteep`), so it is upright in a view
+  without roll. Straight down the camera's view had no up (a blank frame)
+  and an arbitrary heading; `CameraFree::ownOf` keeps its pitch within the
+  camera's own 1.57.
 
 The parts:
 - `DisplayFocus` (camera): faces (a square's from its matrix, a replaced
@@ -187,6 +193,12 @@ The parts:
   a platform) is not followed: its place is taken once, as the look
   starts.
 - In the world, squares only (the user's); replaced textures later.
+- A texture holding several devices (the Koliber's variants: the radio's
+  panel above a speed indicator) is framed whole, in the plane of the
+  device looked at: that device takes its part of the view.
+- The ET22 201ek's speed indicator is not picked: the cab's picker meets
+  no triangle there (its radio, the same texture's panel, is), not looked
+  into; the EP09's is.
 
 ## Checks (planned before the build)
 

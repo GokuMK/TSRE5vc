@@ -296,7 +296,9 @@ void CameraFree::ownOf(const float *place, const float *forward, float position[
     position[1] = d[1];
     position[2] = -s * d[0] + c * d[2];
     look[0] = std::atan2(forward[0], forward[2]) - relativeRot[0];
-    look[1] = std::asin(std::clamp(forward[1], -1.0f, 1.0f)) - relativeRot[1];
+    // Its pitch within the camera's own limit (patrzY's: straight down or
+    // up has no view).
+    look[1] = std::clamp(std::asin(std::clamp(forward[1], -1.0f, 1.0f)) - relativeRot[1], -1.57f, 1.57f);
 }
 
 void CameraFree::stepBy(const float move[3]) {

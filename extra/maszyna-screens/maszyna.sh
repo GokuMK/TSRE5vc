@@ -64,6 +64,12 @@ prepare() {
     for entry in "$MASZYNA_SRC"/staticFiles/python/local/*; do ln -s "$entry" "$RUN/python/local/"; done
     ln -s /usr "$RUN/linuxpython64"
     for path in ${PY3FIX:-}; do overlay "$path"; done
+    # the Koliber's variants keep an odometer file per vehicle in scripts/kilometry: a copy the run may write (the
+    # content is mounted read only), once scripts/ is a folder of its own (a Python 3 copy in it)
+    if [ -L "$RUN/scripts/kilometry" ]; then
+        rm "$RUN/scripts/kilometry"
+        cp -r "$CONTENT/scripts/kilometry" "$RUN/scripts/kilometry"
+    fi
 }
 
 # RUN/<path> becomes a Python 3 copy of CONTENT/<path>; each folder above it a real folder of links

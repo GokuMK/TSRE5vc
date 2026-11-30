@@ -12,7 +12,10 @@
 
 #include <QDate>
 #include <QLocale>
+#include <QPair>
+#include <QStringList>
 #include <QTime>
+#include <QVector>
 #include <RmlUi/Core.h>
 #include <cmath>
 #include <string>
@@ -66,6 +69,52 @@ int secondsOf(const Rml::Variant &value, bool *withSeconds = nullptr) {
 
 QString timeText(int seconds, bool withSeconds) {
     return QTime::fromMSecsSinceStartOfDay(seconds * 1000).toString(withSeconds ? "HH:mm:ss" : "HH:mm");
+}
+
+// The segments a seven-segment display lights for a character (a the top,
+// b upper right, c lower right, d the bottom, e lower left, f upper left, g
+// the middle): digits, '-', '_' and the letters it can show, in the case
+// they are shown in (the other case where only one exists); none for a
+// space or a character it cannot show.
+const char *segmentsOf(QChar character) {
+    switch (character.unicode()) {
+    case '0': case 'O': return "abcdef";
+    case '1': return "bc";
+    case '2': return "abdeg";
+    case '3': return "abcdg";
+    case '4': return "bcfg";
+    case '5': case 'S': case 's': return "acdfg";
+    case '6': return "acdefg";
+    case '7': return "abc";
+    case '8': return "abcdefg";
+    case '9': return "abcdfg";
+    case '-': return "g";
+    case '_': return "d";
+    case 'A': case 'a': return "abcefg";
+    case 'b': case 'B': return "cdefg";
+    case 'C': return "adef";
+    case 'c': return "deg";
+    case 'd': case 'D': return "bcdeg";
+    case 'E': case 'e': return "adefg";
+    case 'F': case 'f': return "aefg";
+    case 'G': case 'g': return "acdef";
+    case 'H': return "bcefg";
+    case 'h': return "cefg";
+    case 'I': return "ef";
+    case 'i': return "c";
+    case 'J': case 'j': return "bcde";
+    case 'L': case 'l': return "def";
+    case 'n': case 'N': return "ceg";
+    case 'o': return "cdeg";
+    case 'P': case 'p': return "abefg";
+    case 'q': case 'Q': return "abcfg";
+    case 'r': case 'R': return "eg";
+    case 't': case 'T': return "defg";
+    case 'U': return "bcdef";
+    case 'u': return "cde";
+    case 'y': case 'Y': return "bcdfg";
+    default: return "";
+    }
 }
 
 }
@@ -184,6 +233,53 @@ void registerDocumentFunctions(Rml::DataModelConstructor &constructor) {
         if (a.size() != 2 || a[0].GetType() == Rml::Variant::STRING || !a[0].GetInto(value) || !a[1].GetInto(mask))
             return wrong("bit", "a number and a mask, as eng.lamps1 | bit(4)");
         return Rml::Variant((static_cast<long long>(value) & static_cast<long long>(mask)) != 0);
+    });
+    // A seven-segment display's place (the user's, 2026-11-30: digits drawn
+    // in CSS, without a font): the value right-aligned on `places` places,
+    // the lit segments of the one at `place` (0 the leftmost) as class
+    // names, seg-a to seg-g and seg-dp for a point after it; empty for a
+    // blank place. A number shows its whole part (towards zero) without
+    // leading zeros, '-' before a negative one; text as given, a '.' or ','
+    // lighting the point of the character before it; more characters than
+    // places, the rightmost:
+    // data-attr-class="'digit ' + (speed | seven_segment(0, 3))".
+    constructor.RegisterTransformFunc("seven_segment", [](const Rml::VariantList &a) -> Rml::Variant {
+        double placeNumber = 0.0, placesNumber = 0.0;
+        if (a.size() != 3 || a[0].GetType() == Rml::Variant::BOOL || !a[1].GetInto(placeNumber)
+                || !a[2].GetInto(placesNumber) || placesNumber < 1.0 || placesNumber > 64.0 || placeNumber < 0.0
+                || placeNumber >= placesNumber)
+            return wrong("seven_segment", "a value, a place from 0 and the places, as speed | seven_segment(0, 3)");
+        if (isEmpty(a[0]))
+            return Rml::Variant(Rml::String());
+        QString shown;
+        double number = 0.0;
+        if (a[0].GetType() == Rml::Variant::STRING) {
+            shown = text(a[0]);
+        } else if (a[0].GetInto(number) && std::isfinite(number)) {
+            shown = QString::number(static_cast<long long>(std::trunc(number)));
+        } else {
+            return Rml::Variant(Rml::String());
+        }
+        // Each place: its character and its point.
+        QVector<QPair<QChar, bool>> characters;
+        for (const QChar character : shown) {
+            if ((character == '.' || character == ',') && !characters.isEmpty() && !characters.last().second)
+                characters.last().second = true;
+            else if (character == '.' || character == ',')
+                characters.append({QChar(' '), true});
+            else
+                characters.append({character, false});
+        }
+        const int places = int(placesNumber), at = int(placeNumber) - (places - int(characters.size()));
+        if (at < 0)
+            return Rml::Variant(Rml::String());
+        const QPair<QChar, bool> &character = characters[at];
+        QStringList names;
+        for (const char *segment = segmentsOf(character.first); *segment != '\0'; ++segment)
+            names << QString("seg-%1").arg(QChar(*segment));
+        if (character.second)
+            names << "seg-dp";
+        return textVariant(names.join(' '));
     });
     // One of the values in turn by a number (the clock: each `period`
     // seconds): {{ clock | cycle(4, 'Odjazdy', 'Departures') }},

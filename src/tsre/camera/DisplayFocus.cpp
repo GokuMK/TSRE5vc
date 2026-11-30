@@ -136,7 +136,17 @@ bool DisplayFocus::lookAt(const Face &face, const View &view, float *eye, float 
                                   up.length() / (2.0f * HeightShare * view.tanUp));
     const float distance = std::max(needed, NearShare * view.nearPlane);
     put(centre + distance * normal, eye);
-    put(-normal, forward);
+    // A display lying flat (a cab radio on the desk): looked at from
+    // MostSteep, so the camera (no roll; its pitch stops short of straight
+    // down or up) has it upright, its top up the view: heading towards its
+    // top looking down, away from it looking up.
+    QVector3D look = -normal;
+    const QVector3D level(up.x(), 0.0f, up.z());
+    if (std::fabs(look.y()) > std::sin(MostSteep) && !level.isNull()) {
+        const float sign = look.y() < 0.0f ? -1.0f : 1.0f;
+        look = -sign * level.normalized() * std::cos(MostSteep) + QVector3D(0.0f, sign * std::sin(MostSteep), 0.0f);
+    }
+    put(look, forward);
     if (zoom != nullptr)
         *zoom = needed < distance ? needed / distance : 1.0f;
     return true;

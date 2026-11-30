@@ -170,7 +170,9 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   trasy dla dokumentu trasy, z własnego folderu zestawu taboru dla dokumentu
   pociągu. Formaty: ACE, DDS, PNG, JPG, BMP, TGA. Obrazy wczytują się w tle;
   wyświetlacz narysowany, zanim dotrą, jest rysowany ponownie, gdy tylko
-  będą gotowe.
+  będą gotowe. Obraz jest rysowany tak, jak zapisuje go plik, od górnego
+  wiersza; obrazy DDS MaSzyny są zapisane od dolnego wiersza, więc dokument
+  je odwraca: `transform: scale(1, -1)`.
 - **Arkusze stylów i skrypty** (`.rcss`, `.lua`) są czytane z folderu
   dokumentu.
 - **Ścieżki:** ścieżka w dokumencie (arkusz stylów, skrypt, obraz) i
@@ -252,6 +254,7 @@ pociąg nie ma) daje pusty tekst, z wyjątkiem `default`.
 | `countdown(clock)` | Czas pozostały od zegara do danego czasu jako `H:MM:SS`, pusty, gdy minął. | `{{ train.departs \| countdown(clock) }}` → `0:07:20` |
 | `cycle(sekundy, a, b, …)` | Po kolei jedna z wartości według zegara, każda przez tyle sekund. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
 | `has(słowo)` | Słowa rozdzielone spacjami zawierają to słowo: znaczniki wagonu. | `data-if="car.tags \| has('bike')"` |
+| `seven_segment(miejsce, miejsca)` | Zapalone segmenty jednego miejsca wyświetlacza siedmiosegmentowego jako nazwy klas `seg-a` do `seg-g` (`seg-dp`: kropka): wartość wyrównana do prawej na `miejsca` miejscach, `miejsce` od 0 z lewej; liczba bez części ułamkowej i bez zer na początku, tekst tak, jak jest (cyfry, `-`, litery takie jak `E`, `r`). Cyfry rysowane w CSS bez czcionki: każde miejsce to element z siedmioma segmentami, jedna reguła na segment go pokazuje (`.seg-a .a { display: block; }`). | `data-attr-class="'digit ' + (speed \| seven_segment(0, 3))"` |
 
 Zegar trafia do `cycle` i `minutes_until` jako `clock`: RmlUi oblicza
 wyrażenie ponownie tylko wtedy, gdy zmienią się dane w nim użyte. Są też

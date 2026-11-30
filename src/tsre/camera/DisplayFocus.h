@@ -62,6 +62,10 @@ public:
     // display to the head, in this long.
     static constexpr float InSeconds = 0.35f;
     static constexpr float OutSeconds = 1.5f;
+    // The steepest look at a display (radians, 89 degrees): one lying flat
+    // is looked at from this, tipped towards its top (the camera's view has
+    // no roll and is lost straight down).
+    static constexpr float MostSteep = 1.5533430f;
 
     // The view a view-projection matrix (column-major, OpenGL's) draws:
     // false for one that cannot be inverted.
@@ -87,7 +91,8 @@ public:
     // WidthShare of the view (HeightShare of its height for a tall one),
     // never nearer than NearShare of the view's near plane (`zoom` the
     // view's zoom for its share from there, else 1); `forward` straight at
-    // it (unit). False for a face without area.
+    // it (unit), or for one lying flat at most MostSteep, tipped towards its
+    // top (the view's up is y). False for a face without area.
     static bool lookAt(const Face &face, const View &view, float *eye, float *forward, float *zoom = nullptr);
 
     // Going in, there, or on the way back.

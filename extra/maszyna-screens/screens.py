@@ -485,6 +485,9 @@ def run(args):
             index += 1
             for key, value in event.get('set', {}).items():
                 values[key] = value
+            # A key set, or ramped again, is no longer held by an earlier ramp (it holds its end value till then).
+            changed = set(event.get('set', {})) | set(event.get('ramp', {}))
+            ramps = [ramp for ramp in ramps if ramp[0] not in changed]
             for key in ([event['toggle']] if isinstance(event.get('toggle'), str) else event.get('toggle', [])):
                 values[key] = not values[key]
             for key, spec in event.get('ramp', {}).items():

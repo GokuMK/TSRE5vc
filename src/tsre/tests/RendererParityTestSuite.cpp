@@ -358,7 +358,8 @@ struct ViewSpec {
     // again (task maszyna 04: a desk off the start view). ["keydown", key]
     // and ["keyup", key] (QKeySequence's names: "E", "Esc"; task scripting
     // 10: E on a display, held, Esc), ["key", key] both with no frame
-    // between (a tap: a frame here may take longer than a tap is).
+    // between (a tap: a frame here may take longer than a tap is); a key
+    // with its modifiers ("Alt+R").
     QVector<QVariantList> mouse;
     double mouseRunFor = 0.0;
     bool mousePlaying = false;
@@ -1708,13 +1709,16 @@ int TsreTests::runRendererCaptureSuite(const QString &casesFile, const QString &
                 } else if (kind == "keydown" || kind == "keyup" || kind == "key") {
                     const QKeySequence sequence(action.value(1).toString());
                     const int key = sequence.isEmpty() ? 0 : int(sequence[0].key());
+                    // With its modifiers ("Alt+R": the cab radio, DrivingKeys).
+                    const Qt::KeyboardModifiers modifiers =
+                        sequence.isEmpty() ? Qt::NoModifier : sequence[0].keyboardModifiers();
                     const QString typed = key >= Qt::Key_A && key <= Qt::Key_Z ? QString(QChar(key)).toLower() : QString();
                     if (kind != "keyup") {
-                        QKeyEvent e(QEvent::KeyPress, key, Qt::NoModifier, typed);
+                        QKeyEvent e(QEvent::KeyPress, key, modifiers, typed);
                         QCoreApplication::sendEvent(&widget, &e);
                     }
                     if (kind != "keydown") {
-                        QKeyEvent e(QEvent::KeyRelease, key, Qt::NoModifier, typed);
+                        QKeyEvent e(QEvent::KeyRelease, key, modifiers, typed);
                         QCoreApplication::sendEvent(&widget, &e);
                     }
                 } else if (kind == "wheel") {
