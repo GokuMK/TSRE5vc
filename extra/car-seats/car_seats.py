@@ -200,10 +200,12 @@ def mul(p, m):
 
 
 # --- Triangles ---------------------------------------------------------------
-def msts_triangles(path, tsre):
+def msts_triangles(path, tsre, info=None):
     """The most detailed level's triangles of an .s, in its file's space
     (through each matrix up to, not through, the root), with the matrix's
-    name."""
+    name. `info`, a dict: each matrix's parents' names (`chain`, the root's
+    first) and the image its first primitive draws with (`material`), for
+    other tools (extra/view-surfaces)."""
     with tempfile.TemporaryDirectory() as tmp:
         text_path = os.path.join(tmp, "shape.s")
         to_text(tsre, path, text_path)
@@ -213,11 +215,15 @@ def msts_triangles(path, tsre):
     names = [label for label, _ in matrices]
     mats = [[float(v) for v in b] for _, b in matrices]
     vtx_states = [[int(v) for v in b[:5]] for _, b in blocks(first(shape, "vtx_states"), "vtx_state")]
-    prim_states = []
+    prim_states, prim_images = [], []
+    images = [b[0].strip('"') if b else "" for _, b in blocks(first(shape, "images") or [], "image")]
+    textures = [int(b[0]) for _, b in blocks(first(shape, "textures") or [], "texture")]
     for label, b in blocks(first(shape, "prim_states"), "prim_state"):
         tex = first(b, "tex_idxs")
         rest = [x for x in b[b.index(tex) + 1:] if isinstance(x, str)]
         prim_states.append(int(rest[1]))
+        k = int(tex[1]) if len(tex) > 1 else -1
+        prim_images.append(images[textures[k]] if 0 <= k < len(textures) and 0 <= textures[k] < len(images) else "")
     level = blocks(find_block(shape, "distance_levels"), "distance_level")[0][1]
     hierarchy = [int(v) for v in first(first(level, "distance_level_header"), "hierarchy")[1:]]
 
@@ -245,6 +251,12 @@ def msts_triangles(path, tsre):
                 state = int(prims[i + 1][0])
             elif item == "indexed_trilist":
                 matrix = vtx_states[prim_states[state]][1]
+                if info is not None and names[matrix] not in info:
+                    up, chain = hierarchy[matrix], []
+                    while up >= 0:
+                        chain.insert(0, names[up])
+                        up = hierarchy[up] if up > 0 else -1
+                    info[names[matrix]] = {"chain": chain, "material": prim_images[state]}
                 idx = [int(v) for v in first(prims[i + 1], "vertex_idxs")[1:]]
                 for k in range(0, len(idx) - 2, 3):
                     out.append(([to_root(points[verts[v]], matrix) for v in idx[k:k + 3]], named(matrix)))
@@ -260,10 +272,13 @@ def e3d_chunks(b, off, end):
         off += size
 
 
-def e3d_triangles(path):
+def e3d_triangles(path, info=None):
     """A MaSzyna .e3d's triangles in its model's space (records SUB0/SUB1,
     vertices VNT0/VNT1/VNT2, indices IDX1/2/4, matrices TRA0), with the
-    part's name."""
+    part's name. `info`, a dict: each named part's parents' names (`chain`,
+    the root's first) and its material's name (`material`, TEX0; "(colour)"
+    or "(skin N)" for none or a skin's slot), for other tools
+    (extra/view-surfaces)."""
     b = open(path, "rb").read()
     ch = {}
     for cid, off, size in e3d_chunks(b, 0, len(b)):
@@ -276,8 +291,9 @@ def e3d_triangles(path):
         r = sub[i * size:(i + 1) * size]
         g = lambda at, f="<i": struct.unpack(f, r[at:at + 4])[0]  # noqa: E731
         recs.append({"next": g(0), "child": g(4), "type": g(8), "name": g(12), "flags": g(20, "<I"), "matrix": g(24),
-                     "vc": g(28), "vo": g(32), "ic": g(156), "io": g(160)})
+                     "vc": g(28), "vo": g(32), "material": g(36), "ic": g(156), "io": g(160)})
     names = [x.decode("cp1250", "replace") for x in ch.get("NAM0", b"").split(b"\0")]
+    materials = [x.decode("cp1250", "replace") for x in ch.get("TEX0", b"").split(b"\0")]
     if "VNT2" in ch:
         vb, stride = ch["VNT2"], 48
     else:
@@ -299,11 +315,16 @@ def e3d_triangles(path):
                 m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14])
     out = []
 
-    def walk(i, chain, depth):
+    def walk(i, chain, depth, parents):
         while 0 <= i < len(recs) and depth < 64:
             r = recs[i]
             here = chain + ([mats[r["matrix"]]] if (r["flags"] & 0x8000) and 0 <= r["matrix"] < len(mats) else [])
             name = names[r["name"]] if 0 <= r["name"] < len(names) else ""
+            if info is not None and name and name not in info:
+                m = r["material"]
+                info[name] = {"chain": list(parents),
+                              "material": materials[m] if 0 < m < len(materials)
+                              else "(skin %d)" % -m if m < 0 else "(colour)"}
             if r["type"] == 4 and r["vc"] > 0:
                 order = idx[r["io"]:r["io"] + r["ic"]] if idx is not None and r["ic"] > 0 else range(r["vc"])
 
@@ -315,9 +336,9 @@ def e3d_triangles(path):
                 for k in range(0, len(order) - 2, 3):
                     out.append(([at(order[k]), at(order[k + 1]), at(order[k + 2])], name))
             if r["child"] > 0:
-                walk(r["child"], here, depth + 1)
+                walk(r["child"], here, depth + 1, parents + [name])
             i = r["next"] if r["next"] > 0 else -1
-    walk(0, [], 0)
+    walk(0, [], 0, [])
     return out
 
 
@@ -2645,7 +2666,8 @@ def maszyna_models(path):
     out = []
 
     def model(name, kind):
-        stem = os.path.splitext(name.strip().rstrip("#"))[0]
+        # A leading / or \ means nothing (MaSzyna drops it before looking).
+        stem = os.path.splitext(name.strip().rstrip("#").lstrip("/\\"))[0]
         for ext in (".e3d", ".t3d"):
             f = existing(folder, stem + ext)
             if f:

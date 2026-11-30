@@ -1,0 +1,365 @@
+#!/usr/bin/env python3
+"""Mirrors and mirror monitors in a game's vehicles (TSRE task scripting 11,
+step 1: docs/tasks/scripting/11-view-surfaces.md), for view surfaces: where
+a mirror's glass is, and which vehicles show mirror or camera pictures on a
+screen.
+
+  survey.py <TRAINSET folder> ... --out <dir> [--tsre <TSRE5vc>] [--jobs N]
+
+Each vehicle's model is read as car_seats.py reads it (an MSTS .s through
+TSRE's converter, a MaSzyna .e3d by its records; extra/car-seats), the parts
+as TSRE animates them (src/tsre/trains/CarAnimation.cpp):
+- MaSzyna: the .mmd's `animmirrorprefix` and the arms `<prefix><n>`, n from
+  1 (a folding mirror; the arms MaSzyna turns at speed or by `mirrors_sw`);
+  else parts with a mirror's name (`lustr...`, `lusterk...`, `mirror...`):
+  fixed mirrors (the SA132's `lustra`);
+- MSTS and Open Rails: matrices named MIRROR... (Open Rails' mirrors). A
+  compressed .s is converted only when its text names a MIRROR matrix (a
+  quick look through zlib first).
+
+A mirror's parts (the arm's, those under it) are split into pieces (their
+triangles joined by shared corners); a flat piece (its corners within 3 mm
+of its plane, at least 4 x 4 cm, its triangles facing one way) is a glass
+candidate: its centre, normal and size in the model's space (as written: an
+S file's, an .e3d's). The glass is the one candidate where there is one
+(`one`); else the candidates facing back along the car (|normal z| the
+largest), when one is left per side (`by facing`); else `several` or `none`.
+A mirror is told by its material only for the report (no rule needs it).
+
+Monitors: the .mmd's pyscreen lines whose script draws mirror or camera
+pictures (MaSzyna's `newag_lusterka`: still photographs, task maszyna 08)
+and the screens' texture parts.
+
+Writes report.md and found.json into --out.
+"""
+import argparse, collections, json, math, multiprocessing, os, re, sys, zlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "car-seats"))
+import car_seats as cs  # noqa: E402
+
+TSRE = os.path.normpath(os.path.join(HERE, "..", "..", "build", "TSRE5vc"))
+MIRROR_NAME = re.compile(r"^(lustr|lusterk|mirror)", re.I)
+MONITOR_SCRIPTS = ("newag_lusterka",)
+GLASS_NAME = re.compile(r"szyb|zwierciad|glass", re.I)
+FLAT = 0.006           # m deep at most, or DEEPEST of its smaller side
+DEEPEST = 0.12
+NAMED_DEEPEST = 0.3
+SMALLEST = 0.04        # m a side
+LEAN = 25.0            # degrees a face may lean from the piece's normal
+SHARE = 0.85           # of its area facing so
+NAMED_SHARE = 0.6
+
+
+# --- Geometry -----------------------------------------------------------------
+def sub(a, b): return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+def dot(a, b): return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+def cross(a, b): return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def unit(a):
+    n = math.sqrt(dot(a, a))
+    return (a[0] / n, a[1] / n, a[2] / n) if n > 1e-12 else (0.0, 0.0, 0.0)
+
+
+def pieces(tris):
+    """Triangles joined by shared corners (to 0.1 mm), as lists."""
+    key = lambda p: (round(p[0] * 1e4), round(p[1] * 1e4), round(p[2] * 1e4))  # noqa: E731
+    parent = list(range(len(tris)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    seen = {}
+    for i, t in enumerate(tris):
+        for p in t:
+            k = key(p)
+            if k in seen:
+                a, b = find(i), find(seen[k])
+                if a != b:
+                    parent[a] = b
+            else:
+                seen[k] = i
+    groups = collections.defaultdict(list)
+    for i, t in enumerate(tris):
+        groups[find(i)].append(t)
+    return list(groups.values())
+
+
+def flat_piece(tris, named=False):
+    """A glass-like piece: its centre, normal, size (along its two widest
+    in-plane axes), area, depth (along its normal: a convex or bent glass),
+    whether it is two-sided (triangles facing both ways, as MaSzyna's glass
+    often is; its normal then the larger side's). Measured on its faces
+    within LEAN of its normal (a glass's rim or frame left out), which must
+    be SHARE of its area (NAMED_SHARE for a part named as glass, GLASS_NAME:
+    the Elf's zwierciadlo is a slab with a deep rim); its depth at most
+    DEEPEST of its smaller size (NAMED_DEEPEST named) or FLAT; each side at
+    least SMALLEST. Else None."""
+    faces = []
+    for t in tris:
+        n = cross(sub(t[1], t[0]), sub(t[2], t[0]))
+        a = 0.5 * math.sqrt(dot(n, n))
+        if a >= 1e-9:
+            faces.append((unit(n), a, t))
+    total = sum(a for _, a, _ in faces)
+    if total <= 0.0:
+        return None
+    first = max(faces, key=lambda f: f[1])[0]
+    s = [0.0, 0.0, 0.0]
+    for f, a, _ in faces:
+        k = a if dot(f, first) >= 0.0 else -a
+        s = [s[i] + f[i] * k for i in range(3)]
+    n = unit(s)
+    aligned = [(f, a, t) for f, a, t in faces if abs(dot(f, n)) >= math.cos(math.radians(LEAN))]
+    area = sum(a for _, a, _ in aligned)
+    if area < (NAMED_SHARE if named else SHARE) * total:
+        return None
+    front = sum(a for f, a, _ in aligned if dot(f, n) > 0.0)
+    back = area - front
+    if back > front:
+        n = (-n[0], -n[1], -n[2])
+    two_sided = min(front, back) > 0.05 * area
+    centre = [0.0, 0.0, 0.0]
+    for _, a, t in aligned:
+        for k in range(3):
+            centre[k] += a * (t[0][k] + t[1][k] + t[2][k]) / 3.0
+    centre = tuple(c / area for c in centre)
+    points = [p for _, _, t in aligned for p in t]
+    heights = [dot(sub(p, centre), n) for p in points]
+    depth = max(heights) - min(heights)
+    # The in-plane axes: "up" (y) projected, else x.
+    up = sub((0.0, 1.0, 0.0), tuple(n[k] * n[1] for k in range(3)))
+    if dot(up, up) < 0.01:
+        up = sub((1.0, 0.0, 0.0), tuple(n[k] * n[0] for k in range(3)))
+    up = unit(up)
+    side = cross(up, n)
+    us = [dot(sub(p, centre), side) for p in points]
+    vs = [dot(sub(p, centre), up) for p in points]
+    w, h = max(us) - min(us), max(vs) - min(vs)
+    if w < SMALLEST or h < SMALLEST or depth > max(FLAT, (NAMED_DEEPEST if named else DEEPEST) * min(w, h)):
+        return None
+    r = lambda v: [round(x, 3) for x in v]  # noqa: E731
+    return {"centre": r(centre), "normal": r(n), "size": [round(w, 3), round(h, 3)], "depth": round(depth, 3),
+            "area": round(max(front, back), 4), "twoSided": two_sided}
+
+
+def glass_of(candidates):
+    """The glass of a mirror's candidates: (verdict, chosen). Parts named as
+    glass first (`named`: szyb..., zwierciad..., glass), one per side of
+    the car (x's sign); else the one candidate (`one`); else one per side
+    facing back along the car the most (`by facing`); else `several`, or
+    `none`."""
+    def per_side(cs_):
+        sides = collections.defaultdict(list)
+        for c in cs_:
+            sides[c["centre"][0] >= 0].append(c)
+        return sides
+    named = [c for c in candidates if GLASS_NAME.search(c["part"])]
+    if named and all(len(v) == 1 for v in per_side(named).values()):
+        return "named", named
+    if len(candidates) == 1:
+        return "one", candidates
+    if not candidates:
+        return "none", []
+    sides = per_side(named or candidates)
+    chosen = []
+    for side in sides.values():
+        best = max(side, key=lambda c: abs(c["normal"][2]))
+        if sum(1 for c in side if abs(c["normal"][2]) >= abs(best["normal"][2]) - 0.05) == 1:
+            chosen.append(best)
+    if chosen and len(chosen) == len(sides):
+        return "by facing", chosen
+    return "several", candidates
+
+
+# --- Reading ------------------------------------------------------------------
+def names_mirror(shape):
+    """Whether an .s's text names a MIRROR matrix (a compressed one through
+    zlib), without converting it."""
+    try:
+        raw = open(shape, "rb").read()
+    except OSError:
+        return False
+    if raw[:8] == b"SIMISA@F":
+        try:
+            raw = zlib.decompress(raw[16:])
+        except zlib.error:
+            return True  # let the converter try
+    return re.search(rb"(?i)m\x00i\x00r\x00r\x00o\x00r\x00", raw) is not None
+
+
+def mirrors_of(model, tsre, prefix):
+    """A model's mirrors: [{arm, parts, material, candidates, verdict}]."""
+    info = {}
+    tris = cs.e3d_triangles(model, info) if model.lower().endswith(".e3d") else cs.msts_triangles(model, tsre, info)
+    by_part = collections.defaultdict(list)
+    for t, name in tris:
+        by_part[name.split("/")[-1]].append(t)
+    arms = []
+    names = list(info)
+    if prefix:
+        for n in range(1, 9):
+            arm = next((k for k in names if k.lower() == (prefix + str(n)).lower()), None)
+            if arm:
+                arms.append(arm)
+    if not arms:
+        upper = model.lower().endswith(".s")
+        arms = [k for k in names if (k.upper().startswith("MIRROR") if upper else MIRROR_NAME.match(k))
+                and not any((p.upper().startswith("MIRROR") if upper else MIRROR_NAME.match(p))
+                            for p in info[k]["chain"])]
+    out = []
+    for arm in arms:
+        parts = [k for k in names if k == arm or arm in info[k]["chain"]]
+        candidates = []
+        for part in parts:
+            for piece in pieces(by_part.get(part, [])):
+                f = flat_piece(piece, bool(GLASS_NAME.search(part)))
+                if f:
+                    f["part"], f["material"] = part, info[part]["material"]
+                    candidates.append(f)
+        verdict, chosen = glass_of(candidates)
+        out.append({"arm": arm, "parts": parts, "materials": sorted({info[p]["material"] for p in parts}),
+                    "candidates": candidates, "verdict": verdict, "glass": chosen})
+    return out
+
+
+def job(task):
+    kind, model, tsre, prefix = task
+    try:
+        if kind == "msts" and not names_mirror(model):
+            return task, {"skipped": "no MIRROR matrix"}
+        return task, {"mirrors": mirrors_of(model, tsre, prefix)}
+    except Exception as e:  # a model the readers cannot take
+        return task, {"problem": repr(e)[:160]}
+
+
+def vehicles(folders):
+    """(.mmd, .eng and .wag files) under the folders, links followed."""
+    for folder in folders:
+        for d, _, files in os.walk(folder, followlinks=True):
+            for f in sorted(files):
+                if f.lower().endswith((".mmd", ".eng", ".wag")):
+                    yield os.path.join(d, f)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("folders", nargs="+")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--tsre", default=TSRE)
+    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+
+    users = collections.defaultdict(list)   # (kind, model, prefix) -> vehicle files
+    monitors = []
+    missing = 0
+    for v in vehicles(a.folders):
+        if v.lower().endswith(".mmd"):
+            text = cs.maszyna_text(v)
+            m = re.search(r"(?i)\banimmirrorprefix:\s*(\S+)", text)
+            prefix = m.group(1) if m else ""
+            for line in re.findall(r"(?im)^\s*pyscreen:\s*(.+)$", text):
+                # `target script params`, or MaSzyna's block form
+                # `{ script target: t parameters: p }`.
+                words = line.replace("{", " ").replace("}", " ").split()
+                if line.lstrip().startswith("{"):
+                    block = dict(re.findall(r"(?i)\b(target|parameters):\s*(\S+)", line))
+                    plain = [w for w in words if not w.endswith(":") and w not in block.values()]
+                    target, script, params = block.get("target", ""), plain[0] if plain else "", block.get(
+                        "parameters", "")
+                else:
+                    target, script, params = words[0], words[1] if len(words) > 1 else "", " ".join(words[2:])
+                if os.path.basename(script).lower() in MONITOR_SCRIPTS:
+                    monitors.append({"vehicle": v, "target": target, "script": script, "params": params})
+            for model, kind, name in cs.maszyna_models(v):
+                if kind != "shape":
+                    continue
+                if model and model.lower().endswith(".e3d"):
+                    users[("maszyna", model, prefix)].append(v)
+                else:
+                    missing += 1
+        else:
+            try:
+                models = cs.msts_models(v)
+            except Exception:
+                continue
+            for model, kind, name in models:
+                if kind == "shape" and model:
+                    users[("msts", model, "")].append(v)
+    tasks = [(k[0], k[1], a.tsre, k[2]) for k in users]
+    results = {}
+    with multiprocessing.Pool(a.jobs) as pool:
+        for i, (task, r) in enumerate(pool.imap_unordered(job, tasks, chunksize=4), 1):
+            results[(task[0], task[1], task[3])] = r
+            if i % 200 == 0:
+                print(f"{i}/{len(tasks)}", file=sys.stderr)
+
+    found = []
+    for key, vs in sorted(users.items()):
+        r = results.get(key, {})
+        found.append({"kind": key[0], "model": key[1], "prefix": key[2], "vehicles": sorted(vs), **r})
+    with open(os.path.join(a.out, "found.json"), "w") as f:
+        json.dump({"models": found, "monitors": monitors, "maszynaModelsNotE3d": missing}, f, indent=1)
+    write_report(a, found, monitors, missing)
+
+
+def write_report(a, found, monitors, missing):
+    lines = ["# Mirrors and mirror monitors (survey.py)", "",
+             "Folders: " + ", ".join("`%s`" % f for f in a.folders), "",
+             "Glass: `named` a part named as glass (szyb..., zwierciad..., glass) per side; `one` the only flat "
+             "piece of the mirror's parts; `by facing` one per side facing back along the car the most. A "
+             "candidate, not a proof: an MSTS mirror's glass is mostly a texture's region on its housing, so its "
+             "`one` may be the arm's plate (the ED78's 0.57 x 0.51 m); sizes and normals in the model's space, "
+             "its rest pose (a folding arm may rest folded).", ""]
+    for kind, title in (("maszyna", "MaSzyna (.mmd, .e3d)"), ("msts", "MSTS and Open Rails (.eng/.wag, .s)")):
+        rows = [r for r in found if r["kind"] == kind]
+        with_mirrors = [r for r in rows if r.get("mirrors")]
+        mirrors = [m for r in with_mirrors for m in r["mirrors"]]
+        verdicts = collections.Counter(m["verdict"] for m in mirrors)
+        lines += ["## " + title, "",
+                  "| | Count |", "|---|---|",
+                  "| Models | %d |" % len(rows),
+                  "| Models with mirrors | %d (%d vehicle files) |" % (len(with_mirrors),
+                                                                   sum(len(r["vehicles"]) for r in with_mirrors)),
+                  "| Mirrors (arms or mirror parts) | %d |" % len(mirrors)]
+        for v in ("named", "one", "by facing", "several", "none"):
+            lines.append("| Glass: %s | %d |" % (v, verdicts.get(v, 0)))
+        skipped = sum(1 for r in rows if r.get("skipped"))
+        problems = [r for r in rows if r.get("problem")]
+        if skipped:
+            lines.append("| Shapes without a MIRROR matrix (not converted) | %d |" % skipped)
+        lines.append("| Models not read | %d |" % len(problems))
+        if kind == "maszyna":
+            lines.append("| Models not .e3d (.t3d, not found) | %d |" % missing)
+        lines.append("")
+        mats = collections.Counter(c["material"] for m in mirrors for c in m["glass"])
+        if mats:
+            lines += ["Glass materials (chosen): " + ", ".join("`%s` %d" % kv for kv in mats.most_common(15)), ""]
+        lines += ["| Model | Vehicles | Mirror | Glass | Pieces (part: size m, normal) |", "|---|---|---|---|---|"]
+        for r in with_mirrors:
+            model = os.path.relpath(r["model"], os.path.commonpath([r["model"]] + a.folders))
+            for m in r["mirrors"]:
+                shown = m["glass"] or m["candidates"]
+                desc = "; ".join("%s: %gx%g, (%g %g %g)" % (c["part"], c["size"][0], c["size"][1], *c["normal"])
+                                 for c in shown[:4]) + (" ..." if len(shown) > 4 else "")
+                lines.append("| `%s` | %d | `%s` | %s | %s |" % (model, len(r["vehicles"]), m["arm"], m["verdict"],
+                                                              desc or "-"))
+        lines.append("")
+        if problems:
+            lines += ["Not read:", ""] + ["- `%s`: %s" % (r["model"], r["problem"]) for r in problems[:30]] + [""]
+    lines += ["## Monitors (pyscreen scripts drawing mirror or camera pictures)", "",
+              "| Vehicle | Screen part | Script | Parameters |", "|---|---|---|---|"]
+    for m in monitors:
+        lines.append("| `%s` | `%s` | `%s` | %s |" % (os.path.relpath(m["vehicle"], os.path.commonpath(
+            [m["vehicle"]] + a.folders)), m["target"], m["script"], m["params"]))
+    with open(os.path.join(a.out, "report.md"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print(os.path.join(a.out, "report.md"))
+
+
+if __name__ == "__main__":
+    main()
