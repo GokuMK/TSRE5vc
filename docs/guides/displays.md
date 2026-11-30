@@ -162,8 +162,11 @@ model's left) can be written as they are, with one line
   `data-for="row, i : departures"`, conditions `data-if="…"`, and any
   attribute or style can be bound (`data-attr-src`, `data-style-…`). See
   RmlUi's data bindings documentation.
-- **Fonts:** TSRE's UI fonts, `Noto Sans` regular and bold. Fonts of your
-  own (a font file, `@font-face`) are not read yet.
+- **Fonts:** TSRE's UI fonts, `Noto Sans` regular and bold, and
+  `Noto Sans Mono` regular and bold: every character of it 0.6 em wide
+  (whole pixels: 32 px at `font-size: 53px`), for text on a grid, as an
+  LCD's modules (the light board example). Fonts of your own (a font
+  file, `@font-face`) are not read yet.
 - **Pictures:** an `<img src="…">` or a `decorator: image(…)` is read from
   the asset's **texture folder**, as its shapes' textures are: the route's
   `TEXTURES` for a route's document, the trainset's own folder for a

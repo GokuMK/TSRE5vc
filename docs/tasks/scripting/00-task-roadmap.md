@@ -93,7 +93,7 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   too), no `..`: built 2026-11-03 on `feature/file-access`, merged into
   main (c01e0d41), font files opened only by TSRE. On the user's
   go: kerning from `GPOS` (no text is kerned today); more Noto fonts
-  shipped; content's fonts in `DISPLAYS/FONTS`, loaded by TSRE (not
+  shipped (Noto Sans Mono shipped 2026-11-30, task 09); content's fonts in `DISPLAYS/FONTS`, loaded by TSRE (not
   `@font-face`), TSRE's own staying in `appdata/<version>/ui/fonts`.
 - CVF screens and ETCS (task 02 left them out with the cab displays,
   which are task 07 now).

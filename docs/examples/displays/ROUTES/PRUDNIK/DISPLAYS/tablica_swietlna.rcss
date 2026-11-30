@@ -4,8 +4,9 @@ Example (TSRE displays): the light board hung over a platform
 clock on the left) and tablica_swietlna_zegar_p.rml (on the right).
 
 A face is 1040 x 250 pixels (1.365 x 0.328 m): the header (platform
-and edge), the blue LCD band of five modules with the next train, and
-the analog clock at the track's end (away from the pole).
+and edge), the blue LCD band of five modules with the next train (Noto
+Sans Mono on the modules' grid), and the analog clock at the track's end
+(away from the pole).
 */
 body, div {
     display: block;
@@ -60,99 +61,109 @@ body {
     font-size: 36px;
 }
 
-/* The LCD band: five modules, the next train on them. Text starts at a
-   module's edge: the time in the first, the destination and the stations
-   on the way from the second. */
+/* The LCD band: five modules of 160 px with the next train, its text in
+   Noto Sans Mono on their grid. A character is 0.6 em in whole pixels: 32
+   px at 53 px (five a module), 16 at 26 px (ten), 10 at 17 px (sixteen).
+   The grids run on across the borders, which fall between characters: the
+   time fills the first module, the destination follows a character later
+   (192 px), and so do "przez/via/über" (16 characters of 17 px) and the
+   stations on the way under it (352 px, on the 16 px grid). */
 #band {
     position: absolute;
     top: 80px;
-    width: 790px;
+    width: 800px;
     height: 154px;
     background-color: #1230d0;
+    font-family: Noto Sans Mono;
 }
 .zegar-p #band {
-    left: 22px;
+    left: 20px;
 }
 .zegar-l #band {
-    left: 228px;
+    left: 220px;
 }
 /* The modules' borders, over everything in the band (last in it, and
-   above it): a letter crossing one is cut, as on the real board. */
+   above it), on the modules' edges: between two characters. */
 .module {
     position: absolute;
     z-index: 1;
     top: 0;
-    width: 3px;
+    width: 2px;
     height: 100%;
     background-color: #071466;
 }
-#m1 { left: 157px; }
-#m2 { left: 315px; }
-#m3 { left: 473px; }
-#m4 { left: 631px; }
+#m1 { left: 159px; }
+#m2 { left: 319px; }
+#m3 { left: 479px; }
+#m4 { left: 639px; }
 
-/* The first line: the time and the destination (an arriving train's
-   origin, "z/from/von" over it). */
-.from {
+/* The first line, one size and baseline: the time (HH:mm, five characters:
+   the first module) and the destination (an arriving train's origin). */
+.time, .where {
     position: absolute;
-    left: 10px;
     top: 4px;
-    color: #dfe5ff;
-    font-size: 15px;
+    height: 68px;
+    line-height: 68px;
+    font-size: 53px;
 }
-/* The time in the first module (157 px): Noto Sans' digits are all
-   0.572 em wide and its colon 0.268 em (no kerning), so HH:mm is 2.556 em,
-   138 px at 54 px. */
 .time {
-    position: absolute;
-    left: 10px;
-    top: 14px;
-    font-size: 54px;
+    left: 0;
+    width: 160px;
 }
 .where {
-    position: absolute;
-    left: 168px;
-    top: 6px;
-    width: 616px;
-    height: 80px;
+    left: 192px;
+    width: 608px;
     overflow: hidden;
     white-space: nowrap;
-    font-size: 60px;
 }
-/* Under it, smaller: the stations it calls at on the way. */
+/* "z/from/von" under an arriving train's time. */
+.from {
+    position: absolute;
+    left: 0;
+    top: 80px;
+    width: 160px;
+    color: #dfe5ff;
+    font-size: 17px;
+}
+/* Under the destination, smaller: "przez/via/über", the stations it calls
+   at on the way. */
 .via {
     position: absolute;
-    left: 168px;
-    top: 84px;
-    width: 616px;
-    height: 30px;
+    left: 192px;
+    top: 76px;
+    width: 608px;
+    height: 34px;
+    line-height: 34px;
     overflow: hidden;
     white-space: nowrap;
-    font-size: 22px;
+    font-size: 26px;
 }
 .via .small {
-    margin-right: 12px;
+    display: inline-block;
+    width: 160px;
     color: #dfe5ff;
-    font-size: 16px;
+    font-size: 17px;
 }
 /* The bottom line, only there: the train (its category, number and name,
-   else its timetable name), its operator, its delay (yellow). */
+   else its timetable name), its operator, its delay (yellow); 17 px
+   characters from the band's 10th pixel, two between the parts. */
 .remark {
     position: absolute;
     left: 6px;
     right: 6px;
     bottom: 6px;
     height: 30px;
-    padding: 0 10px;
+    line-height: 30px;
+    padding-left: 4px;
     overflow: hidden;
     white-space: nowrap;
     background-color: #d9def2;
     color: #1230d0;
-    font-size: 21px;
+    font-size: 17px;
     font-weight: bold;
 }
 .remark span {
-    margin-right: 18px;
+    margin-right: 20px;
 }
 .remark .operator {
     font-weight: normal;
@@ -174,10 +185,10 @@ body {
     background-color: #eeeeea;
 }
 .zegar-p #face {
-    left: 838px;
+    left: 840px;
 }
 .zegar-l #face {
-    left: 22px;
+    left: 20px;
 }
 .tick {
     position: absolute;

@@ -163,7 +163,10 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   `data-for="row, i : departures"`, warunki `data-if="…"`, a powiązać można
   każdy atrybut i styl (`data-attr-src`, `data-style-…`). Szczegóły w
   dokumentacji wiązania danych (data bindings) RmlUi.
-- **Czcionki:** czcionki interfejsu TSRE, `Noto Sans` zwykła i pogrubiona.
+- **Czcionki:** czcionki interfejsu TSRE, `Noto Sans` zwykła i pogrubiona,
+  oraz `Noto Sans Mono` zwykła i pogrubiona: każdy jej znak ma 0,6 em
+  szerokości (w całych pikselach: 32 px przy `font-size: 53px`), do tekstu
+  w siatce, jak na modułach wyświetlacza LCD (przykład tablicy świetlnej).
   Własne czcionki (plik czcionki, `@font-face`) nie są jeszcze czytane.
 - **Obrazy:** `<img src="…">` i `decorator: image(…)` są czytane z
   **folderu tekstur** zasobu, tak jak tekstury jego kształtów: z `TEXTURES`

@@ -69,8 +69,16 @@ body's class; their layout in `tablica_swietlna.rcss`. 1040 x 250 pixels
   from the second. Noto Sans' letters are proportional ("i" 0.258 em,
   "m" 0.935), its digits all 0.572 em and its colon 0.268 (no kerning in
   RmlUi): HH:mm is 2.556 em, at 54 px 138 px of the first module's 157.
-  Letters cross borders; a monospaced font (Noto Sans Mono, not shipped)
-  could put each border between two letters.
+- The time and the destination then on two baselines (the user: "hour
+  doesn't align"); Noto Sans Mono 2.014 shipped (the user: "we need one
+  monospaced font anyway"; `appdata/0.7/ui/fonts`, the README with its
+  source and SHA-256; `rmlui` suite +1: one width for every glyph). The
+  band on a character grid: modules of 160 px (the band 800 px), a
+  character 0.6 em in whole pixels (TSRE's font engine rounds advances):
+  32 px at 53 px, 16 at 26, 10 at 17. The time fills the first module,
+  the destination a character later (192 px), the stations under it from
+  352 px, the bottom line from 10 px: every border between two
+  characters.
 
 A board's two faces need both documents: seen from the other way along
 the platform, the track is on the other side of the face. Four squares,
