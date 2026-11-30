@@ -137,7 +137,16 @@ counted cab controls), with TSRE's own readers, over the user's game roots:
 1. Mirrors: real reflections; start with a budget of one mirror a frame.
 2. Cameras declared by authors in `.sd`, defaults at load for mirrors only:
    "probably yes".
-3. to 5.: explanations asked for (below, as answered).
+3. Monitors as documents with `view:` pictures: "makes sense, as long as
+   renderer updated texture in a document makes no issue". A display is
+   drawn into its own texture; a `view:` picture in it is read when the
+   display is drawn, so a surface's new picture marks the displays showing
+   it to be drawn again (a document's redraw is cheap beside the view's
+   scene pass), after the renderer's pass in the same frame (else a frame
+   late).
+4. Route cameras: later.
+5. No setting of their own: mirrors follow the reflections setting
+   (`core.rendering.environmentMap.enabled`, Rendering, Reflections).
 - No go for the build yet.
 
 ## Questions for the user
