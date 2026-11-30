@@ -876,3 +876,14 @@ the Impuls's review from it and the Elf's.
     `rozklad_aksel.lua`). Rendered against MaSzyna's script in the harness
     (the Impuls scenario on `31we-a_pr.mmd`); the Aksel's own renders
     unchanged.
+  - **Pyrylandia** (`pyrylandia`, 17 `.mmd`: the EP07s 4e, the CD 181,
+    the EN57AKM 2011, the ST44-12xx; 84 lines of Python): a radio's
+    256x64 LCD, the channel ("KANAL: 00n") and its name (Pociagowy PKP
+    R1-R7, RATUNKOWY PKP, MANEWROWY PKP, Test Radio-Stop), for 4 s after
+    the volume changes "Sila glosu", a bar and two loudspeakers (MaSzyna's
+    lines, drawn as CSS lines). A shared document `pyrylandia.rml` with
+    MaSzyna's LCD picture; the Koliber's rule (the cab's power and the
+    radio: MaSzyna's script reads only the battery or the converter; all
+    17 have a radio switch) and its volume tracking (`koliber.lua`, held
+    `koliber-volume-seconds`). Rendered against the harness's run (its off
+    frame equal within 1 level).
