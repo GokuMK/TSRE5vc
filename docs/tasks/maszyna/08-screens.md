@@ -934,3 +934,16 @@ the Impuls's review from it and the Elf's.
     4 `.mmd`, Impulses): another look (a blue header, tabs along the
     bottom, buttons on the right, its own table's columns); its Ente part
     built apart.
+  - **The SA134 and 218M family reviewed** (2026-11-30, specification
+    only; `~/maszyna-displays/sa134-218m/`: `review.md` and `spec-atm.md`,
+    `spec-218md.md`, `spec-218mc.md`, `spec-pixel_xc4.md`, scenarios and
+    harness runs): four devices, the ATM recorder's panel (560x128), the
+    218Md driver's display (640x480, pages by `universal0` and `9`, 19
+    icons), the 218Mc's (a console, a self-test, one page of dials), the
+    Pixel XC4 (480x272, a menu, a route page). The documents follow the
+    `21xm_v1` scripts: 28 of the 34 lines run them; the 6 naming the older
+    `sa134_v1` copies are the 214M, 214MB and 401M, whose models are not in
+    the pack. Values TSRE lacks: wheel slip, door permits, heating, air
+    conditioning, blower and Webasto states, the recorder's hours, the
+    skin's name. The Pixel's pictures are in MaSzyna's `scripts/` (decision
+    3: nothing from there). Its questions are the user's (waiting).
