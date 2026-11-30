@@ -1926,6 +1926,15 @@ void RouteEditorGLWidget::paintScene(){
         reflectWater = renderWaterReflection();
         RenderStats::endPhase(RenderStats::PhaseReflection);
     }
+    // The cameras' and mirrors' views (task scripting 11), from the gathered
+    // scene as the water's reflection, before the frame's own view.
+    if (!selectionPass) {
+        std::vector<ViewRequest> views = Ui::RouteDisplays::instance().views(*renderer, camera->getPos());
+        if (!views.empty()) {
+            renderer->drawViews(views);
+            Ui::RouteDisplays::instance().viewsDrawn(views);
+        }
+    }
 
     // Render Scene
     if(selectionPass){

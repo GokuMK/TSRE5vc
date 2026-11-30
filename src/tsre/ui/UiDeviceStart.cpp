@@ -9,6 +9,7 @@
  */
 
 #include <tsre/ui/UiDeviceStart.h>
+#include <tsre/fileFunctions/ContentPath.h>
 #include <tsre/ui/UiDisplayDocument.h>
 #include <tsre/ui/UiRuntime.h>
 
@@ -41,15 +42,6 @@ double number(Rml::Element *element, const char *name) {
     bool ok = false;
     const double v = QString::fromStdString(value->Get<Rml::String>()).trimmed().toDouble(&ok);
     return ok ? v : None;
-}
-
-bool within(const QString &path, const QString &folder) {
-    const auto under = [](const QString &file, const QString &root) {
-        return !file.isEmpty() && !root.isEmpty() && file.startsWith(root + "/");
-    };
-    return under(QFileInfo(path).canonicalFilePath(), QFileInfo(folder).canonicalFilePath())
-            || under(QDir::cleanPath(QFileInfo(path).absoluteFilePath()),
-                     QDir::cleanPath(QFileInfo(folder).absoluteFilePath()));
 }
 
 // A step's preset (`preset="name"`): the template's `#tsre-preset-<name>`
@@ -140,7 +132,7 @@ bool refuses(const QString &path, const QByteArray &head) {
     if (!path.endsWith(".rml", Qt::CaseInsensitive))
         return false;
     Runtime *runtime = Runtime::get();
-    if (runtime != nullptr && within(path, runtime->folder()))
+    if (runtime != nullptr && ContentPath::within(path, runtime->folder()))
         return false;
     static const QRegularExpression named(R"(<template\b[^>]*\bname\s*=\s*["']tsre-)",
                                           QRegularExpression::CaseInsensitiveOption);

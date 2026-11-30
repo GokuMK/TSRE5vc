@@ -28,6 +28,29 @@ struct Node;
 namespace ShapeDisplays {
 
 struct Display {
+    // What the block is (task scripting 11, view surfaces): a document shown
+    // (ESD_TSREDisplay with a Document); a camera's picture shown
+    // (ESD_TSREDisplay with a View, no document); a camera (ESD_TSRECamera:
+    // its square's centre its place, looking the way a square faces, +z,
+    // its up +y; not drawn); a mirror (ESD_TSREMirror: its square the glass,
+    // reflecting on the side a square faces). Cameras and mirrors are view
+    // surfaces: textures the renderer draws a view into (Ui::ViewSurfaces).
+    enum class Kind { Document, View, Camera, Mirror };
+    Kind kind = Kind::Document;
+    // A View display's camera, by its Name: its own vehicle's first, then
+    // its train's.
+    QString view;
+    // A camera's vertical field of view (degrees); a camera's or a mirror's
+    // farthest distance drawn (m; 0: the renderer's view distance). Not
+    // `far`: Windows' headers define it away.
+    float fov = 60.0f;
+    float farthest = 0.0f;
+    // A mirror's glass where it is not the whole square (Outline ( x1 y1 x2
+    // y2 ... ), the user's 2026-11-30: an analog mirror's shape): its edge in
+    // order, x and y in the square's own units (-0.5 to 0.5: its texture's
+    // left at +x, its top at +y); the mirror drawn in that shape, its view
+    // the square's. Empty: the square.
+    QVector<float> outline;
     // The .rml file as written: in the documents folder (documentsFolder),
     // or from a root (documentFile).
     QString document;
@@ -80,8 +103,23 @@ struct Display {
 // it reads its .sd (ComplexShape::displays).
 QVector<Display> read(const QString &shapePath);
 // An ESD_TSREDisplay block's values, its name read: false for one without a
-// document, or with neither an image nor a square.
-bool readBlock(FileBuffer *data, Display &display);
+// document (or a View), or with neither an image nor a square. An
+// ESD_TSRECamera's or an ESD_TSREMirror's with its `kind` (task scripting
+// 11): false for a camera without a Name or a Position, a mirror without a
+// Name or a square.
+bool readBlock(FileBuffer *data, Display &display, Display::Kind kind = Display::Kind::Document);
+// A simple polygon's triangles (an Outline: x y pairs, either way round), x
+// y of each corner in turn, three corners a triangle, each counter-clockwise
+// (x right, y up: as a square's mesh); none for fewer than three points.
+QVector<float> triangulate(const QVector<float> &outline);
+// The block's kind for its .sd name (lower case: esd_tsredisplay,
+// esd_tsrecamera, esd_tsremirror); false for another name.
+bool blockKind(const QString &name, Display::Kind &kind);
+// Whether a display shows a picture on the shape: a document (Document) or
+// a camera's (View); cameras and mirrors are view surfaces.
+inline bool showsPicture(const Display &display) {
+    return display.kind == Display::Kind::Document || display.kind == Display::Kind::View;
+}
 // A display's name: its Name, else its document's file name without its
 // extension.
 QString displayName(const Display &display);

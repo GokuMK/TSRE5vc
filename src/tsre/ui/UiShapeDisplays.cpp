@@ -10,6 +10,7 @@
 
 #include <tsre/ui/UiShapeDisplays.h>
 #include <tsre/ui/UiDisplayDocument.h>
+#include <tsre/Game.h>
 #include <tsre/shape/ComplexShape.h>
 #include <tsre/shape/ShapeAxes.h>
 #include <tsre/renderer/Mesh.h>
@@ -23,6 +24,8 @@
 #include <QFileInfo>
 #include <tsre/fileFunctions/RouteFiles.h>
 #include <QSet>
+#include <QHash>
+#include <QPair>
 #include <algorithm>
 #include <cmath>
 
@@ -50,6 +53,34 @@ MeshHandle squareMesh() {
     return mesh;
 }
 
+// A mirror's glass in its outline's shape (task scripting 11): the outline's
+// triangles in the square's plane, each point's texture coordinates its
+// place in the square (as squareMesh's), so the mirror's view lies as on the
+// square. One mesh an outline, kept as the square's is (shared by every
+// mirror of that shape, never freed while a frame may draw it).
+MeshHandle outlineMesh(const QVector<float> &outline, int &count) {
+    static QHash<QByteArray, QPair<MeshHandle, int>> meshes;
+    const QByteArray key(reinterpret_cast<const char *>(outline.constData()), qsizetype(outline.size() * sizeof(float)));
+    auto found = meshes.find(key);
+    if (found != meshes.end() && found->first.valid()) {
+        count = found->second;
+        return found->first;
+    }
+    if (!RenderContext::ready())
+        return MeshHandle();
+    const QVector<float> triangles = ::ShapeDisplays::triangulate(outline);
+    MeshData data;
+    data.layout = RenderItem::VNTA;
+    for (int i = 0; i + 1 < triangles.size(); i += 2) {
+        const float x = triangles[i], y = triangles[i + 1];
+        data.vertices.insert(data.vertices.end(), {x, y, 0.0f, 0.0f, 0.0f, 1.0f, 0.5f - x, 0.5f - y, 1.0f});
+    }
+    count = int(triangles.size() / 2);
+    MeshHandle mesh = Meshes::create(std::move(data));
+    meshes.insert(key, {mesh, count});
+    return mesh;
+}
+
 }
 
 ShapeDisplays::ShapeDisplays(const ComplexShape &shape, std::vector<std::shared_ptr<DisplayDocument>> documents)
@@ -61,6 +92,33 @@ ShapeDisplays::ShapeDisplays(const QVector<::ShapeDisplays::Display> &displays,
     : blocks(displays.cbegin(), displays.cend()), docs(std::move(documents)) {
     docs.resize(blocks.size());
     shown.resize(blocks.size());
+    surfaces.resize(blocks.size());
+    owner.object = this;
+    registry = &ViewSurfaces::instance();
+}
+
+void ShapeDisplays::setViewSurfaces(ViewSurfaces *by) {
+    registry = by != nullptr ? by : &ViewSurfaces::instance();
+    for (const std::shared_ptr<DisplayDocument> &document : docs)
+        if (document != nullptr)
+            document->setViewSurfaces(registry);
+}
+
+void ShapeDisplays::setOwner(const ViewSurface::Owner &by) {
+    owner = by;
+    for (const std::shared_ptr<ViewSurface> &s : surfaces)
+        if (s != nullptr)
+            s->owner = by;
+}
+
+std::shared_ptr<ViewSurface> ShapeDisplays::viewOf(const ::ShapeDisplays::Display &display) const {
+    if (display.kind != ::ShapeDisplays::Display::Kind::View || display.view.isEmpty())
+        return nullptr;
+    for (size_t i = 0; i < blocks.size(); ++i)
+        if (surfaces[i] != nullptr && blocks[i].kind == ::ShapeDisplays::Display::Kind::Camera
+                && blocks[i].name.compare(display.view, Qt::CaseInsensitive) == 0)
+            return surfaces[i];
+    return registry->find(owner, display.view);
 }
 
 ShapeDisplays::~ShapeDisplays() {
@@ -71,8 +129,9 @@ ShapeDisplays::~ShapeDisplays() {
 
 QString ShapeDisplays::documentPath(const ComplexShape &shape, const ::ShapeDisplays::Display &display,
                                     QString *problem) {
-    // A cab description's (a MaSzyna screen's): the vehicle's own document
-    // or a shared one (::ShapeDisplays::sharedDocument).
+    // A cab description's (a MaSzyna screen's): found already, from the
+    // .mmd's place (MaszynaCabControls::displays; the cab's model may lie
+    // in another folder).
     if (!display.part.isEmpty() && QDir::isAbsolutePath(display.document))
         return display.document;
     return ::ShapeDisplays::documentFile(shape.getPathId(), display.document, problem);
@@ -88,9 +147,18 @@ void ShapeDisplays::report(const ComplexShape &shape) {
         displayMessage(false, qtTrId("displays.shape.left.out").arg(name, problem), shapePath);
     const QStringList images = shape.imageNames();
     for (const ::ShapeDisplays::Display &d : shape.displays()) {
+        if (d.kind == ::ShapeDisplays::Display::Kind::Camera || d.kind == ::ShapeDisplays::Display::Kind::Mirror) {
+            if (!d.hierarchy.isEmpty() && squarePart(shape, d) < 0)
+                //% "Shape %1: its camera's or mirror's ShapeHierarchy %2 is not one of the shape's matrices; it hangs on its root."
+                displayMessage(false, qtTrId("displays.shape.view.hierarchy").arg(name, d.hierarchy), shapePath);
+            continue;
+        }
         QString problem;
-        const QString path = documentPath(shape, d, &problem);
-        if (path.isEmpty())
+        const QString path = d.kind == ::ShapeDisplays::Display::Kind::View ? QString("-")
+                                                                              : documentPath(shape, d, &problem);
+        if (d.kind == ::ShapeDisplays::Display::Kind::View)
+            ;
+        else if (path.isEmpty())
             //% "Shape %1: the display document %2 cannot be used: %3."
             displayMessage(true, qtTrId("displays.shape.document.path").arg(name, d.document, problem), shapePath);
         else if (!RouteFiles::exists(path))
@@ -148,7 +216,8 @@ std::vector<std::shared_ptr<DisplayDocument>> ShapeDisplays::ownDocuments(const 
     report(shape);
     std::vector<std::shared_ptr<DisplayDocument>> documents;
     for (const ::ShapeDisplays::Display &d : shape.displays()) {
-        const QString path = documentPath(shape, d);
+        // Cameras, mirrors and View displays show no document.
+        const QString path = d.kind == ::ShapeDisplays::Display::Kind::Document ? documentPath(shape, d) : QString();
         documents.push_back(path.isEmpty() ? nullptr
                 : std::make_shared<DisplayDocument>(path, documentSize(shape, d), d.refreshSeconds, d.input));
         // A texture an .e3d model takes: drawn bottom row first.
@@ -161,6 +230,17 @@ std::vector<std::shared_ptr<DisplayDocument>> ShapeDisplays::ownDocuments(const 
 void ShapeDisplays::overrideTextures(ComplexShape &shape, unsigned int stateId) {
     for (size_t i = 0; i < blocks.size(); ++i) {
         const ::ShapeDisplays::Display &d = blocks[i];
+        // A View display's texture: its camera's picture (glass, unless its
+        // .sd says).
+        if (d.kind == ::ShapeDisplays::Display::Kind::View && !d.image.isEmpty()) {
+            const std::shared_ptr<ViewSurface> view = viewOf(d);
+            const unsigned int texture = view != nullptr ? view->texture : 0;
+            if (texture != shown[i].texture)
+                shape.setTextureOverride(stateId, d.image, texture,
+                                         d.surfaceStated ? d.surface : ::ShapeDisplays::Display::Surface::Glass);
+            shown[i].texture = texture;
+            continue;
+        }
         DisplayDocument *document = docs[i].get();
         if (d.image.isEmpty() || document == nullptr || document->failed())
             continue;
@@ -174,17 +254,56 @@ void ShapeDisplays::overrideTextures(ComplexShape &shape, unsigned int stateId) 
 void ShapeDisplays::push(RenderQueue &queue, ComplexShape &shape, unsigned int stateId, quint32 selectionId,
                          unsigned int frame, float distance) {
     overrideTextures(shape, stateId);
+    using Kind = ::ShapeDisplays::Display::Kind;
     for (size_t i = 0; i < blocks.size(); ++i) {
         const ::ShapeDisplays::Display &d = blocks[i];
         DisplayDocument *document = docs[i].get();
         Shown &s = shown[i];
-        if (document == nullptr || document->failed())
-            continue;
-        document->see(frame, distance);
-        const unsigned int texture = document->texture();
+        unsigned int texture = 0;
+        ::ShapeDisplays::Display::Surface surface = ::ShapeDisplays::Display::Surface::Glass;
+        if (d.kind == Kind::Camera || d.kind == Kind::Mirror) {
+            // Placed for the frame: the queue's transform (the shape's, in
+            // the submission space) and its square.
+            if (surfaces[i] == nullptr)
+                surfaces[i] = registry->make(d, owner);
+            ViewSurface *view = surfaces[i].get();
+            if (view == nullptr)
+                continue;
+            if (s.part == -2)
+                s.part = squarePart(shape, d);
+            QMatrix4x4 placed;
+            std::copy(queue.transform(), queue.transform() + 16, placed.data());
+            view->pose = placed * squareMatrix(shape, stateId, s.part, d);
+            view->placedFrame = frame;
+            // A mirror's glass shows its picture while reflections are on.
+            if (d.kind == Kind::Camera || !Game::environmentMapEnabled)
+                continue;
+            texture = view->texture;
+        } else if (d.kind == Kind::View) {
+            const std::shared_ptr<ViewSurface> view = viewOf(d);
+            if (view == nullptr)
+                continue;
+            view->shownFrame = frame;
+            // On an .e3d model's texture: its rows bottom first.
+            if (!d.square && shape.texturesBottomUp())
+                view->bottomRowFirst = true;
+            texture = view->texture;
+            if (d.surfaceStated)
+                surface = d.surface;
+        } else {
+            if (document == nullptr || document->failed())
+                continue;
+            document->see(frame, distance);
+            texture = document->texture();
+            // Glass unless paper (its .sd's, else its document's).
+            surface = document->shownSurface(d, ::ShapeDisplays::Display::Surface::Glass);
+        }
         if (!d.square || texture == 0)
             continue;
-        const MeshHandle mesh = squareMesh();
+        // A mirror's glass in its outline's shape, else the square.
+        int vertices = 6;
+        const MeshHandle mesh = d.kind == Kind::Mirror && !d.outline.isEmpty() ? outlineMesh(d.outline, vertices)
+                                                                              : squareMesh();
         if (!mesh.valid())
             return;
         if (s.part == -2)
@@ -194,12 +313,9 @@ void ShapeDisplays::push(RenderQueue &queue, ComplexShape &shape, unsigned int s
             RenderItem &r = *s.square;
             r.mesh.handle = mesh;
             r.mesh.first = 0;
-            r.mesh.count = 6;
+            r.mesh.count = vertices;
             r.mesh.primitive = RenderItem::PRIMITIVE_TRIANGLES;
             r.setVertexAttributes(RenderItem::VNTA);
-            // Glass unless paper (its .sd's, else its document's).
-            const ::ShapeDisplays::Display::Surface surface =
-                    document->shownSurface(d, ::ShapeDisplays::Display::Surface::Glass);
             ::ShapeDisplays::applySurface(r, surface == ::ShapeDisplays::Display::Surface::Paper
                                                      ? surface : ::ShapeDisplays::Display::Surface::Glass);
             r.material.surface = RenderItem::SURFACE_OPAQUE;
@@ -248,23 +364,16 @@ ShapeDisplays::Touched ShapeDisplays::pick(const ComplexShape &shape, unsigned i
     Touched best;
     if (origin == nullptr || direction == nullptr)
         return best;
-    for (size_t i = 0; i < blocks.size(); ++i) {
-        const ::ShapeDisplays::Display &d = blocks[i];
-        const std::shared_ptr<DisplayDocument> &document = docs[i];
-        if (!d.square || document == nullptr || document->failed())
-            continue;
-        Shown &s = shown[i];
-        if (s.part == -2)
-            s.part = squarePart(shape, d);
-        float distance = 0.0f, x = 0.0f, y = 0.0f;
-        const QMatrix4x4 square = placement * squareMatrix(shape, stateId, s.part, d);
-        if (!hitSquare(square, documentSize(shape, d), origin, direction, distance, x, y))
-            continue;
-        if (best.document == nullptr || distance < best.distance) {
-            best = {document, distance, x, y};
-            std::copy(square.constData(), square.constData() + 16, best.square);
-        }
-    }
+    eachSquare(shape, stateId, placement.constData(),
+               [&](const std::shared_ptr<DisplayDocument> &document, QSize size, const QMatrix4x4 &square) {
+                   float distance = 0.0f, x = 0.0f, y = 0.0f;
+                   if (!hitSquare(square, size, origin, direction, distance, x, y))
+                       return;
+                   if (best.document == nullptr || distance < best.distance) {
+                       best = {document, distance, x, y};
+                       std::copy(square.constData(), square.constData() + 16, best.square);
+                   }
+               });
     return best;
 }
 

@@ -67,8 +67,37 @@ void RenderInterface::ReleaseGeometry(Rml::CompiledGeometryHandle geometry) {
     drawList.releasedGeometries.push_back(quint64(geometry));
 }
 
+bool RenderInterface::viewName(const QString &source, QString *name) {
+    if (!source.startsWith(QLatin1String("view:"), Qt::CaseInsensitive))
+        return false;
+    if (name != nullptr)
+        *name = source.mid(5).trimmed();
+    return true;
+}
+
+QStringList RenderInterface::viewNames() const {
+    QStringList names;
+    for (const auto &picture : viewPictures)
+        if (!names.contains(picture.second, Qt::CaseInsensitive))
+            names << picture.second;
+    return names;
+}
+
+void RenderInterface::resolveViews() {
+    for (const auto &picture : viewPictures)
+        drawList.objectTextures[picture.first] = views ? views(picture.second) : 0u;
+}
+
 Rml::TextureHandle RenderInterface::LoadTexture(Rml::Vector2i &dimensions, const Rml::String &source) {
     const QString path = QString::fromStdString(source);
+    QString view;
+    if (viewName(path, &view)) {
+        dimensions = Rml::Vector2i(512, 384);
+        const quint64 id = nextId();
+        viewPictures[id] = view;
+        drawList.objectTextures[id] = 0;
+        return Rml::TextureHandle(id);
+    }
     // Its size now, its pixels from TexLib's thread: the render thread does
     // not wait for them.
     const QSize size = TexLib::imageSize(path);
@@ -103,6 +132,8 @@ void RenderInterface::ReleaseTexture(Rml::TextureHandle texture) {
         drawList.libraryTextures.erase(library);
     }
     drawList.textures.erase(quint64(texture));
+    drawList.objectTextures.erase(quint64(texture));
+    viewPictures.erase(quint64(texture));
     drawList.releasedTextures.push_back(quint64(texture));
 }
 

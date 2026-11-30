@@ -18,6 +18,7 @@
 #include <QVariantMap>
 #include <QVector>
 #include <vector>
+#include <tsre/shape/ShapeControls.h>
 #include <tsre/shape/ShapeDisplays.h>
 #include <tsre/shape/ShapeEmitters.h>
 #include <tsre/shape/ShapeLights.h>
@@ -227,6 +228,10 @@ public:
     // out, why (ShapeDisplays::leftOut), for the messages.
     virtual const QVector<ShapeDisplays::Display> &displays() const;
     virtual const QStringList &displayProblems() const;
+    // Its .sd's ESD_TSREControlAlias lines (task scripting 07: a cab's names
+    // for its controls), read with its other .sd blocks; the lines left out.
+    virtual const QVector<ShapeControls::Alias> &controlAliases() const;
+    virtual const QStringList &controlAliasProblems() const;
     // Its lights (task shapes 14): its .sd's ESD_TSRELight blocks (S
     // shapes; drawn with its packets) or its punctual lights (glTF, in the
     // shape's space); none until loaded. The .sd's problems (blocks left
@@ -422,6 +427,16 @@ inline const QVector<ShapeDisplays::Display> &ComplexShape::displays() const {
 }
 
 inline const QStringList &ComplexShape::displayProblems() const {
+    static const QStringList none;
+    return none;
+}
+
+inline const QVector<ShapeControls::Alias> &ComplexShape::controlAliases() const {
+    static const QVector<ShapeControls::Alias> none;
+    return none;
+}
+
+inline const QStringList &ComplexShape::controlAliasProblems() const {
     static const QStringList none;
     return none;
 }

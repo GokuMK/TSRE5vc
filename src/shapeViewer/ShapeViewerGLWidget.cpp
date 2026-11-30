@@ -661,7 +661,7 @@ void ShapeViewerGLWidget::renderFrame(bool selectionPass) {
     // A shape when loaded, or the generated objects.
     const float *frameBound = renderItem == 6 ? generatedBound
             : renderItem == 4 && complexShape != NULL && complexShape->isLoaded() && !crowdActive()
-            ? complexShape->getBound() : NULL;
+            ? (framesBound ? generatedBound : complexShape->getBound()) : NULL;
     if(frameBound != NULL){
         if(cameraInit){
             cameraInit = false;
@@ -845,6 +845,8 @@ void ShapeViewerGLWidget::updateDisplays() {
         if (complexShape != NULL && complexShape->isLoaded() && !complexShape->displays().isEmpty())
             displays = std::make_unique<Ui::ShapeDisplays>(*complexShape,
                                                            Ui::ShapeDisplays::ownDocuments(*complexShape));
+        if (displays)
+            displays->setViewSurfaces(&viewSurfaces);
         else if (complexShape != NULL && complexShape->isLoaded())
             Ui::ShapeDisplays::report(*complexShape);
     }
@@ -954,6 +956,8 @@ void ShapeViewerGLWidget::updateDisplays() {
     for (const std::shared_ptr<Ui::DisplayDocument> &document : displays->documents())
         if (document && document->due())
             document->draw(*renderer, now, data);
+    // Its cameras' and mirrors' placeholders (task scripting 11).
+    viewSurfaces.prepare(*renderer);
     // Clocks tick: drawn again soon.
     QTimer::singleShot(250, this, [this]() { update(); });
 }
@@ -966,6 +970,9 @@ void ShapeViewerGLWidget::releaseDisplays() {
             if (document)
                 document->release(*renderer);
     displays.reset();
+    // Its cameras' and mirrors' textures freed (task scripting 11).
+    if (renderer != nullptr)
+        viewSurfaces.prepare(*renderer);
 }
 
 void ShapeViewerGLWidget::setPrimitivePicking(bool on) {
@@ -1423,6 +1430,8 @@ void ShapeViewerGLWidget::showGenerated(const QVector<OglObj*> &objects){
 void ShapeViewerGLWidget::setFrameBound(const float *bound){
     std::copy(bound, bound + 6, generatedBound);
     cameraInit = true;
+    // A shape shown is framed by it too (a capture's focus).
+    framesBound = true;
 }
 
 void ShapeViewerGLWidget::showShape(ComplexShape *currentShape){
@@ -1431,6 +1440,7 @@ void ShapeViewerGLWidget::showShape(ComplexShape *currentShape){
     nearPlane = 0.2f;
     complexShape = currentShape;
     cameraInit = true;
+    framesBound = false;
     renderItem = 4;
     con = NULL;
     eng = NULL;

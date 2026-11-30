@@ -19,6 +19,7 @@
 #include <vector>
 
 #include <tsre/shape/ShapeDisplays.h>
+#include <tsre/ui/UiViewSurfaces.h>
 
 class ComplexShape;
 class RenderQueue;
@@ -77,16 +78,36 @@ public:
 
     const std::vector<::ShapeDisplays::Display> &definitions() const { return blocks; }
     const std::vector<std::shared_ptr<DisplayDocument>> &documents() const { return docs; }
+    // Whose its cameras and mirrors are (task scripting 11): a car's, set
+    // by RouteDisplays when it binds them; else its own (the Shape Viewer's,
+    // a placed object's). Its View displays find their cameras by it.
+    void setOwner(const ViewSurface::Owner &owner);
+    // The registry its cameras and mirrors are made in and its View
+    // displays and documents look in (ViewSurfaces::instance() by default;
+    // the Shape Viewer's own: its renderer's textures). Before its first
+    // push.
+    void setViewSurfaces(ViewSurfaces *surfaces);
+    // Its cameras' and mirrors' surfaces (null for other displays and before
+    // its first push).
+    const std::vector<std::shared_ptr<ViewSurface>> &viewSurfaces() const { return surfaces; }
+    // The camera a View display shows: its own of that name, else its
+    // owner's (ViewSurfaces::find). Null for none.
+    std::shared_ptr<ViewSurface> viewOf(const ::ShapeDisplays::Display &display) const;
 
     // Each drawn document's texture given to the state (a texture
     // replaced), again when it changes (made again after it was freed,
     // RouteDisplays::frame; 0 the shape's own): before the shape's own
-    // submission, which takes the state's textures as they are then.
+    // submission, which takes the state's textures as they are then. A View
+    // display's: its camera's picture.
     void overrideTextures(ComplexShape &shape, unsigned int stateId);
     // After the shape's own submission (the same transform): the textures
     // given to the state (overrideTextures) and its squares submitted on
     // their parts as the state poses them; the documents marked seen in
-    // `frame`, `distance` metres from the camera.
+    // `frame`, `distance` metres from the camera. Its cameras and mirrors
+    // placed for the frame (task scripting 11: the queue's transform and
+    // their squares, ViewSurface::pose), its mirrors' glass squares showing
+    // their pictures while reflections are on, its View displays' cameras
+    // marked shown.
     void push(RenderQueue &queue, ComplexShape &shape, unsigned int stateId, quint32 selectionId,
               unsigned int frame, float distance);
     // The state's overrides cleared and the squares retired.
@@ -125,6 +146,9 @@ public:
 private:
     std::vector<::ShapeDisplays::Display> blocks;
     std::vector<std::shared_ptr<DisplayDocument>> docs;
+    std::vector<std::shared_ptr<ViewSurface>> surfaces;
+    ViewSurface::Owner owner;
+    ViewSurfaces *registry = nullptr;
     // Per display: the texture given to the state, a square's item (its
     // producer's) and the part it hangs on (-1 the root; -2 not found yet).
     struct Shown {

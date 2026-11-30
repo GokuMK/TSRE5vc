@@ -249,7 +249,7 @@ pociąg nie ma) daje pusty tekst, z wyjątkiem `default`.
 | `pad(szerokość, znak)` | Uzupełnia z lewej (zerami, chyba że podano `znak`). | `{{ day \| pad(2) }}` → `02` |
 | `default(tekst)` | `tekst`, gdy wartość jest pusta. | `{{ row.platform \| default('-') }}` |
 | `add_minutes(n)` | Czas o `n` minut późniejszy. | `{{ row.time \| add_minutes(row.delay) }}`: czas rzeczywisty |
-| `minutes_until(clock)` | Minuty od zegara do danego czasu, ujemne, gdy minął. | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
+| `minutes_until(clock)`, `minutes_until(clock, 'up')` | Minuty od zegara do danego czasu, ujemne, gdy minął; zaokrąglone w dół albo w górę z `'up'` (terminale MaSzyny: 30 s to 1 minuta). | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
 | `bit(mask)` | Czy liczba ma którykolwiek bit maski. | `data-if="eng.lamps1 \| bit(4)"` |
 | `countdown(clock)` | Czas pozostały od zegara do danego czasu jako `H:MM:SS`, pusty, gdy minął. | `{{ train.departs \| countdown(clock) }}` → `0:07:20` |
 | `cycle(sekundy, a, b, …)` | Po kolei jedna z wartości według zegara, każda przez tyle sekund. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
@@ -291,6 +291,27 @@ Wszystkie dokumenty dzielą jeden stan Lua: nadawaj funkcjom globalnym takie
 nazwy, które nie zderzą się z funkcjami innego dokumentu. Lua działa z
 limitem czasu. (Ten przykład, z2_drzwi_lua.rml, jest też w wersji bez Lua:
 z2_drzwi.rml robi to samo funkcją `cycle`.)
+
+Co Lua czyta i wywołuje:
+
+- **`display`**: dane dokumentu (rozdział 6) jako tabele Lua, pod tymi
+  samymi nazwami, listy od 1: `display.train.stops[1].station`,
+  `display.eng.speed`, `display.train.cars[2].eng.doorsLeft`,
+  `display.params.tex`, `display.device.on`, `display.clock`. Ustawiane
+  przed uruchomieniem Lua dokumentu (jego aktualizacja, dotyk, klawisze),
+  więc ukryte elementy powiązane z danymi nie są potrzebne. Wartość
+  nieopublikowana to `nil`.
+- **Funkcje TSRE** (tabela wyżej) jako funkcje Lua:
+  `local f = require "tsre.document"`, potem
+  `f.minutes_until(stop.departs, display.clock, "up")`, `f.pad(day, 2)`,
+  `f.cycle(display.clock, 3, true, false)`; najpierw wartość, potem
+  argumenty, jak w wyrażeniu.
+- **Wspólne Lua**: `require "displays.common"` (tekst do RML, czasy jako
+  minuty, wartość liczona jako włączona, strony jako klasy) i
+  `require "displays.maszyna_table"` (tabela rozkładu jazdy maszynisty z
+  MaSzyny) z TSRE; własne moduły paczki w folderze `assets` użytkownika
+  (`assets/displays/x.lua` to `require "displays.x"`), najpierw własne
+  moduły TSRE.
 
 ## 6. Co dokument może odczytać
 
@@ -352,7 +373,7 @@ Z `Input ( Train )` (wyświetlacz wagonu):
 | `train.delay` | Minuty opóźnienia. |
 | `train.stops` | Jego postoje na trasie, lista: `station`, `platform`, `arrives`, `departs` (według rozkładu), `passed` (już odjechał). |
 | `train.extra.<klucz>` | Własne dane użytkownika (rozdział 7). |
-| `train.cars` | Jego wagony od czoła, takie, jakie są teraz (po doczepieniu lub odczepieniu wagonów), lista: `index` (od 0), `number`, `tags` (rozdział 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (nazwa pliku pojazdu). |
+| `train.cars` | Jego wagony od czoła, takie, jakie są teraz (po doczepieniu lub odczepieniu wagonów), lista: `index` (od 0), `number`, `tags` (rozdział 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (nazwa pliku pojazdu; pojazdu MaSzyny to jego wiersz w składzie, `<typ>\|<skóra>`, `218ma_a_p4\|sa132-006a`). |
 | `train.ahead` | Tor przed prowadzonym pociągiem, tak jak pokazuje go monitor toru trybu eksploracji; `train.ahead.known` jest fałszywe dla każdego innego pociągu. `speed`, `projected`, `limit` (m/s) oraz `speed_text`, `projected_text`, `limit_text` (w jednostkach użytkownika); `control` (`Auto Signal`, `Node : End Path`) i `why`; `gradient` (%, + pod górę); `direction` (1 naprzód, 0, -1 wstecz); `milepost` i `has_milepost` (odczyt kilometrażu przy czole); `metric_route`; `items` według odległości, lista: `kind` (`signal`, `speed_signal`, `speed_post`, `milepost`, `station`, `reversal`, `switch`, `authority`), `distance` (m) i `distance_text`, `speed` (m/s, -1 brak) i `speed_text` (oba teksty w jednostkach trasy, jak na jej tablicach), `speed_kind` (`standard`, `warning`, `zone_start`, `zone_end`), `aspect` (od `clear_2` do `stop`, `permission`, `none`), `side` (`left` lub `right` rozjazdu), `text` (wartość słupka kilometrowego), `length` (peron stacji), `enabled` (zmiana kierunku w zasięgu), `authority`. |
 
 Z `Input ( Car )` to wszystko oraz wagon, na którym jest wyświetlacz; każdy
@@ -554,3 +575,77 @@ jego prostokąta, a resztę zostaw.
   wyświetlacz zegara wciąż jest rysowany ponownie (ten sam obraz).
 - Jeszcze nie: wyświetlacze w kabinie (ekrany kabiny, CVF) i klikanie w
   wyświetlacz; oba przyjdą później.
+
+## 12. Kamery i lusterka
+
+Pojazd może mieć kamery i lusterka, bloki w `.sd` jego modelu obok
+wyświetlaczy:
+
+- **Kamera** (`ESD_TSRECamera`): miejsce i kierunek patrzenia na
+  pojeździe. Monitory pokazują jej obraz: blok wyświetlacza z `View`
+  zamiast `Document` albo obraz w dokumencie.
+- **Lusterko** (`ESD_TSREMirror`): szyba, kwadrat na pojeździe. Pokazuje
+  scenę odbitą w nim tak, jak oko widzi ją z miejsca, w którym jest.
+
+```
+ESD_TSRECamera (
+    Name ( "rear-left" )
+    ShapeHierarchy ( "LUSTERKO_L" )
+    Position ( -1.62 2.9 0.4 )
+    Rotation ( 0 180 0 )
+    Fov ( 60 )
+    Resolution ( 512 384 )
+    RefreshRate ( 0.066 )
+    Far ( 300 )
+)
+ESD_TSREMirror (
+    Name ( "left" )
+    ShapeHierarchy ( "lusterko1" )
+    Position ( 0 0 0.002 )
+    Size ( 0.18 0.36 0 )
+    Outline ( -0.5 -0.5  0.5 -0.5  0.5 0.5  -0.38 0.5 )
+)
+ESD_TSREDisplay (
+    View ( "rear-left" )
+    Image ( "monitor.ace" )
+)
+```
+
+| Pole | Kamera | Lusterko | Znaczenie |
+| --- | --- | --- | --- |
+| `Name` | Wymagane | Wymagane | Nazwa: po niej `View` i obrazy `view:` znajdują kamerę. |
+| `ShapeHierarchy`, `Position`, `Rotation` | `Position` wymagane | `Position` wymagane | Jak w kwadracie (rozdział 4). Kamera patrzy tam, gdzie zwrócony jest kwadrat (+z po obrocie), jej góra to +y. Szyba lusterka to kwadrat, odbijający po stronie, w którą jest zwrócony. Oba poruszają się ze swoją macierzą: składane ramię zabiera je ze sobą. |
+| `Size` | | Wymagane | Szerokość i wysokość szyby w metrach (trzecia wartość 0). |
+| `Outline` | | Opcjonalne | Kształt szyby, gdy nie jest całym kwadratem (zaokrąglone albo ścięte rogi lusterka): kolejne narożniki jej krawędzi, pary `x y` we własnych jednostkach kwadratu, od -0.5 do 0.5 (+x to lewa strona obrazu, jak tekstura kwadratu; +y jego góra), w dowolnym kierunku, co najmniej trzy. Lusterko jest rysowane w tym kształcie, a jego widok nadal jest widokiem kwadratu. |
+| `Fov` | Opcjonalne, 60 | | Pionowy kąt widzenia kamery w stopniach. |
+| `Resolution` | Opcjonalne, 512 × 384 | Opcjonalne, 256 pikseli wzdłuż dłuższego boku szyby | Obraz w pikselach. |
+| `RefreshRate` | Opcjonalne | | Sekundy między obrazami kamery (`0.066`: 15 na sekundę); bez niego: tak często, jak pozwala budżet klatki. |
+| `Far` | Opcjonalne | Opcjonalne | Jak daleko widzi, w metrach; bez niego: 500. |
+
+Pokazywanie kamery:
+
+- `View ( "nazwa" )` w bloku wyświetlacza, z `Image` albo kwadratem
+  (rozdział 4) i bez `Document`: obraz kamery go wypełnia.
+- W dokumencie: `<img src="view:nazwa"/>`, o rozmiarze ze stylu. Własny
+  układ monitora (dwie kamery obok siebie z podpisami) to dokument z
+  takimi obrazami, rysowany ponownie, gdy kamera ma nowy obraz.
+- Nazwa znajduje najpierw kamerę tego samego pojazdu, potem najbliższego
+  wagonu w jego pociągu: monitor w kabinie pokazuje kamery na innych
+  członach jednostki.
+
+Lusterka idą za Ustawienia → Renderowanie → Odbicia: przy wyłączonych
+odbiciach lusterko pokazuje własną szybę modelu.
+
+Każda klatka rysuje najwyżej jedno lusterko (przed okiem, w promieniu
+40 m) i jedną kamerę (pokazaną w tej klatce, gdy minie jej
+`RefreshRate`), najdłużej czekające najpierw.
+
+Dopóki renderery TSRE nie rysują widoków (zadanie renderera), każda
+kamera i lusterko pokazuje obraz zastępczy: paski kolorów, nazwę,
+`camera` albo `mirror`. To wystarczy, by je ustawić i rozplanować
+monitory. Do testów `TSRE_VIEW_SURFACES=placeholder` zostawia obrazy
+zastępcze, a `TSRE_VIEW_SURFACES=off` pomija kamery i lusterka.
+
+Jeszcze nie: kamery na trasie (monitory na peronach), bliższe spojrzenie
+(E) na monitor i dotyk, lusterka znalezione w modelu bez `.sd`
+(MaSzyny).

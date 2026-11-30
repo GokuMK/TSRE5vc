@@ -394,7 +394,7 @@ private:
     // .sd's ESD_TSREControlAlias lines, a name a control (empty none), made
     // as its cab is posed; the problems told once to the cab's author.
     std::vector<QString> cabControlNames;
-    void nameCabControls(const CabControls &controls);
+    void nameCabControls(const CabControls &controls, const ComplexShape &cab);
     std::shared_ptr<const CabControls> cabValuesFor;
     std::shared_ptr<const CabStops> cabStops;
     float cabLightLevel = 0.0f;

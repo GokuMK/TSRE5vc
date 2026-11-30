@@ -134,8 +134,13 @@ void checkScreenPick(TokenTest::Suite &test) {
 }
 
 void checkScreenDisplays(TokenTest::Suite &test) {
-    QTemporaryDir folder;
-    QDir(folder.path()).mkpath("DISPLAYS");
+    // In a game folder (ShapeDisplays::documentFile: a vehicle's DISPLAYS
+    // under TRAINS/TRAINSET), beside another vehicle whose DISPLAYS a
+    // dynamic/ line names ([[Trainset]]).
+    QTemporaryDir root;
+    QDir(root.path()).mkpath("TRAINS/TRAINSET/pkp/v/DISPLAYS");
+    QDir(root.path()).mkpath("TRAINS/TRAINSET/pkp/other/DISPLAYS");
+    QDir folder(root.filePath("TRAINS/TRAINSET/pkp/v"));
     QFile(folder.filePath("v.fiz")).open(QIODevice::WriteOnly);
     QFile mmd(folder.filePath("v.mmd"));
     mmd.open(QIODevice::WriteOnly);
@@ -145,11 +150,14 @@ void checkScreenDisplays(TokenTest::Suite &test) {
               "pyscreen: { scripts/no_such_screen target: radio updatetime: 100 }\n"
               "pyscreen: ekrany en76ks_renderer\n"
               "pyscreen: brak scripts/brak\n"
+              "pyscreen: { dynamic/pkp/other/atm target: radio }\n"
+              "pyscreen: { dynamic/pkp/other/en76ks_renderer target: ekran_ente }\n"
               "pyscreenupdatetime: 250\n"
               "universal3: tft_up rot -30 0 0\n");
     mmd.close();
-    for (const char *name : {"DISPLAYS/rozklad_ente.rml", "DISPLAYS/en76ks_renderer.rml", "DISPLAYS/brak.rml"}) {
-        QFile document(folder.filePath(name));
+    for (const QString &name : {folder.filePath("DISPLAYS/rozklad_ente.rml"), folder.filePath("DISPLAYS/en76ks_renderer.rml"),
+                                folder.filePath("DISPLAYS/brak.rml"), root.filePath("TRAINS/TRAINSET/pkp/other/DISPLAYS/atm.rml")}) {
+        QFile document(name);
         document.open(QIODevice::WriteOnly);
         document.write("<rml><body/></rml>");
     }
@@ -184,7 +192,16 @@ void checkScreenDisplays(TokenTest::Suite &test) {
     for (const ShapeDisplays::Display &d : displays)
         seen << QString("%1 %2 %3 %4x%5 %6 %7").arg(d.name, d.image, d.part).arg(d.resolution[0]).arg(d.resolution[1])
                         .arg(double(d.refreshSeconds)).arg(params(d));
-    test.check(displays.size() == 2 && displays[0].name == "rozklad_ente" && displays[0].image == "ente.png"
+    // A dynamic/ line: the named folder's document (atm), else by its
+    // file name the vehicle's own (en76ks_renderer).
+    test.check(displays.size() == 4 && displays[2].name == "atm"
+                       && QFileInfo(displays[2].document)
+                                  == QFileInfo(root.filePath("TRAINS/TRAINSET/pkp/other/DISPLAYS/atm.rml"))
+                       && displays[3].name == "en76ks_renderer"
+                       && QFileInfo(displays[3].document) == QFileInfo(folder.filePath("DISPLAYS/en76ks_renderer.rml")),
+               "a dynamic/ pyscreen line ([[Trainset]]): the named vehicle's DISPLAYS first, else the vehicle's own: "
+                       + seen.join(" | "));
+    test.check(displays.size() >= 2 && displays[0].name == "rozklad_ente" && displays[0].image == "ente.png"
                        && displays[0].part == "ekran_ente" && displays[0].resolution[0] == 64
                        && displays[0].resolution[1] == 32 && std::abs(displays[0].refreshSeconds - 0.25f) < 1e-6f
                        && displays[0].input == ShapeDisplays::Display::Input::Eng

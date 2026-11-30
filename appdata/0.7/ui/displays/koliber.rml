@@ -44,7 +44,6 @@ body.night .gap { background-color: #16204a; }
 </head>
 <body data-model="display" data-class-night="sun &lt; 0" ondisplayupdate="koliberTsreUpdate(event, document)">
 <div id="unlit" class="panel"></div>
-<div id="values" style="display: none;" data-attr-volume="eng.radioVolume" data-attr-working="(device.on &amp;&amp; eng.cabRadio) ? 'yes' : 'no'"></div>
 <div data-if="device.on &amp;&amp; eng.cabRadio">
 <div id="lit" class="panel"></div>
 <div class="t pixel" style="left: 3px; top: 0px; width: 200px; overflow: hidden;" data-if="train.stops.size &gt; 0">ID:{{ train.number | default(train.id) }}</div>

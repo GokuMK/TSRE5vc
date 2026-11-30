@@ -100,6 +100,7 @@ UiDrawList &Display::render() {
         d->renderInterface->beginFrame(size.x, size.y);
         d->renderInterface->list().bottomRowFirst = d->bottomRowFirst;
         d->context->Render();
+        d->renderInterface->resolveViews();
     }
     return d->renderInterface->list();
 }
@@ -129,6 +130,14 @@ unsigned int Display::draw(Renderer &renderer) {
 
 unsigned int Display::texture() const {
     return d->texture;
+}
+
+void Display::setViews(std::function<unsigned int(const QString &name)> views) {
+    d->renderInterface->setViews(std::move(views));
+}
+
+QStringList Display::viewNames() const {
+    return d->renderInterface->viewNames();
 }
 
 void Display::release(Renderer &renderer) {

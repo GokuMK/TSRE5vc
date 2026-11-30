@@ -47,6 +47,8 @@ public:
     void addSnapablePoints(QVector<float> &out) override;
     const QVector<ShapeDisplays::Display> &displays() const override { return metadata.displays; }
     const QStringList &displayProblems() const override { return metadata.displayProblems; }
+    const QVector<ShapeControls::Alias> &controlAliases() const override { return metadata.controlAliases; }
+    const QStringList &controlAliasProblems() const override { return metadata.controlAliasProblems; }
     const QVector<ShapeLights::Light> &lights() const override { return metadata.lights; }
     const QStringList &lightProblems() const override { return metadata.lightProblems; }
     void setLightStrength(unsigned int stateId, int light, float strength) override {

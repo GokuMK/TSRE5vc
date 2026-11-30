@@ -244,7 +244,7 @@ gives empty text, except with `default`.
 | `pad(width, fill)` | Filled on the left (with `0` unless `fill` says). | `{{ day \| pad(2) }}` → `02` |
 | `default(text)` | `text` where the value is empty. | `{{ row.platform \| default('-') }}` |
 | `add_minutes(n)` | The time `n` minutes later. | `{{ row.time \| add_minutes(row.delay) }}`: the expected time |
-| `minutes_until(clock)` | Minutes from the clock to a time, negative once passed. | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
+| `minutes_until(clock)`, `minutes_until(clock, 'up')` | Minutes from the clock to a time, negative once passed; rounded down, or up with `'up'` (MaSzyna's terminals: 30 s left is 1 minute). | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
 | `countdown(clock)` | The time left from the clock to a time as `H:MM:SS`, empty once passed. | `{{ train.departs \| countdown(clock) }}` → `0:07:20` |
 | `bit(mask)` | Whether a number has any of the mask's bits. | `data-if="eng.lamps1 \| bit(4)"` |
 | `cycle(seconds, a, b, …)` | One of the values in turn by the clock, each for that many seconds. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
@@ -285,6 +285,26 @@ All documents share one Lua state: give global functions names that cannot
 clash with another document's. Lua runs under a time limit. (This example,
 z2_drzwi_lua.rml, is also there without Lua: z2_drzwi.rml does the same with
 `cycle`.)
+
+What the Lua reads and calls:
+
+- **`display`**: the document's data (section 6) as Lua tables, the same
+  names, lists from 1: `display.train.stops[1].station`, `display.eng.speed`,
+  `display.train.cars[2].eng.doorsLeft`, `display.params.tex`,
+  `display.device.on`, `display.clock`. Set before the document's Lua runs
+  (its update, touches, keys), so no hidden elements bound to the data are
+  needed. A value not published is `nil`.
+- **TSRE's functions** (the table above) as Lua functions:
+  `local f = require "tsre.document"`, then
+  `f.minutes_until(stop.departs, display.clock, "up")`, `f.pad(day, 2)`,
+  `f.cycle(display.clock, 3, true, false)`; the value first, then the
+  arguments, as in an expression.
+- **Shared Lua**: `require "displays.common"` (escaping text for RML,
+  times as minutes, a value counting as on, pages as classes) and
+  `require "displays.maszyna_table"` (MaSzyna's driver's timetable table)
+  from TSRE; a pack's own modules in the user's `assets` folder
+  (`assets/displays/x.lua` is `require "displays.x"`), TSRE's own found
+  first.
 
 ## 6. What a document can read
 
@@ -346,7 +366,7 @@ With `Input ( Train )` (a car's display):
 | `train.delay` | Minutes late. |
 | `train.stops` | Its stops on the route, a list: `station`, `platform`, `arrives`, `departs` (booked), `passed` (left already). |
 | `train.extra.<key>` | The user's own data (section 7). |
-| `train.cars` | Its cars from its front, as they are now (cars coupled or cut off), a list: `index` (from 0), `number`, `tags` (section 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (the vehicle's file name). |
+| `train.cars` | Its cars from its front, as they are now (cars coupled or cut off), a list: `index` (from 0), `number`, `tags` (section 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (the vehicle's file name; a MaSzyna car's is its consist row, `<type>\|<skin>`, `218ma_a_p4\|sa132-006a`). |
 | `train.ahead` | A driven train's track ahead, as explore mode's track monitor shows it; `train.ahead.known` is false for any other train. `speed`, `projected`, `limit` (m/s) and `speed_text`, `projected_text`, `limit_text` (the user's units); `control` (`Auto Signal`, `Node : End Path`) and `why`; `gradient` (%, + uphill); `direction` (1 forward, 0, -1 back); `milepost` and `has_milepost` (the reading at its front); `metric_route`; `items` by distance, a list: `kind` (`signal`, `speed_signal`, `speed_post`, `milepost`, `station`, `reversal`, `switch`, `authority`), `distance` (m) and `distance_text`, `speed` (m/s, -1 none) and `speed_text` (both texts in the route's units, as on its signs), `speed_kind` (`standard`, `warning`, `zone_start`, `zone_end`), `aspect` (`clear_2` to `stop`, `permission`, `none`), `side` (a switch's `left` or `right`), `text` (a milepost's value), `length` (a station's platform), `enabled` (a reversal within reach), `authority`. |
 
 With `Input ( Car )`, all of that and the car the display is on, each car a
@@ -547,3 +567,77 @@ for its texture or its square, and keep the rest.
   still drawn again (the same picture).
 - Not yet: displays in cabs (the cab's screens, CVF) and clicking on a
   display; both come later.
+
+## 12. Cameras and mirrors
+
+A vehicle can carry cameras and mirrors, blocks in its model's `.sd`
+beside its displays:
+
+- **A camera** (`ESD_TSRECamera`): a place and a look on the vehicle.
+  Monitors show its picture: a display block with `View` instead of
+  `Document`, or a picture in a document.
+- **A mirror** (`ESD_TSREMirror`): a glass, a square on the vehicle. It
+  shows the scene reflected in it as the eye sees it from where it is.
+
+```
+ESD_TSRECamera (
+    Name ( "rear-left" )
+    ShapeHierarchy ( "LUSTERKO_L" )
+    Position ( -1.62 2.9 0.4 )
+    Rotation ( 0 180 0 )
+    Fov ( 60 )
+    Resolution ( 512 384 )
+    RefreshRate ( 0.066 )
+    Far ( 300 )
+)
+ESD_TSREMirror (
+    Name ( "left" )
+    ShapeHierarchy ( "lusterko1" )
+    Position ( 0 0 0.002 )
+    Size ( 0.18 0.36 0 )
+    Outline ( -0.5 -0.5  0.5 -0.5  0.5 0.5  -0.38 0.5 )
+)
+ESD_TSREDisplay (
+    View ( "rear-left" )
+    Image ( "monitor.ace" )
+)
+```
+
+| Entry | Camera | Mirror | Meaning |
+| --- | --- | --- | --- |
+| `Name` | Required | Required | Its name: `View` and `view:` pictures find a camera by it. |
+| `ShapeHierarchy`, `Position`, `Rotation` | `Position` required | `Position` required | As a square's (section 4). A camera looks the way a square faces (+z after its turn), its up +y. A mirror's glass is the square, reflecting on the side it faces. Both move with their matrix: a folding arm takes them along. |
+| `Size` | | Required | The glass's width and height in metres (the third value 0). |
+| `Outline` | | Optional | The glass's shape where it is not the whole square (an analog mirror's rounded or cut corners): its edge's corners in order, `x y` pairs in the square's own units, -0.5 to 0.5 (+x the picture's left, as the square's texture; +y its top), either way round, at least three. The mirror is drawn in that shape, its view still the square's. |
+| `Fov` | Optional, 60 | | The camera's vertical field of view in degrees. |
+| `Resolution` | Optional, 512 × 384 | Optional, 256 pixels along the glass's longer side | Its picture in pixels. |
+| `RefreshRate` | Optional | | Seconds between a camera's pictures (`0.066`: 15 a second); none: as often as the frame's budget lets. |
+| `Far` | Optional | Optional | How far it sees, metres; none: 500. |
+
+Showing a camera:
+
+- `View ( "name" )` in a display block, with an `Image` or a square
+  (section 4) and no `Document`: the camera's picture fills it.
+- In a document: `<img src="view:name"/>`, its size as the style gives
+  it. A monitor's own layout (two cameras side by side with their labels)
+  is a document with such pictures, redrawn when a camera has a new
+  picture.
+- A name finds the vehicle's own camera first, then the nearest car's in
+  its train: a cab's monitor shows the cameras on the unit's other cars.
+
+Mirrors follow Settings → Rendering → Reflections: with reflections off,
+a mirror shows the model's own glass.
+
+Each frame draws at most one mirror (one in front of the eye, within
+40 m) and one camera (one shown in that frame, due by its
+`RefreshRate`), the longest waiting first.
+
+Until TSRE's renderers draw the views (a renderer task), each camera and
+mirror shows a placeholder: colour bars, its name, `camera` or `mirror`.
+That is enough to place them and to lay out monitors. For tests,
+`TSRE_VIEW_SURFACES=placeholder` keeps the placeholders and
+`TSRE_VIEW_SURFACES=off` leaves cameras and mirrors out.
+
+Not yet: route cameras (platform monitors), a closer look (E) at a
+monitor and touch on it, mirrors found in a model without an `.sd`
+(MaSzyna's).

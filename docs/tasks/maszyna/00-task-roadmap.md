@@ -131,7 +131,11 @@ cars proper.
   most cabs share, the Koliber radio (MaSzyna's look and its three
   variants with a speed indicator in the user's assets, TSRE's own in
   appdata) and the timetable book (TSRE's, in appdata), shared display
-  documents. Next (the user): other vehicles' screens.
+  documents. Then (merged into main 2026-11-30): the review's duplicates
+  fixed (`[[Trainset]]` for `dynamic/`, the documents' Lua reading their
+  data as `display` with TSRE's shared modules), the Impuls's mirror
+  monitor (`newag_lusterka`, in the user's assets) showing the cameras of
+  task scripting 11. Next (the user): other vehicles' screens.
 - [ ] Brakes and the train lines (the user, 2026-11-13: next; a host task,
   MaSzyna's brakes as inspiration): ED and air blending (EP09, EW58), ED
   from the brake handles, `BrakeIntervention`, `Parking`, brake force by
