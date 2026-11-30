@@ -204,6 +204,14 @@ public:
     // event (its Lua: `oncabkey`), `key` its name, `pressed` true or false;
     // drawn again first. False when it is not loaded yet or failed.
     bool key(const QString &name, bool pressed);
+    // A key of the keyboard while its display is looked at (task scripting
+    // 10, the user's: the display looked at gets the keys): to its context
+    // as RmlUi's key input, its document focused (so its `onkeydown` gets
+    // it) unless something in it has the focus; text typed to a focused
+    // text field; drawn again first. Whether the document took it: its
+    // handler stopped it, or a text field has the focus. False when it is
+    // not loaded yet or failed.
+    bool keyboard(bool pressed, int key, Qt::KeyboardModifiers modifiers, const QString &text);
     // Loaded on the first draw (its data model filled first), then its data
     // set to `now` and `data` and drawn into its texture.
     void draw(Renderer &renderer, const QDateTime &now, const Data &data);

@@ -1,7 +1,7 @@
 # Task 10 - A closer look at a display (E)
 
-Status: design (2026-11-30), the user's answers in (below); waiting for
-the go. Not built.
+Status: built (2026-11-30, the user's go: "Ok, proceed."), on
+`feature/maszyna-screens`; not merged.
 
 ## What TSRE has already
 
@@ -113,7 +113,82 @@ character staying where it stands, and back as in the cab (E held, Esc).
 **Built in this order:** the cab's E (controls, displays), the view and
 its way in and out, the keys to the display, the hint; then walking.
 
-## Checks (when built)
+## Built (2026-11-30)
+
+As designed, with these additions:
+- **Zoom for small displays:** the scene, the cab included, is drawn
+  from 0.2 m, so the camera goes no nearer than 0.25 m
+  (`DisplayFocus::NearShare` of the drawn view's near plane). A display
+  that would need it nearer is brought to its 60 % by narrowing the field
+  of view, eased with the move and undone on the way out
+  (`DisplayFocus::Pose::zoom`, the view's `viewFov()`). The Elf's TFT
+  and PESA (21 cm) are zoomed 0.83, the Koliber's 13 cm screen 0.52, the
+  ET22's book 0.76.
+- **Walking, the nearer wins:** a display nearer along the view than
+  what the character aims at is looked at (standing at the driver's
+  place, the seat's sphere lies behind the desk's screens;
+  `Character::aimedDistance`). The aim works without the captured
+  pointer (the capture harness walks without it); the label shows with
+  the mark only.
+- **Taps:** let go within 250 ms while looking at a display (E held
+  longer goes out), within 500 ms otherwise (the stand-up's time).
+- **Over at once:** another camera, the cab left or made again, walking
+  over, the display gone. While a menu has the keys, E and Esc are the
+  menu's.
+
+The parts:
+- `DisplayFocus` (camera): faces (a square's from its matrix, a replaced
+  texture's from the triangle met), where to look from, the view a
+  view-projection draws, one view in two spaces, the way in, out and
+  back.
+- `CameraFree`: `holdForFocus` (no box, turn limits, moves or mouse look
+  while held), `ownPose`, `setOwnPose`, `ownOf` (a place and a direction
+  in the view's space as its own, riding what it rides).
+- The picks: `CabPicker::Hit` keeps the triangle met, `Ui::ShapeDisplays::
+  Touched` the square's matrix, `Eng::CabTouch` the face.
+  `RouteDisplays::lookedAt`: the squares drawn in the last whole frame
+  (placed objects, cars, a kept cab; gathered as pushed, in the queue's
+  space) met by the view's middle.
+- Keys: `Ui::keyIdentifier`, `Ui::keyModifiers` (`UiKeys`, from the game
+  UI's), `DisplayDocument::keyboard`.
+- The game view: `useKeyPress`, `useKeyRelease` (E on a display, on a
+  clickable control, at the driver's place), `focusCabDisplay`,
+  `focusOn`, `stepDisplayFocus`, `endDisplayFocus`, `focusedKey`; the
+  hint in `cabHover`, the walking aim in `useHover`.
+- The capture harness: `["keydown", key]`, `["keyup", key]`,
+  `["key", key]` (a tap, no frame between).
+- `TSRE_CAB_LOG`: the face, its distance, the zoom; the walking aim.
+
+## Checked (2026-11-30)
+
+- displays 72: the faces, where to look from (60 %, tall, the nearest
+  and the zoom, the side), the view of a matrix, one view in two spaces,
+  the way in, out and back with the zoom, the camera's own place and
+  look riding something, a document taking X and passing W.
+- Live (`~/display-focus/captures/`; roots: the Elf's and the ET22's,
+  as their notes say):
+  - `elf-focus.json`: the hint over a display; E on the PESA (a square):
+    in; E held: part way out; Esc: back, no menu; the radio on; E on the
+    Koliber (a replaced texture): in, readable; E on the radio switch (a
+    clickable control): `cabRadio` off.
+  - `et22-book-focus.json`: the book, tall: 85 % of the height.
+  - `elf-walk-focus.json`: the driver stands up (E held), the view's
+    middle on the TFT: the mark's label; E: in (walking).
+- Not checked live: a station's square while walking (no route squares
+  in the test roots), the driving keys while looking (the harness sends
+  none past the mouse's).
+
+## Limits
+
+- Walking, the aim is not stopped by walls: a square behind one within
+  10 m can be looked at.
+- A text field in a display cannot take `e` (E is the look's).
+- A display on a car moving against the camera's frame (looked at from
+  a platform) is not followed: its place is taken once, as the look
+  starts.
+- In the world, squares only (the user's); replaced textures later.
+
+## Checks (planned before the build)
 
 - A suite: the camera's place and look for a square and for a replaced
   texture (a test shape), the 60 % (width and tall), the way back to the

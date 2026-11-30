@@ -35,6 +35,10 @@ class CabPicker {
         float distance = 0.0f;
         float point[3] = {0.0f, 0.0f, 0.0f};
         float uv[2] = {0.0f, 0.0f};
+        // The triangle met, in the ray's space, and its corners' texture
+        // coordinates (a replaced texture's face: task scripting 10).
+        float corners[9] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+        float cornerUvs[6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     };
 
     // The controls the mouse works: levers and switches (Open Rails' discrete

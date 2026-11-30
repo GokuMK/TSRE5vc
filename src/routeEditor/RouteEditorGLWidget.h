@@ -30,6 +30,7 @@
 #include <QElapsedTimer>
 #include <tsre/camera/CameraFree.h>
 #include <tsre/camera/CameraConsist.h>
+#include <tsre/camera/DisplayFocus.h>
 #include <tsre/world/objects/WorldObj.h>
 #include <tsre/world/objects/GroupObj.h>
 #include <tsre/ogl/Pointer3d.h>
@@ -864,6 +865,51 @@ private:
     bool useMarkShown = false;
     QString useLabelText;
     void useHover();
+    // A closer look at a display (task scripting 10): E on a display (the
+    // ridden cab's under the mouse, a square in the world the walking
+    // character aims at within LookReach) takes the camera in front of it;
+    // E held takes it out gradually, Esc back. What it looks at (its
+    // document; the cab's Eng, or walking), the display the walking aim
+    // meets now (its face in the view's space). E: when it went down (ms, 0
+    // up; a tap is let go sooner than TapMs, 500 at the driver's place
+    // where held it stands the character up), the cab's clickable control
+    // it presses (-1 none) and its Eng.
+    static constexpr float LookReach = 10.0f;
+    static constexpr qint64 TapMs = 250;
+    DisplayFocus displayFocus;
+    std::weak_ptr<Ui::DisplayDocument> focusedDocument;
+    Eng *focusEng = nullptr;
+    bool focusWalking = false;
+    std::weak_ptr<Ui::DisplayDocument> walkLookDocument;
+    DisplayFocus::Face walkLookFace;
+    bool walkLookLogged = false;
+    qint64 useKeyDown = 0;
+    int useKeyControl = -1;
+    Eng *useKeyEng = nullptr;
+    // The camera's view in its own space (getPos's), its field of view as
+    // the main view's.
+    DisplayFocus::View cameraView();
+    // E pressed and let go (true: taken); the cab's display under the
+    // mouse looked at (false for none); the camera taken to look from
+    // `eye` along `forward` (the view's space) at `document`, the view
+    // zoomed by `zoom`.
+    bool useKeyPress();
+    bool useKeyRelease();
+    bool focusCabDisplay(Eng *eng, const QPointF &pixel);
+    bool focusOn(const float *eye, const float *forward, float zoom,
+                 const std::shared_ptr<Ui::DisplayDocument> &document, Eng *eng, bool walking);
+    // The view's zoom while looking at a small display (DisplayFocus::Pose),
+    // 1 otherwise; the main view's vertical field of view with it (radians).
+    float viewZoom = 1.0f;
+    float viewFov() const;
+    // Each frame after the camera's update: the way in or out (E held past
+    // a tap), over once back or what it looked at is gone.
+    void stepDisplayFocus(double seconds);
+    // Over at once; `back` the camera at its head's place and look.
+    void endDisplayFocus(bool back);
+    // A key while looking at a display: its document's first; true when
+    // taken (walking: every key, the character stands).
+    bool focusedKey(QKeyEvent *event, bool pressed);
     // The cab (task characters 03 step 5): the character at the driver's
     // place of the driven train the camera rides (null none); its train
     // driven since it sat (a Leave stands it up); E held since (ms, 0 none);

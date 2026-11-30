@@ -12,10 +12,12 @@
 #define UIROUTEDISPLAYS_H
 
 #include <QHash>
+#include <QSize>
 #include <QString>
 #include <QVector>
 #include <memory>
 #include <vector>
+#include <tsre/camera/DisplayFocus.h>
 
 #include <tsre/shape/ShapeDisplays.h>
 #include <tsre/tdb/StationPlatforms.h>
@@ -195,6 +197,18 @@ public:
     // value (both count as on).
     static int powerOf(const Sim::SimulationFrame *frame, int train, int car, const QString &name);
     static constexpr double ApproachDistance = 500.0;
+    // A display's square the view's ray meets within `reach` (in the
+    // direction's lengths: metres for a unit direction; task scripting 10,
+    // the walking character looking at it): of the squares drawn in the last
+    // whole frame (on placed objects and cars), in the view's space (the
+    // world's around the camera's tile, as the queue places them); the
+    // nearest, from either side. Its document null: none met.
+    struct Looked {
+        std::shared_ptr<DisplayDocument> document;
+        float distance = 0.0f;
+        DisplayFocus::Face face;
+    };
+    Looked lookedAt(const float *origin, const float *direction, float reach) const;
 
 private:
     RouteDisplays() = default;
@@ -228,6 +242,15 @@ private:
     void followPower(Entry &entry, const Sim::SimulationFrame *frame, double seconds);
     // The frame counted (DisplayDocument::seen).
     unsigned int serial = 1;
+    // The squares drawn (lookedAt): those of the last whole frame, those
+    // gathered in this one; each placed in the view's space.
+    struct Square {
+        std::weak_ptr<DisplayDocument> document;
+        QSize size;
+        float matrix[16];
+    };
+    std::vector<Square> squaresDrawn, squaresGathered;
+    void gatherSquares(ShapeDisplays &displays, ComplexShape &shape, unsigned int stateId, const float *transform);
     // The TDB's platform lines: their two ends (x, z), their track's
     // length and, once looked at, their track every few metres.
     struct Line {

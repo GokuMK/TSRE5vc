@@ -14,6 +14,7 @@
 #include <QMatrix4x4>
 #include <QSize>
 #include <QString>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -90,6 +91,13 @@ public:
               unsigned int frame, float distance);
     // The state's overrides cleared and the squares retired.
     void release(ComplexShape &shape, unsigned int stateId);
+    // Its squares' documents (loaded, not failed), their sizes and their
+    // matrices placed by `transform` (the shape's space to another's: the
+    // queue's while it is pushed), in turn (task scripting 10: the squares
+    // drawn, for looking at them).
+    void eachSquare(const ComplexShape &shape, unsigned int stateId, const float *transform,
+                    const std::function<void(const std::shared_ptr<DisplayDocument> &, QSize,
+                                             const QMatrix4x4 &)> &take);
 
     // What a ray meets of its squares (task scripting 07: touch): the shape
     // placed by `placement` (its space to the ray's) in its state; the
@@ -100,6 +108,10 @@ public:
         std::shared_ptr<DisplayDocument> document;
         float distance = 0.0f;
         float x = 0.0f, y = 0.0f;
+        // The square's matrix in the ray's space (its face: task scripting
+        // 10, DisplayFocus::squareFace).
+        float square[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                            0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
     };
     Touched pick(const ComplexShape &shape, unsigned int stateId, const QMatrix4x4 &placement,
                  const float *origin, const float *direction);

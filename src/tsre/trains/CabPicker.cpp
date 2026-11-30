@@ -114,11 +114,18 @@ CabPicker::Hit CabPicker::pick(const float *origin, const float *direction,
             best.point[0] = at.x();
             best.point[1] = at.y();
             best.point[2] = at.z();
+            for (int c = 0; c < 3; ++c) {
+                const QVector3D corner = m.map(QVector3D(p[i + 3 * c], p[i + 3 * c + 1], p[i + 3 * c + 2]));
+                best.corners[3 * c] = corner.x();
+                best.corners[3 * c + 1] = corner.y();
+                best.corners[3 * c + 2] = corner.z();
+            }
             const size_t triangle = i / 9 * 6;
             if (triangle + 5 < part.uvs.size()) {
                 const float *uv = &part.uvs[triangle];
                 best.uv[0] = uv[0] + u * (uv[2] - uv[0]) + v * (uv[4] - uv[0]);
                 best.uv[1] = uv[1] + u * (uv[3] - uv[1]) + v * (uv[5] - uv[1]);
+                std::copy(uv, uv + 6, best.cornerUvs);
             }
         }
     }

@@ -257,13 +257,33 @@ ShapeDisplays::Touched ShapeDisplays::pick(const ComplexShape &shape, unsigned i
         if (s.part == -2)
             s.part = squarePart(shape, d);
         float distance = 0.0f, x = 0.0f, y = 0.0f;
-        if (!hitSquare(placement * squareMatrix(shape, stateId, s.part, d), documentSize(shape, d), origin,
-                       direction, distance, x, y))
+        const QMatrix4x4 square = placement * squareMatrix(shape, stateId, s.part, d);
+        if (!hitSquare(square, documentSize(shape, d), origin, direction, distance, x, y))
             continue;
-        if (best.document == nullptr || distance < best.distance)
+        if (best.document == nullptr || distance < best.distance) {
             best = {document, distance, x, y};
+            std::copy(square.constData(), square.constData() + 16, best.square);
+        }
     }
     return best;
+}
+
+void ShapeDisplays::eachSquare(const ComplexShape &shape, unsigned int stateId, const float *transform,
+                               const std::function<void(const std::shared_ptr<DisplayDocument> &, QSize,
+                                                        const QMatrix4x4 &)> &take) {
+    QMatrix4x4 placed;
+    if (transform != nullptr)
+        std::copy(transform, transform + 16, placed.data());
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        const ::ShapeDisplays::Display &d = blocks[i];
+        const std::shared_ptr<DisplayDocument> &document = docs[i];
+        if (!d.square || document == nullptr || document->failed())
+            continue;
+        Shown &s = shown[i];
+        if (s.part == -2)
+            s.part = squarePart(shape, d);
+        take(document, documentSize(shape, d), placed * squareMatrix(shape, stateId, s.part, d));
+    }
 }
 
 void ShapeDisplays::release(ComplexShape &shape, unsigned int stateId) {

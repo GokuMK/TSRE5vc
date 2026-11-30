@@ -198,6 +198,17 @@ model's left) can be written as they are, with one line
   (pictures too), roots name the game being run (`[[Textures]]`,
   `[[Game]]`, `[[Route]]`…), and `[[Vehicle]]` is refused: there is no
   one vehicle.
+- **Looked at closer:** a player looks at a display closer with E: in a
+  cab the one under the mouse, walking a square within 10 m that the
+  view's middle aims at. The camera goes in front of it, the display 60 %
+  of the view's width (85 % of its height for a tall one); a display too
+  small for that from 0.25 m is zoomed. E held takes the camera out, Esc
+  back. While looked at, the document gets the keys first: RmlUi's
+  `keydown` and `keyup` on its body (`onkeydown`, comparing
+  `event.parameters.key_identifier` with `rmlui.key_identifier.X`), and
+  text typed into a focused text field. A key its handler stops
+  (`event:StopPropagation()`) goes no further; any other works as before
+  (the driving keys). E and Esc are never the document's.
 - **Sharing:** displays showing the same document, with the same inputs
   (the same platform, station or train) at the same resolution, share one
   texture: a station's boards, a train's cars.
@@ -496,7 +507,6 @@ Problems are listed in **Window > Errors and Messages**, each once:
 - an `Image` the shape has not (nothing shows the document);
 - a `ShapeHierarchy` the shape has not (the square hangs on the root);
 - a picture not found;
-- a display's `Input ( Eng )`, not supported yet;
 - a document that did not load, and RmlUi's errors and warnings in a
   document (its log has the details).
 

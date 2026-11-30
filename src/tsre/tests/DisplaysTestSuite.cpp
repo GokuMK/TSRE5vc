@@ -5,6 +5,8 @@
 #include <tsre/renderer/rhi/RhiContext.h>
 #include <tsre/renderer/rhi/RhiTextures.h>
 #include <tsre/renderer/rhi/RhiUiDrawer.h>
+#include <tsre/camera/CameraFree.h>
+#include <tsre/camera/DisplayFocus.h>
 #include <tsre/shape/SFileDocument.h>
 #include <tsre/shape/ShapeControls.h>
 #include <tsre/shape/ShapeDisplays.h>
@@ -129,6 +131,19 @@ div { position: absolute; }
 </style>
 </head>
 <body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; eng.pantograph1 &amp;&amp; eng.mode == 'drive' ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="eng.speed &gt; 10 &amp;&amp; eng.missing == 0 &amp;&amp; params.tex == './a/b' &amp;&amp; params.none == '' &amp;&amp; train.cars[1].eng.brakeCylinder == 150000 &amp;&amp; train.cars[1].eng.missing == 0 ? '#00ff00' : '#ff00ff'"></div></body>
+</rml>)";
+
+// A display looked at gets the keys (task scripting 10): X taken (its
+// handler stops it, the body turns blue), any other passed on; green till
+// then.
+const char *const KeysDocument = R"(<rml>
+<head>
+<style>
+body { display: block; margin: 0; width: 64px; height: 32px; background-color: #00ff00; }
+body.took { background-color: #0000ff; }
+</style>
+</head>
+<body data-model="display" onkeydown="if event.parameters.key_identifier == rmlui.key_identifier.X then document:SetClass('took', true); event:StopPropagation() end"></body>
 </rml>)";
 
 // A device starting (task scripting 08), on TSRE's template: its start's
@@ -469,7 +484,7 @@ void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const Q
 
 void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &extraPath, const QString &trainPath,
                  const QString &functionsPath, const QString &picturePath, const QString &carPath,
-                 const QString &engPath, const QString &devicePath) {
+                 const QString &engPath, const QString &devicePath, const QString &keysPath) {
     QOpenGLContext context;
     QSurfaceFormat format;
     format.setVersion(3, 3);
@@ -642,6 +657,32 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         test.check(fast && slow, "OpenGL: a cab's display draws its vehicle's values (eng.speed, eng.pantograph1, "
                                  "eng.mode; a name it has not 0), another car's (train.cars[1].eng.brakeCylinder) and "
                                  "its parameters (params.tex; one it has not empty): " + seen + " | " + seenAgain);
+        document.release(renderer);
+    }
+    {
+        // The keys while its display is looked at (task scripting 10): to
+        // its document first, taken only where its handler stops them.
+        OpenGL3Renderer renderer;
+        Ui::DisplayDocument document(keysPath, QSize(64, 32), 0.0f, ::ShapeDisplays::Display::Input::Eng);
+        const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
+        const bool unloaded = !document.keyboard(true, Qt::Key_X, Qt::NoModifier, "x");
+        document.draw(renderer, now, Ui::DisplayDocument::Data());
+        const auto middle = [&f, &document]() {
+            return document.texture() != 0 ? at(readGl(f, document.texture(), 0, 64, 32), 64, 32, 16) : Pixel{};
+        };
+        const Pixel before = middle();
+        const bool green = looks(before, 0, 255, 0);
+        const bool other = !document.keyboard(true, Qt::Key_W, Qt::NoModifier, "w")
+                && !document.keyboard(false, Qt::Key_W, Qt::NoModifier, "w");
+        const bool taken = document.keyboard(true, Qt::Key_X, Qt::NoModifier, "x");
+        document.keyboard(false, Qt::Key_X, Qt::NoModifier, "x");
+        document.draw(renderer, now, Ui::DisplayDocument::Data());
+        const Pixel after = middle();
+        const bool blue = looks(after, 0, 0, 255);
+        test.check(unloaded && green && other && taken && blue,
+                   QString("a display looked at: its document gets the keys, one its handler stops taken (X), "
+                           "others passed on (W), none before it loads: %1%2%3%4%5 %6 | %7")
+                           .arg(unloaded).arg(green).arg(other).arg(taken).arg(blue).arg(text(before), text(after)));
         document.release(renderer);
     }
     {
@@ -853,6 +894,170 @@ void checkRhi(TokenTest::Suite &test, const QString &path) {
 // square, a block without a document left out, a surface only where given;
 // both MSTS headers; the same from the parsed .sd (the complex backend's);
 // the documents' folders.
+// A camera that rides something (its place and turn as an object gives
+// them), for CameraFree::ownOf.
+class RidingCamera : public CameraFree {
+public:
+    void ride(float x, float y, float z, float yaw, float pitch) {
+        relativePos[0] = x;
+        relativePos[1] = y;
+        relativePos[2] = z;
+        relativeRot[0] = yaw;
+        relativeRot[1] = pitch;
+        relativeRot[2] = 0.0f;
+    }
+};
+
+// A closer look at a display (task scripting 10): its face, where the camera
+// looks from, the view a matrix draws, one view in two spaces, the way in,
+// out and back, the camera's own place and look.
+void checkDisplayFocus(TokenTest::Suite &test) {
+    const auto near = [](const float *v, float x, float y, float z) {
+        return std::fabs(v[0] - x) < 1e-3f && std::fabs(v[1] - y) < 1e-3f && std::fabs(v[2] - z) < 1e-3f;
+    };
+    const auto length = [](const float *v) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); };
+    {
+        // A square: moved, turned a quarter about y, 0.4 by 0.3.
+        QMatrix4x4 m;
+        m.translate(1.0f, 2.0f, 3.0f);
+        m.rotate(90.0f, 0.0f, 1.0f, 0.0f);
+        m.scale(0.4f, 0.3f, 1.0f);
+        const DisplayFocus::Face square = DisplayFocus::squareFace(m.constData());
+        // A texture: 2 m across u, 1 m up v, the point's texture the second
+        // one along u (a texture repeated).
+        const float corners[9] = {0.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+        const float uvs[6] = {0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f};
+        const float first[2] = {0.3f, 0.4f}, second[2] = {1.3f, 0.4f};
+        const float flat[6] = {0.0f, 0.0f, 1.0f, 0.0f, 2.0f, 0.0f};
+        DisplayFocus::Face a, b, none;
+        const bool faces = DisplayFocus::textureFace(corners, uvs, first, a)
+                && DisplayFocus::textureFace(corners, uvs, second, b)
+                && !DisplayFocus::textureFace(corners, flat, first, none);
+        test.check(near(square.centre, 1.0f, 2.0f, 3.0f) && std::fabs(length(square.across) - 0.4f) < 1e-4f
+                           && std::fabs(length(square.up) - 0.3f) < 1e-4f && near(square.up, 0.0f, 0.3f, 0.0f)
+                           && faces && near(a.centre, 1.0f, 0.5f, 0.0f) && near(a.across, 2.0f, 0.0f, 0.0f)
+                           && near(a.up, 0.0f, 1.0f, 0.0f) && near(b.centre, 3.0f, 0.5f, 0.0f),
+                   "a display's face: a square's from its matrix, a replaced texture's from the triangle met (its "
+                   "texture's plane; the repeat holding the point); none for texture coordinates without area");
+    }
+    {
+        DisplayFocus::View view;
+        view.tanAcross = 1.0f;
+        view.tanUp = 0.75f;
+        DisplayFocus::Face wide;
+        wide.centre[2] = -2.0f;
+        wide.across[0] = 0.6f;
+        wide.up[1] = 0.3f;
+        DisplayFocus::Face tall = wide;
+        tall.across[0] = 0.3f;
+        tall.up[1] = 1.2f;
+        DisplayFocus::Face small = wide;
+        small.across[0] = 0.1f;
+        small.up[1] = 0.05f;
+        float eye[3], forward[3], tallEye[3], tallForward[3], smallEye[3], smallForward[3], backEye[3], backForward[3];
+        float wideZoom = 0.0f, smallZoom = 0.0f;
+        DisplayFocus::View behind = view;
+        behind.eye[2] = -5.0f;
+        const bool all = DisplayFocus::lookAt(wide, view, eye, forward, &wideZoom)
+                && DisplayFocus::lookAt(tall, view, tallEye, tallForward)
+                && DisplayFocus::lookAt(small, view, smallEye, smallForward, &smallZoom)
+                && DisplayFocus::lookAt(wide, behind, backEye, backForward);
+        // 0.1 m wide: 60 % from 0.083 m, so from 0.25 m zoomed to a third.
+        const float smallNeeded = 0.1f / (2.0f * DisplayFocus::WidthShare * 1.0f);
+        // 0.6 m wide: 0.5 m away for 60 % of the view's width (tan 1).
+        const float tallDistance = 1.2f / (2.0f * DisplayFocus::HeightShare * 0.75f);
+        test.check(all && near(eye, 0.0f, 0.0f, -1.5f) && near(forward, 0.0f, 0.0f, -1.0f)
+                           && near(tallEye, 0.0f, 0.0f, -2.0f + tallDistance)
+                           && near(smallEye, 0.0f, 0.0f, -2.0f + DisplayFocus::NearShare * view.nearPlane)
+                           && wideZoom == 1.0f
+                           && std::fabs(smallZoom - smallNeeded / (DisplayFocus::NearShare * view.nearPlane)) < 1e-4f
+                           && near(backEye, 0.0f, 0.0f, -2.5f) && near(backForward, 0.0f, 0.0f, 1.0f),
+                   QString("where to look at a display from: 60 %% of the view's width (0.5 m for 0.6 m), a tall "
+                           "one by 85 %% of its height (%1 m), never nearer than its view's near plane allows "
+                           "(%2 m: a smaller one zoomed, %3), from the side the view is on")
+                           .arg(tallDistance).arg(DisplayFocus::NearShare * 0.2f).arg(smallZoom));
+    }
+    {
+        // A view-projection's view: from (1, 2, 3) towards -z, 60 degrees
+        // up, 1.5 wide.
+        QMatrix4x4 projection, look;
+        projection.perspective(60.0f, 1.5f, 0.2f, 1000.0f);
+        look.lookAt(QVector3D(1.0f, 2.0f, 3.0f), QVector3D(1.0f, 2.0f, 2.0f), QVector3D(0.0f, 1.0f, 0.0f));
+        const QMatrix4x4 vp = projection * look;
+        DisplayFocus::View view;
+        const bool made = DisplayFocus::viewOf(vp.constData(), view);
+        const float tanUp = std::tan(float(M_PI) / 6.0f);
+        // One view in two spaces: the second turned a quarter and moved
+        // 10 m along x: a point 2 m ahead is 2 m ahead in both.
+        const float eyeA[3] = {0.0f, 0.0f, 0.0f}, atA[3] = {0.0f, 0.0f, -1.0f}, upA[3] = {0.0f, 1.0f, 0.0f};
+        const float eyeB[3] = {10.0f, 0.0f, 0.0f}, atB[3] = {11.0f, 0.0f, 0.0f};
+        const DisplayFocus::View a = DisplayFocus::viewFrom(eyeA, atA, upA, 1.0f, 1.0f, 0.2f);
+        const DisplayFocus::View b = DisplayFocus::viewFrom(eyeB, atB, upA, 1.0f, 1.0f, 0.2f);
+        DisplayFocus::Face face;
+        face.centre[2] = -2.0f;
+        face.across[0] = 0.5f;
+        face.up[1] = 0.25f;
+        const DisplayFocus::Face moved = DisplayFocus::moved(face, a, b);
+        test.check(made && near(view.eye, 1.0f, 2.0f, 3.0f) && near(view.forward, 0.0f, 0.0f, -1.0f)
+                           && near(view.right, 1.0f, 0.0f, 0.0f) && std::fabs(view.tanUp - tanUp) < 1e-3f
+                           && std::fabs(view.tanAcross - 1.5f * tanUp) < 1e-3f && std::fabs(view.nearPlane - 0.2f) < 1e-3f
+                           && near(moved.centre, 12.0f, 0.0f, 0.0f)
+                           && near(moved.up, 0.0f, 0.25f, 0.0f) && std::fabs(length(moved.across) - 0.5f) < 1e-4f,
+                   QString("the view a view-projection draws (its eye, axes, field of view: tan %1 up, %2 across, "
+                           "near plane), a display seen in another space of the same view")
+                           .arg(view.tanUp).arg(view.tanAcross));
+    }
+    {
+        // The way: in (0.35 s), out with E held (half way in 0.75 s),
+        // stopped where let go, back on Esc; the yaw the short way round.
+        DisplayFocus focus;
+        DisplayFocus::Pose head, target, pose;
+        head.look[0] = 3.0f;
+        target.position[2] = -1.0f;
+        target.look[0] = -3.0f;
+        target.zoom = 0.5f;
+        focus.begin(head, head, target);
+        const bool going = focus.active() && !focus.on() && focus.step(0.2f, pose);
+        const bool in = focus.step(0.2f, pose) && focus.on() && std::fabs(pose.position[2] + 1.0f) < 1e-5f
+                && std::fabs(pose.look[0] - head.look[0] - std::remainder(-6.0f, float(2.0 * M_PI))) < 1e-4f;
+        focus.out(true);
+        const bool out = focus.goingOut() && focus.step(0.75f, pose) && std::fabs(pose.position[2] + 0.5f) < 1e-4f
+                && std::fabs(pose.zoom - 0.75f) < 1e-4f;
+        focus.out(false);
+        DisplayFocus::Pose stopped;
+        const bool rests = focus.step(1.0f, stopped) && std::fabs(stopped.position[2] + 0.5f) < 1e-4f && !focus.on();
+        focus.back();
+        const bool back = focus.step(0.1f, pose) && !focus.step(0.1f, pose) && !focus.active()
+                && pose.position[2] == 0.0f && pose.look[0] == head.look[0] && pose.zoom == 1.0f;
+        test.check(going && in && out && rests && back,
+                   QString("looking at a display: in, eased, the short way round; out while E is held, stopped "
+                           "where let go; back on Esc to the head's place and look: %1%2%3%4%5")
+                           .arg(going).arg(in).arg(out).arg(rests).arg(back));
+    }
+    {
+        // The camera's own place and look for a place and a direction in
+        // its view's space, riding something turned and moved.
+        RidingCamera camera;
+        camera.ride(100.0f, 5.0f, -20.0f, 0.7f, 0.05f);
+        const float place[3] = {101.0f, 6.5f, -22.0f};
+        const float forward[3] = {0.6f, 0.0f, -0.8f};
+        float position[3], look[2];
+        camera.ownOf(place, forward, position, look);
+        camera.setOwnPose(position, look);
+        camera.holdForFocus(true);
+        float back[3], backLook[2];
+        camera.ownPose(back, backLook);
+        const float *at = camera.getPos();
+        const float seen[3] = {at[0], at[1], at[2]};
+        const float *target = camera.getTarget();
+        const float way[3] = {target[0] - seen[0], target[1] - seen[1], target[2] - seen[2]};
+        test.check(near(seen, place[0], place[1], place[2]) && near(way, forward[0], forward[1], forward[2])
+                           && camera.heldForFocus() && near(back, position[0], position[1], position[2]),
+                   "the camera's own place and look for a place and a direction in its view's space, as what it "
+                   "rides lies (its getPos and getTarget give them back)");
+    }
+}
+
 void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     const QString shapes = root + "/ROUTES/R/SHAPES";
     QDir().mkpath(shapes);
@@ -1511,6 +1716,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
         return file;
     };
     const QString devicePath = write("device.rml", DeviceDocument);
+    const QString keysPath = write("keys.rml", KeysDocument);
     const QString presetPath = write("preset.rml", PresetDocument);
     write("impostor.rml", ImpostorTemplate);
     const QString impostorPath = write("own-template.rml", ImpostorDocument);
@@ -1534,7 +1740,8 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkEngValues(test);
     checkPowerValues(test);
     checkSquareHits(test);
-    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath);
+    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath, keysPath);
+    checkDisplayFocus(test);
     checkDeviceStart(test, presetPath, impostorPath);
     checkRhi(test, path);
 

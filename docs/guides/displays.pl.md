@@ -200,6 +200,18 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   folderu (obrazy też), korzenie wskazują uruchomioną grę (`[[Textures]]`,
   `[[Game]]`, `[[Route]]`…), a `[[Vehicle]]` jest odrzucany: nie ma jednego
   pojazdu.
+- **Z bliska:** gracz przygląda się wyświetlaczowi klawiszem E: w kabinie
+  temu pod myszą, w czasie chodzenia prostokątowi w odległości do 10 m, w
+  który celuje środek widoku. Kamera staje przed nim, wyświetlacz zajmuje
+  60 % szerokości widoku (85 % wysokości dla wysokiego); za mały na to z
+  0,25 m jest przybliżany. Przytrzymany E oddala kamerę, Esc ją cofa. Gdy
+  gracz mu się przygląda, dokument dostaje klawisze jako pierwszy:
+  zdarzenia RmlUi `keydown` i `keyup` na swoim body (`onkeydown`,
+  porównując `event.parameters.key_identifier` z
+  `rmlui.key_identifier.X`) oraz tekst wpisany w aktywne pole tekstowe.
+  Klawisz zatrzymany przez obsługę (`event:StopPropagation()`) nie idzie
+  dalej; każdy inny działa jak dotąd (klawisze jazdy). E i Esc nigdy nie
+  trafiają do dokumentu.
 - **Współdzielenie:** wyświetlacze, które pokazują ten sam dokument z tymi
   samymi danymi wejściowymi (ten sam peron, stacja albo pociąg) w tej samej
   rozdzielczości, dzielą jedną teksturę: tablice jednej stacji, wagony
@@ -501,7 +513,6 @@ Problemy pojawiają się w **Okno > Błędy i komunikaty**, każdy jeden raz:
 - `ShapeHierarchy`, której kształt nie ma (prostokąt wisi na korzeniu
   kształtu);
 - nie znaleziono obrazu;
-- `Input ( Eng )` wyświetlacza, jeszcze nieobsługiwany;
 - dokument się nie wczytał, a także błędy i ostrzeżenia RmlUi w dokumencie
   (szczegóły są w dzienniku).
 
