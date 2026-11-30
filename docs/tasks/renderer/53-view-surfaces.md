@@ -78,13 +78,80 @@ two display layers).
 5. The cab: while the eye is in a cab, check what of its own train a
    mirror shows (the train's exterior may not be drawn in the cab view).
 6. Cost: per view at a mirror's 171 x 256 and a camera's 512 x 384, on
-   llvmpipe and on the Deck; the budget (one mirror, one camera a frame)
-   is `Ui::ViewSurfaces::MirrorBudget` and `CameraBudget`.
+   llvmpipe and on the Deck, the CPU's as well as the GPU's (review,
+   below); one budget a frame for mirrors and cameras together (the
+   user's, review below), not `Ui::ViewSurfaces::MirrorBudget` and
+   `CameraBudget` apart.
 7. Tests: a check that a request is drawn into its texture the right way
    up and round (a coloured object in front of a camera, read back), both
    backends; a capture with a mirror and a camera on a vehicle.
 
+## Review (2026-12-01)
+
+The user's points first, then what the code showed.
+
+- **One budget for mirrors and cameras** (the user): a frame draws at most
+  N views of either kind (`Ui::ViewSurfaces::due` picks from one list),
+  not one mirror and one camera apart. The Impuls's cab wants two mirrors
+  and four cameras on its monitor at once: with N = 1 each is drawn about
+  every sixth frame. The order then matters: a mirror's picture goes stale
+  with every frame (the eye and the train move: 8 m a 5 frames at 120
+  km/h and 20 fps), a camera's only against its `RefreshRate`, so the
+  most overdue first with a mirror's lateness counted in frames and a
+  camera's against its rate. N and the order are the user's to settle on
+  measurements (step 6).
+- **Motion blur smears the mirrors' squares while the train moves** (the
+  user). Not the view's picture: the square's own velocity. A car's
+  displays are pushed inside its push, with the car as the motion owner
+  (`Eng`, `RouteDisplays::pushCar`), but `Ui::ShapeDisplays::push` gives
+  the square a matrix from the frame's storage (`s.square->msMatrix =
+  queue.frameMatrix(...)`), a new pointer each frame; the motion key holds
+  `packet->msMatrix` (`QueueRenderer::motionOf`), so the square never
+  finds its last frame, is taken as new (its last matrix this frame's)
+  and the blur moves it as still world by the camera's motion. Every
+  display square on a moving car (the cab's screens too) has it. Fix: the
+  square's matrix in the display's own storage (`Shown`), the same pointer
+  each frame (or a motion part per display); check with motion blur 60 in
+  the Impuls's cab, moving.
+- **The gather leaves out what lies behind the camera** (step 4 assumed
+  the environment map shows it does not): `WorldObj`, `StaticObj` and
+  `TrackObj::pushRenderItems` drop an object more than its size + 150 m
+  away when it is behind the camera (`zz > 0`), and with `skipLevel == 1`
+  when it is outside the view's cone. The cube draws to 300 m
+  (`core.rendering.environmentMap.objectDistance`), so its back faces
+  already miss 150 to 300 m. A mirror looks back by its nature, its `Far`
+  300 m in the Impuls's set: past 150 m behind the eye its picture would
+  have terrain and trains (and no buildings, signals, catenary). The
+  views are known only after the gather (`due` runs after it), so the
+  gather can use last frame's views (the surfaces placed and shown then):
+  no cut for an object within a view's `Far` of its eye. Terrain's own cut
+  is commented out.
+- **The CPU's cost** (renderer task 52, the user's Prudnik ride): the
+  draws' recording is about 0.9 µs a draw on the Deck (by the profile's
+  share: 15 ms for 16,700 draws), and the cube's two faces about 6 ms of
+  CPU measured (turned off), 12 ms by the profile's share. A view
+  costs about its draw count times that, on top of a CPU already at 41 ms
+  there: the mirror's narrow frustum and `Far`, and the cube's limits
+  (`minAngularRadius` by the target's texels, terrain's distance), keep it
+  small. Measure with `TSRE_FRAME_LOG` (paint) on a moving ride, not only
+  the GPU.
+- **Exposure:** the view tone-mapped with the main view's exposure of the
+  frame (no adaptation of its own, or a mirror would pump against the cab
+  view), no bloom; the lamps' glow splats are a pass of the main view
+  (decide: in or out).
+- **Order in the frame:** the views use the lamps' maps and tiles
+  (`prepareLampShadows`, once a frame, under the cube's first face), so
+  they come after it.
+
 ## Trying it
+
+**On bbb (the user, 2026-12-01):** activity 3 (`file3.act`, "New
+Activity3", 12:00, path `rond`) drives the service `impuls`, the consist
+`36WEa-019 maszyna` (MaSzyna's Impuls, `36wea-a_pk`, `-b_pgz`, `-c_pk`),
+with the test kit's `.sd` (mirrors, the cab's cameras) already in
+`TRAINS/trainset/pkp/impuls_v1/main` of `C:\trainsim`.
+
+Elsewhere:
 
 A scratch game root: `ROUTES/`, `GLOBAL/tsection.dat` (a link), and a
 vehicle folder linking an MSTS shape and its textures, with an `.sd`:
