@@ -5,8 +5,6 @@
     top: 16dp;
     width: 240dp;
     padding: 10dp 16dp 14dp 16dp;
-    background-color: #10141cc8;
-    border-radius: 8dp;
 }
 
 #drag
@@ -21,7 +19,7 @@
 .label
 {
     font-size: 16dp;
-    color: #a8b4c8;
+    color: #c8c8c8;
 }
 
 #speed
@@ -38,7 +36,7 @@
     margin-left: 5dp;
     font-size: 22dp;
     font-weight: normal;
-    color: #c8d0dc;
+    color: #c8c8c8;
 }
 
 #distance

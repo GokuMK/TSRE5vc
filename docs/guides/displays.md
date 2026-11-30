@@ -347,6 +347,7 @@ With `Input ( Train )` (a car's display):
 | `train.stops` | Its stops on the route, a list: `station`, `platform`, `arrives`, `departs` (booked), `passed` (left already). |
 | `train.extra.<key>` | The user's own data (section 7). |
 | `train.cars` | Its cars from its front, as they are now (cars coupled or cut off), a list: `index` (from 0), `number`, `tags` (section 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (the vehicle's file name). |
+| `train.ahead` | A driven train's track ahead, as explore mode's track monitor shows it; `train.ahead.known` is false for any other train. `speed`, `projected`, `limit` (m/s) and `speed_text`, `projected_text`, `limit_text` (the user's units); `control` (`Auto Signal`, `Node : End Path`) and `why`; `gradient` (%, + uphill); `direction` (1 forward, 0, -1 back); `milepost` and `has_milepost` (the reading at its front); `metric_route`; `items` by distance, a list: `kind` (`signal`, `speed_signal`, `speed_post`, `milepost`, `station`, `reversal`, `switch`, `authority`), `distance` (m) and `distance_text`, `speed` (m/s, -1 none) and `speed_text` (both texts in the route's units, as on its signs), `speed_kind` (`standard`, `warning`, `zone_start`, `zone_end`), `aspect` (`clear_2` to `stop`, `permission`, `none`), `side` (a switch's `left` or `right`), `text` (a milepost's value), `length` (a station's platform), `enabled` (a reversal within reach), `authority`. |
 
 With `Input ( Car )`, all of that and the car the display is on, each car a
 document of its own:

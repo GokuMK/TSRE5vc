@@ -53,6 +53,17 @@ class LuaLoco;
 //       engines, vehicle.each("engine(ortsdieselengines(diesel");
 //   vehicle.exhaustKinds   the kinds of its effects' emitters, in order
 //       ("exhaust", "stack", ...; task driving 05).
+//
+// trackAhead() (task explore 07), beside send() and line(): what its train
+// has ahead, as the track monitor shows it, nil for none: speed,
+// projected, allowed (m/s), gradient (%), direction (1, 0, -1),
+// signalMode, why ("end_of_path", ...), milepost (nil for none),
+// metricRoute, rearFree, and items, by distance, each {kind ("signal",
+// "speed_signal", "speed_post", "milepost", "station", "reversal",
+// "switch", "authority"), distance (m), speed (m/s, -1 none), aspect
+// ("clear_2" ... "stop", "permission", "none"), speedKind ("standard",
+// "warning", "zone_start", "zone_end"), text, length, enabled, right,
+// authority}. Made on the first call in a step.
 // Don't keep `vehicle` in the state table: it isn't saved.
 class LocoScripts {
 public:
@@ -71,6 +82,9 @@ public:
     // send() and line(): a message from the loco whose script runs, an
     // event or one for the control line.
     void deliver(const Message &message, bool toLine);
+    // trackAhead(): the track ahead of the train of the loco whose script
+    // runs (task explore 07), null for none.
+    const TrackAhead *trackAheadNow() const;
     // For a native module: the definition at `index` (an inputs.vehicle),
     // one of this run's scripted locos'; else a Lua error.
     static const VehicleDefinition &definitionAt(lua_State *L, int index);

@@ -804,6 +804,9 @@ DisplayDocument::Data RouteDisplays::trainData(int train, const TDB &tdb, const 
     shows.fields = plan.fields;
     shows.extra = plan.extra;
     shows.cars = carsOf(train, in, frame);
+    // A driven train's track ahead (task explore 07: an in-cab monitor).
+    if (const Sim::DrivenFrame *driven = frame != nullptr ? frame->drivenOf(train) : nullptr)
+        shows.ahead = driven->ahead;
     const std::vector<Sim::StopPlan> &stops = plan.stops;
     if (stops.empty())
         return shown;

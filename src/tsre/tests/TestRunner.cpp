@@ -27,6 +27,7 @@
 #include <tsre/tests/ExploreListsTestSuite.h>
 #include <tsre/tests/ExploreStartTestSuite.h>
 #include <tsre/tests/ExploreWaitTestSuite.h>
+#include <tsre/tests/TrackMonitorTestSuite.h>
 #include <tsre/tests/ContentPathTestSuite.h>
 #include <tsre/tests/SFileComplexTestSuite.h>
 #include <routeEditor/TerrainProfileSelector.h>
@@ -4752,6 +4753,7 @@ QStringList TsreTests::listSuites() {
         "explore-lists",
         "explore-start",
         "explore-wait",
+        "track-monitor",
         "tdb-fields",
         "terrain-files",
         "terrain-tfile",
@@ -5102,6 +5104,8 @@ int TsreTests::run(const TestRunOptions &opts) {
         return runExploreStartSuite(opts.verbose);
     if (suite == "explore-wait")
         return runExploreWaitSuite(opts.verbose);
+    if (suite == "track-monitor")
+        return runTrackMonitorSuite(opts.verbose);
     if (suite == "track-cant-benchmark")
         return runTrackCantBenchmark(opts.verbose);
 

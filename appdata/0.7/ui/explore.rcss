@@ -928,8 +928,6 @@ scrollbarvertical sliderbar
     width: 760dp;
     margin-left: -380dp;
     padding: 24dp 34dp 26dp 34dp;
-    background-color: #0b0d10ee;
-    border: 1dp #c4a48066;
     pointer-events: auto;
     font-size: 22dp;
     color: #c8c8c8;
@@ -1178,4 +1176,414 @@ body.loading
     bottom: 50dp;
     font-size: 20dp;
     color: #c8c8c8;
+}
+
+/* The track monitor (task explore 07): Open Rails' (TrackMonitorWindow) on
+   its grid, 150 units wide, 240 high, at 1.5 dp a unit (the model's places
+   are in dp already): the milepost column at 0, the track at 42 to 66 (its
+   rails at 48 and 58), the speed column at 70, the lamps at 95, the
+   distances at 117; the train's front at 200. Its pictures are elements,
+   Open Rails' colours where they mean something. Beside the loco controls
+   at first (Open Rails' top right), dragged by its title. */
+#monitor
+{
+    position: absolute;
+    right: 462dp;
+    top: 16dp;
+    width: 225dp;
+    padding: 4dp 10dp 10dp 10dp;
+    font-size: 15dp;
+}
+
+#monitor-title
+{
+    font-size: 15dp;
+    line-height: 24dp;
+    text-align: center;
+}
+
+.tm-row
+{
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    line-height: 20dp;
+}
+
+.tm-value
+{
+    color: #ffffff;
+}
+
+.tm-value.uphill { color: #ffff00; }
+.tm-value.downhill { color: #87cefa; }
+
+/* The gradient's arrow, a small rotated one (not the font's). */
+.tm-slope
+{
+    display: inline-block;
+    position: relative;
+    width: 12dp;
+    height: 12dp;
+    margin-left: 3dp;
+}
+
+.uphill .tm-slope { transform: rotate(-45deg); }
+.downhill .tm-slope { transform: rotate(45deg); }
+
+.tm-slope-shaft
+{
+    position: absolute;
+    left: 0dp;
+    top: 5dp;
+    width: 7dp;
+    height: 2dp;
+}
+
+.tm-slope-head
+{
+    position: absolute;
+    left: 7dp;
+    top: 2dp;
+    width: 0dp;
+    height: 0dp;
+    border-top: 4dp transparent;
+    border-bottom: 4dp transparent;
+    border-left: 5dp transparent;
+}
+
+.uphill .tm-slope-shaft { background-color: #ffff00; }
+.uphill .tm-slope-head { border-left-color: #ffff00; }
+.downhill .tm-slope-shaft { background-color: #87cefa; }
+.downhill .tm-slope-head { border-left-color: #87cefa; }
+
+.tm-heading
+{
+    position: relative;
+    height: 17dp;
+    font-size: 13dp;
+    line-height: 17dp;
+}
+
+.tm-heading span { position: absolute; top: 0dp; }
+.tm-col-milepost { left: 0dp; }
+.tm-col-limit { left: 98dp; }
+.tm-col-distance { left: 175dp; }
+
+#tm-track
+{
+    position: relative;
+    width: 225dp;
+    height: 360dp;
+}
+
+.tm-rail
+{
+    position: absolute;
+    top: 0dp;
+    width: 3dp;
+    height: 360dp;
+}
+
+.tm-rail-left { left: 72dp; }
+.tm-rail-right { left: 87dp; }
+.tm-rail.green { background-color: #008000; }
+.tm-rail.pale { background-color: #98fb98; }
+.tm-rail.orange { background-color: #ffa500; }
+.tm-rail.red { background-color: #ff0000; }
+
+/* The line under the train: red without track behind it. */
+.tm-rear
+{
+    position: absolute;
+    left: 0dp;
+    top: 300dp;
+    width: 225dp;
+    height: 1dp;
+    background-color: #a9a9a9;
+}
+
+.tm-rear.red { background-color: #ff0000; }
+
+.tm-text
+{
+    position: absolute;
+    font-size: 13dp;
+    line-height: 15dp;
+    white-space: nowrap;
+    color: #ffffff;
+}
+
+.tm-milepost { left: 0dp; }
+.tm-speed { left: 105dp; }
+.tm-distance { left: 175.5dp; }
+.tm-speed.warning { color: #ffff00; }
+.tm-speed.zone-start { color: #ff0000; }
+.tm-speed.zone-end { color: #90ee90; }
+
+/* Icons: a 24-unit square on the track (a station as tall as its
+   platform); their parts p1 to p4 drawn as each needs. */
+.tm-icon
+{
+    position: absolute;
+    left: 63dp;
+    width: 36dp;
+    height: 36dp;
+}
+
+.tm-icon div
+{
+    display: none;
+    position: absolute;
+}
+
+.tm-icon.station .p1, .tm-icon.station .p2
+{
+    display: block;
+    top: 0dp;
+    width: 6dp;
+    height: 100%;
+    background-color: #0000ff;
+}
+
+.tm-icon.station .p1 { left: 0dp; }
+.tm-icon.station .p2 { left: 30dp; }
+
+.tm-icon.end-authority .p1
+{
+    display: block;
+    left: 0dp;
+    top: 15dp;
+    width: 36dp;
+    height: 4.5dp;
+    background-color: #ff0000;
+}
+
+/* A train ahead, facing ours: its buffers at the bottom. */
+.tm-icon.train-ahead .p1
+{
+    display: block;
+    left: 6dp;
+    top: 0dp;
+    width: 24dp;
+    height: 30dp;
+    border-radius: 4dp;
+    background-color: #ffc000;
+}
+
+.tm-icon.train-ahead .p2, .tm-icon.train-ahead .p3
+{
+    display: block;
+    top: 29dp;
+    width: 4.5dp;
+    height: 6dp;
+    background-color: #ffc000;
+}
+
+.tm-icon.train-ahead .p2 { left: 8dp; }
+.tm-icon.train-ahead .p3 { left: 23.5dp; }
+
+/* A diverging switch's arrow, beside the track. */
+.tm-icon.switch-left { left: 55.5dp; }
+.tm-icon.switch-right { left: 70.5dp; }
+
+.tm-icon.switch-left .p1, .tm-icon.switch-right .p1
+{
+    display: block;
+    top: 15.75dp;
+    width: 22dp;
+    height: 4.5dp;
+    background-color: #f06000;
+}
+
+.tm-icon.switch-left .p1 { left: 12dp; }
+.tm-icon.switch-right .p1 { left: 2dp; }
+
+.tm-icon.switch-left .p2, .tm-icon.switch-right .p2
+{
+    display: block;
+    top: 9dp;
+    width: 0dp;
+    height: 0dp;
+    border-top: 9dp transparent;
+    border-bottom: 9dp transparent;
+}
+
+.tm-icon.switch-left .p2 { left: 0dp; border-right: 12dp #f06000; }
+.tm-icon.switch-right .p2 { left: 24dp; border-left: 12dp #f06000; }
+
+/* A reversal: a U-turn, light green once it is enabled. */
+.tm-icon.reversal .p1
+{
+    display: block;
+    left: 7.5dp;
+    top: 4.5dp;
+    width: 12dp;
+    height: 13.5dp;
+    border-top: 4.5dp #ffffff;
+    border-left: 4.5dp #ffffff;
+    border-right: 4.5dp #ffffff;
+    border-radius: 10.5dp 10.5dp 0dp 0dp;
+}
+
+.tm-icon.reversal .p2
+{
+    display: block;
+    left: 24dp;
+    top: 22.5dp;
+    width: 4.5dp;
+    height: 10.5dp;
+    background-color: #ffffff;
+}
+
+.tm-icon.reversal .p3
+{
+    display: block;
+    left: 3dp;
+    top: 22.5dp;
+    width: 0dp;
+    height: 0dp;
+    border-left: 6.75dp transparent;
+    border-right: 6.75dp transparent;
+    border-top: 9dp #ffffff;
+}
+
+.tm-icon.reversal.on .p1 { border-color: #90ee90; }
+.tm-icon.reversal.on .p2 { background-color: #90ee90; }
+.tm-icon.reversal.on .p3 { border-top-color: #90ee90; }
+
+/* A signal's lamp: Open Rails' ten, two colours as two halves. */
+.tm-lamp
+{
+    position: absolute;
+    left: 142.5dp;
+    width: 24dp;
+    height: 24dp;
+}
+
+.tm-lamp .top, .tm-lamp .bottom
+{
+    position: absolute;
+    left: 0dp;
+    width: 24dp;
+    height: 12dp;
+    background-color: #a0a0a0;
+}
+
+.tm-lamp .top { top: 0dp; border-radius: 12dp 12dp 0dp 0dp; }
+.tm-lamp .bottom { top: 12dp; border-radius: 0dp 0dp 12dp 12dp; }
+
+.tm-lamp .shine
+{
+    position: absolute;
+    left: 5dp;
+    top: 4dp;
+    width: 7dp;
+    height: 5dp;
+    border-radius: 3dp;
+    background-color: #ffffff70;
+}
+
+.tm-lamp.clear_2 .top, .tm-lamp.clear_2 .bottom,
+.tm-lamp.clear_1 .top, .tm-lamp.clear_1 .bottom,
+.tm-lamp.approach_3 .bottom, .tm-lamp.approach_2 .bottom { background-color: #00e000; }
+.tm-lamp.approach_3 .top, .tm-lamp.approach_2 .top,
+.tm-lamp.approach_1 .top, .tm-lamp.approach_1 .bottom,
+.tm-lamp.restricted .bottom, .tm-lamp.stop_and_proceed .bottom { background-color: #ffff00; }
+.tm-lamp.restricted .top, .tm-lamp.stop_and_proceed .top,
+.tm-lamp.stop .top, .tm-lamp.stop .bottom, .tm-lamp.permission .bottom { background-color: #ff0000; }
+.tm-lamp.permission .top { background-color: #ffffff; }
+
+/* The train, at the bottom: white, its buffers at the top. */
+.tm-train
+{
+    position: absolute;
+    left: 63dp;
+    top: 300dp;
+    width: 36dp;
+    height: 36dp;
+}
+
+.tm-train div
+{
+    position: absolute;
+    background-color: #ffffff;
+}
+
+.tm-train .p1
+{
+    left: 6dp;
+    top: 5dp;
+    width: 24dp;
+    height: 31dp;
+    border-radius: 0dp 0dp 4dp 4dp;
+}
+
+.tm-train .p2, .tm-train .p3
+{
+    top: 0dp;
+    width: 4.5dp;
+    height: 6dp;
+}
+
+.tm-train .p2 { left: 8dp; }
+.tm-train .p3 { left: 23.5dp; }
+
+/* The reverser's arrow beside the train, green. */
+.tm-arrow
+{
+    position: absolute;
+    left: 33dp;
+    top: 300dp;
+    width: 36dp;
+    height: 36dp;
+}
+
+.tm-arrow .shaft
+{
+    position: absolute;
+    left: 15.75dp;
+    width: 4.5dp;
+    height: 21dp;
+    background-color: #00c000;
+}
+
+.tm-arrow .head
+{
+    position: absolute;
+    left: 9dp;
+    width: 0dp;
+    height: 0dp;
+    border-left: 9dp transparent;
+    border-right: 9dp transparent;
+}
+
+.tm-arrow.up .shaft { top: 12dp; }
+.tm-arrow.up .head { top: 0dp; border-bottom: 13.5dp #00c000; }
+.tm-arrow.down .shaft { top: 3dp; }
+.tm-arrow.down .head { top: 22.5dp; border-top: 13.5dp #00c000; }
+
+/* The driver's eye: at the top, looking along the train's way. */
+.tm-eye
+{
+    position: absolute;
+    left: 66dp;
+    top: 6dp;
+    width: 30dp;
+    height: 12dp;
+    border-radius: 6dp;
+    background-color: #00c000;
+}
+
+.tm-eye.bottom { top: 342dp; }
+
+.tm-eye .pupil
+{
+    position: absolute;
+    left: 11dp;
+    top: 2dp;
+    width: 8dp;
+    height: 8dp;
+    border-radius: 4dp;
+    background-color: #ffff00;
 }

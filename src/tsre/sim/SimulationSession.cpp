@@ -96,6 +96,8 @@ std::shared_ptr<const SimulationInput> MakeRunInput(Activity *activity, const Ru
     // The line's voltage, as Open Rails reads it: every track electrified.
     if (route != nullptr && route->trk != nullptr)
         input->lineVoltage = route->trk->maxLineVoltage;
+    if (route != nullptr && route->trk != nullptr)
+        input->metricRoute = route->trk->milepostUnitsKilometers;
     input->locoScripts = QDir::current().filePath(QString("appdata/") + Game::AppDataVersion + "/scripts/loco");
     // The outside air (task driving 06): the env file's own weather (a
     // derived one's presets say nothing of the place), else the climate at

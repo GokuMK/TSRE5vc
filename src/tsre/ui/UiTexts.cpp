@@ -292,5 +292,20 @@ namespace {
     QT_TRID_NOOP("ui.explore.wait.stop"),
     //% "Skip"
     QT_TRID_NOOP("ui.explore.wait.skip"),
+    // The track monitor (task explore 07), as Open Rails names its rows.
+    //% "Track Monitor"
+    QT_TRID_NOOP("ui.explore.monitor.title"),
+    //% "Speed:"
+    QT_TRID_NOOP("ui.explore.monitor.speed"),
+    //% "Projected:"
+    QT_TRID_NOOP("ui.explore.monitor.projected"),
+    //% "Limit:"
+    QT_TRID_NOOP("ui.explore.monitor.limit"),
+    //% "Milepost"
+    QT_TRID_NOOP("ui.explore.monitor.milepost"),
+    //% "Limit"
+    QT_TRID_NOOP("ui.explore.monitor.column.limit"),
+    //% "Dist"
+    QT_TRID_NOOP("ui.explore.monitor.distance"),
 };
 }

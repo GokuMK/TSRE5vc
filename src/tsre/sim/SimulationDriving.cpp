@@ -132,6 +132,9 @@ struct Driven {
     std::vector<char> heaterPower;
     // Each heated car too cold (told), consist order.
     std::vector<char> heatingCold;
+    // Its acceleration smoothed over 3 s (Open Rails' SmoothedData, task
+    // explore 07: the track monitor's projected speed), m/s².
+    double smoothedAcceleration = 0.0;
 };
 
 // A heard AI train's shadow (task sound 02): its vehicles as a driven
@@ -796,6 +799,19 @@ void SimulationCore::stepVehicles(int train, Driven &d, double dt) {
         const int heating = v < d.outputs.size() ? d.outputs[v].heating : -1;
         d.heaterPower[v] = heating >= 0 ? heating == 1 : std::max(voltages[v].highVoltage, voltages[v].heating) > 0.1;
     }
+    // Its track ahead for its scripts (task explore 07): made on the first
+    // ask in this step.
+    std::shared_ptr<TrackAhead> aheadMade;
+    bool aheadTried = false;
+    const std::function<const TrackAhead *()> trainAhead = [this, train, &aheadMade, &aheadTried]() -> const TrackAhead * {
+        if (!aheadTried) {
+            aheadTried = true;
+            auto made = std::make_shared<TrackAhead>();
+            if (trackAhead(train, *made))
+                aheadMade = std::move(made);
+        }
+        return aheadMade.get();
+    };
     // Its vehicles' models, with the brake pipe at each.
     for (size_t r = 0; r < n; ++r) {
         const size_t v = s.reversed ? n - 1 - r : r;
@@ -837,6 +853,7 @@ void SimulationCore::stepVehicles(int train, Driven &d, double dt) {
         input.trainHeatingVoltage = voltages[v].heating;
         input.train110V = voltages[v].v110;
         input.train24V = voltages[v].v24;
+        input.trackAhead = &trainAhead;
         VehicleOutputs &out = d.outputs[v];
         out.events.clear();
         out.line.clear();
@@ -1055,6 +1072,7 @@ void SimulationCore::advanceDriven(int train, double from, double to) {
     s.front = cars.front().front;
     s.speed = float(cars.front().speed);
     s.acceleration = float((s.speed - speedBefore) / dt);
+    d.smoothedAcceleration += (double(s.acceleration) - d.smoothedAcceleration) * std::min(1.0, dt / 3.0);
     if (s.front > before)
         sweep(train, before, s.front);
     s.travelled += std::fabs(s.front - before);
@@ -1152,6 +1170,29 @@ void SimulationCore::drivenReversal(int train, double t) {
     turnRound(d);
     d.physics.placeFrom(s.front);
     d.endReported = false;
+}
+
+void SimulationCore::drivenAhead(int train, TrackAhead &out) const {
+    const Runtime &rt = runtime[size_t(train)];
+    const TrainState &s = states[size_t(train)];
+    const Driven *d = rt.drivenState.get();
+    if (d == nullptr)
+        return;
+    // Open Rails: its speed in 60 s at its smoothed acceleration, never
+    // through 0.
+    const double projected = double(s.speed) + 60.0 * d->smoothedAcceleration;
+    out.projected = float(s.speed > 1e-4f ? std::max(0.0, projected) : s.speed < -1e-4f ? std::min(0.0, projected) : 0.0);
+    // Its reverser along its way (as drivenReversal reads it).
+    if (d->cab >= 0 && size_t(d->cab) < d->outputs.size() && size_t(d->cab) < rt.vehicles.size()) {
+        const auto direction = d->outputs[size_t(d->cab)].values.constFind("direction");
+        if (direction != d->outputs[size_t(d->cab)].values.cend()) {
+            const double along = numberOf(*direction) * facing(rt.vehicles[size_t(d->cab)], s.reversed);
+            out.direction = along > 0.5 ? 1 : along < -0.5 ? -1 : 0;
+        }
+    }
+    // Its driven cab is the end facing the way it runs (cabValues): the
+    // driver looks along its way.
+    out.cabForward = true;
 }
 
 void SimulationCore::drivenContact(int train, double t) {
