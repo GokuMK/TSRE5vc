@@ -92,6 +92,12 @@ ESD_TSREDisplay ( View ( "rear-left" ) Position ( -1.46 1.8 4.0 ) Rotation ( 0 -
 
 (the ED78's left side, `OR_PSK_NEW/TRAINS/TRAINSET/ED78_31WE`); the Shape
 Viewer's capture (`--test-suite shape-viewer-capture`) shows the
-placeholders today. In the route view the vehicle in a consist, driven or
+placeholders today.
+
+Content to test on: the set `~/view-surfaces/sets/maszyna-sd-views-20261130.zip`
+(MaSzyna's mirrors on their glass, the Impuls's four mirror cameras; unzip
+over MaSzyna's root or a copy of it) and the Impuls's monitor document
+(`newag_lusterka.rml` in the user's `assets/displays`): an Impuls driven or
+ridden, its cab's monitor showing the cameras, its mirrors the scene. In the route view the vehicle in a consist, driven or
 ridden. `TSRE_VIEW_SURFACES=placeholder` keeps the placeholders,
 `TSRE_VIEW_SURFACES=off` leaves the surfaces out.

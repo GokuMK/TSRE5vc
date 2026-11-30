@@ -5,6 +5,9 @@ a mirror's glass is, and which vehicles show mirror or camera pictures on a
 screen.
 
   survey.py <TRAINSET folder> ... --out <dir> [--tsre <TSRE5vc>] [--jobs N]
+  survey.py write <TRAINSET folder> ... --root <game root> --stage <dir> --archive <prefix>
+      the MaSzyna models' ESD_TSREMirror blocks (their glass found) and the Impuls monitors' ESD_TSRECamera blocks,
+      staged and packed as a set to apply (see write()).
 
 Each vehicle's model is read as car_seats.py reads it (an MSTS .s through
 TSRE's converter, a MaSzyna .e3d by its records; extra/car-seats), the parts
@@ -142,8 +145,11 @@ def flat_piece(tris, named=False):
     if w < SMALLEST or h < SMALLEST or depth > max(FLAT, (NAMED_DEEPEST if named else DEEPEST) * min(w, h)):
         return None
     r = lambda v: [round(x, 3) for x in v]  # noqa: E731
-    return {"centre": r(centre), "normal": r(n), "size": [round(w, 3), round(h, 3)], "depth": round(depth, 3),
-            "area": round(max(front, back), 4), "twoSided": two_sided}
+    # Its centre: the middle of its extent in the plane (a glass's frame).
+    mid_u, mid_v = (max(us) + min(us)) / 2.0, (max(vs) + min(vs)) / 2.0
+    centre = tuple(centre[k] + side[k] * mid_u + up[k] * mid_v for k in range(3))
+    return {"centre": r(centre), "normal": r(n), "up": r(up), "size": [round(w, 3), round(h, 3)],
+            "depth": round(depth, 3), "area": round(max(front, back), 4), "twoSided": two_sided}
 
 
 def glass_of(candidates):
@@ -222,7 +228,8 @@ def mirrors_of(model, tsre, prefix):
                     candidates.append(f)
         verdict, chosen = glass_of(candidates)
         out.append({"arm": arm, "parts": parts, "materials": sorted({info[p]["material"] for p in parts}),
-                    "candidates": candidates, "verdict": verdict, "glass": chosen})
+                    "candidates": candidates, "verdict": verdict, "glass": chosen,
+                    "matrices": {p: info[p].get("matrix") for p in parts}})
     return out
 
 
@@ -245,7 +252,201 @@ def vehicles(folders):
                     yield os.path.join(d, f)
 
 
+# --- Writing the .sd blocks (task scripting 11, step 4: content) ---------------
+def mat_mul_vec(m, v, w):
+    """A column-major 4x4 matrix times (v, w): a point (w 1) or a direction (w 0)."""
+    return tuple(m[0 * 4 + r] * v[0] + m[1 * 4 + r] * v[1] + m[2 * 4 + r] * v[2] + m[3 * 4 + r] * w for r in range(3))
+
+
+def mat_inverse(m):
+    """A column-major 4x4 matrix's inverse (Gauss-Jordan)."""
+    a = [[m[c * 4 + r] for c in range(4)] + [1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
+    for col in range(4):
+        pivot = max(range(col, 4), key=lambda r: abs(a[r][col]))
+        a[col], a[pivot] = a[pivot], a[col]
+        d = a[col][col]
+        if abs(d) < 1e-12:
+            raise ValueError("a singular matrix")
+        a[col] = [x / d for x in a[col]]
+        for r in range(4):
+            if r != col and a[r][col] != 0.0:
+                f = a[r][col]
+                a[r] = [x - f * y for x, y in zip(a[r], a[col])]
+    return [a[r][4 + c] for c in range(4) for r in range(4)]
+
+
+def euler_xyz(x, y, z):
+    """A display square's Rotation (degrees about x, then y, then z: R = Rz Ry Rx, TSRE's squareMatrix) for a frame
+    of unit axes x, y, z (the columns of R)."""
+    r20, r21, r22, r10, r00 = x[2], y[2], z[2], x[1], x[0]
+    b = math.asin(max(-1.0, min(1.0, -r20)))
+    a = math.atan2(r21, r22)
+    c = math.atan2(r10, r00)
+    return [round(math.degrees(v), 3) for v in (a, b, c)]
+
+
+def side_of(part, centre):
+    """A glass's side by its part's name (_l lewy, _p prawy), else by its place: on a model of glTF axes +x is the left
+    of a car facing +z, its cab at the +z end; one at the -z end faces -z."""
+    if re.search(r"(?i)(_l|lew[a-z]*)$", part):
+        return "left"
+    if re.search(r"(?i)(_p|_r|praw[a-z]*)$", part):
+        return "right"
+    return "left" if (centre[0] > 0) == (centre[2] >= 0) else "right"
+
+
+def glass_frame(c):
+    """A glass's frame in the model's space: its centre, axes x, y, z (z out of its reflecting face) and size. A
+    two-sided glass faces back along the car from its end (its cab's) or, lying along the car (an arm folded at
+    rest), outward."""
+    n, centre = list(c["normal"]), c["centre"]
+    if c.get("twoSided"):
+        want = (0, math.copysign(1.0, centre[0])) if abs(n[2]) < 0.5 else (2, -math.copysign(1.0, centre[2] or 1.0))
+        if n[want[0]] * want[1] < 0:
+            n = [-v for v in n]
+    z = unit(tuple(n))
+    up = c["up"]
+    y = unit(sub(up, tuple(z[k] * dot(up, z) for k in range(3))))
+    x = cross(y, z)
+    return {"centre": centre, "x": x, "y": y, "z": z, "size": c["size"]}
+
+
+def local_square(frame, matrix, offset):
+    """A square on a part: the frame (the model's space) in the part's own (its rest matrix), `offset` metres out of
+    its face; its Position, Rotation and Size."""
+    inv = mat_inverse(matrix) if matrix else [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
+    at = tuple(frame["centre"][k] + frame["z"][k] * offset for k in range(3))
+    p = mat_mul_vec(inv, at, 1.0)
+    lx, ly, lz = (mat_mul_vec(inv, frame[a], 0.0) for a in ("x", "y", "z"))
+    sx, sy = math.sqrt(dot(lx, lx)), math.sqrt(dot(ly, ly))
+    z = unit(lz)
+    y = unit(sub(ly, tuple(z[k] * dot(ly, z) for k in range(3))))
+    x = cross(y, z)
+    return ([round(v, 4) for v in p], euler_xyz(x, y, z),
+            [round(frame["size"][0] * sx, 4), round(frame["size"][1] * sy, 4)])
+
+
+def views_blocks(model, mirrors, letter):
+    """The model's mirror blocks (and, `letter` given, its cameras: <letter>-left/right) as (kind, name, part,
+    position, rotation, size) in the model's axes."""
+    out, names = [], set()
+    for m in mirrors:
+        if m["verdict"] not in ("named", "one", "by facing"):
+            continue
+        for c in m["glass"]:
+            frame = glass_frame(c)
+            side = side_of(c["part"], frame["centre"])
+            name = side
+            while name in names:
+                name += "2"
+            names.add(name)
+            matrix = m["matrices"].get(c["part"])
+            pos, rot, size = local_square(frame, matrix, 0.002)
+            out.append(("mirror", name, c["part"], pos, rot, size))
+            if letter:
+                pos, rot, size = local_square(frame, matrix, 0.05)
+                out.append(("camera", "%s-%s" % (letter, name), c["part"], pos, rot, size))
+    return out
+
+
+def block_lines(blocks, mirror_x):
+    """The blocks as .sd lines, in the model's axes or (mirror_x) mirrored in x (an .sd of MSTS axes beside a
+    model of glTF's): x negated, the turns about y and z negated (ShapeAxes::mirrorRotation)."""
+    lines = []
+    f = lambda v: ("%.4f" % v).rstrip("0").rstrip(".") if v != 0 else "0"  # noqa: E731
+    for kind, name, part, pos, rot, size in blocks:
+        if mirror_x:
+            pos, rot = [-pos[0], pos[1], pos[2]], [rot[0], -rot[1], -rot[2]]
+        place = "ShapeHierarchy ( \"%s\" ) Position ( %s ) Rotation ( %s )" % (
+            part, " ".join(f(v) for v in pos), " ".join(f(v) for v in rot))
+        if kind == "mirror":
+            lines.append("\tESD_TSREMirror ( Name ( \"%s\" ) %s Size ( %s %s 0 ) Far ( 300 ) )"
+                         % (name, place, f(size[0]), f(size[1])))
+        else:
+            lines.append("\tESD_TSRECamera ( Name ( \"%s\" ) %s Fov ( 40 ) Resolution ( 280 186 ) RefreshRate ( 0.1 )"
+                         " Far ( 300 ) )" % (name, place))
+    return lines
+
+
+def views_sd_text(model, blocks):
+    """The model's .sd with these blocks (its earlier cameras and mirrors replaced), in the .sd's axes: a new one,
+    or one with nothing placed yet, gets ESD_TSREAxes ( glTF ) beside an .e3d (the survey's values are the model's
+    own)."""
+    sd = cs.sd_path(model)
+    if os.path.exists(cs.sd_read(model)):
+        text = cs.read_sd(cs.sd_read(model)).replace("\r\n", "\n")
+        for name in ("ESD_TSREMirror", "ESD_TSRECamera"):
+            while cs.block_span(text, name) is not None:
+                text = cs.remove_block(text, name)
+        marked = []
+        if not cs.AXES_LINE.search(text) and not cs.PLACED.search(text):
+            marked = [cs.GLTF_LINE]
+            axes = "gltf"
+        else:
+            axes = cs.text_axes(text)
+        new = marked + block_lines(blocks, axes != "gltf")
+        close = text.rstrip().rfind(")")
+        text = text[:close].rstrip("\n") + "\n" + "\n".join(new) + "\n" + text[close:]
+    else:
+        text = "\n".join([cs.HEADER, "", "Shape ( %s" % os.path.basename(model), cs.GLTF_LINE]
+                         + block_lines(blocks, False) + [")", ""])
+    return sd, text
+
+
+def write(folders, root, stage, archive, jobs):
+    """Every MaSzyna model's mirrors (its glass found) and the Impuls monitors' cameras, staged as .sd files and
+    packed as a set (<archive>.zip and -backup.zip) to apply over the game root."""
+    cs.STAGE.update({"root": os.path.abspath(root), "dir": os.path.abspath(stage)})
+    users = collections.defaultdict(set)
+    letters = {}
+    for v in vehicles(folders):
+        if not v.lower().endswith(".mmd"):
+            continue
+        text = cs.maszyna_text(v)
+        m = re.search(r"(?i)\banimmirrorprefix:\s*(\S+)", text)
+        prefix = m.group(1) if m else ""
+        monitor = re.search(r"(?im)^\s*pyscreen:.*\b(%s)\b" % "|".join(MONITOR_SCRIPTS), text) is not None
+        letter = re.match(r"^[^-]+-([a-z])", os.path.splitext(os.path.basename(v))[0])
+        for model, kind, name in cs.maszyna_models(v):
+            if kind == "shape" and model and model.lower().endswith(".e3d"):
+                users[(model, prefix)].add(v)
+                if monitor and letter:
+                    letters[model] = letter.group(1)
+    tasks = [("maszyna", model, None, prefix) for model, prefix in users]
+    written, report = 0, []
+    with multiprocessing.Pool(jobs) as pool:
+        for task, r in pool.imap_unordered(job, tasks, chunksize=4):
+            model = task[1]
+            blocks = views_blocks(model, r.get("mirrors", []), letters.get(model))
+            if not blocks:
+                continue
+            sd, text = views_sd_text(model, blocks)
+            cs.write_sd(sd, text)
+            written += 1
+            report.append("%s: %s" % (os.path.relpath(model, root),
+                                      ", ".join("%s %s" % (b[0], b[1]) for b in blocks)))
+    print("%d .sd staged" % written)
+    readme = os.path.join(stage, "..", os.path.basename(archive) + "-README.md")
+    with open(readme, "w") as f:
+        f.write("# Mirrors and cameras (survey.py write)\n\nESD_TSREMirror blocks on MaSzyna models' glass (the "
+                "survey's named, only or facing glass), ESD_TSRECamera blocks (<cab letter>-left/right) on the "
+                "Impuls monitors' vehicles (newag_lusterka), in each model's .sd (new ones with ESD_TSREAxes ( glTF "
+                ")). Apply: unzip over the game root; undo: the -backup.zip over it, then delete the files listed "
+                "in NEW-SD.txt.\n\n" + "\n".join("- " + r for r in sorted(report)) + "\n")
+    cs.archive_stage(root, archive, readme)
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "write":
+        wp = argparse.ArgumentParser(description="survey.py write: the mirrors' and cameras' .sd blocks as a set")
+        wp.add_argument("folders", nargs="+")
+        wp.add_argument("--root", required=True)
+        wp.add_argument("--stage", required=True)
+        wp.add_argument("--archive", required=True)
+        wp.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+        w = wp.parse_args(sys.argv[2:])
+        write(w.folders, w.root, w.stage, w.archive, w.jobs)
+        return
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("folders", nargs="+")
     ap.add_argument("--out", required=True)

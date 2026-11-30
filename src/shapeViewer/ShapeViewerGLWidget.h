@@ -313,6 +313,8 @@ private:
     // showGenerated's objects (renderItem 6), their bounds; framing's zoom.
     QVector<OglObj*> generated;
     float generatedBound[6] = {0, 0, 0, 0, 0, 0};
+    // setFrameBound's bound frames a shape too (a capture's focus), until another shape is shown.
+    bool framesBound = false;
     float frameZoom = 1.0f;
     void deleteGenerated();
     // This frame's projection (without the camera) and depth planes, which

@@ -661,7 +661,7 @@ void ShapeViewerGLWidget::renderFrame(bool selectionPass) {
     // A shape when loaded, or the generated objects.
     const float *frameBound = renderItem == 6 ? generatedBound
             : renderItem == 4 && complexShape != NULL && complexShape->isLoaded() && !crowdActive()
-            ? complexShape->getBound() : NULL;
+            ? (framesBound ? generatedBound : complexShape->getBound()) : NULL;
     if(frameBound != NULL){
         if(cameraInit){
             cameraInit = false;
@@ -1430,6 +1430,8 @@ void ShapeViewerGLWidget::showGenerated(const QVector<OglObj*> &objects){
 void ShapeViewerGLWidget::setFrameBound(const float *bound){
     std::copy(bound, bound + 6, generatedBound);
     cameraInit = true;
+    // A shape shown is framed by it too (a capture's focus).
+    framesBound = true;
 }
 
 void ShapeViewerGLWidget::showShape(ComplexShape *currentShape){
@@ -1438,6 +1440,7 @@ void ShapeViewerGLWidget::showShape(ComplexShape *currentShape){
     nearPlane = 0.2f;
     complexShape = currentShape;
     cameraInit = true;
+    framesBound = false;
     renderItem = 4;
     con = NULL;
     eng = NULL;

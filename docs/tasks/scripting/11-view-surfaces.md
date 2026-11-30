@@ -3,8 +3,9 @@
 Status: the go (2026-11-30, "After review, proceed with 11"); steps 1
 (the survey) and 2 (the surface) built on `feature/maszyna-screens`; step 3
 is renderer task 53 (`docs/tasks/renderer/53-view-surfaces.md`); step 4
-(content) left. Until the renderer draws the views, cameras and mirrors
-show placeholders.
+(content) begun: MaSzyna's mirrors and the Impuls's monitor (the user:
+"I guess renderer needs content to have anything to test on"). Until the
+renderer draws the views, cameras and mirrors show placeholders.
 
 The user (2026-11-30): "Regarding mirrors, it would be nice to prepare a
 surface for renderer agent. Propose a solution. Like we should prepare
@@ -217,6 +218,38 @@ What changed against the proposal above:
   ED78 with a View square showing a camera's placeholder.
 - **Not yet:** a closer look (E) at a View display and touch on it; route
   cameras (task 4: later); MaSzyna's mirrors without an `.sd`.
+
+## Content (step 4, 2026-11-30)
+
+- **The set's writer:** `survey.py write <folders> --root <game root>
+  --stage <dir> --archive <prefix>` (the seats tool's staging, merging and
+  packing): each MaSzyna model whose glass the survey found (named, the
+  only flat piece, by facing) gets an `ESD_TSREMirror` per glass, a square
+  on the glass part (so it folds with its arm), 2 mm out of its face; the
+  vehicles with the Impuls's monitor (`newag_lusterka`) get an
+  `ESD_TSRECamera` on each glass part too, 5 cm out, named by the cab's
+  letter and side (`a-left`, `d-right`: the type's letter after its first
+  `-`; the side from the part's name, `_l`/`_p`, else its place). Values in
+  the model's own axes (a new `.sd`: `ESD_TSREAxes ( glTF )`), else in the
+  `.sd`'s. A two-sided glass faces back along the car from its end, or
+  outward lying along it (an arm folded at rest, as the Impuls's).
+- **The set:** `~/view-surfaces/sets/maszyna-sd-views-20261130.zip` (and
+  `-backup.zip`, `NEW-SD.txt`): unzip over MaSzyna's root (paths
+  `dynamic/...`); not applied (MaSzyna's content is the user's to change).
+- **The Impuls's monitor** (`newag_lusterka.rml`, `.lua`: shared, in the
+  user's assets): MaSzyna's layout (spec: its script): the terminal's
+  texture, the monitor at `monitor_x`, `monitor_y`, its start (36 s), four
+  views over MaSzyna's "no camera" picture: in front the cab's own cameras
+  shown as mirror images, behind the train's other end's crossed (its
+  right on the left), the labels (the vehicle's name to its last digit,
+  the date, the time, Lusterko PL/PP/TL/TP), the frame and its button bar
+  (EZT 1/2; Wagon 4 and 5 grey by the first unit's cars, MaSzyna's rule).
+  Rendered (`render/newag-lusterka.json`: start, one unit, two units, off).
+- **Checked:** the Impuls's cab car in the Shape Viewer with the set's
+  `.sd`: the mirrors' placeholders on the folded glass (a capture's
+  `focus` frames a part of a shape now).
+- **Left:** OR_PSK's mirrors (an MSTS glass is mostly a texture's region:
+  by hand or by a texture region tool), the Elf's camera box.
 
 ## Questions for the user (answered above)
 

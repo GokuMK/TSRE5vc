@@ -322,7 +322,13 @@ def e3d_triangles(path, info=None):
             name = names[r["name"]] if 0 <= r["name"] < len(names) else ""
             if info is not None and name and name not in info:
                 m = r["material"]
-                info[name] = {"chain": list(parents),
+                # Its rest transform: its matrices' product, the root's first
+                # (column-major, the model's space).
+                product = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
+                for mat in here:
+                    product = [sum(product[k * 4 + row] * mat[col * 4 + k] for k in range(4))
+                               for col in range(4) for row in range(4)]
+                info[name] = {"chain": list(parents), "matrix": product,
                               "material": materials[m] if 0 < m < len(materials)
                               else "(skin %d)" % -m if m < 0 else "(colour)"}
             if r["type"] == 4 and r["vc"] > 0:
@@ -2143,7 +2149,8 @@ def sd_seats(model):
 
 # Task shapes 20: the axes an .sd's places are written in.
 AXES_LINE = re.compile(r"^[ \t]*ESD_TSREAxes\b[ \t]*\(([^()]*)\)", re.M | re.I)
-PLACED = re.compile(r"^[ \t]*ESD_(TSRELight|TSREEmitter|TSREDisplay|TSRESeats|Bounding_Box|Complex)\b", re.M | re.I)
+PLACED = re.compile(r"^[ \t]*ESD_(TSRELight|TSREEmitter|TSREDisplay|TSRECamera|TSREMirror|TSRESeats|Bounding_Box|Complex)\b",
+                    re.M | re.I)
 GLTF_LINE = "\tESD_TSREAxes ( glTF )"
 
 
