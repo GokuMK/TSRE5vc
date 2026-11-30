@@ -14,6 +14,7 @@
 namespace Rml {
 class DataModelConstructor;
 }
+struct lua_State;
 
 namespace Ui {
 
@@ -29,6 +30,12 @@ namespace Ui {
 // only when a variable in it changed, so the clock is one of them where
 // it counts (`clock | cycle(…)`, `minutes_until(clock)`).
 void registerDocumentFunctions(Rml::DataModelConstructor &constructor);
+// The same functions for documents' Lua (the review of task maszyna 08: no
+// Lua copies of them), the UI's native module tsre.document:
+// `local f = require "tsre.document"`, `f.minutes_until(departs, clock, 'up')`;
+// the arguments as an expression gives them (the value first), their
+// results as Lua values.
+int openDocumentFunctions(lua_State *L);
 
 }
 

@@ -37,13 +37,6 @@ div, img { display: block; position: absolute; }
 </head>
 <body data-model="display" surface="paper" ondisplayupdate="timetableUpdate(event, document)">
 <img class="fill" src="timetable-paper.png"/>
-<!-- What the Lua reads: the train's number, name, route, state and stops. -->
-<div id="stops" style="display: none;" data-attr-number="train.number == '' ? train.id : train.number"
-     data-attr-name="train.name" data-attr-origin="train.origin" data-attr-destination="train.destination"
-     data-attr-state="train.state" data-attr-at="train.at" data-attr-next="train.next">
-<div data-for="s : train.stops" data-attr-station="s.station" data-attr-arrives="s.arrives"
-     data-attr-departs="s.departs" data-attr-passed="s.passed ? 'true' : 'false'"></div>
-</div>
 <div id="title" class="title"></div>
 <div id="page-no" class="page-no"></div>
 <div id="table"></div>

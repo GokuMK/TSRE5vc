@@ -21,6 +21,8 @@
 
 #include <QSet>
 #include <RmlUi/Core.h>
+#include <lauxlib.h>
+#include <lua.h>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -262,6 +264,115 @@ struct ModelDevice {
     double time = 0.0;
 };
 
+// The data model as Lua tables (the review of task maszyna 08: documents'
+// Lua read it as `display`, no hidden elements): the same names, lists
+// from 1.
+void pushText(lua_State *L, const char *key, const Rml::String &value) {
+    lua_pushlstring(L, value.data(), value.size());
+    lua_setfield(L, -2, key);
+}
+
+void pushExtraTable(lua_State *L, const ModelExtra &extra) {
+    lua_createtable(L, 0, int(extra.values.size()));
+    for (const auto &[key, value] : extra.values)
+        pushText(L, key.c_str(), value);
+}
+
+void pushEngTable(lua_State *L, const ModelEng &eng) {
+    lua_createtable(L, 0, int(eng.values.size()));
+    for (const auto &[key, value] : eng.values) {
+        if (value.kind == ModelValue::Kind::Flag)
+            lua_pushboolean(L, value.flag);
+        else if (value.kind == ModelValue::Kind::Text)
+            lua_pushlstring(L, value.text.data(), value.text.size());
+        else
+            lua_pushnumber(L, value.number);
+        lua_setfield(L, -2, key.c_str());
+    }
+}
+
+void pushFieldsInto(lua_State *L, const ModelFields &f) {
+    pushText(L, "category", f.category);
+    pushText(L, "number", f.number);
+    pushText(L, "name", f.name);
+    pushText(L, "operator", f.operatorName);
+    pushText(L, "line", f.line);
+    pushText(L, "origin", f.origin);
+    pushText(L, "destination", f.destination);
+}
+
+void pushStopTable(lua_State *L, const ModelStop &s) {
+    lua_createtable(L, 0, 7);
+    pushText(L, "station", s.station);
+    pushText(L, "platform", s.platform);
+    pushText(L, "platform_number", s.platformNumber);
+    pushText(L, "edge", s.edge);
+    pushText(L, "arrives", s.arrives);
+    pushText(L, "departs", s.departs);
+    lua_pushboolean(L, s.passed);
+    lua_setfield(L, -2, "passed");
+}
+
+void pushCarTable(lua_State *L, const ModelCar &c) {
+    lua_createtable(L, 0, 6);
+    lua_pushinteger(L, c.index);
+    lua_setfield(L, -2, "index");
+    pushText(L, "number", c.number);
+    pushText(L, "tags", c.tags);
+    pushText(L, "kind", c.kind);
+    pushText(L, "name", c.name);
+    pushEngTable(L, c.eng);
+    lua_setfield(L, -2, "eng");
+}
+
+template <typename T, typename Push>
+void pushList(lua_State *L, const char *key, const std::vector<T> &list, Push push) {
+    lua_createtable(L, int(list.size()), 0);
+    for (size_t i = 0; i < list.size(); ++i) {
+        push(L, list[i]);
+        lua_rawseti(L, -2, lua_Integer(i + 1));
+    }
+    lua_setfield(L, -2, key);
+}
+
+void pushRowTable(lua_State *L, const ModelRow &r) {
+    lua_createtable(L, 0, 20);
+    pushFieldsInto(L, r);
+    pushText(L, "time", r.time);
+    pushText(L, "id", r.id);
+    pushText(L, "platform", r.platform);
+    pushText(L, "platform_number", r.platformNumber);
+    pushText(L, "edge", r.edge);
+    pushText(L, "delay", r.delay);
+    pushText(L, "arrives", r.arrives);
+    pushText(L, "departs", r.departs);
+    pushExtraTable(L, r.extra);
+    lua_setfield(L, -2, "extra");
+    pushList(L, "stops", r.stops, pushStopTable);
+    pushList(L, "cars", r.cars, pushCarTable);
+}
+
+void pushTrainTable(lua_State *L, const ModelTrain &t) {
+    lua_createtable(L, 0, 24);
+    pushFieldsInto(L, t);
+    pushText(L, "id", t.id);
+    pushText(L, "state", t.state);
+    pushText(L, "at", t.at);
+    pushText(L, "next", t.next);
+    pushText(L, "previous", t.previous);
+    pushText(L, "platform", t.platform);
+    pushText(L, "platform_number", t.platformNumber);
+    pushText(L, "edge", t.edge);
+    pushText(L, "departs", t.departs);
+    pushText(L, "arrives", t.arrives);
+    pushText(L, "distance", t.distance);
+    pushText(L, "delay", t.delay);
+    pushList(L, "stops", t.stops, pushStopTable);
+    pushExtraTable(L, t.extra);
+    lua_setfield(L, -2, "extra");
+    pushList(L, "cars", t.cars, pushCarTable);
+}
+
 }
 
 // The data model `display`.
@@ -285,7 +396,68 @@ DisplayDocument::DisplayDocument(const QString &path, QSize size, float refreshS
     : file(path), pixels(size), seconds(refreshSeconds), takes(input) {
 }
 
-DisplayDocument::~DisplayDocument() = default;
+DisplayDocument::~DisplayDocument() {
+    if (luaData != LUA_NOREF && Runtime::get() != nullptr)
+        luaL_unref(Runtime::get()->lua().lua(), LUA_REGISTRYINDEX, luaData);
+}
+
+void DisplayDocument::storeLuaData() {
+    if (!model || Runtime::get() == nullptr)
+        return;
+    lua_State *L = Runtime::get()->lua().lua();
+    const Model &m = *model;
+    lua_createtable(L, 0, 28);
+    pushText(L, "time", m.time);
+    pushText(L, "date", m.date);
+    lua_pushnumber(L, m.clock);
+    lua_setfield(L, -2, "clock");
+    lua_pushnumber(L, m.sun);
+    lua_setfield(L, -2, "sun");
+    const std::pair<const char *, int> numbers[] = {{"hours", m.hours},   {"minutes", m.minutes}, {"seconds", m.seconds},
+                                                    {"year", m.year},     {"month", m.month},     {"day", m.day}};
+    for (const auto &[key, value] : numbers) {
+        lua_pushinteger(L, value);
+        lua_setfield(L, -2, key);
+    }
+    pushText(L, "station", m.station);
+    pushText(L, "platform", m.platform);
+    pushText(L, "platform_number", m.platformNumber);
+    pushText(L, "edge", m.edge);
+    pushList(L, "departures", m.departures, pushRowTable);
+    pushList(L, "arrivals", m.arrivals, pushRowTable);
+    pushList(L, "trains", m.trains, pushRowTable);
+    pushTrainTable(L, m.train);
+    lua_setfield(L, -2, "train");
+    pushCarTable(L, m.car);
+    lua_setfield(L, -2, "car");
+    pushEngTable(L, m.eng);
+    lua_setfield(L, -2, "eng");
+    pushEngTable(L, m.cab);
+    lua_setfield(L, -2, "cab");
+    lua_createtable(L, 0, 4);
+    lua_pushboolean(L, m.device.on);
+    lua_setfield(L, -2, "on");
+    lua_pushnumber(L, m.device.onFor);
+    lua_setfield(L, -2, "on_for");
+    lua_pushboolean(L, m.device.ready);
+    lua_setfield(L, -2, "ready");
+    lua_pushnumber(L, m.device.time);
+    lua_setfield(L, -2, "time");
+    lua_setfield(L, -2, "device");
+    pushExtraTable(L, m.params);
+    lua_setfield(L, -2, "params");
+    if (luaData != LUA_NOREF)
+        luaL_unref(L, LUA_REGISTRYINDEX, luaData);
+    luaData = luaL_ref(L, LUA_REGISTRYINDEX);
+}
+
+void DisplayDocument::useLuaData() const {
+    if (luaData == LUA_NOREF || Runtime::get() == nullptr)
+        return;
+    lua_State *L = Runtime::get()->lua().lua();
+    lua_rawgeti(L, LUA_REGISTRYINDEX, luaData);
+    lua_setglobal(L, "display");
+}
 
 bool DisplayDocument::due() const {
     if (broken)
@@ -326,6 +498,7 @@ bool DisplayDocument::key(const QString &name, bool pressed) {
     Rml::Dictionary parameters;
     parameters["key"] = name.toStdString();
     parameters["pressed"] = pressed;
+    useLuaData();
     document->DispatchEvent("cabkey", parameters);
     touched = true;
     return true;
@@ -338,6 +511,7 @@ bool DisplayDocument::keyboard(bool pressed, int key, Qt::KeyboardModifiers modi
         return false;
     const Runtime::Reporting reporting(file);
     Script::State::Deadline deadline(Runtime::get()->lua());
+    useLuaData();
     Rml::Element *focus = context->GetFocusElement();
     if (focus == nullptr || focus == context->GetRootElement()) {
         document->Focus();
@@ -362,6 +536,7 @@ bool DisplayDocument::touch(Touch kind, float x, float y, float wheel) {
         return false;
     const Runtime::Reporting reporting(file);
     Script::State::Deadline deadline(Runtime::get()->lua());
+    useLuaData();
     const int px = int(std::floor(x)), py = int(std::floor(y));
     if (kind != Touch::Leave)
         context->ProcessMouseMove(px, py, 0);
@@ -536,8 +711,11 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         constructor.Bind("device", &m.device);
         constructor.Bind("params", &m.params);
         m.handle = constructor.GetModelHandle();
-        // Its lists filled before it loads: its loops find their rows.
+        // Its lists filled before it loads: its loops find their rows; its
+        // Lua's `display` too (its onload).
         fill(now, data);
+        storeLuaData();
+        useLuaData();
         const Runtime::Reporting reporting(file);
         if (!display->load(file)) {
             broken = true;
@@ -562,12 +740,17 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
     const Runtime::Reporting reporting(file);
     fill(now, data);
     {
-        // Its start's state change runs its Lua (devicestate).
+        // Its start's state change runs its Lua (devicestate): its own
+        // `display` (its last draw's) in place.
+        useLuaData();
         Script::State::Deadline deadline(Runtime::get()->lua());
         model->device.ready = start->apply(model->device.on, model->device.onFor);
         model->device.time = model->device.on ? model->device.onFor / start->scale() : 0.0;
     }
     model->handle.DirtyAllVariables();
+    // Its Lua's `display`: the data model's values as tables.
+    storeLuaData();
+    useLuaData();
     if (Rml::ElementDocument *document = display->document()) {
         // Its Lua, under a deadline of its own.
         Script::State::Deadline deadline(Runtime::get()->lua());

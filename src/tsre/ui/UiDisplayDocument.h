@@ -249,6 +249,13 @@ public:
 
 private:
     struct Model;
+    // Its data model's values as a Lua table (the review of task maszyna
+    // 08: no hidden elements for its Lua), kept in the registry; set as the
+    // global `display` before its Lua runs (its update, touches, keys: all
+    // documents share one Lua state).
+    void storeLuaData();
+    void useLuaData() const;
+    int luaData = -2; // LUA_NOREF
     void showViews(unsigned int frame);
     // A camera it shows has a picture newer than its last draw.
     bool viewsChanged() const;

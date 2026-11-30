@@ -232,6 +232,32 @@ div { position: absolute; top: 0; width: 8px; height: 8px; }
 // The same layout: the corner a picture from the route's TEXTURES (blue),
 // the bound colour set by Lua on `displayupdate` (green before noon,
 // magenta after).
+// Its data model in its Lua as `display` (the review of task maszyna 08):
+// green when every value read is the one given, else red.
+const char *const LuaDataDocument = R"RML(<rml>
+<head>
+<style>
+body { display: block; margin: 0; width: 64px; height: 32px; background-color: #ff0000; }
+</style>
+<script>
+function luaDataCheck(document)
+    local d = display
+    local ok = d ~= nil and d.train.stops[2].station == "Alpha" and d.train.stops[1].passed == true
+        and d.train.number == "61120" and d.eng.speed == 12.5 and d.eng.doors == true and d.eng.mode == "eco"
+        and d.params.tex == "a/b" and d.car.name == "x|y" and d.device.on == true and #d.train.cars == 1
+        and d.train.cars[1].eng.speed == 12.5 and d.hours == 12 and d.minutes == 5
+    -- TSRE's document functions, the expressions' own (tsre.document).
+    local f = require "tsre.document"
+    ok = ok and f.minutes_until("10:01", 36030, "up") == 1 and f.minutes_until("10:01", 36030) == 0
+        and f.pad(5, 2) == "05" and f.cycle(4, 3, "a", "b") == "b" and f.seven_segment(12, 1, 3) == "seg-b seg-c"
+        and f.seven_segment(12, 0, 3) == "" and f.default("", "-") == "-" and f.bit(5, 4) == true
+    document.style["background-color"] = ok and "#00ff00" or "#0000ff"
+end
+</script>
+</head>
+<body ondisplayupdate="luaDataCheck(document)"></body>
+</rml>)RML";
+
 // A camera's view in a picture (task scripting 11): the left half the
 // view, the right half black.
 const char *const ViewDocument = R"(<rml>
@@ -599,10 +625,37 @@ void checkViewsOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QS
     f->glDeleteTextures(1, &red);
 }
 
+// A document's Lua reads its data model as `display` (the review of task
+// maszyna 08): the train's stops and cars, its car, its values, its
+// parameters, its device, the clock.
+void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QString &luaDataPath) {
+    OpenGL3Renderer renderer;
+    Ui::DisplayDocument document(luaDataPath, QSize(64, 32), 0.0f, ShapeDisplays::Display::Input::Eng);
+    Ui::DisplayDocument::Data data;
+    data.train.fields[TrainFields::Number] = "61120";
+    data.train.stops = {{"Beta", "2", "", "10:00", true}, {"Alpha", "1", "10:10", "", false}};
+    data.eng.insert("speed", 12.5);
+    data.eng.insert("doors", true);
+    data.eng.insert("mode", QString("eco"));
+    Ui::DisplayDocument::Car car;
+    car.name = "x|y";
+    car.eng = data.eng;
+    data.train.cars = {car};
+    data.car = car;
+    data.params.insert("tex", "a/b");
+    document.draw(renderer, QDateTime(QDate(2026, 11, 30), QTime(12, 5)), data);
+    const QByteArray rows = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
+    test.check(!rows.isEmpty() && looks(at(rows, 64, 32, 16), 0, 255, 0),
+               "a document's Lua reads its data as `display` (stops, cars and their values, its car, values, "
+               "parameters, device, clock) and calls TSRE's document functions (tsre.document; minutes_until "
+               "rounding up): " + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 32, 16))));
+    document.release(renderer);
+}
+
 void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &extraPath, const QString &trainPath,
                  const QString &functionsPath, const QString &picturePath, const QString &carPath,
                  const QString &engPath, const QString &devicePath, const QString &keysPath,
-                 const QString &viewPath) {
+                 const QString &viewPath, const QString &luaDataPath) {
     QOpenGLContext context;
     QSurfaceFormat format;
     format.setVersion(3, 3);
@@ -621,6 +674,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
     }
     QOpenGLExtraFunctions *f = context.extraFunctions();
     checkViewsOpenGl(test, f, viewPath);
+    checkLuaData(test, f, luaDataPath);
     {
         OpenGL3Renderer renderer;
         Ui::Display display(64, 32);
@@ -2124,6 +2178,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     const QString devicePath = write("device.rml", DeviceDocument);
     const QString keysPath = write("keys.rml", KeysDocument);
     const QString viewPath = write("view.rml", ViewDocument);
+    const QString luaDataPath = write("lua-data.rml", LuaDataDocument);
     const QString presetPath = write("preset.rml", PresetDocument);
     write("impostor.rml", ImpostorTemplate);
     const QString impostorPath = write("own-template.rml", ImpostorDocument);
@@ -2149,7 +2204,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkPowerValues(test);
     checkSquareHits(test);
     checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath, keysPath,
-                viewPath);
+                viewPath, luaDataPath);
     checkDisplayFocus(test);
     checkDeviceStart(test, presetPath, impostorPath);
     checkRhi(test, path, viewPath);

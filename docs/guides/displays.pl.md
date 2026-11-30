@@ -249,7 +249,7 @@ pociąg nie ma) daje pusty tekst, z wyjątkiem `default`.
 | `pad(szerokość, znak)` | Uzupełnia z lewej (zerami, chyba że podano `znak`). | `{{ day \| pad(2) }}` → `02` |
 | `default(tekst)` | `tekst`, gdy wartość jest pusta. | `{{ row.platform \| default('-') }}` |
 | `add_minutes(n)` | Czas o `n` minut późniejszy. | `{{ row.time \| add_minutes(row.delay) }}`: czas rzeczywisty |
-| `minutes_until(clock)` | Minuty od zegara do danego czasu, ujemne, gdy minął. | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
+| `minutes_until(clock)`, `minutes_until(clock, 'up')` | Minuty od zegara do danego czasu, ujemne, gdy minął; zaokrąglone w dół albo w górę z `'up'` (terminale MaSzyny: 30 s to 1 minuta). | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
 | `bit(mask)` | Czy liczba ma którykolwiek bit maski. | `data-if="eng.lamps1 \| bit(4)"` |
 | `countdown(clock)` | Czas pozostały od zegara do danego czasu jako `H:MM:SS`, pusty, gdy minął. | `{{ train.departs \| countdown(clock) }}` → `0:07:20` |
 | `cycle(sekundy, a, b, …)` | Po kolei jedna z wartości według zegara, każda przez tyle sekund. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
@@ -291,6 +291,27 @@ Wszystkie dokumenty dzielą jeden stan Lua: nadawaj funkcjom globalnym takie
 nazwy, które nie zderzą się z funkcjami innego dokumentu. Lua działa z
 limitem czasu. (Ten przykład, z2_drzwi_lua.rml, jest też w wersji bez Lua:
 z2_drzwi.rml robi to samo funkcją `cycle`.)
+
+Co Lua czyta i wywołuje:
+
+- **`display`**: dane dokumentu (rozdział 6) jako tabele Lua, pod tymi
+  samymi nazwami, listy od 1: `display.train.stops[1].station`,
+  `display.eng.speed`, `display.train.cars[2].eng.doorsLeft`,
+  `display.params.tex`, `display.device.on`, `display.clock`. Ustawiane
+  przed uruchomieniem Lua dokumentu (jego aktualizacja, dotyk, klawisze),
+  więc ukryte elementy powiązane z danymi nie są potrzebne. Wartość
+  nieopublikowana to `nil`.
+- **Funkcje TSRE** (tabela wyżej) jako funkcje Lua:
+  `local f = require "tsre.document"`, potem
+  `f.minutes_until(stop.departs, display.clock, "up")`, `f.pad(day, 2)`,
+  `f.cycle(display.clock, 3, true, false)`; najpierw wartość, potem
+  argumenty, jak w wyrażeniu.
+- **Wspólne Lua**: `require "displays.common"` (tekst do RML, czasy jako
+  minuty, wartość liczona jako włączona, strony jako klasy) i
+  `require "displays.maszyna_table"` (tabela rozkładu jazdy maszynisty z
+  MaSzyny) z TSRE; własne moduły paczki w folderze `assets` użytkownika
+  (`assets/displays/x.lua` to `require "displays.x"`), najpierw własne
+  moduły TSRE.
 
 ## 6. Co dokument może odczytać
 

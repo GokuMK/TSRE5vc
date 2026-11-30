@@ -244,7 +244,7 @@ gives empty text, except with `default`.
 | `pad(width, fill)` | Filled on the left (with `0` unless `fill` says). | `{{ day \| pad(2) }}` → `02` |
 | `default(text)` | `text` where the value is empty. | `{{ row.platform \| default('-') }}` |
 | `add_minutes(n)` | The time `n` minutes later. | `{{ row.time \| add_minutes(row.delay) }}`: the expected time |
-| `minutes_until(clock)` | Minutes from the clock to a time, negative once passed. | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
+| `minutes_until(clock)`, `minutes_until(clock, 'up')` | Minutes from the clock to a time, negative once passed; rounded down, or up with `'up'` (MaSzyna's terminals: 30 s left is 1 minute). | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
 | `countdown(clock)` | The time left from the clock to a time as `H:MM:SS`, empty once passed. | `{{ train.departs \| countdown(clock) }}` → `0:07:20` |
 | `bit(mask)` | Whether a number has any of the mask's bits. | `data-if="eng.lamps1 \| bit(4)"` |
 | `cycle(seconds, a, b, …)` | One of the values in turn by the clock, each for that many seconds. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
@@ -285,6 +285,26 @@ All documents share one Lua state: give global functions names that cannot
 clash with another document's. Lua runs under a time limit. (This example,
 z2_drzwi_lua.rml, is also there without Lua: z2_drzwi.rml does the same with
 `cycle`.)
+
+What the Lua reads and calls:
+
+- **`display`**: the document's data (section 6) as Lua tables, the same
+  names, lists from 1: `display.train.stops[1].station`, `display.eng.speed`,
+  `display.train.cars[2].eng.doorsLeft`, `display.params.tex`,
+  `display.device.on`, `display.clock`. Set before the document's Lua runs
+  (its update, touches, keys), so no hidden elements bound to the data are
+  needed. A value not published is `nil`.
+- **TSRE's functions** (the table above) as Lua functions:
+  `local f = require "tsre.document"`, then
+  `f.minutes_until(stop.departs, display.clock, "up")`, `f.pad(day, 2)`,
+  `f.cycle(display.clock, 3, true, false)`; the value first, then the
+  arguments, as in an expression.
+- **Shared Lua**: `require "displays.common"` (escaping text for RML,
+  times as minutes, a value counting as on, pages as classes) and
+  `require "displays.maszyna_table"` (MaSzyna's driver's timetable table)
+  from TSRE; a pack's own modules in the user's `assets` folder
+  (`assets/displays/x.lua` is `require "displays.x"`), TSRE's own found
+  first.
 
 ## 6. What a document can read
 

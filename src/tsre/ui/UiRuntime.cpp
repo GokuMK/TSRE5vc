@@ -11,6 +11,7 @@
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/fileFunctions/ContentPath.h>
 #include <tsre/ui/UiRenderInterface.h>
+#include <tsre/ui/UiDocumentFunctions.h>
 #include <tsre/Game.h>
 #include <tsre/ui/UiDisplayDocument.h>
 #include <tsre/ui/UiDeviceStart.h>
@@ -272,7 +273,12 @@ bool Runtime::start(const QString &folder) {
         return true;
     auto runtime = std::unique_ptr<Runtime>(new Runtime(QDir(folder).absolutePath()));
     runtime->state.reset(new Script::State(Script::State::Kind::Ui));
-    runtime->state->setModuleRoots({runtime->uiFolder});
+    // TSRE's UI folder, then the user's assets (task maszyna 08's review: a
+    // pack's documents' shared Lua, `require "displays.<name>"`); TSRE's own
+    // modules first, so an asset cannot take one's place. TSRE's document
+    // functions as tsre.document.
+    runtime->state->setModuleRoots({runtime->uiFolder, QDir("assets").absolutePath()});
+    runtime->state->addNativeModule("tsre.document", openDocumentFunctions);
     // The UI's Lua collects generationally (task scripting 04): each frame
     // hands it short-lived userdata with finalizers (elements, events),
     // which Lua's incremental collector, paced by the bytes allocated, fell
