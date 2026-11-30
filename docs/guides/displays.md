@@ -346,7 +346,7 @@ With `Input ( Train )` (a car's display):
 | `train.delay` | Minutes late. |
 | `train.stops` | Its stops on the route, a list: `station`, `platform`, `arrives`, `departs` (booked), `passed` (left already). |
 | `train.extra.<key>` | The user's own data (section 7). |
-| `train.cars` | Its cars from its front, as they are now (cars coupled or cut off), a list: `index` (from 0), `number`, `tags` (section 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (the vehicle's file name). |
+| `train.cars` | Its cars from its front, as they are now (cars coupled or cut off), a list: `index` (from 0), `number`, `tags` (section 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (the vehicle's file name; a MaSzyna car's is its consist row, `<type>\|<skin>`, `218ma_a_p4\|sa132-006a`). |
 
 With `Input ( Car )`, all of that and the car the display is on, each car a
 document of its own:

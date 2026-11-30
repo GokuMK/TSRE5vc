@@ -1,7 +1,7 @@
 # Task 11 - View surfaces: camera monitors and mirrors
 
-Status: proposal (2026-11-30); answers 1 and 2 in, 3 to 5 explained;
-nothing built.
+Status: proposal (2026-11-30); the user's answers 1 to 5 in; nothing
+built, no go.
 
 The user (2026-11-30): "Regarding mirrors, it would be nice to prepare a
 surface for renderer agent. Propose a solution. Like we should prepare
@@ -143,7 +143,11 @@ counted cab controls), with TSRE's own readers, over the user's game roots:
    display is drawn, so a surface's new picture marks the displays showing
    it to be drawn again (a document's redraw is cheap beside the view's
    scene pass), after the renderer's pass in the same frame (else a frame
-   late).
+   late). The user: "ok, we can try that first, if performance is ok. If
+   turns out bad, I recommend two display layers": the view's picture as
+   a layer of its own under the document's (the document's texture with
+   its picture's place left clear, the two drawn together on the square or
+   part), so a new picture does not redraw the document.
 4. Route cameras: later.
 5. No setting of their own: mirrors follow the reflections setting
    (`core.rendering.environmentMap.enabled`, Rendering, Reflections).

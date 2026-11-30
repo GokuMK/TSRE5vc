@@ -955,6 +955,14 @@ the Impuls's review from it and the Elf's.
     `21xm_v1` scripts: 28 of the 34 lines run them; the 6 naming the older
     `sa134_v1` copies are the 214M, 214MB and 401M, whose models are not in
     the pack. Values TSRE lacks: wheel slip, door permits, heating, air
-    conditioning, blower and Webasto states, the recorder's hours, the
-    skin's name. The Pixel's pictures are in MaSzyna's `scripts/` (decision
-    3: nothing from there). Its questions are the user's (waiting).
+    conditioning, blower and Webasto states, the recorder's hours. The
+    Pixel's pictures are in MaSzyna's `scripts/` (decision 3: nothing from
+    there). The user's answers (2026-11-30, `review.md`): a pyscreen line
+    naming a vehicle folder (`dynamic/pkp/21xm_v1/sa134_atm`) looks there
+    first, `dynamic/` as `[[Trainset]]` (task 02's table; never `..`):
+    `[[Trainset]]/pkp/21xm_v1/DISPLAYS/sa134_atm.rml`, read as a display
+    block's `Document` with a root; the 218Md's vehicle name from
+    `car.name` (a MaSzyna car's is its row, `<type>|<skin>`: the part after
+    the `|`); oil pressure in MaSzyna's MPa from Pa; the Pixel in CSS; the
+    recorder's hours from a fixed start; the door icon lit while the doors
+    are open; no random flicker, no snake game. No go yet.

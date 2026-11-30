@@ -352,7 +352,7 @@ Z `Input ( Train )` (wyświetlacz wagonu):
 | `train.delay` | Minuty opóźnienia. |
 | `train.stops` | Jego postoje na trasie, lista: `station`, `platform`, `arrives`, `departs` (według rozkładu), `passed` (już odjechał). |
 | `train.extra.<klucz>` | Własne dane użytkownika (rozdział 7). |
-| `train.cars` | Jego wagony od czoła, takie, jakie są teraz (po doczepieniu lub odczepieniu wagonów), lista: `index` (od 0), `number`, `tags` (rozdział 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (nazwa pliku pojazdu). |
+| `train.cars` | Jego wagony od czoła, takie, jakie są teraz (po doczepieniu lub odczepieniu wagonów), lista: `index` (od 0), `number`, `tags` (rozdział 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (nazwa pliku pojazdu; pojazdu MaSzyny to jego wiersz w składzie, `<typ>\|<skóra>`, `218ma_a_p4\|sa132-006a`). |
 
 Z `Input ( Car )` to wszystko oraz wagon, na którym jest wyświetlacz; każdy
 wagon ma własny dokument:
