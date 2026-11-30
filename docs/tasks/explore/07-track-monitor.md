@@ -3,7 +3,9 @@
 Status 2026-11-30: the user answered all eleven questions the same day
 (below), and the design follows them. The user's go the same day:
 "Otherwise, proceed with implementation. Feature branch from main, sync
-your worktree." Built on `feature/explore` (`../TSRE5vc-explore`). Part
+your worktree." Built on `feature/explore` (`../TSRE5vc-explore`); merged
+into main the same day (the user: "Ok, merge with main, I am going to
+check it there."). Part
 of the [explore set](00-task-roadmap.md).
 
 ## The user's request (2026-11-30)
