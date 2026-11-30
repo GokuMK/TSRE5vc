@@ -63,6 +63,14 @@ body's class; their layout in `tablica_swietlna.rcss`. 1040 x 250 pixels
   second hand: drawn every 5 seconds, as the screen is).
 - No italic: TSRE has Noto Sans regular and bold only (the first render
   reported the italic face missing for each draw).
+- The modules' borders over the text, as on the real board (the user,
+  2026-11-30: white text over a border made no sense). Text starts at a
+  module's edge: the time in the first, the destination and the stations
+  from the second. Noto Sans' letters are proportional ("i" 0.258 em,
+  "m" 0.935), its digits all 0.572 em and its colon 0.268 (no kerning in
+  RmlUi): HH:mm is 2.556 em, at 54 px 138 px of the first module's 157.
+  Letters cross borders; a monospaced font (Noto Sans Mono, not shipped)
+  could put each border between two letters.
 
 A board's two faces need both documents: seen from the other way along
 the platform, the track is on the other side of the face. Four squares,

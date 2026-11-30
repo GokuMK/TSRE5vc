@@ -60,7 +60,9 @@ body {
     font-size: 36px;
 }
 
-/* The LCD band: five modules, the next train over them. */
+/* The LCD band: five modules, the next train on them. Text starts at a
+   module's edge: the time in the first, the destination and the stations
+   on the way from the second. */
 #band {
     position: absolute;
     top: 80px;
@@ -74,8 +76,11 @@ body {
 .zegar-l #band {
     left: 228px;
 }
+/* The modules' borders, over everything in the band (last in it, and
+   above it): a letter crossing one is cut, as on the real board. */
 .module {
     position: absolute;
+    z-index: 1;
     top: 0;
     width: 3px;
     height: 100%;
@@ -90,22 +95,25 @@ body {
    origin, "z/from/von" over it). */
 .from {
     position: absolute;
-    left: 14px;
+    left: 10px;
     top: 4px;
     color: #dfe5ff;
     font-size: 15px;
 }
+/* The time in the first module (157 px): Noto Sans' digits are all
+   0.572 em wide and its colon 0.268 em (no kerning), so HH:mm is 2.556 em,
+   138 px at 54 px. */
 .time {
     position: absolute;
     left: 10px;
-    top: 8px;
-    font-size: 64px;
+    top: 14px;
+    font-size: 54px;
 }
 .where {
     position: absolute;
-    left: 196px;
+    left: 168px;
     top: 6px;
-    width: 584px;
+    width: 616px;
     height: 80px;
     overflow: hidden;
     white-space: nowrap;
@@ -114,9 +122,9 @@ body {
 /* Under it, smaller: the stations it calls at on the way. */
 .via {
     position: absolute;
-    left: 196px;
+    left: 168px;
     top: 84px;
-    width: 584px;
+    width: 616px;
     height: 30px;
     overflow: hidden;
     white-space: nowrap;
