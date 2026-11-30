@@ -1,0 +1,297 @@
+{
+ "about": "Elf EN76 22WE, two units (8 cars): after the starts (~96 s) every TFT page incl. the second unit's car view, an open door, cruise control, the desk deactivated (Ente's shutdown and login), no timetable (Ente logged out)",
+ "date": "2026-06-15",
+ "clock": "10:30:00",
+ "step": 0.1,
+ "end": 251,
+ "seed": 0,
+ "timetable": {
+  "number": "55324",
+  "category": "R",
+  "name": "",
+  "stations": [
+   {
+    "name": "Baltyk Miasto",
+    "fclt": "",
+    "km": 0.0,
+    "vmax": 60,
+    "depart": "10:35",
+    "tracks": 2
+   },
+   {
+    "name": "Calkowo Baltyckie",
+    "fclt": "po",
+    "km": 3.2,
+    "vmax": 100,
+    "arrive": "10:39",
+    "depart": "10:40",
+    "tracks": 2
+   },
+   {
+    "name": "Alakowice",
+    "fclt": "po",
+    "km": 5.6,
+    "vmax": 100,
+    "arrive": "10:43",
+    "depart": "10:43",
+    "tracks": 2
+   },
+   {
+    "name": "Baltyk Plaza",
+    "fclt": "",
+    "km": 7.9,
+    "vmax": 80,
+    "arrive": "10:46",
+    "tracks": 2
+   }
+  ]
+ },
+ "state": {
+  "name": "en76-006a",
+  "cab": 1,
+  "cabactive": 1,
+  "master": true,
+  "car_no": 8,
+  "power_no": 4,
+  "unit_no": 1,
+  "train_length": 75.0,
+  "mainctrl_pos_count": 6,
+  "car_name1": "en76-006a",
+  "car_name2": "en76-006b",
+  "car_name3": "en76-006c",
+  "car_name4": "en76-006d",
+  "code_1": "1a",
+  "code_2": "1b",
+  "code_3": "1c",
+  "code_4": "1d",
+  "doors_no_1": 2,
+  "doors_no_2": 2,
+  "doors_no_3": 2,
+  "doors_no_4": 2,
+  "eimp_c1_invno": 2,
+  "eimp_c2_invno": 2,
+  "compressors_no": 2,
+  "compressors_1_allow": true,
+  "compressors_1_work": false,
+  "compressors_1_car_no": 1,
+  "compressors_2_allow": true,
+  "compressors_2_work": false,
+  "compressors_2_car_no": 4,
+  "radio_channel": 3,
+  "light_level": 1.0,
+  "air_temperature": 18.0,
+  "eimp_pn1_bp": 5.0,
+  "eimp_pn2_bp": 5.0,
+  "eimp_pn3_bp": 5.0,
+  "eimp_pn4_bp": 5.0,
+  "code_5": "2a",
+  "car_name5": "en76-007a",
+  "doors_no_5": 2,
+  "eimp_pn5_bp": 5.0,
+  "code_6": "2b",
+  "car_name6": "en76-007b",
+  "doors_no_6": 2,
+  "eimp_pn6_bp": 5.0,
+  "code_7": "2c",
+  "car_name7": "en76-007c",
+  "doors_no_7": 2,
+  "eimp_pn7_bp": 5.0,
+  "code_8": "2d",
+  "car_name8": "en76-007d",
+  "doors_no_8": 2,
+  "eimp_pn8_bp": 5.0,
+  "eimp_c3_invno": 2,
+  "eimp_c4_invno": 2
+ },
+ "events": [
+  {
+   "at": 0,
+   "shot": "00-off",
+   "frames": {
+    "until": 100,
+    "every": 4
+   }
+  },
+  {
+   "at": 1,
+   "set": {
+    "battery": true,
+    "eimp_c1_batt": true,
+    "eimp_c2_batt": true
+   },
+   "note": "battery on: the devices start"
+  },
+  {
+   "at": 2,
+   "set": {
+    "radio": true,
+    "radio_fuse": true
+   }
+  },
+  {
+   "at": 4,
+   "set": {
+    "eimp_u1_pf": true,
+    "pantpress": 5.0,
+    "traction_voltage": 3000.0
+   }
+  },
+  {
+   "at": 6,
+   "set": {
+    "linebreaker": true,
+    "converter": true,
+    "voltage": 3000.0,
+    "compress": true,
+    "compressors_1_work": true,
+    "compressors_2_work": true,
+    "eimp_c1_ms": true,
+    "eimp_c2_ms": true,
+    "eimp_c1_conv": true,
+    "eimp_c2_conv": true,
+    "eimp_c3_ms": true,
+    "eimp_c4_ms": true,
+    "eimp_u2_pf": true,
+    "door_lock": true
+   }
+  },
+  {
+   "at": 8,
+   "set": {
+    "direction": 1,
+    "lights_front": 21,
+    "lights_train_front": 21,
+    "lights_compartments": true
+   }
+  },
+  {
+   "at": 100,
+   "shot": "01-ready"
+  },
+  {
+   "at": 101,
+   "toggle": "universal1",
+   "note": "the ✓ key: configuration confirmed"
+  },
+  {
+   "at": 103,
+   "shot": "02-confirmed"
+  },
+  {
+   "at": 103.5,
+   "set": {
+    "doors_r_2": true,
+    "doorstep_r_2": true
+   }
+  },
+  {
+   "at": 104,
+   "toggle": "universal2",
+   "note": "the train key: car view, unit 1"
+  },
+  {
+   "at": 106,
+   "shot": "03-car-view-1"
+  },
+  {
+   "at": 107,
+   "toggle": "universal4",
+   "note": "→: unit 2"
+  },
+  {
+   "at": 109,
+   "shot": "04-car-view-2"
+  },
+  {
+   "at": 110,
+   "toggle": "universal4",
+   "note": "→: unit 1"
+  },
+  {
+   "at": 113,
+   "toggle": "universal5",
+   "note": "the top key: back to the configuration"
+  },
+  {
+   "at": 115,
+   "shot": "05-back"
+  },
+  {
+   "at": 116,
+   "toggle": "universal1",
+   "note": "✗: the configuration dropped"
+  },
+  {
+   "at": 118,
+   "shot": "06-unconfirmed"
+  },
+  {
+   "at": 119,
+   "set": {
+    "doors_r_2": false,
+    "doorstep_r_2": false,
+    "speedctrlactive": true,
+    "speedctrlpower": 0.5,
+    "speedctrl": 100.0,
+    "mainctrl_pos": 2,
+    "eimp_t_pd": 0.5,
+    "eimp_c1_fr": 40.0,
+    "eimp_c2_fr": 40.0,
+    "eimp_c1_ihv": 350.0
+   },
+   "ramp": {
+    "velocity": [
+     0,
+     60,
+     10
+    ]
+   }
+  },
+  {
+   "at": 130,
+   "shot": "07-cruise"
+  },
+  {
+   "at": 131,
+   "set": {
+    "cabactive": 0,
+    "mainctrl_pos": 0,
+    "speedctrlactive": false
+   },
+   "ramp": {
+    "velocity": [
+     60,
+     0,
+     3
+    ]
+   },
+   "note": "the desk deactivated"
+  },
+  {
+   "at": 132,
+   "shot": "08-closing"
+  },
+  {
+   "at": 142,
+   "shot": "09-login"
+  },
+  {
+   "at": 143,
+   "set": {
+    "cabactive": 1
+   }
+  },
+  {
+   "at": 145,
+   "set": {
+    "trainnumber": "none",
+    "train_stationcount": 0
+   },
+   "note": "no timetable"
+  },
+  {
+   "at": 250,
+   "shot": "10-no-timetable"
+  }
+ ]
+}

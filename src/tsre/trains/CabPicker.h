@@ -35,6 +35,10 @@ class CabPicker {
         float distance = 0.0f;
         float point[3] = {0.0f, 0.0f, 0.0f};
         float uv[2] = {0.0f, 0.0f};
+        // The triangle met, in the ray's space, and its corners' texture
+        // coordinates (a replaced texture's face: task scripting 10).
+        float corners[9] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+        float cornerUvs[6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     };
 
     // The controls the mouse works: levers and switches (Open Rails' discrete
@@ -59,9 +63,12 @@ class CabPicker {
 
     // The nearest interactive part the ray (origin, direction) meets, each
     // part placed by `place`: its space to the ray's, a column-major matrix
-    // (false: left out, as a part not drawn).
+    // (false: left out, as a part not drawn); only those `accept` takes,
+    // where given (a display's screen parts, passing over the controls lying
+    // on them), else only the controls' (a screen's parts passed over).
     Hit pick(const float *origin, const float *direction,
-             const std::function<bool(int part, float *matrix)> &place) const;
+             const std::function<bool(int part, float *matrix)> &place,
+             const std::function<bool(const Part &part)> &accept = {}) const;
     const std::vector<Part> &parts() const { return list; }
 
   private:

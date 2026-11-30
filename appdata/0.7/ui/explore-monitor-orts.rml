@@ -1,0 +1,48 @@
+<rml>
+<head>
+    <title>Track Monitor</title>
+    <link type="text/rcss" href="base.rcss"/>
+    <link type="text/rcss" href="explore.rcss"/>
+</head>
+<!-- Explore mode's track monitor (task explore 07), its first mode: Open
+     Rails' track monitor (TrackMonitorWindow) in HTML and CSS, no pictures.
+     F4 while driving shows it and steps to the next mode, Shift+F4 Static
+     only. Its data model "monitor" is TSRE's (src/explore/ExploreMonitor.cpp):
+     the rows' texts; the monitor laid out by Open Rails' rules on its grid,
+     each place in dp (markers, speeds, mileposts, distances, lamps, icons);
+     `ahead`, the items themselves, for other modes. Dragged by its title. -->
+<body class="page" data-model="monitor">
+    <div id="monitor" class="panel">
+        <handle id="monitor-title" class="panel-title" move_target="#parent">ui.explore.monitor.title</handle>
+        <div class="tm-row"><span class="panel-label">ui.explore.monitor.speed</span><span class="tm-value" id="monitor-speed">{{speed}}</span></div>
+        <div class="tm-row"><span class="panel-label">ui.explore.monitor.projected</span><span class="tm-value" id="monitor-projected">{{projected}}</span></div>
+        <div class="tm-row"><span class="panel-label">ui.explore.monitor.limit</span><span class="tm-value" id="monitor-limit">{{limit}}</span></div>
+        <div class="panel-separator"></div>
+        <div class="tm-row">
+            <span id="monitor-control">{{control}}</span>
+            <span class="tm-value" id="monitor-gradient" data-if="gradient != ''" data-attr-class="'tm-value ' + gradient_class">|&nbsp;&nbsp;{{gradient}}<span class="tm-slope"><span class="tm-slope-shaft"></span><span class="tm-slope-head"></span></span></span>
+        </div>
+        <div class="panel-separator"></div>
+        <div class="tm-heading">
+            <span class="tm-col-milepost">ui.explore.monitor.milepost</span>
+            <span class="tm-col-limit">ui.explore.monitor.column.limit</span>
+            <span class="tm-col-distance">ui.explore.monitor.distance</span>
+        </div>
+        <div class="panel-separator"></div>
+        <div id="tm-track">
+            <div data-attr-class="'tm-rail tm-rail-left ' + rails"></div>
+            <div data-attr-class="'tm-rail tm-rail-right ' + rails"></div>
+            <div class="tm-rear" data-class-red="rear_red"></div>
+            <div data-for="m : icons" data-attr-class="'tm-icon ' + m.cls" data-style-top="m.y + 'dp'" data-style-height="m.h + 'dp'"><div class="p1"></div><div class="p2"></div><div class="p3"></div><div class="p4"></div></div>
+            <div data-for="m : lamps" data-attr-class="'tm-lamp ' + m.cls" data-style-top="m.y + 'dp'"><div class="top"></div><div class="bottom"></div><div class="shine"></div></div>
+            <div data-for="m : markers" class="tm-text tm-distance" data-style-top="m.y + 'dp'">{{m.text}}</div>
+            <div data-for="m : distances" class="tm-text tm-distance" data-style-top="m.y + 'dp'">{{m.text}}</div>
+            <div data-for="m : speeds" data-attr-class="'tm-text tm-speed ' + m.cls" data-style-top="m.y + 'dp'">{{m.text}}</div>
+            <div data-for="m : mileposts" class="tm-text tm-milepost" data-style-top="m.y + 'dp'">{{m.text}}</div>
+            <div class="tm-train"><div class="p1"></div><div class="p2"></div><div class="p3"></div></div>
+            <div data-if="arrow != ''" data-attr-class="'tm-arrow ' + arrow"><div class="shaft"></div><div class="head"></div></div>
+            <div class="tm-eye" data-class-bottom="!eye_top"><div class="pupil"></div></div>
+        </div>
+    </div>
+</body>
+</rml>

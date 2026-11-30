@@ -1,6 +1,7 @@
-# Task 53 - People in the lamps' shadows
+# Task 54 - People in the lamps' shadows
 
-Status: in work on `feature/people-lamp-shadows` (2026-11-28).
+Status: merged into main from `feature/people-lamp-shadows` (2026-12-01;
+built 2026-11-28, numbered 53 in its commits).
 
 The user (2026-11-28): "Humans don't cast shadows in local lights (lamps
 etc). Sun shadows work."

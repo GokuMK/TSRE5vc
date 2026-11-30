@@ -83,6 +83,7 @@ const char *Document = R"rml(<rml>
 body { font-family: "Noto Sans"; font-size: 20px; color: #ffffff; }
 div, p { display: block; }
 .w { display: inline-block; }
+.mono { font-family: "Noto Sans Mono"; }
 #box { width: 200px; height: 50px; background-color: #ff0000; }
 #button, #spin { width: 100px; height: 40px; }
 </style>
@@ -100,6 +101,10 @@ end
 <span id="polish" class="w">ąęłńóśźż</span>
 <span id="latin" class="w">aelnoszz</span>
 <span id="missing" class="w">&#x2603;&#x2603;&#x2603;&#x2603;&#x2603;&#x2603;&#x2603;&#x2603;</span>
+<span id="monoWide" class="w mono">WWWW</span>
+<span id="monoNarrow" class="w mono">iiii</span>
+<span id="monoPolish" class="w mono">ąęłńóśźż</span>
+<span id="monoTime" class="w mono" style="font-size: 53px;">13:48</span>
 <p id="translated">route.editor.about.window.button.browse</p>
 <p id="plain">Speed 10</p>
 <div id="button" onclick="clicked(event)">press</div>
@@ -214,6 +219,16 @@ int TsreTests::runRmlUiSuite(bool verbose) {
                "text measured by Noto Sans' glyphs: widths by letter and by size");
     test.check(std::fabs(polish - latin) <= 0.15f * latin && std::fabs(polish - missing) > 2,
                "Polish letters drawn from the font, not as missing boxes");
+    // Noto Sans Mono: every glyph 0.6 em, whole pixels (12 at 20 px; 32 at
+    // 53 px: five a light board's 160 px module).
+    const float monoWide = widthOf(document, "monoWide"), monoNarrow = widthOf(document, "monoNarrow"),
+                monoPolish = widthOf(document, "monoPolish"), monoTime = widthOf(document, "monoTime");
+    if (verbose)
+        qInfo().noquote() << "[tests:rmlui] Noto Sans Mono widths: WWWW" << monoWide << "iiii" << monoNarrow
+                          << "Polish" << monoPolish << "13:48 at 53 px" << monoTime;
+    test.check(monoWide == 48 && monoNarrow == 48 && monoPolish == 96 && monoTime == 160,
+               QString("Noto Sans Mono loaded, its glyphs one width: %1 %2 %3 %4")
+                       .arg(monoWide).arg(monoNarrow).arg(monoPolish).arg(monoTime));
     int atlasCoverage = 0;
     bool textDrawn = false;
     for (const auto &texture : recorder.textures)

@@ -5,18 +5,32 @@
 #include <tsre/renderer/rhi/RhiContext.h>
 #include <tsre/renderer/rhi/RhiTextures.h>
 #include <tsre/renderer/rhi/RhiUiDrawer.h>
+#include <tsre/camera/CameraFree.h>
+#include <tsre/camera/DisplayFocus.h>
 #include <tsre/shape/SFileDocument.h>
+#include <tsre/shape/ShapeControls.h>
 #include <tsre/shape/ShapeDisplays.h>
+#include <tsre/fileFunctions/FileBuffer.h>
+#include <tsre/fileFunctions/ReadFile.h>
+#include <tsre/fileFunctions/ParserX.h>
+#include <tsre/shape/ShapeMetadata.h>
 #include <tsre/sim/SimulationFrame.h>
 #include <tsre/sim/SimulationInput.h>
+#include <tsre/tdb/StationPlatforms.h>
 #include <tsre/tdb/TDB.h>
 #include <tsre/tdb/TRitem.h>
 #include <tsre/tdb/TRnode.h>
 #include <tsre/tdb/TSection.h>
 #include <tsre/tdb/TSectionDAT.h>
 #include <tsre/ui/UiDisplay.h>
+#include <tsre/ui/UiDeviceStart.h>
+#include <tsre/geo/GeoCoordinates.h>
+#include <tsre/map/OsmMapLayer.h>
 #include <tsre/ui/UiRouteDisplays.h>
+#include <tsre/ui/UiShapeDisplays.h>
+#include <tsre/ui/UiRenderInterface.h>
 #include <tsre/ui/UiRuntime.h>
+#include <tsre/ui/UiViewSurfaces.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/Game.h>
 
@@ -29,6 +43,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QMatrix4x4>
 #include <QThread>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
@@ -36,6 +51,7 @@
 #include <QTemporaryDir>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
 #include <lua.h>
@@ -106,6 +122,80 @@ div { position: absolute; }
 <body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; (car.tags | has('bike')) &amp;&amp; !(car.tags | has('bik')) ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="train.cars.size == 3 &amp;&amp; train.cars[car.index].number == car.number &amp;&amp; train.cars[0].kind == 'engine' ? '#00ff00' : '#ff00ff'"></div></body>
 </rml>)";
 
+// The same for a cab's display (Eng, task scripting 07): the corner blue
+// while its car's number is 7, its vehicle's pantograph1 flag up and its
+// mode text "drive"; the bound colour green while its speed is over 10 and a
+// value it has not reads 0, magenta else.
+const char *const EngDocument = R"(<rml>
+<head>
+<style>
+body, div { display: block; }
+body { margin: 0; width: 64px; height: 32px; background-color: #ff0000; }
+div { position: absolute; }
+#corner { left: 0; top: 0; width: 32px; height: 16px; }
+#value { left: 48px; top: 24px; width: 16px; height: 8px; }
+</style>
+</head>
+<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; eng.pantograph1 &amp;&amp; eng.mode == 'drive' ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="eng.speed &gt; 10 &amp;&amp; eng.missing == 0 &amp;&amp; params.tex == './a/b' &amp;&amp; params.none == '' &amp;&amp; train.cars[1].eng.brakeCylinder == 150000 &amp;&amp; train.cars[1].eng.missing == 0 ? '#00ff00' : '#ff00ff'"></div></body>
+</rml>)";
+
+// A display looked at gets the keys (task scripting 10): X taken (its
+// handler stops it, the body turns blue), any other passed on; green till
+// then.
+const char *const KeysDocument = R"(<rml>
+<head>
+<style>
+body { display: block; margin: 0; width: 64px; height: 32px; background-color: #00ff00; }
+body.took { background-color: #0000ff; }
+</style>
+</head>
+<body data-model="display" onkeydown="if event.parameters.key_identifier == rmlui.key_identifier.X then document:SetClass('took', true); event:StopPropagation() end"></body>
+</rml>)";
+
+// A device starting (task scripting 08), on TSRE's template: its start's
+// steps blue from 0 s, green from 10 s (a red corner from 15 s), its app
+// magenta from 20 s (the real device's seconds, played at the template's
+// timescale); off, black. A second start's step takes the linux preset with
+// its maker, a progress bar and a console line of its own time.
+const char *const DeviceDocument = R"(<rml>
+<head>
+<style>
+body { margin: 0; width: 64px; height: 32px; background-color: #ffff00; }
+#late { display: block; position: absolute; left: 0; top: 0; width: 8px; height: 8px; background-color: #ff0000; }
+#mark { display: block; position: absolute; left: 0; top: 24px; width: 8px; height: 8px; }
+</style>
+</head>
+<body template="tsre-device" data-model="display">
+<start end="20">
+<step at="0" style="background-color: #0000ff;"></step>
+<step at="10" style="background-color: #00ff00;"><div id="late" at="15"></div></step>
+</start>
+<app style="background-color: #ff00ff;"><div id="mark" data-style-background-color="device.ready &amp;&amp; device.on &amp;&amp; device.on_for &gt; 0 &amp;&amp; device.time &gt; 24 &amp;&amp; device.time &lt; 26 ? '#ff00ff' : '#000000'"></div></app>
+</body>
+</rml>)";
+
+const char *const PresetDocument = R"(<rml>
+<head><style>body { margin: 0; width: 64px; height: 32px; }</style></head>
+<body template="tsre-device" data-model="display">
+<start end="10">
+<step id="splash" at="2" until="6" preset="linux" maker="PESA" text="Loading"><line id="line" at="4">INIT</line></step>
+<step id="cursor" at="6" preset="cursor"></step>
+<step id="unknown" at="8" preset="nothing"></step>
+</start>
+<app id="app"></app>
+</body>
+</rml>)";
+
+// A document's own template named as TSRE's: refused, TSRE's kept.
+const char *const ImpostorTemplate = R"(<template name="tsre-device" content="impostor-content">
+<head></head>
+<body><div id="impostor"><div id="impostor-content"></div></div></body>
+</template>)";
+const char *const ImpostorDocument = R"(<rml>
+<head><link type="text/template" href="impostor.rml"/><style>body { width: 64px; height: 32px; }</style></head>
+<body template="tsre-device"><app id="app"></app></body>
+</rml>)";
+
 // TSRE's functions (step 10), eight cells of 8 x 8 along the top, each
 // green when its expressions give what they should, magenta else; drawn at
 // 14:00 on Sunday 2026-11-01, a row booked at 14:25, 5 minutes late, with
@@ -117,9 +207,11 @@ const char *const FunctionsDocument = R"(<rml>
 body, div { display: block; }
 body { margin: 0; width: 64px; height: 32px; background-color: #ff0000; }
 div { position: absolute; top: 0; width: 8px; height: 8px; }
+.seg.seg-a.seg-b.seg-c { background-color: #00ff00; }
+.seg.seg-a.seg-b.seg-c.seg-d { background-color: #ff00ff; }
 </style>
 </head>
-<body data-model="display">
+<body data-model="display" surface="paper">
 <div style="left: 0px;" data-style-background-color="(departures[0].time | format_time('h:mm AP')) == '2:25 PM' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 8px;" data-style-background-color="(date | format_date('dd.MM.yyyy')) == '01.11.2026' &amp;&amp; (date | format_date('dddd', 'pl')) == 'niedziela' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 16px;" data-style-background-color="(day | pad(2)) == '01' &amp;&amp; year == 2026 &amp;&amp; month == 11 &amp;&amp; clock == 50400 ? '#00ff00' : '#ff00ff'"></div>
@@ -128,12 +220,57 @@ div { position: absolute; top: 0; width: 8px; height: 8px; }
 <div style="left: 40px;" data-style-background-color="(departures[0].time | minutes_until(clock)) == 25 &amp;&amp; ('13:59' | minutes_until(clock)) == -1 ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 48px;" data-style-background-color="(clock | cycle(4, true, false)) &amp;&amp; (clock | cycle(9, 'a', 'b', 'c')) == 'c' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 56px;" data-style-background-color="(departures[0].platform | format_time('HH:mm')) == '' &amp;&amp; (day | pad) == '' &amp;&amp; cycle(4, 'a', 'b') == '' ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 0px; top: 8px;" data-style-background-color="(departures[0].time | countdown(clock)) == '0:25:00' &amp;&amp; ('13:59' | countdown(clock)) == '' &amp;&amp; ('1:59:30' | countdown(clock)) == '11:59:30' ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 8px; top: 8px;" data-style-background-color="(21 | bit(4)) &amp;&amp; (21 | bit(16)) &amp;&amp; !(21 | bit(2)) &amp;&amp; (34 | bit(2)) ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 16px; top: 8px;" data-style-background-color="sun &lt; 0 &amp;&amp; sun &gt; -7 ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 24px; top: 8px;" data-style-background-color="(87 | seven_segment(0, 3)) == '' &amp;&amp; (87.9 | seven_segment(2, 3)) == 'seg-a seg-b seg-c' &amp;&amp; (87 | seven_segment(1, 3)) == 'seg-a seg-b seg-c seg-d seg-e seg-f seg-g' &amp;&amp; ((0 - 5.5) | seven_segment(1, 3)) == 'seg-g' &amp;&amp; (1234 | seven_segment(0, 3)) == 'seg-a seg-b seg-d seg-e seg-g' ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 32px; top: 8px;" data-style-background-color="('12.5' | seven_segment(1, 3)) == 'seg-a seg-b seg-d seg-e seg-g seg-dp' &amp;&amp; ('Err' | seven_segment(0, 3)) == 'seg-a seg-d seg-e seg-f seg-g' &amp;&amp; ('Err' | seven_segment(2, 3)) == 'seg-e seg-g' &amp;&amp; (87 | seven_segment(3, 3)) == '' &amp;&amp; (departures[0].platform | seven_segment(0, 1)) == '' ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 40px; top: 8px;" data-attr-class="'seg ' + (87 | seven_segment(2, 3)) + ''"></div>
 </body>
 </rml>)";
 
 // The same layout: the corner a picture from the route's TEXTURES (blue),
 // the bound colour set by Lua on `displayupdate` (green before noon,
 // magenta after).
+// Its data model in its Lua as `display` (the review of task maszyna 08):
+// green when every value read is the one given, else red.
+const char *const LuaDataDocument = R"RML(<rml>
+<head>
+<style>
+body { display: block; margin: 0; width: 64px; height: 32px; background-color: #ff0000; }
+</style>
+<script>
+function luaDataCheck(document)
+    local d = display
+    local ok = d ~= nil and d.train.stops[2].station == "Alpha" and d.train.stops[1].passed == true
+        and d.train.number == "61120" and d.eng.speed == 12.5 and d.eng.doors == true and d.eng.mode == "eco"
+        and d.params.tex == "a/b" and d.car.name == "x|y" and d.device.on == true and #d.train.cars == 1
+        and d.train.cars[1].eng.speed == 12.5 and d.hours == 12 and d.minutes == 5
+    -- TSRE's document functions, the expressions' own (tsre.document).
+    local f = require "tsre.document"
+    ok = ok and f.minutes_until("10:01", 36030, "up") == 1 and f.minutes_until("10:01", 36030) == 0
+        and f.pad(5, 2) == "05" and f.cycle(4, 3, "a", "b") == "b" and f.seven_segment(12, 1, 3) == "seg-b seg-c"
+        and f.seven_segment(12, 0, 3) == "" and f.default("", "-") == "-" and f.bit(5, 4) == true
+    document.style["background-color"] = ok and "#00ff00" or "#0000ff"
+end
+</script>
+</head>
+<body ondisplayupdate="luaDataCheck(document)"></body>
+</rml>)RML";
+
+// A camera's view in a picture (task scripting 11): the left half the
+// view, the right half black.
+const char *const ViewDocument = R"(<rml>
+<head>
+<style>
+body, img { display: block; }
+body { margin: 0; width: 64px; height: 32px; background-color: #000000; }
+img { position: absolute; left: 0; top: 0; width: 32px; height: 32px; }
+</style>
+</head>
+<body><img src="view:rear"/></body>
+</rml>)";
+
 const char *const PictureDocument = R"(<rml>
 <head>
 <style>
@@ -203,8 +340,322 @@ QByteArray readGl(QOpenGLExtraFunctions *f, unsigned int texture, int level, int
     return rows;
 }
 
+// Touch on a square (task scripting 07): where a ray meets it, in its
+// document's pixels (the texture's left at the mesh's +x, its top at +y; a
+// glTF model's square flipped in x), how far along the ray; none off it,
+// along its plane or behind the ray.
+void checkSquareHits(TokenTest::Suite &test) {
+    const QSize size(200, 100);
+    QMatrix4x4 msts;
+    msts.translate(1.0f, 2.0f, 3.0f);
+    msts.scale(2.0f, 1.0f, 1.0f);
+    const float origin[3] = {1.5f, 2.25f, 10.0f};
+    const float down[3] = {0.0f, 0.0f, -2.0f};
+    float distance = 0.0f, x = 0.0f, y = 0.0f;
+    const bool hit = Ui::ShapeDisplays::hitSquare(msts, size, origin, down, distance, x, y);
+    test.check(hit && std::fabs(distance - 3.5f) < 1e-4f && std::fabs(x - 50.0f) < 1e-3f && std::fabs(y - 25.0f) < 1e-3f,
+               QString("a ray meets a square: 50 25 at 3.5 lengths (%1 %2 at %3)").arg(x).arg(y).arg(distance));
+    QMatrix4x4 gltf;
+    gltf.translate(1.0f, 2.0f, 3.0f);
+    gltf.scale(-2.0f, 1.0f, 1.0f);
+    const bool flipped = Ui::ShapeDisplays::hitSquare(gltf, size, origin, down, distance, x, y);
+    test.check(flipped && std::fabs(x - 150.0f) < 1e-3f && std::fabs(y - 25.0f) < 1e-3f,
+               QString("a glTF model's square, flipped in x: 150 25 (%1 %2)").arg(x).arg(y));
+    const float off[3] = {3.5f, 2.25f, 10.0f};
+    const float along[3] = {1.0f, 0.0f, 0.0f};
+    const float away[3] = {0.0f, 0.0f, 1.0f};
+    test.check(!Ui::ShapeDisplays::hitSquare(msts, size, off, down, distance, x, y)
+                       && !Ui::ShapeDisplays::hitSquare(msts, size, origin, along, distance, x, y)
+                       && !Ui::ShapeDisplays::hitSquare(msts, size, origin, away, distance, x, y),
+               "none off the square, along its plane, or behind the ray");
+}
+
+// An Eng display's values (task scripting 07): its car's in a driven
+// train's frame, or a heard one's; none for another train or car.
+void checkEngValues(TokenTest::Suite &test) {
+    Sim::SimulationFrame frame;
+    frame.driven = {3};
+    auto driven = std::make_shared<Sim::DrivenFrame>();
+    driven->train = 3;
+    driven->values.resize(2);
+    driven->values[1].insert("speed", 12.5);
+    driven->values[1].insert("pantograph1", true);
+    driven->values[1].insert("mode", QString("drive"));
+    frame.drivenValues = {driven};
+    Sim::HeardFrame heard;
+    heard.train = 5;
+    heard.values.resize(1);
+    heard.values[0].insert("speed", 3.0);
+    frame.heard = {heard};
+    const QVariantHash own = Ui::RouteDisplays::engValues(&frame, 3, 1);
+    test.check(own.size() == 3 && own.value("speed").typeId() == QMetaType::Double
+                       && own.value("speed").toDouble() == 12.5 && own.value("pantograph1").typeId() == QMetaType::Bool
+                       && own.value("mode").toString() == "drive",
+               "a cab display's values: its car's in a driven train's frame, by kind");
+    // The train's speed and distance from the frame, as the HUD's.
+    frame.trains.resize(4);
+    frame.trains[3].state.speed = -15.0f;
+    frame.trains[3].state.travelled = 1234.5;
+    const QVariantHash moving = Ui::RouteDisplays::engValues(&frame, 3, 1);
+    test.check(moving.value("speed").toDouble() == 15.0 && moving.value("distance").toDouble() == 1234.5
+                       && moving.value("pantograph1").toBool(),
+               "and its train's speed (either way) and distance from the frame");
+    // Its car's latitude and longitude through the route's projection
+    // (MSTS's default, IGH), from its front's place on the track.
+    frame.trains[3].fronts.resize(2);
+    // PRUDNIK's tile, the editor's convention (z minus MSTS's).
+    frame.trains[3].fronts[1].tileX = -5417;
+    frame.trains[3].fronts[1].tileZ = -14865;
+    std::unique_ptr<GeoWorldCoordinateConverter> converter(GeoWorldCoordinateConverter::Create(GeoProjectionType::InterruptedGoodeHomolosine, nullptr));
+    QVariantHash placed;
+    {
+        const QScopedValueRollback<GeoWorldCoordinateConverter *> route(Game::GeoCoordConverter, converter.get());
+        placed = Ui::RouteDisplays::engValues(&frame, 3, 1);
+    }
+    double latitude = 0.0, longitude = 0.0;
+    OsmMapLayer::toLatLon(converter.get(), -5417, -14865, 0.0, 0.0, latitude, longitude);
+
+    test.check(converter != nullptr && placed.contains("latitude") && std::abs(placed.value("latitude").toDouble() - latitude) < 1e-9
+                       && std::abs(placed.value("longitude").toDouble() - longitude) < 1e-9 && latitude > 30.0
+                       && latitude < 70.0 && !moving.contains("latitude"),
+               QString("and its car's latitude and longitude by the route's projection (%1 %2, expected %3 %4); none "
+                       "without one").arg(placed.value("latitude").toDouble()).arg(placed.value("longitude").toDouble())
+                       .arg(latitude).arg(longitude));
+    test.check(Ui::RouteDisplays::engValues(&frame, 5, 0).value("speed").toDouble() == 3.0,
+               "and in a heard train's");
+    QStringList trainOnly = Ui::RouteDisplays::engValues(&frame, 3, 0).keys();
+    trainOnly.sort();
+    test.check(trainOnly == QStringList({"distance", "speed"}) && Ui::RouteDisplays::engValues(&frame, 3, 2).isEmpty()
+                       && Ui::RouteDisplays::engValues(&frame, 4, 0).isEmpty()
+                       && Ui::RouteDisplays::engValues(nullptr, 3, 1).isEmpty(),
+               "a car publishing nothing: its train's speed and distance only; none for a car or train not in "
+               "the frame, or without a frame");
+}
+
+// A cab display's power (task scripting 08): its vehicle's value by name
+// (a flag, a number, text), -2 a name it has not, -1 a vehicle without
+// values.
+void checkPowerValues(TokenTest::Suite &test) {
+    Sim::SimulationFrame frame;
+    frame.driven = {3};
+    auto driven = std::make_shared<Sim::DrivenFrame>();
+    driven->train = 3;
+    driven->values.resize(2);
+    driven->values[1].insert("cabPower", true);
+    driven->values[1].insert("converter", false);
+    driven->values[1].insert("lineVoltage", 3000.0);
+    driven->values[1].insert("mode", QString());
+    frame.drivenValues = {driven};
+    const auto power = [&](int car, const char *name) { return Ui::RouteDisplays::powerOf(&frame, 3, car, name); };
+    test.check(power(1, "cabPower") == 1 && power(1, "converter") == 0 && power(1, "lineVoltage") == 1
+                       && power(1, "mode") == 0 && power(1, "battery") == -2 && power(0, "cabPower") == -1
+                       && Ui::RouteDisplays::powerOf(nullptr, 3, 1, "cabPower") == -1
+                       && QString(Ui::RouteDisplays::DefaultPower) == "cabPower",
+               "a cab display's power: its vehicle's value (a flag, a number, text), a name it has not -2, a "
+               "vehicle without values -1; cabPower by default");
+}
+
+// The device's start in its document (task scripting 08): its steps and
+// lines shown in their times, a preset's content, maker and text, a
+// progress bar filling over its step, the app at the end; TSRE's template
+// kept over a document's own of its name.
+void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const QString &impostorPath) {
+    Ui::Display display(64, 32);
+    Rml::DataModelConstructor constructor = display.context() != nullptr
+            ? display.context()->CreateDataModel("display") : Rml::DataModelConstructor();
+    const bool loaded = constructor && display.load(presetPath);
+    Rml::ElementDocument *document = display.document();
+    test.check(loaded && document != nullptr, "a device document on TSRE's template loads");
+    if (!loaded || document == nullptr)
+        return;
+    // Its devicestate events, counted.
+    struct States final : Rml::EventListener {
+        QStringList seen;
+        void ProcessEvent(Rml::Event &event) override {
+            seen << QString::fromStdString(event.GetParameter<Rml::String>("state", ""));
+        }
+    } states;
+    document->AddEventListener("devicestate", &states);
+    Ui::DeviceStart start;
+    start.read(document);
+    Rml::Element *splash = document->GetElementById("splash");
+    Rml::Element *device = document->GetElementById("tsre-device");
+    const double scale = start.scale();
+    test.check(device != nullptr && std::abs(scale - device->GetAttribute<double>("timescale", 1.0)) < 1e-9
+                       && scale > 0.0 && std::abs(start.length() - 10.0 * scale) < 1e-9,
+               QString("the template's timescale %1, the start's length %2 s").arg(scale).arg(start.length()));
+    Rml::ElementList makers, texts, bars;
+    if (splash != nullptr) {
+        splash->GetElementsByClassName(makers, "tsre-maker");
+        splash->GetElementsByClassName(texts, "tsre-text");
+        splash->GetElementsByTagName(bars, "progress");
+    }
+    test.check(splash != nullptr && splash->IsClassSet("tsre-linux") && makers.size() == 1
+                       && makers[0]->GetInnerRML() == "PESA" && texts.size() == 1
+                       && texts[0]->GetInnerRML() == "Loading" && bars.size() == 1,
+               "a step's preset: the template's content and class, its maker and text");
+    const auto shown = [&](const char *id) {
+        // Hidden: display none (its style's display otherwise).
+        Rml::Element *e = document->GetElementById(id);
+        const Rml::Property *display = e != nullptr ? e->GetLocalProperty("display") : nullptr;
+        return e != nullptr && (display == nullptr || display->ToString() != "none");
+    };
+    const auto value = [&]() { return bars.empty() ? -1.0f : bars[0]->GetAttribute<float>("value", -1.0f); };
+    const bool readyEarly = start.apply(true, 1.0 * scale);
+    const bool before = !shown("splash") && !shown("app") && document->IsClassSet("tsre-starting");
+    start.apply(true, 3.0 * scale);
+    const bool splashOnly = shown("splash") && !shown("line") && !shown("cursor") && std::abs(value() - 0.25f) < 0.01f;
+    start.apply(true, 5.0 * scale);
+    const bool line = shown("splash") && shown("line") && std::abs(value() - 0.75f) < 0.01f;
+    start.apply(true, 6.5 * scale);
+    const bool cursor = !shown("splash") && shown("cursor") && !shown("app");
+    const bool ready = start.apply(true, 10.0 * scale);
+    const bool app = shown("app") && !shown("cursor") && document->IsClassSet("tsre-ready");
+    const bool off = !start.apply(false, 0.0) && !shown("app") && !shown("splash") && document->IsClassSet("tsre-off");
+    test.check(!readyEarly && before && splashOnly && line && cursor && ready && app && off,
+               QString("its steps in their times, a line in its own, the progress bar over its step, the app at the "
+                       "end, off neither: %1 %2 %3 %4 %5 %6 %7").arg(before).arg(splashOnly).arg(line).arg(cursor)
+                       .arg(ready && app).arg(off).arg(value()));
+    test.check(states.seen == QStringList({"starting", "ready", "off"}),
+               "its app told each change of its state (devicestate): " + states.seen.join(' '));
+    document->RemoveEventListener("devicestate", &states);
+    start.apply(true, 0.2);
+    const bool blinkOff = !document->IsClassSet("tsre-blink");
+    start.apply(true, 0.7);
+    test.check(blinkOff && document->IsClassSet("tsre-blink"), "a cursor's blink: tsre-blink the second half of a second");
+
+    Ui::Display other(64, 32);
+    const bool impostor = other.load(impostorPath);
+    Rml::ElementDocument *own = other.document();
+    test.check(impostor && own != nullptr && own->GetElementById("impostor") == nullptr
+                       && own->GetElementById("tsre-device") != nullptr && own->GetElementById("app") != nullptr,
+               "a document's own template named tsre-device refused: TSRE's used");
+}
+
+// A view surface's pictures with OpenGL (task scripting 11): a renderer's
+// texture in a document's picture (view:rear), a document showing its car's
+// camera (shown when seen, due again on a new picture), a mirror's
+// placeholder drawn and freed.
+void checkViewsOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QString &viewPath) {
+    OpenGL3Renderer renderer;
+    // A renderer's texture: 4 x 4, red.
+    GLuint red = 0;
+    f->glGenTextures(1, &red);
+    f->glBindTexture(GL_TEXTURE_2D, red);
+    const std::vector<unsigned char> pixels(4 * 4 * 4, 0);
+    std::vector<unsigned char> filled = pixels;
+    for (size_t i = 0; i < filled.size(); i += 4) {
+        filled[i] = 255;
+        filled[i + 3] = 255;
+    }
+    f->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, filled.data());
+    f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    f->glBindTexture(GL_TEXTURE_2D, 0);
+    {
+        Ui::Display display(64, 32);
+        display.setViews([red](const QString &name) { return name == "rear" ? unsigned(red) : 0u; });
+        const bool loaded = display.load(viewPath);
+        display.update();
+        const unsigned int texture = display.draw(renderer);
+        const QByteArray rows = texture != 0 ? readGl(f, texture, 0, 64, 32) : QByteArray();
+        test.check(loaded && texture != 0 && looks(at(rows, 64, 8, 16), 255, 0, 0)
+                           && looks(at(rows, 64, 48, 16), 0, 0, 0) && display.viewNames() == QStringList{"rear"},
+                   "OpenGL: a picture of a camera's view (view:rear) drawn with the renderer's texture: "
+                           + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 8, 16)) + " "
+                                                                         + text(at(rows, 64, 48, 16))));
+        display.release(renderer);
+    }
+    {
+        // A car's document showing its car's camera: found by its owner in
+        // the registry, marked shown when the document is seen, drawn again
+        // when the camera has a new picture.
+        Ui::ViewSurfaces surfaces;
+        ShapeDisplays::Display block;
+        block.kind = ShapeDisplays::Display::Kind::Camera;
+        block.name = "rear";
+        std::shared_ptr<Ui::ViewSurface> camera = surfaces.make(block, {4, 1, -1, nullptr});
+        camera->texture = red;
+        Ui::DisplayDocument document(viewPath, QSize(64, 32), 0.0f, ShapeDisplays::Display::Input::Car);
+        document.setViewOwner({4, 1, -1, nullptr});
+        document.setViewSurfaces(&surfaces);
+        document.draw(renderer, QDateTime(QDate(2026, 11, 30), QTime(12, 0)), Ui::DisplayDocument::Data());
+        const QByteArray rows = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
+        document.see(7, 2.0f);
+        const bool shown = camera->shownFrame == 7;
+        const bool quiet = !document.due();
+        ++camera->version;
+        const bool again = document.due() && document.waiting() >= 0;
+        test.check(!rows.isEmpty() && looks(at(rows, 64, 8, 16), 255, 0, 0) && shown && quiet && again,
+                   QString("OpenGL: a car's document shows its car's camera (its owner's), marks it shown when seen "
+                           "(%1), is not due until the camera's next picture (%2, %3)")
+                           .arg(shown).arg(quiet).arg(again));
+        document.release(renderer);
+    }
+    {
+        // A mirror's placeholder: drawn once at its size (256 pixels along
+        // the glass's longer side), its colour bars at the top left, its
+        // grey ramp's white at the bottom right; freed when no one holds it.
+        Ui::ViewSurfaces surfaces;
+        ShapeDisplays::Display block;
+        block.kind = ShapeDisplays::Display::Kind::Mirror;
+        block.name = "left";
+        block.size[0] = 0.2f;
+        block.size[1] = 0.3f;
+        std::shared_ptr<Ui::ViewSurface> mirror = surfaces.make(block, {});
+        surfaces.prepare(renderer);
+        const unsigned int texture = mirror->texture;
+        const QSize size = mirror->size;
+        const QByteArray rows = texture != 0 ? readGl(f, texture, 0, size.width(), size.height()) : QByteArray();
+        const bool drawn = !rows.isEmpty() && mirror->placeholder && mirror->version == 1
+                && looks(at(rows, size.width(), 2, 2), 192, 192, 192)
+                && looks(at(rows, size.width(), size.width() - 3, size.height() - 3), 255, 255, 255);
+        surfaces.prepare(renderer);
+        const bool once = mirror->version == 1;
+        mirror.reset();
+        surfaces.prepare(renderer);
+        test.check(size == QSize(171, 256) && drawn && once && surfaces.count() == 0 && !f->glIsTexture(texture),
+                   QString("OpenGL: a mirror's placeholder drawn once at its size (%1x%2), freed with its surface: "
+                           "%3 %4")
+                           .arg(size.width()).arg(size.height())
+                           .arg(rows.isEmpty() ? QString("none") : text(at(rows, size.width(), 2, 2)))
+                           .arg(rows.isEmpty() ? QString() : text(at(rows, size.width(), size.width() - 3,
+                                                                    size.height() - 3))));
+    }
+    f->glDeleteTextures(1, &red);
+}
+
+// A document's Lua reads its data model as `display` (the review of task
+// maszyna 08): the train's stops and cars, its car, its values, its
+// parameters, its device, the clock.
+void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QString &luaDataPath) {
+    OpenGL3Renderer renderer;
+    Ui::DisplayDocument document(luaDataPath, QSize(64, 32), 0.0f, ShapeDisplays::Display::Input::Eng);
+    Ui::DisplayDocument::Data data;
+    data.train.fields[TrainFields::Number] = "61120";
+    data.train.stops = {{"Beta", "2", "", "10:00", true}, {"Alpha", "1", "10:10", "", false}};
+    data.eng.insert("speed", 12.5);
+    data.eng.insert("doors", true);
+    data.eng.insert("mode", QString("eco"));
+    Ui::DisplayDocument::Car car;
+    car.name = "x|y";
+    car.eng = data.eng;
+    data.train.cars = {car};
+    data.car = car;
+    data.params.insert("tex", "a/b");
+    document.draw(renderer, QDateTime(QDate(2026, 11, 30), QTime(12, 5)), data);
+    const QByteArray rows = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
+    test.check(!rows.isEmpty() && looks(at(rows, 64, 32, 16), 0, 255, 0),
+               "a document's Lua reads its data as `display` (stops, cars and their values, its car, values, "
+               "parameters, device, clock) and calls TSRE's document functions (tsre.document; minutes_until "
+               "rounding up): " + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 32, 16))));
+    document.release(renderer);
+}
+
 void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &extraPath, const QString &trainPath,
-                 const QString &functionsPath, const QString &picturePath, const QString &carPath) {
+                 const QString &functionsPath, const QString &picturePath, const QString &carPath,
+                 const QString &engPath, const QString &devicePath, const QString &keysPath,
+                 const QString &viewPath, const QString &luaDataPath) {
     QOpenGLContext context;
     QSurfaceFormat format;
     format.setVersion(3, 3);
@@ -222,6 +673,8 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         return;
     }
     QOpenGLExtraFunctions *f = context.extraFunctions();
+    checkViewsOpenGl(test, f, viewPath);
+    checkLuaData(test, f, luaDataPath);
     {
         OpenGL3Renderer renderer;
         Ui::Display display(64, 32);
@@ -244,6 +697,16 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         const unsigned int again = display.draw(renderer);
         const bool changed = again == texture && laidOut(readGl(f, texture, 0, 64, 32), 64, 255, 255, 0, seen);
         test.check(changed, "OpenGL: a bound colour changed, drawn again into the same texture: " + seen);
+        // Its bottom row first (a texture an .e3d model takes, task scripting
+        // 07): the blue corner in the last rows.
+        display.setBottomRowFirst(true);
+        display.update();
+        display.draw(renderer);
+        const QByteArray flippedRows = readGl(f, texture, 0, 64, 32);
+        test.check(looks(at(flippedRows, 64, 4, 27), 0, 0, 255) && looks(at(flippedRows, 64, 4, 4), 255, 0, 0)
+                           && looks(at(flippedRows, 64, 60, 3), 255, 255, 0),
+                   "OpenGL: drawn bottom row first: " + text(at(flippedRows, 64, 4, 27)) + " "
+                           + text(at(flippedRows, 64, 4, 4)) + " " + text(at(flippedRows, 64, 60, 3)));
         display.release(renderer);
         test.check(display.texture() == 0 && !f->glIsTexture(texture), "OpenGL: the texture freed");
     }
@@ -342,6 +805,117 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         document.release(renderer);
     }
     {
+        // A cab's display (Eng, task scripting 07): its car and its
+        // vehicle's values by name, as a number, a flag and text; a name it
+        // has not 0; slower, the bound colour magenta.
+        OpenGL3Renderer renderer;
+        Ui::DisplayDocument document(engPath, QSize(64, 32), 0.0f, ::ShapeDisplays::Display::Input::Eng);
+        Ui::DisplayDocument::Data data;
+        data.car = {0, "7", "", "engine", "E1"};
+        data.eng.insert("speed", 12.5);
+        data.eng.insert("pantograph1", true);
+        data.eng.insert("mode", QString("drive"));
+        data.params.insert("tex", "./a/b");
+        // Its train's other cars' values (train.cars[i].eng).
+        data.train.cars.resize(2);
+        data.train.cars[1].eng.insert("brakeCylinder", 150000.0);
+        const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
+        document.draw(renderer, now, data);
+        QString seen, seenAgain;
+        const bool fast = document.texture() != 0 && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 0, 255, 0, seen);
+        data.eng.insert("speed", 5.0);
+        document.draw(renderer, now, data);
+        const bool slow = document.texture() != 0
+                && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 255, 0, 255, seenAgain);
+        test.check(fast && slow, "OpenGL: a cab's display draws its vehicle's values (eng.speed, eng.pantograph1, "
+                                 "eng.mode; a name it has not 0), another car's (train.cars[1].eng.brakeCylinder) and "
+                                 "its parameters (params.tex; one it has not empty): " + seen + " | " + seenAgain);
+        document.release(renderer);
+    }
+    {
+        // The keys while its display is looked at (task scripting 10): to
+        // its document first, taken only where its handler stops them.
+        OpenGL3Renderer renderer;
+        Ui::DisplayDocument document(keysPath, QSize(64, 32), 0.0f, ::ShapeDisplays::Display::Input::Eng);
+        const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
+        const bool unloaded = !document.keyboard(true, Qt::Key_X, Qt::NoModifier, "x");
+        document.draw(renderer, now, Ui::DisplayDocument::Data());
+        const auto middle = [&f, &document]() {
+            return document.texture() != 0 ? at(readGl(f, document.texture(), 0, 64, 32), 64, 32, 16) : Pixel{};
+        };
+        const Pixel before = middle();
+        const bool green = looks(before, 0, 255, 0);
+        const bool other = !document.keyboard(true, Qt::Key_W, Qt::NoModifier, "w")
+                && !document.keyboard(false, Qt::Key_W, Qt::NoModifier, "w");
+        const bool taken = document.keyboard(true, Qt::Key_X, Qt::NoModifier, "x");
+        document.keyboard(false, Qt::Key_X, Qt::NoModifier, "x");
+        document.draw(renderer, now, Ui::DisplayDocument::Data());
+        const Pixel after = middle();
+        const bool blue = looks(after, 0, 0, 255);
+        test.check(unloaded && green && other && taken && blue,
+                   QString("a display looked at: its document gets the keys, one its handler stops taken (X), "
+                           "others passed on (W), none before it loads: %1%2%3%4%5 %6 | %7")
+                           .arg(unloaded).arg(green).arg(other).arg(taken).arg(blue).arg(text(before), text(after)));
+        document.release(renderer);
+    }
+    {
+        // A device starting (task scripting 08): its steps by its power's
+        // time (the template's timescale), the app at the end, off black;
+        // due again when its power changes, every StartRefresh while it
+        // starts, not while it stays off.
+        OpenGL3Renderer renderer;
+        Ui::DisplayDocument document(devicePath, QSize(64, 32), 0.0f, ::ShapeDisplays::Display::Input::Eng);
+        const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
+        Ui::DisplayDocument::Data data;
+        double scale = 0.2;
+        {
+            Ui::Display probe(64, 32);
+            if (probe.load(devicePath)) {
+                Ui::DeviceStart start;
+                start.read(probe.document());
+                scale = start.scale();
+            }
+        }
+        QStringList seen;
+        const auto drawn = [&](bool on, double seconds, int r, int g, int b, int cr, int cg, int cb) {
+            data.device.on = on;
+            data.device.onFor = seconds * scale;
+            document.powered(on);
+            document.draw(renderer, now, data);
+            if (document.texture() == 0)
+                return false;
+            const QByteArray rows = readGl(f, document.texture(), 0, 64, 32);
+            const Pixel middle = at(rows, 64, 40, 12), corner = at(rows, 64, 4, 4);
+            seen << text(middle) + text(corner);
+            return looks(middle, r, g, b) && looks(corner, cr, cg, cb);
+        };
+        const bool offFirst = drawn(false, 0.0, 0, 0, 0, 0, 0, 0);
+        const bool stayOff = !document.due();
+        document.powered(true);
+        const bool powerOn = document.due();
+        const bool blue = drawn(true, 1.0, 0, 0, 255, 0, 0, 255);
+        const bool green = drawn(true, 12.0, 0, 255, 0, 0, 255, 0);
+        const bool red = drawn(true, 16.0, 0, 255, 0, 255, 0, 0);
+        QThread::msleep(Ui::DisplayDocument::StartRefresh + 20);
+        const bool starting = document.due();
+        const bool app = drawn(true, 25.0, 255, 0, 255, 255, 0, 255);
+        const Pixel mark = at(readGl(f, document.texture(), 0, 64, 32), 64, 4, 28);
+        QThread::msleep(Ui::DisplayDocument::StartRefresh + 20);
+        const bool readyRests = !document.due();
+        document.powered(false);
+        const bool powerOff = document.due();
+        const bool dark = drawn(false, 0.0, 0, 0, 0, 0, 0, 0);
+        test.check(offFirst && stayOff && powerOn && blue && green && red && starting && app
+                           && looks(mark, 255, 0, 255) && readyRests && powerOff && dark,
+                   QString("OpenGL: a device's start drawn by its power's time (timescale %1): off black, its "
+                           "steps, a corner in its own time, the app (device.ready, device.on_for, device.time) at the end; due "
+                           "on power changes and while starting, not off: %2 %3").arg(scale)
+                           .arg(QString("%1%2%3%4%5%6%7%8%9%10%11").arg(offFirst).arg(stayOff).arg(powerOn).arg(blue)
+                                .arg(green).arg(red).arg(starting).arg(app).arg(readyRests).arg(powerOff).arg(dark))
+                           .arg(seen.join(' ') + " mark " + text(mark)));
+        document.release(renderer);
+    }
+    {
         // TSRE's functions: each cell green.
         OpenGL3Renderer renderer;
         Ui::DisplayDocument document(functionsPath, QSize(64, 32), 0.0f, ::ShapeDisplays::Display::Input::Station);
@@ -350,6 +924,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         data.departures[0].time = "14:25";
         data.departures[0].id = "T1";
         data.departures[0].delay = "5";
+        data.sun = -6.5;
         document.draw(renderer, QDateTime(QDate(2026, 11, 1), QTime(14, 0)), data);
         const QStringList names = {"format_time", "format_date", "pad, year, month, clock", "default", "add_minutes",
                                    "minutes_until", "cycle", "empty in, wrong arguments"};
@@ -358,12 +933,42 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         for (int cell = 0; cell < names.size(); ++cell)
             if (rows.isEmpty() || !looks(at(rows, 64, cell * 8 + 4, 4), 0, 255, 0))
                 failed << names[cell] + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, cell * 8 + 4, 4)));
+        // countdown (task scripting 08): the second row's first cell.
+        if (rows.isEmpty() || !looks(at(rows, 64, 4, 12), 0, 255, 0))
+            failed << "countdown" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 4, 12)));
+        if (rows.isEmpty() || !looks(at(rows, 64, 12, 12), 0, 255, 0))
+            failed << "bit" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 12, 12)));
+        if (rows.isEmpty() || !looks(at(rows, 64, 20, 12), 0, 255, 0))
+            failed << "sun" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 20, 12)));
+        // seven_segment (the Koliber's speed indicators): its values, then
+        // its classes on an element (a 7 lit: green; an 8 would be magenta).
+        if (rows.isEmpty() || !looks(at(rows, 64, 28, 12), 0, 255, 0))
+            failed << "seven_segment numbers" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 28, 12)));
+        if (rows.isEmpty() || !looks(at(rows, 64, 36, 12), 0, 255, 0))
+            failed << "seven_segment text, wrong arguments" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 36, 12)));
+        if (rows.isEmpty() || !looks(at(rows, 64, 44, 12), 0, 255, 0))
+            failed << "seven_segment classes" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 44, 12)));
         document.draw(renderer, QDateTime(QDate(2026, 11, 1), QTime(14, 0, 4)), data);
         const QByteArray later = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
         if (later.isEmpty() || !looks(at(later, 64, 6 * 8 + 4, 4), 255, 0, 255))
             failed << "cycle at 14:00:04" + (later.isEmpty() ? QString() : " " + text(at(later, 64, 6 * 8 + 4, 4)));
+        test.check(document.surface(::ShapeDisplays::Display::Surface::Glass) == ::ShapeDisplays::Display::Surface::Paper,
+                   "a document's body declaring its surface (surface=\"paper\") over its display's glass");
+        {
+            // An .sd's own Surface first (the user, 2026-11-29), the
+            // document's where the .sd states none.
+            ::ShapeDisplays::Display stated, unstated;
+            stated.surface = ::ShapeDisplays::Display::Surface::Glass;
+            stated.surfaceStated = true;
+            test.check(document.shownSurface(stated, stated.surface) == ::ShapeDisplays::Display::Surface::Glass
+                               && document.shownSurface(unstated, unstated.surface)
+                                          == ::ShapeDisplays::Display::Surface::Paper,
+                       "an .sd's Surface ( Glass ) over the document's surface=\"paper\"; the document's where the "
+                       ".sd states none");
+        }
         test.check(failed.isEmpty(), "OpenGL: TSRE's functions in a document's expressions (format_time, format_date, "
-                                     "pad, default, add_minutes, minutes_until, cycle, the next turn drawn again); "
+                                     "pad, default, add_minutes, minutes_until, cycle, countdown, bit, the sun, the next turn "
+                                     "drawn again); "
                                      "failed: " + failed.join(", "));
         document.release(renderer);
     }
@@ -397,7 +1002,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
     context.doneCurrent();
 }
 
-void checkRhi(TokenTest::Suite &test, const QString &path) {
+void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPath) {
     // On OpenGL (core.rendering.rhiApi=opengl) QRhi takes GLSL 330 shaders,
     // TSRE's, only from a core profile context; the default format the app
     // sets asks for none.
@@ -453,16 +1058,472 @@ void checkRhi(TokenTest::Suite &test, const QString &path) {
     sample.handle.DirtyVariable("colour");
     const bool changed = draw(rows) && laidOut(rows, 64, 255, 255, 0, seen);
     test.check(changed, "QRhi " + backend + ": a bound colour changed, drawn again: " + seen);
+    // Its bottom row first (a texture an .e3d model takes, task scripting
+    // 07): the blue corner in the last rows.
+    display.setBottomRowFirst(true);
+    const bool flipped = draw(rows) && looks(at(rows, 64, 4, 27), 0, 0, 255) && looks(at(rows, 64, 4, 4), 255, 0, 0)
+            && looks(at(rows, 64, 60, 3), 255, 255, 0);
+    test.check(flipped, "QRhi " + backend + ": drawn bottom row first: " + text(at(rows, 64, 4, 27)) + " "
+                                + text(at(rows, 64, 4, 4)) + " " + text(at(rows, 64, 60, 3)));
+    // A picture of a camera's view (task scripting 11): a renderer's
+    // texture, red (a target cleared so).
+    const unsigned int viewHandle = RhiTextures::createTarget(4, 4);
+    QRhiTexture *viewTexture = RhiTextures::texture(viewHandle);
+    std::unique_ptr<QRhiTextureRenderTarget> viewTarget(
+            viewTexture != nullptr ? rhi->newTextureRenderTarget({QRhiColorAttachment(viewTexture)}) : nullptr);
+    std::unique_ptr<QRhiRenderPassDescriptor> viewPass(viewTarget ? viewTarget->newCompatibleRenderPassDescriptor()
+                                                                   : nullptr);
+    bool cleared = false;
+    if (viewTarget) {
+        viewTarget->setRenderPassDescriptor(viewPass.get());
+        viewTarget->create();
+        QRhiCommandBuffer *cb = nullptr;
+        if (rhi->beginOffscreenFrame(&cb) == QRhi::FrameOpSuccess) {
+            cb->beginPass(viewTarget.get(), QColor::fromRgbF(1.0f, 0.0f, 0.0f, 1.0f), {1.0f, 0});
+            cb->endPass();
+            QRhiResourceUpdateBatch *mipmaps = rhi->nextResourceUpdateBatch();
+            mipmaps->generateMips(viewTexture);
+            cb->resourceUpdate(mipmaps);
+            rhi->endOffscreenFrame();
+            cleared = true;
+        }
+    }
+    {
+        Ui::Display viewDisplay(64, 32);
+        viewDisplay.setViews([viewHandle](const QString &name) { return name == "rear" ? viewHandle : 0u; });
+        const bool viewLoaded = viewDisplay.load(viewPath);
+        viewDisplay.update();
+        UiDrawList &list = viewDisplay.render();
+        QRhiCommandBuffer *cb = nullptr;
+        bool drawnView = false;
+        if (cleared && target && rhi->beginOffscreenFrame(&cb) == QRhi::FrameOpSuccess) {
+            QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+            auto viewDrawer = std::make_unique<RhiUiDrawer>(rhi);
+            viewDrawer->prepare(list, batch, pass.get(), QSize(64, 32), [](int, bool &) { return nullptr; }, true);
+            cb->beginPass(target.get(), QColor::fromRgbF(0.0f, 0.0f, 0.0f, 0.0f), {1.0f, 0}, batch);
+            viewDrawer->record(cb);
+            cb->endPass();
+            rhi->endOffscreenFrame();
+            drawnView = RhiTextures::readBack(handle, rows) == RhiTextures::Contents::Rgba8;
+        }
+        test.check(viewLoaded && drawnView && looks(at(rows, 64, 8, 16), 255, 0, 0)
+                           && looks(at(rows, 64, 48, 16), 0, 0, 0),
+                   "QRhi " + backend + ": a picture of a camera's view (view:rear) drawn with the renderer's "
+                                       "texture: " + text(at(rows, 64, 8, 16)) + " " + text(at(rows, 64, 48, 16)));
+    }
+    viewTarget.reset();
+    viewPass.reset();
+    RhiTextures::release(viewHandle);
     drawer.reset();
     target.reset();
     pass.reset();
     RhiTextures::release(handle);
 }
 
+// Cameras and mirrors (task scripting 11): their .sd blocks (both readers),
+// a View display; a camera's and a mirror's matrices, by what they show;
+// the registry's names and owners; the frame's budget; view: sources.
+void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
+    using Kind = ShapeDisplays::Display::Kind;
+    const QString shapes = root + "/ROUTES/R/SHAPES";
+    QDir().mkpath(shapes);
+    QFile file(shapes + "/v.sd");
+    file.open(QIODevice::WriteOnly);
+    const QString text = "SIMISA@@@@@@@@@@JINX0t1t______\r\n\r\nShape ( v.s\r\n\tESD_Detail_Level ( 0 )\r\n"
+            "\tESD_TSRECamera ( Name ( \"rear-left\" ) ShapeHierarchy ( \"LUSTERKO_L\" ) Position ( -1.6 2.9 0.4 )\r\n"
+            "\t\tRotation ( 0 180 0 ) Fov ( 50 ) Resolution ( 320 240 ) RefreshRate ( 0.1 ) Far ( 300 ) )\r\n"
+            "\tESD_TSREMirror ( Name ( left ) ShapeHierarchy ( szybka ) Position ( 0 0 0.002 ) Size ( 0.22 0.33 0 ) Far ( 200 )\r\n"
+            "\t\tOutline ( -0.5 -0.5 0.5 -0.5 0.5 0.3 0.3 0.5 -0.5 0.5 ) )\r\n"
+            "\tESD_TSREDisplay ( View ( \"rear-left\" ) Image ( \"monitor.ace\" ) )\r\n"
+            "\tESD_TSREDisplay ( View ( rear-left ) Position ( 0 1 0 ) Size ( 0.3 0.2 0 ) )\r\n"
+            "\tESD_TSRECamera ( Position ( 0 0 0 ) )\r\n"
+            "\tESD_TSRECamera ( Name ( lost ) )\r\n"
+            "\tESD_TSREMirror ( Name ( flat ) Position ( 0 0 0 ) )\r\n"
+            "\tESD_TSREDisplay ( View ( nowhere ) )\r\n)\r\n";
+    QByteArray bytes("\xff\xfe", 2);
+    bytes += QByteArray(reinterpret_cast<const char *>(text.utf16()), text.size() * 2);
+    file.write(bytes);
+    file.close();
+    const QVector<ShapeDisplays::Display> read = ShapeDisplays::read(shapes + "/v.s");
+    SFileDetail::Document document;
+    QStringList problems;
+    const QVector<ShapeDisplays::Display> parsed = document.read(shapes + "/v.sd")
+            ? ShapeDisplays::read(document.root, &problems) : QVector<ShapeDisplays::Display>();
+    const auto describe = [](const QVector<ShapeDisplays::Display> &list) {
+        QStringList out;
+        for (const ShapeDisplays::Display &d : list)
+            out << QString("%1 %2 %3 %4 %5 %6x%7 %8 %9 %10 %11 %12")
+                           .arg(int(d.kind)).arg(d.name, d.view, d.hierarchy, d.image).arg(d.resolution[0])
+                           .arg(d.resolution[1]).arg(double(d.fov)).arg(double(d.farthest))
+                           .arg(double(d.refreshSeconds)).arg(d.square).arg(d.outline.size());
+        return out.join(" | ");
+    };
+    bool fields = read.size() == 4;
+    if (fields) {
+        const ShapeDisplays::Display &camera = read[0], &mirror = read[1], &onImage = read[2], &onSquare = read[3];
+        fields = camera.kind == Kind::Camera && camera.name == "rear-left" && camera.hierarchy == "LUSTERKO_L"
+                && camera.square && camera.size[0] == 1.0f && camera.size[1] == 1.0f && camera.fov == 50.0f
+                && camera.farthest == 300.0f && std::abs(camera.refreshSeconds - 0.1f) < 1e-6f
+                && camera.resolution[0] == 320 && std::abs(camera.rotation[1] - 180.0f) < 1e-5f
+                && mirror.kind == Kind::Mirror && mirror.name == "left" && mirror.square
+                && std::abs(mirror.size[0] - 0.22f) < 1e-6f && mirror.farthest == 200.0f
+                && mirror.outline.size() == 10 && std::abs(mirror.outline[5] - 0.3f) < 1e-6f
+                && camera.outline.isEmpty()
+                && onImage.kind == Kind::View && onImage.view == "rear-left" && onImage.image == "monitor.ace"
+                && !onImage.square && onSquare.kind == Kind::View && onSquare.square
+                && !ShapeDisplays::showsPicture(camera) && !ShapeDisplays::showsPicture(mirror)
+                && ShapeDisplays::showsPicture(onImage);
+    }
+    test.check(fields && describe(read) == describe(parsed) && problems.size() == 4,
+               QString("cameras, mirrors and View displays read from the .sd (both readers; a camera without a Name "
+                       "or a Position, a mirror without a Size, a View without a place left out and told: %1): ")
+                       .arg(problems.join("; ")) + describe(read));
+
+    // A mirror's outline as triangles (the user's 2026-11-30: an analog
+    // mirror's shape): the same area, either way round; an L (concave)
+    // without a triangle outside it; three points one; fewer none.
+    // The triangles' area, each counter-clockwise (a clockwise one counts
+    // against it).
+    const auto area = [](const QVector<float> &triangles) {
+        double sum = 0.0;
+        for (int i = 0; i + 5 < triangles.size(); i += 6)
+            sum += ((triangles[i + 2] - triangles[i]) * (triangles[i + 5] - triangles[i + 1])
+                    - (triangles[i + 3] - triangles[i + 1]) * (triangles[i + 4] - triangles[i])) / 2.0;
+        return sum;
+    };
+    const QVector<float> squareOutline = {-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f};
+    const QVector<float> lShape = {0, 0, 2, 0, 2, 1, 1, 1, 1, 2, 0, 2};
+    QVector<float> lBackwards;
+    for (int i = int(lShape.size()) - 2; i >= 0; i -= 2)
+        lBackwards << lShape[i] << lShape[i + 1];
+    const QVector<float> lTriangles = ShapeDisplays::triangulate(lShape);
+    bool lInside = true;
+    for (int i = 0; i + 5 < lTriangles.size(); i += 6) {
+        const float cx = (lTriangles[i] + lTriangles[i + 2] + lTriangles[i + 4]) / 3.0f;
+        const float cy = (lTriangles[i + 1] + lTriangles[i + 3] + lTriangles[i + 5]) / 3.0f;
+        lInside = lInside && !(cx > 1.0f && cy > 1.0f);
+    }
+    test.check(std::abs(area(ShapeDisplays::triangulate(squareOutline)) - 1.0) < 1e-6
+                       && ShapeDisplays::triangulate(squareOutline).size() == 12
+                       && std::abs(area(lTriangles) - 3.0) < 1e-6 && lTriangles.size() == 4 * 6 && lInside
+                       && std::abs(area(ShapeDisplays::triangulate(lBackwards)) - 3.0) < 1e-6
+                       && std::abs(area(ShapeDisplays::triangulate({-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.3f, 0.3f, 0.5f,
+                                                                    -0.5f, 0.5f})) - 0.98) < 1e-6
+                       && ShapeDisplays::triangulate({0, 0, 1, 0, 0, 1}).size() == 6
+                       && ShapeDisplays::triangulate({0, 0, 1, 0}).isEmpty(),
+               "a mirror's outline as triangles: a square two, an L (concave) four inside it, either way round "
+               "(counter-clockwise as the square's mesh), a cut corner's area");
+
+    // A camera at (0, 1, 0) looking along +x (turned about y), up +y: a
+    // point ahead in the middle, one above higher up, one to its right
+    // (its look x its up) to the right.
+    const auto project = [](const ViewRequest &r, const QVector3D &p) {
+        QMatrix4x4 view, projection;
+        std::copy(r.view, r.view + 16, view.data());
+        std::copy(r.projection, r.projection + 16, projection.data());
+        const QVector4D clip = projection * view * QVector4D(p, 1.0f);
+        return QVector3D(clip.x() / clip.w(), clip.y() / clip.w(), clip.w());
+    };
+    QMatrix4x4 pose;
+    pose.translate(0.0f, 1.0f, 0.0f);
+    pose.rotate(90.0f, 0.0f, 1.0f, 0.0f);
+    ViewRequest camera;
+    Ui::ViewSurfaces::cameraMatrices(pose, 60.0f, 4.0f / 3.0f, 300.0f, camera);
+    const QVector3D ahead = project(camera, QVector3D(10.0f, 1.0f, 0.0f));
+    const QVector3D above = project(camera, QVector3D(10.0f, 3.0f, 0.0f));
+    const QVector3D look(1.0f, 0.0f, 0.0f), up(0.0f, 1.0f, 0.0f);
+    const QVector3D right = project(camera, QVector3D(0.0f, 1.0f, 0.0f) + 10.0f * look + 2.0f * QVector3D::crossProduct(look, up));
+    test.check(std::abs(ahead.x()) < 1e-4f && std::abs(ahead.y()) < 1e-4f && ahead.z() > 0.0f && above.y() > 0.1f
+                       && right.x() > 0.1f && !camera.flipped && camera.farthest == 300.0f
+                       && std::abs(camera.eye[1] - 1.0f) < 1e-5f,
+               QString("a camera's view: ahead in the middle (%1 %2), above up (%3), its right right (%4)")
+                       .arg(ahead.x()).arg(ahead.y()).arg(above.y()).arg(right.x()));
+
+    // A mirror: its glass 2 m wide and 1 m high at (0, 1, 0), facing +z,
+    // its texture's left at -x (as an S file's root makes a square: x
+    // mirrored), the eye 3 m in front. What a texel shows: the point a ray
+    // from the eye reflected in the glass meets through the texel's place
+    // on the glass. A point the eye sees in the glass lands where the line
+    // from the reflected eye to it crosses the glass, read through the
+    // square's texture coordinates.
+    QMatrix4x4 glass;
+    glass.translate(0.0f, 1.0f, 0.0f);
+    glass.scale(-2.0f, 1.0f, 1.0f);
+    const float eye[3] = {0.3f, 1.2f, 3.0f};
+    ViewRequest mirror;
+    const bool made = Ui::ViewSurfaces::mirrorMatrices(glass, eye, 200.0f, mirror);
+    const QVector3D reflected(0.3f, 1.2f, -3.0f);
+    bool lands = made;
+    QString where;
+    for (const QVector3D &p : {QVector3D(1.5f, 0.5f, 6.0f), QVector3D(-2.0f, 2.0f, 1.0f), QVector3D(0.0f, 1.0f, 20.0f)}) {
+        const QVector3D ndc = project(mirror, p);
+        // Its texel: u from the left, v from the top; on the square (its
+        // texture's left at +x, its top at +y: squareMesh).
+        const float u = (ndc.x() + 1.0f) * 0.5f, v = (1.0f - ndc.y()) * 0.5f;
+        const QVector3D onGlass = glass.map(QVector3D(0.5f - u, 0.5f - v, 0.0f));
+        const float t = -reflected.z() / (p.z() - reflected.z());
+        const QVector3D crossing = reflected + t * (p - reflected);
+        lands = lands && (onGlass - crossing).length() < 1e-3f && ndc.z() > 0.0f;
+        where += QString(" (%1 %2 %3 / %4 %5 %6)").arg(onGlass.x()).arg(onGlass.y()).arg(onGlass.z())
+                         .arg(crossing.x()).arg(crossing.y()).arg(crossing.z());
+    }
+    // A corner of the glass: the texture's top left; the near plane the
+    // glass's (3 m from the reflected eye).
+    const QVector3D corner = project(mirror, glass.map(QVector3D(0.5f, 0.5f, 0.0f)));
+    const float behind[3] = {0.0f, 1.0f, -2.0f};
+    ViewRequest none;
+    // The same projection from its frustum at distance 1 (a band's); its
+    // plane keeps the side the eye is on.
+    const auto rebuilt = [](const ViewRequest &r) {
+        QMatrix4x4 m;
+        m.frustum(r.frustum[0] * r.nearest, r.frustum[1] * r.nearest, r.frustum[2] * r.nearest,
+                  r.frustum[3] * r.nearest, r.nearest, r.farthest);
+        bool same = true;
+        for (int i = 0; i < 16; ++i)
+            same = same && std::abs(m.constData()[i] - r.projection[i]) < 1e-4f;
+        return same;
+    };
+    const bool bands = rebuilt(mirror) && rebuilt(camera) && mirror.clips && !camera.clips
+            && mirror.plane[0] * eye[0] + mirror.plane[1] * eye[1] + mirror.plane[2] * eye[2] + mirror.plane[3] > 0.0f
+            && std::abs(mirror.plane[2] - 1.0f) < 1e-5f && std::abs(mirror.plane[3]) < 1e-5f;
+    test.check(bands, "a camera's and a mirror's frustum at distance 1 make their projections again (a band's); a "
+                      "mirror's glass plane keeps the eye's side");
+    test.check(lands && std::abs(corner.x() + 1.0f) < 1e-4f && std::abs(corner.y() - 1.0f) < 1e-4f
+                       && std::abs(mirror.nearest - 3.0f) < 1e-4f && std::abs(mirror.eye[2] + 3.0f) < 1e-4f
+                       && mirror.flipped && !Ui::ViewSurfaces::mirrorMatrices(glass, behind, 200.0f, none),
+               QString("a mirror's view: each texel shows what the eye sees through its place on the glass, a "
+                       "corner the texture's corner (%1 %2), the near plane the glass's, the picture flipped; none "
+                       "from behind:").arg(corner.x()).arg(corner.y()) + where);
+
+    // The registry: a camera by name, its owner's first, then its train's
+    // nearest car's; a Train display's (car -1) its first car's; a placed
+    // object's only its own; mirrors not; gone when no one holds them.
+    Ui::ViewSurfaces surfaces;
+    ShapeDisplays::Display block;
+    block.kind = Kind::Camera;
+    block.name = "Rear";
+    const int marker = 0;
+    auto first = surfaces.make(block, {1, 0, -1, nullptr});
+    auto fourth = surfaces.make(block, {1, 3, -1, nullptr});
+    auto placed = surfaces.make(block, {-1, -1, -1, &marker});
+    block.kind = Kind::Mirror;
+    block.name = "glass";
+    auto glassSurface = surfaces.make(block, {1, 0, -1, nullptr});
+    const bool found = surfaces.find({1, 0, -1, nullptr}, "rear") == first
+            && surfaces.find({1, 2, -1, nullptr}, "rear") == fourth
+            && surfaces.find({1, -1, -1, nullptr}, "rear") == first
+            && surfaces.find({-1, -1, -1, &marker}, "rear") == placed
+            && surfaces.find({2, 0, -1, nullptr}, "rear") == nullptr
+            && surfaces.find({1, 0, -1, nullptr}, "glass") == nullptr
+            && surfaces.find({1, 3, 2, nullptr}, "rear") == nullptr;
+    const QSize sizes[] = {first->size, glassSurface->size};
+    fourth.reset();
+    test.check(found && surfaces.count() == 3 && sizes[0] == QSize(512, 384) && sizes[1] == QSize(512, 384)
+                       && Ui::ViewSurfaces::mode() == Ui::ViewSurfaces::Mode::Views,
+               "cameras found by name for an owner (its own, its train's nearest car, a Train display's first, "
+               "a placed object's own; not a mirror); a camera's size 512 x 384 by default; held ones only");
+
+    // The frame's views: the longest overdue first, within the budget; not
+    // due ones left out.
+    test.check(Ui::ViewSurfaces::pick({5, -1, 40, 40, 7}, 2) == std::vector<int>({2, 3})
+                       && Ui::ViewSurfaces::pick({-1, -2}, 1).empty() && Ui::ViewSurfaces::pick({3}, 0).empty(),
+               "the views a frame draws: the longest overdue first, at most the budget, none not due");
+    QString name;
+    test.check(Ui::RenderInterface::viewName("view:rear-left", &name) && name == "rear-left"
+                       && Ui::RenderInterface::viewName("VIEW: x", &name) && name == "x"
+                       && !Ui::RenderInterface::viewName("views/a.png") && !Ui::RenderInterface::viewName("a.png"),
+               "a picture's source naming a view: view:<name>");
+}
+
 // A shape's .sd blocks (ShapeDisplays::read): a texture replaced and a
 // square, a block without a document left out, a surface only where given;
 // both MSTS headers; the same from the parsed .sd (the complex backend's);
 // the documents' folders.
+// A camera that rides something (its place and turn as an object gives
+// them), for CameraFree::ownOf.
+class RidingCamera : public CameraFree {
+public:
+    void ride(float x, float y, float z, float yaw, float pitch) {
+        relativePos[0] = x;
+        relativePos[1] = y;
+        relativePos[2] = z;
+        relativeRot[0] = yaw;
+        relativeRot[1] = pitch;
+        relativeRot[2] = 0.0f;
+    }
+};
+
+// A closer look at a display (task scripting 10): its face, where the camera
+// looks from, the view a matrix draws, one view in two spaces, the way in,
+// out and back, the camera's own place and look.
+void checkDisplayFocus(TokenTest::Suite &test) {
+    const auto near = [](const float *v, float x, float y, float z) {
+        return std::fabs(v[0] - x) < 1e-3f && std::fabs(v[1] - y) < 1e-3f && std::fabs(v[2] - z) < 1e-3f;
+    };
+    const auto length = [](const float *v) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); };
+    {
+        // A square: moved, turned a quarter about y, 0.4 by 0.3.
+        QMatrix4x4 m;
+        m.translate(1.0f, 2.0f, 3.0f);
+        m.rotate(90.0f, 0.0f, 1.0f, 0.0f);
+        m.scale(0.4f, 0.3f, 1.0f);
+        const DisplayFocus::Face square = DisplayFocus::squareFace(m.constData());
+        // A texture: 2 m across u, 1 m up v, the point's texture the second
+        // one along u (a texture repeated).
+        const float corners[9] = {0.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+        const float uvs[6] = {0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f};
+        const float first[2] = {0.3f, 0.4f}, second[2] = {1.3f, 0.4f};
+        const float flat[6] = {0.0f, 0.0f, 1.0f, 0.0f, 2.0f, 0.0f};
+        DisplayFocus::Face a, b, none;
+        const bool faces = DisplayFocus::textureFace(corners, uvs, first, a)
+                && DisplayFocus::textureFace(corners, uvs, second, b)
+                && !DisplayFocus::textureFace(corners, flat, first, none);
+        test.check(near(square.centre, 1.0f, 2.0f, 3.0f) && std::fabs(length(square.across) - 0.4f) < 1e-4f
+                           && std::fabs(length(square.up) - 0.3f) < 1e-4f && near(square.up, 0.0f, 0.3f, 0.0f)
+                           && faces && near(a.centre, 1.0f, 0.5f, 0.0f) && near(a.across, 2.0f, 0.0f, 0.0f)
+                           && near(a.up, 0.0f, 1.0f, 0.0f) && near(b.centre, 3.0f, 0.5f, 0.0f),
+                   "a display's face: a square's from its matrix, a replaced texture's from the triangle met (its "
+                   "texture's plane; the repeat holding the point); none for texture coordinates without area");
+    }
+    {
+        DisplayFocus::View view;
+        view.tanAcross = 1.0f;
+        view.tanUp = 0.75f;
+        DisplayFocus::Face wide;
+        wide.centre[2] = -2.0f;
+        wide.across[0] = 0.6f;
+        wide.up[1] = 0.3f;
+        DisplayFocus::Face tall = wide;
+        tall.across[0] = 0.3f;
+        tall.up[1] = 1.2f;
+        DisplayFocus::Face small = wide;
+        small.across[0] = 0.1f;
+        small.up[1] = 0.05f;
+        float eye[3], forward[3], tallEye[3], tallForward[3], smallEye[3], smallForward[3], backEye[3], backForward[3];
+        float wideZoom = 0.0f, smallZoom = 0.0f;
+        DisplayFocus::View behind = view;
+        behind.eye[2] = -5.0f;
+        const bool all = DisplayFocus::lookAt(wide, view, eye, forward, &wideZoom)
+                && DisplayFocus::lookAt(tall, view, tallEye, tallForward)
+                && DisplayFocus::lookAt(small, view, smallEye, smallForward, &smallZoom)
+                && DisplayFocus::lookAt(wide, behind, backEye, backForward);
+        // 0.1 m wide: 60 % from 0.083 m, so from 0.25 m zoomed to a third.
+        const float smallNeeded = 0.1f / (2.0f * DisplayFocus::WidthShare * 1.0f);
+        // 0.6 m wide: 0.5 m away for 60 % of the view's width (tan 1).
+        const float tallDistance = 1.2f / (2.0f * DisplayFocus::HeightShare * 0.75f);
+        test.check(all && near(eye, 0.0f, 0.0f, -1.5f) && near(forward, 0.0f, 0.0f, -1.0f)
+                           && near(tallEye, 0.0f, 0.0f, -2.0f + tallDistance)
+                           && near(smallEye, 0.0f, 0.0f, -2.0f + DisplayFocus::NearShare * view.nearPlane)
+                           && wideZoom == 1.0f
+                           && std::fabs(smallZoom - smallNeeded / (DisplayFocus::NearShare * view.nearPlane)) < 1e-4f
+                           && near(backEye, 0.0f, 0.0f, -2.5f) && near(backForward, 0.0f, 0.0f, 1.0f),
+                   QString("where to look at a display from: 60 %% of the view's width (0.5 m for 0.6 m), a tall "
+                           "one by 85 %% of its height (%1 m), never nearer than its view's near plane allows "
+                           "(%2 m: a smaller one zoomed, %3), from the side the view is on")
+                           .arg(tallDistance).arg(DisplayFocus::NearShare * 0.2f).arg(smallZoom));
+    }
+    {
+        // A display lying flat on a desk (a cab radio): its top towards -z,
+        // the eye above it. Looked at from 89 degrees, heading towards its
+        // top (not straight down: the camera has no roll); one on a ceiling
+        // from below, heading away from its top.
+        DisplayFocus::View view;
+        view.eye[1] = 1.0f;
+        DisplayFocus::Face desk;
+        desk.across[0] = 0.2f;
+        desk.up[2] = -0.1f;
+        DisplayFocus::Face ceiling = desk;
+        ceiling.centre[1] = 2.0f;
+        float eye[3], forward[3], ceilingEye[3], ceilingForward[3];
+        const bool both = DisplayFocus::lookAt(desk, view, eye, forward)
+                && DisplayFocus::lookAt(ceiling, view, ceilingEye, ceilingForward);
+        const float c = std::cos(DisplayFocus::MostSteep), s = std::sin(DisplayFocus::MostSteep);
+        test.check(both && eye[1] > 0.0f && near(forward, 0.0f, -s, -c) && ceilingEye[1] < 2.0f
+                           && near(ceilingForward, 0.0f, s, c),
+                   "a display lying flat looked at from 89 degrees, heading towards its top (from above) or away "
+                   "from it (from below): upright in a view without roll");
+    }
+    {
+        // A view-projection's view: from (1, 2, 3) towards -z, 60 degrees
+        // up, 1.5 wide.
+        QMatrix4x4 projection, look;
+        projection.perspective(60.0f, 1.5f, 0.2f, 1000.0f);
+        look.lookAt(QVector3D(1.0f, 2.0f, 3.0f), QVector3D(1.0f, 2.0f, 2.0f), QVector3D(0.0f, 1.0f, 0.0f));
+        const QMatrix4x4 vp = projection * look;
+        DisplayFocus::View view;
+        const bool made = DisplayFocus::viewOf(vp.constData(), view);
+        const float tanUp = std::tan(float(M_PI) / 6.0f);
+        // One view in two spaces: the second turned a quarter and moved
+        // 10 m along x: a point 2 m ahead is 2 m ahead in both.
+        const float eyeA[3] = {0.0f, 0.0f, 0.0f}, atA[3] = {0.0f, 0.0f, -1.0f}, upA[3] = {0.0f, 1.0f, 0.0f};
+        const float eyeB[3] = {10.0f, 0.0f, 0.0f}, atB[3] = {11.0f, 0.0f, 0.0f};
+        const DisplayFocus::View a = DisplayFocus::viewFrom(eyeA, atA, upA, 1.0f, 1.0f, 0.2f);
+        const DisplayFocus::View b = DisplayFocus::viewFrom(eyeB, atB, upA, 1.0f, 1.0f, 0.2f);
+        DisplayFocus::Face face;
+        face.centre[2] = -2.0f;
+        face.across[0] = 0.5f;
+        face.up[1] = 0.25f;
+        const DisplayFocus::Face moved = DisplayFocus::moved(face, a, b);
+        test.check(made && near(view.eye, 1.0f, 2.0f, 3.0f) && near(view.forward, 0.0f, 0.0f, -1.0f)
+                           && near(view.right, 1.0f, 0.0f, 0.0f) && std::fabs(view.tanUp - tanUp) < 1e-3f
+                           && std::fabs(view.tanAcross - 1.5f * tanUp) < 1e-3f && std::fabs(view.nearPlane - 0.2f) < 1e-3f
+                           && near(moved.centre, 12.0f, 0.0f, 0.0f)
+                           && near(moved.up, 0.0f, 0.25f, 0.0f) && std::fabs(length(moved.across) - 0.5f) < 1e-4f,
+                   QString("the view a view-projection draws (its eye, axes, field of view: tan %1 up, %2 across, "
+                           "near plane), a display seen in another space of the same view")
+                           .arg(view.tanUp).arg(view.tanAcross));
+    }
+    {
+        // The way: in (0.35 s), out with E held (half way in 0.75 s),
+        // stopped where let go, back on Esc; the yaw the short way round.
+        DisplayFocus focus;
+        DisplayFocus::Pose head, target, pose;
+        head.look[0] = 3.0f;
+        target.position[2] = -1.0f;
+        target.look[0] = -3.0f;
+        target.zoom = 0.5f;
+        focus.begin(head, head, target);
+        const bool going = focus.active() && !focus.on() && focus.step(0.2f, pose);
+        const bool in = focus.step(0.2f, pose) && focus.on() && std::fabs(pose.position[2] + 1.0f) < 1e-5f
+                && std::fabs(pose.look[0] - head.look[0] - std::remainder(-6.0f, float(2.0 * M_PI))) < 1e-4f;
+        focus.out(true);
+        const bool out = focus.goingOut() && focus.step(0.75f, pose) && std::fabs(pose.position[2] + 0.5f) < 1e-4f
+                && std::fabs(pose.zoom - 0.75f) < 1e-4f;
+        focus.out(false);
+        DisplayFocus::Pose stopped;
+        const bool rests = focus.step(1.0f, stopped) && std::fabs(stopped.position[2] + 0.5f) < 1e-4f && !focus.on();
+        focus.back();
+        const bool back = focus.step(0.1f, pose) && !focus.step(0.1f, pose) && !focus.active()
+                && pose.position[2] == 0.0f && pose.look[0] == head.look[0] && pose.zoom == 1.0f;
+        test.check(going && in && out && rests && back,
+                   QString("looking at a display: in, eased, the short way round; out while E is held, stopped "
+                           "where let go; back on Esc to the head's place and look: %1%2%3%4%5")
+                           .arg(going).arg(in).arg(out).arg(rests).arg(back));
+    }
+    {
+        // The camera's own place and look for a place and a direction in
+        // its view's space, riding something turned and moved.
+        RidingCamera camera;
+        camera.ride(100.0f, 5.0f, -20.0f, 0.7f, 0.05f);
+        const float place[3] = {101.0f, 6.5f, -22.0f};
+        const float forward[3] = {0.6f, 0.0f, -0.8f};
+        float position[3], look[2];
+        camera.ownOf(place, forward, position, look);
+        camera.setOwnPose(position, look);
+        camera.holdForFocus(true);
+        float back[3], backLook[2];
+        camera.ownPose(back, backLook);
+        const float *at = camera.getPos();
+        const float seen[3] = {at[0], at[1], at[2]};
+        const float *target = camera.getTarget();
+        const float way[3] = {target[0] - seen[0], target[1] - seen[1], target[2] - seen[2]};
+        test.check(near(seen, place[0], place[1], place[2]) && near(way, forward[0], forward[1], forward[2])
+                           && camera.heldForFocus() && near(back, position[0], position[1], position[2]),
+                   "the camera's own place and look for a place and a direction in its view's space, as what it "
+                   "rides lies (its getPos and getTarget give them back)");
+    }
+}
+
 void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     const QString shapes = root + "/ROUTES/R/SHAPES";
     QDir().mkpath(shapes);
@@ -478,7 +1539,10 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
                 "\tESD_TSREDisplay ( Image ( \"x.ace\" ) )\r\n"
                 "\tESD_TSREDisplay ( Document ( \"c.rml\" ) Image ( \"Other.ace\" ) Surface ( glass ) Input ( train ) )\r\n"
                 "\tESD_TSREDisplay ( Document ( \"d.rml\" ) Image ( \"Car.ace\" ) Input ( Car ) )\r\n"
-                "\tESD_TSREDisplay ( Document ( \"e.rml\" ) Image ( \"Eng.ace\" ) Input ( ENG ) )\r\n)\r\n";
+                "\tESD_TSREDisplay ( Document ( \"e.rml\" ) Name ( screen ) Image ( \"Eng.ace\" ) Input ( ENG ) Power ( converter ) )\r\n"
+                "\tESD_TSREControlAlias ( screen.confirm pixy_8 )\r\n"
+                "\tESD_TSREControlAlias ( windowLeft \"okno l\" universal11 )\r\n"
+                "\tESD_TSREControlAlias ( lonely )\r\n)\r\n";
         QByteArray bytes("\xff\xfe", 2);
         bytes += QByteArray(reinterpret_cast<const char *>(text.utf16()), text.size() * 2);
         file.write(bytes);
@@ -487,11 +1551,12 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     const auto values = [](const QVector<ShapeDisplays::Display> &displays) {
         QStringList out;
         for (const ShapeDisplays::Display &d : displays)
-            out << QString("%1 %2 %3 %4,%5,%6 %7,%8,%9 %10,%11,%12 %13x%14 %15 %16 %17 %18")
+            out << QString("%1 %2 %3 %4,%5,%6 %7,%8,%9 %10,%11,%12 %13x%14 %15 %16 %17 %18 %19 %20 %21")
                            .arg(d.document, d.image, d.hierarchy).arg(d.position[0]).arg(d.position[1])
                            .arg(d.position[2]).arg(d.rotation[0]).arg(d.rotation[1]).arg(d.rotation[2])
                            .arg(d.size[0]).arg(d.size[1]).arg(d.size[2]).arg(d.resolution[0]).arg(d.resolution[1])
-                           .arg(int(d.surface)).arg(double(d.refreshSeconds)).arg(int(d.input)).arg(d.square);
+                           .arg(int(d.surface)).arg(double(d.refreshSeconds)).arg(int(d.input)).arg(d.square)
+                           .arg(d.name, d.power).arg(d.surfaceStated);
         return out.join(" | ");
     };
     bool read = true, parsed = true;
@@ -512,6 +1577,7 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
         const ShapeDisplays::Display &a = displays[0], &b = displays[1], &c = displays[2];
         read = read && a.document == "a.rml" && a.image == "Screen.ACE" && !a.square && a.refreshSeconds == 1.0f
                 && a.input == ShapeDisplays::Display::Input::Platform && a.surface == ShapeDisplays::Display::Surface::Shape
+                && !a.surfaceStated && b.surfaceStated && c.surfaceStated
                 && c.document == "c.rml" && c.surface == ShapeDisplays::Display::Surface::Glass
                 && c.input == ShapeDisplays::Display::Input::Train
                 && b.document == "b.rml" && b.square && b.hierarchy == "MAIN" && std::abs(b.position[0] + 0.2f) < 1e-5f
@@ -520,11 +1586,96 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
                 && b.resolution[1] == 256 && b.surface == ShapeDisplays::Display::Surface::Paper
                 && b.refreshSeconds == 0.0f && b.input == ShapeDisplays::Display::Input::None
                 && displays[3].input == ShapeDisplays::Display::Input::Car
-                && displays[4].input == ShapeDisplays::Display::Input::Eng;
+                && displays[4].input == ShapeDisplays::Display::Input::Eng && displays[4].name == "screen"
+                && displays[4].power == "converter" && a.power.isEmpty()
+                && ShapeDisplays::displayName(displays[4]) == "screen" && ShapeDisplays::displayName(displays[3]) == "d";
     }
+    // Its names for its cab's controls (task scripting 07): name, part,
+    // control; a line without a part left out and told; a display's key by
+    // its first dot.
+    // Read with the shape's other .sd blocks (ShapeMetadata); the legacy S
+    // file reader's token reader gives the same.
+    ShapeMetadata metadata;
+    ShapeMetadata::read(shapes + "/d.s", metadata);
+    const QVector<ShapeControls::Alias> &aliases = metadata.controlAliases;
+    const QStringList &aliasProblems = metadata.controlAliasProblems;
+    QVector<ShapeControls::Alias> byTokens;
+    QStringList tokenProblems;
+    {
+        QFile sd(shapes + "/d.sd");
+        sd.open(QIODevice::ReadOnly);
+        FileBuffer *data = ReadFile::read(&sd);
+        data->toUtf16();
+        data->skipBOM();
+        QString sh;
+        while (!((sh = ParserX::NextTokenInside(data).toLower()) == "")) {
+            if (sh != "shape")
+                continue;
+            ParserX::GetString(data);
+            while (!((sh = ParserX::NextTokenInside(data).toLower()) == "")) {
+                ShapeControls::Alias alias;
+                if (sh == "esd_tsrecontrolalias" && ShapeControls::readLine(data, alias, &tokenProblems))
+                    byTokens.push_back(alias);
+                ParserX::SkipToken(data);
+            }
+            ParserX::SkipToken(data);
+        }
+        delete data;
+    }
+    bool sameByTokens = byTokens.size() == aliases.size() && tokenProblems.size() == aliasProblems.size();
+    for (int i = 0; sameByTokens && i < aliases.size(); ++i)
+        sameByTokens = byTokens[i].name == aliases[i].name && byTokens[i].part == aliases[i].part
+                && byTokens[i].control == aliases[i].control;
+    test.check(sameByTokens, "ESD_TSREControlAlias by the legacy reader's tokens the same as the parsed .sd's");
+    QString display, key;
+    test.check(aliases.size() == 2 && aliases[0].name == "screen.confirm" && aliases[0].part == "pixy_8"
+                       && aliases[0].control.isEmpty() && aliases[1].name == "windowLeft" && aliases[1].part == "okno l"
+                       && aliases[1].control == "universal11" && aliasProblems.size() == 1
+                       && ShapeControls::displayKey(aliases[0].name, display, key) && display == "screen"
+                       && key == "confirm" && !ShapeControls::displayKey(aliases[1].name, display, key),
+               "ESD_TSREControlAlias lines read (name part [control]), one without a part told; a display's key");
     test.check(read, "the .sd's displays read, a texture and a square, the inputs Car and Eng (task scripting 03; "
                      "both headers):" + seen);
     test.check(parsed, "the parsed .sd's displays the same (the complex backend's)");
+    {
+        // Shared documents (the user, 2026-11-29, as the humans): the
+        // user's assets/displays first, then TSRE's appdata (the timetable
+        // book); by a plain name only, absolute.
+        QTemporaryDir shared;
+        const QString assets = shared.filePath("assets"), tsre = shared.filePath("tsre");
+        for (const QString &file : {assets + "/x.rml", assets + "/both.rml", tsre + "/both.rml", tsre + "/y.rml"}) {
+            QDir().mkpath(QFileInfo(file).path());
+            QFile made(file);
+            made.open(QIODevice::WriteOnly);
+        }
+        const QStringList folders = {assets, tsre};
+        const QStringList found = {ShapeDisplays::sharedDocument("x", folders),
+                                   ShapeDisplays::sharedDocument("both", folders),
+                                   ShapeDisplays::sharedDocument("y", folders)};
+        const bool none = ShapeDisplays::sharedDocument("z", folders).isEmpty()
+                && ShapeDisplays::sharedDocument("../tsre/y", folders).isEmpty()
+                && ShapeDisplays::sharedDocument("tsre/y", folders).isEmpty()
+                && ShapeDisplays::sharedDocument("", folders).isEmpty();
+        const bool linked = QFile::link(assets, shared.filePath("linked"));
+        const bool inside = ShapeDisplays::isShared(assets + "/x.rml", folders)
+                && linked && ShapeDisplays::isShared(shared.filePath("linked/x.rml"), folders)
+                && ShapeDisplays::isShared(assets + "/x.rml", {shared.filePath("linked"), tsre})
+                && ShapeDisplays::isShared(tsre + "/sub/q.rml", folders)
+                && ShapeDisplays::isShared(assets + "/", folders)
+                && !ShapeDisplays::isShared(shared.filePath("assets2/x.rml"), folders)
+                && !ShapeDisplays::isShared(shared.filePath("x.rml"), folders);
+        const QString book = ShapeDisplays::sharedDocument("timetable");
+        test.check(found == QStringList{assets + "/x.rml", assets + "/both.rml", tsre + "/y.rml"} && none && inside
+                           && ShapeDisplays::sharedFolders()
+                                      == QStringList{"assets/displays",
+                                                     QString("appdata/") + Game::AppDataVersion + "/ui/displays"}
+                           && QFileInfo(book).isAbsolute() && QFileInfo(book).isFile()
+                           && book.endsWith("/displays/timetable.rml") && ShapeDisplays::isShared(book)
+                           && !ShapeDisplays::isShared("/g/TRAINS/TRAINSET/T/DISPLAYS/t.rml"),
+                   "shared display documents by name: the assets' first, then TSRE's (appdata's ui/displays: the "
+                   "timetable book); none for a missing name or a path; which documents are shared: "
+                           + found.join(", ") + " " + book);
+    }
     test.check(ShapeDisplays::documentsFolder("/g/ROUTES/PRUDNIK/SHAPES/x.s") == "/g/ROUTES/PRUDNIK/DISPLAYS"
                        && ShapeDisplays::documentsFolder("/g/TRAINS/TRAINSET/CD130/CABVIEW3D/c.s")
                                == "/g/TRAINS/TRAINSET/CD130/DISPLAYS"
@@ -650,6 +1801,13 @@ void checkRouteData(TokenTest::Suite &test) {
                        && ten.departures[0].extra.value("kind") == "aglo" && ten.departures[0].extra.size() == 1
                        && ten.departures[1].fields[TrainFields::Number].isEmpty() && ten.departures[1].extra.isEmpty(),
                "a row has its train's fields (#tsre.<field>) and extras (#tsre.extra.<key>)");
+    // R 2 at Alpha (its second stop of three): Beta after it; R 3 ends
+    // there: none.
+    const QVector<Ui::DisplayDocument::Stop> &after = ten.departures.size() == 2 ? ten.departures[1].stops
+                                                                                 : QVector<Ui::DisplayDocument::Stop>();
+    test.check(after.size() == 1 && after[0].station == "Beta" && after[0].arrives == "10:33"
+                       && after[0].departs.isEmpty() && ten.arrivals.size() == 2 && ten.arrivals[1].stops.isEmpty(),
+               "a row has its train's stops after this one");
     // Timetable trains ending at Alpha: IR 4 booked to leave it (two times:
     // it runs on beyond the route), a departure there, its own destination
     // Opole; R 5 one time, an arrival only, its own origin Delta.
@@ -874,6 +2032,30 @@ void checkPaths(TokenTest::Suite &test, const QString &root) {
                                   == route + "/secret.rcss",
                "[[Route]] in a document's path, told without a route; the includes keep `..`: " + noRoute);
 
+    // Shared documents (the user, 2026-11-29): an .sd's plain name its
+    // shape's folder lacks, or on a shape with no such folder (GLOBAL); the
+    // shape's own first; their roots the game being run's.
+    const QString book = ShapeDisplays::sharedDocument("timetable");
+    make(trainset + "/U/DISPLAYS/timetable.rml");
+    const QString globalShape = root + "/GLOBAL/SHAPES/g.s";
+    QString noFolder;
+    const QStringList sharedFiles = {ShapeDisplays::documentFile(carShape, "timetable.rml"),
+                                     ShapeDisplays::documentFile(routeShape, " timetable.rml"),
+                                     ShapeDisplays::documentFile(globalShape, "timetable.rml"),
+                                     ShapeDisplays::documentFile(trainset + "/U/u.s", "timetable.rml"),
+                                     ShapeDisplays::documentFile(carShape, "sub/timetable.rml"),
+                                     ShapeDisplays::documentFile(carShape, "[[Here]]/timetable.rml"),
+                                     ShapeDisplays::documentFile(globalShape, "none.rml", &noFolder)};
+    const SimisDocument::Roots bookRoots = ShapeDisplays::roots(book);
+    test.check(!book.isEmpty() && sharedFiles[0] == book && sharedFiles[1] == book && sharedFiles[2] == book
+                       && sharedFiles[3] == trainset + "/U/DISPLAYS/timetable.rml"
+                       && sharedFiles[4] == trainset + "/T/DISPLAYS/sub/timetable.rml"
+                       && sharedFiles[5] == trainset + "/T/DISPLAYS/timetable.rml" && sharedFiles[6].isEmpty()
+                       && noFolder.contains("no DISPLAYS folder") && bookRoots.game == Game::root
+                       && bookRoots.vehicle.isEmpty() && bookRoots.route == Game::routeFolder(),
+               "the .sd's Document by a plain name: the shape's own, else a shared one (a GLOBAL shape's too); a "
+               "path or a root never shared; a shared one's roots the game being run's: " + sharedFiles.join(", "));
+
     // RmlUi's paths, the files read.
     Ui::Runtime *runtime = Ui::Runtime::get();
     QTemporaryDir elsewhere;
@@ -896,6 +2078,19 @@ void checkPaths(TokenTest::Suite &test, const QString &root) {
                                  joined(doc, elsewhere.filePath("x.rcss"))};
     test.check(std::all_of(outside.cbegin(), outside.cend(), [](const QString &path) { return path.isEmpty(); }),
                "a document's paths refused: `..`, a picture's `..`, an absolute path elsewhere: " + outside.join(", "));
+    // A shared document's: its own folder's, the game being run's roots.
+    const QString savedRoot = Game::root;
+    Game::root = root;
+    const QString bookFolder = QFileInfo(book).absolutePath();
+    const QStringList sharedJoins = {joined(book, "timetable.lua"), joined(book, "timetable-paper.png"),
+                                     joined(book, "[[Textures]]/k/p.png"), joined(book, "../displays/timetable.lua"),
+                                     joined(book, "[[Vehicle]]/p.png"), joined(bookFolder + "/", "[[Textures]]/k/p.png")};
+    Game::root = savedRoot;
+    test.check(sharedJoins[0] == bookFolder + "/timetable.lua" && sharedJoins[1] == bookFolder + "/timetable-paper.png"
+                       && sharedJoins[2] == root + "/TEXTURES/k/p.png" && sharedJoins[3].isEmpty()
+                       && sharedJoins[4].isEmpty() && sharedJoins[5] == root + "/TEXTURES/k/p.png",
+               "a shared document's paths: down from its folder (its pictures too), a root in the game being run "
+               "(from its folder too: RmlUi's base for pictures); no `..`, no [[Vehicle]]: " + sharedJoins.join(", "));
 
     QFile::copy(runtime->folder() + "/fonts/NotoSans-Regular.ttf", route + "/DISPLAYS/f.ttf");
     Rml::FileInterface *files = Rml::GetFileInterface();
@@ -909,6 +2104,17 @@ void checkPaths(TokenTest::Suite &test, const QString &root) {
                        && opens(runtime->folder() + "/base.rcss") && !opens(elsewhere.filePath("x.rcss")),
                "files read in a loaded document's game folder and TSRE's UI folder, not elsewhere (Lua's "
                "context:LoadDocument's too)");
+    // A link the user put in the game folder (task scripting 07: MaSzyna's
+    // dynamic/ in TRAINS/TRAINSET): read through it as the game's, its
+    // target not around it.
+    QDir(elsewhere.path()).mkpath("pkp/DISPLAYS");
+    make(elsewhere.filePath("pkp/DISPLAYS/x.rml"));
+    const QString link = trainset + "/pkp";
+    const bool linked = QFile::link(elsewhere.filePath("pkp"), link);
+    test.check(linked && runtime->reads(link + "/DISPLAYS/x.rml") && opens(link + "/DISPLAYS/x.rml")
+                       && !opens(elsewhere.filePath("pkp/DISPLAYS/x.rml")) && !opens(elsewhere.filePath("x.rcss"))
+                       && joined(link + "/DISPLAYS/x.rml", "../../../../secret.rcss").isEmpty(),
+               "a link in the game folder read through, as the game's; its target not around it, no `..`");
     // A font only as TSRE loads it (Runtime::loadFont; its own, the same
     // face again here): not opened otherwise, as an @font-face does.
     const QString own = runtime->folder() + "/fonts/NotoSans-Regular.ttf";
@@ -928,6 +2134,38 @@ void checkPaths(TokenTest::Suite &test, const QString &root) {
     const bool tags = lua_isfunction(L, -1);
     lua_pop(L, 2);
     test.check(noFonts && noContexts && tags, "Lua's rmlui without LoadFontFace and CreateContext, RegisterTag kept");
+}
+
+namespace {
+
+// Platform numbers and edges read from platform names (PRUDNIK's forms):
+// the first number the platform's, the second its edge.
+void checkPlatformNumbers(TokenTest::Suite &test) {
+    struct Case {
+        const char *name, *platform, *edge;
+    };
+    const Case cases[] = {
+        {"Zawiercie p3t7", "3", "7"},
+        {"Myslowice p3_t4", "3", "4"},
+        {"Opole Gl Peron 2 Tor 2", "2", "2"},
+        {"Dytmarow Peron 1", "1", ""},
+        {"Kedzierzyn-Kozle Peron 1A", "1A", ""},
+        {"JSA tor 26", "26", ""},
+        {"Dabrowa Z Towarowa tor105", "105", ""},
+        {"Zawiercie Tow tor 4d", "4d", ""},
+        {"Sosnowiec Jezor t3", "3", ""},
+        {"Prudnik Towarowy 3", "3", ""},
+        {"Raszowa Peron", "", ""},
+    };
+    QStringList wrong;
+    for (const Case &c : cases) {
+        const StationPlatforms::Numbers n = StationPlatforms::numbers(QString::fromUtf8(c.name));
+        if (n.platform != QLatin1String(c.platform) || n.edge != QLatin1String(c.edge))
+            wrong << QString("%1: %2/%3").arg(c.name, n.platform, n.edge);
+    }
+    test.check(wrong.isEmpty(), "platform numbers and edges read from platform names " + wrong.join(", "));
+}
+
 }
 
 int TsreTests::runDisplaysSuite(bool verbose) {
@@ -963,6 +2201,25 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     carFile.open(QIODevice::WriteOnly);
     carFile.write(CarDocument);
     carFile.close();
+    const QString engPath = temporary.filePath("eng.rml");
+    QFile engFile(engPath);
+    engFile.open(QIODevice::WriteOnly);
+    engFile.write(EngDocument);
+    engFile.close();
+    const auto write = [&](const QString &name, const char *content) {
+        const QString file = temporary.filePath(name);
+        QFile out(file);
+        out.open(QIODevice::WriteOnly);
+        out.write(content);
+        return file;
+    };
+    const QString devicePath = write("device.rml", DeviceDocument);
+    const QString keysPath = write("keys.rml", KeysDocument);
+    const QString viewPath = write("view.rml", ViewDocument);
+    const QString luaDataPath = write("lua-data.rml", LuaDataDocument);
+    const QString presetPath = write("preset.rml", PresetDocument);
+    write("impostor.rml", ImpostorTemplate);
+    const QString impostorPath = write("own-template.rml", ImpostorDocument);
     // A route's document and its picture, in their folders.
     QDir(temporary.path()).mkpath("ROUTES/R/DISPLAYS");
     QDir(temporary.path()).mkpath("ROUTES/R/TEXTURES");
@@ -975,12 +2232,20 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     pictureFile.write(PictureDocument);
     pictureFile.close();
 
+    checkPlatformNumbers(test);
     checkSdBlocks(test, temporary.path());
+    checkViewSurfaces(test, temporary.path());
     checkPaths(test, temporary.path());
     checkRouteData(test);
     checkRedraws(test);
-    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath);
-    checkRhi(test, path);
+    checkEngValues(test);
+    checkPowerValues(test);
+    checkSquareHits(test);
+    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath, keysPath,
+                viewPath, luaDataPath);
+    checkDisplayFocus(test);
+    checkDeviceStart(test, presetPath, impostorPath);
+    checkRhi(test, path, viewPath);
 
     Ui::Runtime::stop();
     RhiContext::shutdown();

@@ -2,6 +2,7 @@
 #include <QByteArray>
 #include <QHash>
 #include <QString>
+#include <functional>
 #include <memory>
 #include <variant>
 #include <vector>
@@ -12,6 +13,8 @@
 struct VehicleDefinition;
 
 namespace Sim {
+
+struct TrackAhead;
 
 // A message (task driving 02): a name and a value, both free. The engine
 // reads the few names of its own parts and passes the rest on, so a script
@@ -70,6 +73,10 @@ struct VehicleInputs {
     // toward its front, -1 toward its rear (Open Rails' rear cab): the
     // driver's left and right (doors, windows) on its own sides.
     int cabFacing = 1;
+    // Its place in its cab's control group (task maszyna 08: a unit's
+    // vehicles counted as MaSzyna counts them, from the driven cab's end of
+    // the group: 0 the first vehicle there); -1 outside the group.
+    int place = -1;
     // A loco no unit works (task driving 10): outside its train's control
     // group (another family's, its control lines cut, or cut out in its
     // consist). It starts completely powered off, not failed: a crew may
@@ -88,6 +95,10 @@ struct VehicleInputs {
     double trainHeatingVoltage = 0.0;
     double train110V = 0.0;
     double train24V = 0.0;
+    // Its train's track ahead (task explore 07, SimulationCore::trackAhead),
+    // made on the first ask in a step (valid during the step); null, or
+    // null from it, for none.
+    const std::function<const TrackAhead *()> *trackAhead = nullptr;
 };
 
 // What a vehicle's model gives each step.

@@ -30,6 +30,7 @@
 #include <QElapsedTimer>
 #include <tsre/camera/CameraFree.h>
 #include <tsre/camera/CameraConsist.h>
+#include <tsre/camera/DisplayFocus.h>
 #include <tsre/world/objects/WorldObj.h>
 #include <tsre/world/objects/GroupObj.h>
 #include <tsre/ogl/Pointer3d.h>
@@ -94,6 +95,7 @@ class Coords;
 QT_FORWARD_DECLARE_CLASS(QOpenGLShaderProgram)
 
 namespace Ui {
+class DisplayDocument;
 class Hud;
 class LocoControls;
 class Screen;
@@ -160,6 +162,9 @@ public:
     // keys, not at a driver's place) calls `handler`; true when it opened
     // the dialog (the pointer let go).
     void setExploreWaitKey(std::function<bool()> handler) { exploreWaitKey = std::move(handler); }
+    // Explore mode's track monitor (task explore 07): F4 (Shift+F4: `shift`
+    // true) calls `handler`; true when it took the key (a train driven).
+    void setExploreMonitorKey(std::function<bool(bool shift)> handler) { exploreMonitorKey = std::move(handler); }
     // The player's walking character, null when none walks or it sits at a
     // driver's place.
     Characters::Character *exploreWalker() const;
@@ -825,6 +830,22 @@ private:
     bool cabRelease(QMouseEvent *event);
     bool cabWheel(QWheelEvent *event);
     void cabLetGo();
+    // The ridden cab's displays under the mouse (task scripting 07: touch):
+    // the document of the nearest square at `pixel` and the point in its
+    // pixels, unless a control stands more than 5 cm in front of it (a
+    // control lying on the screen is passed over: the document gets every
+    // touch on it); false for none. The document pressed (its touch kept
+    // till released, where it was last), the one the mouse is over (told
+    // when the mouse leaves it).
+    bool cabDisplayAt(Eng *eng, const QPointF &pixel, std::shared_ptr<Ui::DisplayDocument> &document, QPointF &at);
+    void cabDisplayHover(const QPointF &pixel);
+    std::weak_ptr<Ui::DisplayDocument> cabTouched, cabHovered;
+    bool cabTouching = false;
+    QPointF cabTouchAt;
+    // A control named as a display's key, pressed (task scripting 07): its
+    // document and key, told when it is let go.
+    std::weak_ptr<Ui::DisplayDocument> cabKeyed;
+    QString cabKeyName;
     // The control named by the mouse resting on it (task driving 08): when
     // the mouse last moved over the view, where, whether the cab was asked
     // since; the name painted once into an atlas page, one quad by the
@@ -847,6 +868,51 @@ private:
     bool useMarkShown = false;
     QString useLabelText;
     void useHover();
+    // A closer look at a display (task scripting 10): E on a display (the
+    // ridden cab's under the mouse, a square in the world the walking
+    // character aims at within LookReach) takes the camera in front of it;
+    // E held takes it out gradually, Esc back. What it looks at (its
+    // document; the cab's Eng, or walking), the display the walking aim
+    // meets now (its face in the view's space). E: when it went down (ms, 0
+    // up; a tap is let go sooner than TapMs, 500 at the driver's place
+    // where held it stands the character up), the cab's clickable control
+    // it presses (-1 none) and its Eng.
+    static constexpr float LookReach = 10.0f;
+    static constexpr qint64 TapMs = 250;
+    DisplayFocus displayFocus;
+    std::weak_ptr<Ui::DisplayDocument> focusedDocument;
+    Eng *focusEng = nullptr;
+    bool focusWalking = false;
+    std::weak_ptr<Ui::DisplayDocument> walkLookDocument;
+    DisplayFocus::Face walkLookFace;
+    bool walkLookLogged = false;
+    qint64 useKeyDown = 0;
+    int useKeyControl = -1;
+    Eng *useKeyEng = nullptr;
+    // The camera's view in its own space (getPos's), its field of view as
+    // the main view's.
+    DisplayFocus::View cameraView();
+    // E pressed and let go (true: taken); the cab's display under the
+    // mouse looked at (false for none); the camera taken to look from
+    // `eye` along `forward` (the view's space) at `document`, the view
+    // zoomed by `zoom`.
+    bool useKeyPress();
+    bool useKeyRelease();
+    bool focusCabDisplay(Eng *eng, const QPointF &pixel);
+    bool focusOn(const float *eye, const float *forward, float zoom,
+                 const std::shared_ptr<Ui::DisplayDocument> &document, Eng *eng, bool walking);
+    // The view's zoom while looking at a small display (DisplayFocus::Pose),
+    // 1 otherwise; the main view's vertical field of view with it (radians).
+    float viewZoom = 1.0f;
+    float viewFov() const;
+    // Each frame after the camera's update: the way in or out (E held past
+    // a tap), over once back or what it looked at is gone.
+    void stepDisplayFocus(double seconds);
+    // Over at once; `back` the camera at its head's place and look.
+    void endDisplayFocus(bool back);
+    // A key while looking at a display: its document's first; true when
+    // taken (walking: every key, the character stands).
+    bool focusedKey(QKeyEvent *event, bool pressed);
     // The cab (task characters 03 step 5): the character at the driver's
     // place of the driven train the camera rides (null none); its train
     // driven since it sat (a Leave stands it up); E held since (ms, 0 none);
@@ -984,6 +1050,7 @@ private:
     Role viewRole = Role::Editor;
     std::function<void(Ui::Screen &)> uiFrame;
     std::function<bool()> exploreWaitKey;
+    std::function<bool(bool)> exploreMonitorKey;
     bool worldHidden = false;
     // The editor's map layers or explore mode's fewer (task explore 01).
     void setExploreMapLayers();

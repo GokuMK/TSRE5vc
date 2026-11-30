@@ -32,5 +32,9 @@ bool dxt1ToBc3(const QByteArray &dxt1, QByteArray &bc3);
 // cutout (DXT1 converted: the first endpoint's, often the white or blue an
 // artist's tool fitted it to). Nothing when the size does not match.
 void bleedBc3Transparent(QByteArray &bc3, int width, int height);
+// Whether DXT1 blocks make a texel transparent: a three-colour block (colour
+// 0 not above colour 1) using its fourth index. Without one the blocks decode
+// the same as DXT1 without alpha (BC1 RGB).
+bool dxt1HasTransparentTexel(const QByteArray &dxt1);
 } // namespace DxtCodec
 #endif

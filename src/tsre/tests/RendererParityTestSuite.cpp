@@ -10,6 +10,8 @@
 
 #include <tsre/tests/RendererParityTestSuite.h>
 
+#include <QKeyEvent>
+#include <QKeySequence>
 #include <QApplication>
 #include <QScreen>
 #include <QCryptographicHash>
@@ -353,7 +355,11 @@ struct ViewSpec {
     // mouse), and ["tick", ms] lets it go on that long, then runs one view
     // tick with its frame not drawn before the next action. ["turn", yaw,
     // pitch] turns the head (degrees, as motionTurn) and draws the view
-    // again (task maszyna 04: a desk off the start view).
+    // again (task maszyna 04: a desk off the start view). ["keydown", key]
+    // and ["keyup", key] (QKeySequence's names: "E", "Esc"; task scripting
+    // 10: E on a display, held, Esc), ["key", key] both with no frame
+    // between (a tap: a frame here may take longer than a tap is); a key
+    // with its modifiers ("Alt+R").
     QVector<QVariantList> mouse;
     double mouseRunFor = 0.0;
     bool mousePlaying = false;
@@ -1700,6 +1706,21 @@ int TsreTests::runRendererCaptureSuite(const QString &casesFile, const QString &
                 } else if (kind == "list") {
                     for (const QString &line : widget.cabControlsOnScreen())
                         qInfo().noquote() << CaptureLog << spec.name << "cab control" << line;
+                } else if (kind == "keydown" || kind == "keyup" || kind == "key") {
+                    const QKeySequence sequence(action.value(1).toString());
+                    const int key = sequence.isEmpty() ? 0 : int(sequence[0].key());
+                    // With its modifiers ("Alt+R": the cab radio, DrivingKeys).
+                    const Qt::KeyboardModifiers modifiers =
+                        sequence.isEmpty() ? Qt::NoModifier : sequence[0].keyboardModifiers();
+                    const QString typed = key >= Qt::Key_A && key <= Qt::Key_Z ? QString(QChar(key)).toLower() : QString();
+                    if (kind != "keyup") {
+                        QKeyEvent e(QEvent::KeyPress, key, modifiers, typed);
+                        QCoreApplication::sendEvent(&widget, &e);
+                    }
+                    if (kind != "keydown") {
+                        QKeyEvent e(QEvent::KeyRelease, key, modifiers, typed);
+                        QCoreApplication::sendEvent(&widget, &e);
+                    }
                 } else if (kind == "wheel") {
                     QWheelEvent e(at, global, QPoint(), QPoint(0, action.value(3).toInt()), Qt::NoButton,
                                   Qt::NoModifier, Qt::NoScrollPhase, false);
@@ -2236,7 +2257,7 @@ struct ViewerItem {
     QString shape;
     QString filter;
     // "focus": [x, z, radius]: frame that circle of the shape (shape space,
-    // metres) in place of the whole.
+    // metres) in place of the whole (a profile's, a shape's).
     QVector<float> focus;
     // A shape's repaint and distance level (-1: as it comes).
     QString repaint;
@@ -2707,6 +2728,13 @@ int TsreTests::runShapeViewerCaptureSuite(const QString &casesFile, const QStrin
             if (shape != nullptr) {
                 shape->setRepaint(0, item.repaint);
                 shape->setCurrentDistanceLevel(0, std::max(item.level, 0));
+            }
+            if (item.focus.size() == 3) {
+                // A circle of the shape (its drawn space: x as written,
+                // height 0.5 to 3 m) framed in place of the whole.
+                const float x = item.focus[0], z = item.focus[1], r = item.focus[2];
+                const float bound[6] = {x + r, x - r, 3.0f, 0.5f, z + r, z - r};
+                widget.setFrameBound(bound);
             }
             widget.setModelRotation(float(item.yaw * M_PI / 180.0), float(item.pitch * M_PI / 180.0));
         } else if (item.type == "eng") {

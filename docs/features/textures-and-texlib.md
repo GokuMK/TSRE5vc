@@ -14,7 +14,8 @@ API examples, memory policy, format qualifications and verification commands.
 - OpenGL upload path: `src/tsre/texture/Texture.cpp:351`
 - ACE worker/document adapter: `src/tsre/texture/AceLib.cpp`
 - ACE container and codecs: `src/tsre/texture/AceDocument.cpp`, `src/tsre/texture/DxtCodec.cpp`
-- DDS loader (keep DXT blocks; uncompressed RGB decode): `src/tsre/texture/DdsLib.cpp:339`
+- DDS document and loader (every level; DXT blocks kept, an opaque DXT1 as BC1; pixels decoded): `src/tsre/texture/DdsDocument.cpp`, `src/tsre/texture/DdsLib.cpp`
+- KTX2 document and loader (BC1 to BC3 or pixels, Zstandard or zlib per level): `src/tsre/texture/KtxDocument.cpp`, `src/tsre/texture/KtxLib.cpp` (zstd in `thirdparty/zstd`)
 - Standard image loader (QImage -> RGB/RGBA): `src/tsre/texture/ImageLib.cpp:21`
 - Procedural/in-memory texture example (text rendering): `src/tsre/ogl/TextObj.cpp:64`, `src/tsre/texture/PaintTexLib.cpp:20`
 
@@ -35,6 +36,7 @@ API examples, memory policy, format qualifications and verification commands.
 Loader dispatch is based on file extension (or pseudo extension):
 - `.ace` -> `AceLib`
 - `.dds` -> `DdsLib`
+- `.ktx2` -> `KtxLib`
 - `.png/.bmp/.jpg/.tga` -> `ImageLib`
 - `.:paintTex` -> `PaintTexLib` (procedural/in-memory)
 - `.:mapTex` -> `MapLib` (procedural/in-memory)
@@ -59,7 +61,8 @@ Loader dispatch is based on file extension (or pseudo extension):
 - it scans existing textures and compares `pathid` against each `Texture::hashid[]` entry.
 - this supports aliases: an `.ace` and a `.dds` name of one texture find it.
 - which file a name loads is Open Rails' choice (`SharedTextureManager.Get`, since 2026-11-10): for an `.ace` or `.dds` name its `.dds` when there is one, else its `.ace` (`ContentPath::textureSource`; an `.ace` name's `.dds` in lowercase, a `.dds` name as spelt). For an `.ace` key a texture loaded from the `.dds` wins over one loaded from the `.ace` (both cached when the `.ace` was loaded before its `.dds` came), without a disk probe; a cache hit by either name probes nothing.
-- a `.dds` TSRE cannot read (`DdsLib`: DXT1, 3, 5 and uncompressed ones, not DX10's such as BC7) beside its `.ace`: the `.ace` loads into the same texture, its `pathid` kept, logged once.
+- a `.dds` TSRE cannot read (`DdsLib`: DXT1 to DXT5 and uncompressed ones, not DX10's such as BC7) beside its `.ace`: the `.ace` loads into the same texture, its `pathid` kept, logged once; one with no `.ace` beside it is logged once with its error.
+- a `.ktx2` (section 8) loads when it is named, or as TSRE's last step for an `.ace` or `.dds` name: its `.ktx2` only when none of the files the name could load is there, so an existing `.ace` or `.dds` always wins; no name is swapped for `.ktx2`. The same in a server client's `RouteFiles::textureSource`.
 - names written into MSTS files stay `.ace` (`ContentPath::authoredTextureName`): a terrain `.t`'s materials (`Terrain::setTexture`), the legacy procedural paint's match. An `.ace` written beside a `.dds` of its name (`AceLib::save`) logs that the `.dds` hides it; the terrain material library's imports take another name rather than make such a pair.
 - a texture that failed to load (`missing` or `error`) is remembered: `addTex` returns its id again (a usable texture of the same identity wins) instead of making a new entry and loading the file again for every shape that asks. `getTex` still finds only usable textures. A reload tries it again, at once and in place, so every holder of the id gets it: `addTex(..., true)` (legacy shape reload), `reloadTexIfPresent`, and `TexLib::retryIfFailed(id)`, which complex and glTF shape reloads call for their textures. `TexLib::reset()` (a route load) forgets them. A failed texture is found again by either of its names; a file added later is picked up by a reload, not by the next request.
 
@@ -109,7 +112,8 @@ Instead, render code checks `Texture::loaded` and calls `Texture::GLTextures()` 
 ### 4.1 CPU Decode/Conversion Happens Per-Format
 Each loader converts its input into CPU-side RGB/RGBA8:
 - `AceLib` structurally parses ACE with `AceDocument`, decodes planar/packed/indexed images to RGB/RGBA, and keeps DXT1/3/5 blocks for direct upload. DXT2/4 normalize premultiplied colors on CPU. CPU-only callers explicitly request pixels. Authored mip staging is independent of eventual filtering.
-- `DdsLib` stores DXT1/DXT3/DXT5 as encoded blocks (`compressedData`) and handles uncompressed DDS variants by decoding to RGB/RGBA `imageData`.
+- `DdsLib` reads through `DdsDocument`, as `AceLib` through `AceDocument`: the file's levels are kept (level 0 and `sourceMipmaps`), the texture quality skips the top ones, DXT1/DXT3/DXT5 stay blocks, and a DXT1 with no transparent texel in any level is DXT1 without alpha (`0x83f0`), so it goes to the GPU as BC1 rather than being expanded to BC3. DXT2/DXT4 and 16, 24 and 32-bit pixels are decoded to RGB/RGBA `imageData` (a 32-bit file's alpha only with its alpha flag).
+- `KtxLib` reads through `KtxDocument` the same way: BC1 (with or without alpha), BC2 and BC3 stay blocks, RGB8/RGBA8 pixels as they are, BGRA8 swizzled; only the levels kept are read and unpacked.
 - `ImageLib` uses `QImage` conversion to RGB888/RGBA8888.
 
 ### 4.2 GPU Upload is Usually Uncompressed (But Can Be Compressed)
@@ -123,15 +127,15 @@ Note:
 - `Game::AARemoveBorder` (alpha-border clearing) is not applied for the compressed upload path (we do not decode/patch/re-encode compressed blocks).
 
 Implications:
-- GPU textures can stay **compressed** for sources that provide compatible blocks (ACE and DDS DXT1/3/5).
+- GPU textures can stay **compressed** for sources that provide compatible blocks (ACE and DDS DXT1/3/5, KTX2 BC1 to BC3).
 - `editable` becomes `false` after upload (but `setEditable()` can read pixels back from GPU later; resident DXT3 uses compressed-byte readback plus CPU decoding, other formats use `glGetTexImage`).
 
 ---
 
 ## 5. Remaining Texture-Pipeline Work
 
-ACE and Texture now share CPU DXT decoding through `DxtCodec`; the DDS reader
-still has its own format parsing and does not stage its authored mip chain.
+ACE, DDS, KTX2 and Texture share CPU DXT decoding through `DxtCodec`; DDS and
+KTX2 stage their authored mip chains, as ACE does (textures task 06).
 Other image formats remain decoded RGB/RGBA sources. Full cache lifetime,
 deferred GPU deletion and concurrent reload ownership are not redesigned here.
 
@@ -165,3 +169,40 @@ TSRE can dump a quick texture summary to the console/debug output:
 Notes:
 - GPU bytes are estimated from the uploaded internal format recorded at upload time (`Texture::gpuInternalFormat`).
 - The dump is intended for quick comparisons (e.g. before/after refactors), not as a precise GPU profiler.
+
+---
+
+## 8. KTX2 Textures
+
+Since textures task 06 (`docs/tasks/textures/06-ktx2.md`): Khronos KTX 2.0
+files, for MaSzyna's pack above all (its DDS converted without loss), read
+and written by TSRE's own `KtxDocument`.
+
+What is read: a 2D texture (one layer, one face) of `BC1_RGB`, `BC1_RGBA`,
+`BC2`, `BC3`, `R8G8B8`, `R8G8B8A8` or `B8G8R8A8` (each `_UNORM`, its `_SRGB`
+twin read as the same: TSRE's shaders convert colour themselves), with
+supercompression Zstandard, zlib or none, rows top to bottom
+(`KTXorientation` `rd`, as DDS). The header, level index and key/value data
+are checked before anything is allocated. Basis Universal, BC4 to BC7, cube
+maps, arrays and 3D textures fail with a message naming them.
+
+What is written (the texture converter): the DDS's blocks and mip chain as
+they are, one Zstandard frame a level (level 19 by default, with its
+checksum), levels stored smallest first, `KTXorientation` `rd` and
+`KTXwriter`. A DXT1 becomes `BC1_RGB` when no texel of any level is
+transparent, else `BC1_RGBA` (both engines decode the same pixels; MaSzyna
+counts any BC1 as having no alpha, as it counts DXT1); DXT3 `BC2`, DXT5
+`BC3` (an opaque DXT5 stays BC3: MaSzyna counts it as translucent);
+uncompressed DDS `R8G8B8` or `R8G8B8A8`.
+
+Names: section 2.1. MaSzyna's names (`MaszynaPaths`) try `.ktx2` after their
+own list (`.dds .tga .ktx .png .bmp .jpg .tex`), a name written with `.ktx2`
+first; `MaszynaMaterial` takes a KTX2's alpha from its format as from the DDS
+it came from (any BC1 none, BC2 and BC3 yes). How the lookup finds a file is a
+developer switch while its Windows timings choose: `TSRE_MASZYNA_LOOKUP`
+`checks` (the default, file by file), `listing` (each folder's names read
+once) or `lazy` (listed from a folder's 8th lookup); with it set, `log.txt`
+has a summary line after the trainset scan and after each model's materials.
+
+Converting: `docs/features/ace-converter.md` (`--folder FOLDER --to ktx2`).
+Checks: the app suite `ktx2`.

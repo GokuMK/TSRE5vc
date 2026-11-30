@@ -135,7 +135,7 @@ sensitive. The `.sd` must be a text (Unicode) file.
 
 | Entry | Values | Meaning |
 | --- | --- | --- |
-| `Document` | `"file.rml"` | The document, in the route's or the trainset's `DISPLAYS` folder; a subfolder is allowed (`"boards/odjazdy.rml"`), and so is a root (`"[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rml"`: one document for many trainsets; section 5, Paths). Required. |
+| `Document` | `"file.rml"` | The document, in the route's or the trainset's `DISPLAYS` folder; a subfolder is allowed (`"boards/odjazdy.rml"`), and so is a root (`"[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rml"`: one document for many trainsets; section 5, Paths). A plain name the folder lacks is a shared document (section 5, Shared documents). Required. |
 | `Image` | `"name.ace"` | A texture replacement: the texture image, as the shape's `images` list names it (no folder). |
 | `ShapeHierarchy` | `"MATRIX"` | A square: the matrix it hangs on. Optional: the shape's root. |
 | `Position` | `x y z` | A square: its centre, metres, in that matrix's space. |
@@ -162,14 +162,19 @@ model's left) can be written as they are, with one line
   `data-for="row, i : departures"`, conditions `data-if="…"`, and any
   attribute or style can be bound (`data-attr-src`, `data-style-…`). See
   RmlUi's data bindings documentation.
-- **Fonts:** TSRE's UI fonts, `Noto Sans` regular and bold. Fonts of your
-  own (a font file, `@font-face`) are not read yet.
+- **Fonts:** TSRE's UI fonts, `Noto Sans` regular and bold, and
+  `Noto Sans Mono` regular and bold: every character of it 0.6 em wide
+  (whole pixels: 32 px at `font-size: 53px`), for text on a grid, as an
+  LCD's modules (the light board example). Fonts of your own (a font
+  file, `@font-face`) are not read yet.
 - **Pictures:** an `<img src="…">` or a `decorator: image(…)` is read from
   the asset's **texture folder**, as its shapes' textures are: the route's
   `TEXTURES` for a route's document, the trainset's own folder for a
   train's. Formats: ACE, DDS, PNG, JPG, BMP, TGA. Pictures load in the
   background; a display drawn before its pictures arrive is drawn again
-  as soon as they are there.
+  as soon as they are there. A picture is drawn as its file stores it, top
+  row first; MaSzyna's DDS pictures are stored bottom row first, so a
+  document turns one over: `transform: scale(1, -1)`.
 - **Stylesheets and scripts** (`.rcss`, `.lua`) are read next to the
   document.
 - **Paths:** a path in a document (a stylesheet, a script, a picture) and
@@ -181,7 +186,34 @@ model's left) can be written as they are, with one line
   (a train's: its trainset's folder) and `[[Here]]` (the same as none).
   For example `<link type="text/rcss" href="[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rcss"/>`.
   Do not use `..` or absolute paths: `..` is refused, and a document reads
-  nothing outside the game folder and TSRE's UI folder.
+  nothing outside the game folder, TSRE's UI folder and the shared folder
+  it lies in.
+- **Shared documents:** a plain `Document` name (`"timetable.rml"`: no
+  folder, no root) that the route's or the trainset's `DISPLAYS` folder
+  lacks is looked up in TSRE's `assets/displays` folder (yours: documents
+  you download or write for every game folder; TSRE does not ship it),
+  then in TSRE's own `appdata/<version>/ui/displays`: the timetable book,
+  `timetable.rml`, and a cab radio's panel, `koliber.rml` (`Input ( Eng )`,
+  512 × 128: the radio switch's `cabRadio`, its channel and volume; a
+  square of 4:1 or a screen's texture, for example
+  `Document ( "koliber.rml" ) Image ( "radio.ace" ) Resolution ( 512 128 )
+  Surface ( Glass ) Input ( Eng )`). A shape outside a route and a trainset (`GLOBAL`)
+  takes them too, and a document of your own in `DISPLAYS` always comes
+  first. In a shared document, paths go down from its own folder
+  (pictures too), roots name the game being run (`[[Textures]]`,
+  `[[Game]]`, `[[Route]]`…), and `[[Vehicle]]` is refused: there is no
+  one vehicle.
+- **Looked at closer:** a player looks at a display closer with E: in a
+  cab the one under the mouse, walking a square within 10 m that the
+  view's middle aims at. The camera goes in front of it, the display 60 %
+  of the view's width (85 % of its height for a tall one); a display too
+  small for that from 0.25 m is zoomed. E held takes the camera out, Esc
+  back. While looked at, the document gets the keys first: RmlUi's
+  `keydown` and `keyup` on its body (`onkeydown`, comparing
+  `event.parameters.key_identifier` with `rmlui.key_identifier.X`), and
+  text typed into a focused text field. A key its handler stops
+  (`event:StopPropagation()`) goes no further; any other works as before
+  (the driving keys). E and Esc are never the document's.
 - **Sharing:** displays showing the same document, with the same inputs
   (the same platform, station or train) at the same resolution, share one
   texture: a station's boards, a train's cars.
@@ -215,9 +247,12 @@ gives empty text, except with `default`.
 | `pad(width, fill)` | Filled on the left (with `0` unless `fill` says). | `{{ day \| pad(2) }}` → `02` |
 | `default(text)` | `text` where the value is empty. | `{{ row.platform \| default('-') }}` |
 | `add_minutes(n)` | The time `n` minutes later. | `{{ row.time \| add_minutes(row.delay) }}`: the expected time |
-| `minutes_until(clock)` | Minutes from the clock to a time, negative once passed. | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
+| `minutes_until(clock)`, `minutes_until(clock, 'up')` | Minutes from the clock to a time, negative once passed; rounded down, or up with `'up'` (MaSzyna's terminals: 30 s left is 1 minute). | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
+| `countdown(clock)` | The time left from the clock to a time as `H:MM:SS`, empty once passed. | `{{ train.departs \| countdown(clock) }}` → `0:07:20` |
+| `bit(mask)` | Whether a number has any of the mask's bits. | `data-if="eng.lamps1 \| bit(4)"` |
 | `cycle(seconds, a, b, …)` | One of the values in turn by the clock, each for that many seconds. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
 | `has(word)` | Words separated by spaces hold the word: a car's tags. | `data-if="car.tags \| has('bike')"` |
+| `seven_segment(place, places)` | The lit segments of one place of a seven-segment display, as class names `seg-a` to `seg-g` (`seg-dp`: a point): the value right-aligned on `places` places, `place` from 0 on the left; a number without its fraction and leading zeros, text as given (digits, `-`, letters such as `E`, `r`). Digits drawn in CSS without a font: each place an element holding seven segments, one rule per segment showing it (`.seg-a .a { display: block; }`). | `data-attr-class="'digit ' + (speed \| seven_segment(0, 3))"` |
 
 The clock goes into `cycle` and `minutes_until` as `clock`: RmlUi works an
 expression out again only when data in it changes. RmlUi's own functions
@@ -254,6 +289,26 @@ clash with another document's. Lua runs under a time limit. (This example,
 z2_drzwi_lua.rml, is also there without Lua: z2_drzwi.rml does the same with
 `cycle`.)
 
+What the Lua reads and calls:
+
+- **`display`**: the document's data (section 6) as Lua tables, the same
+  names, lists from 1: `display.train.stops[1].station`, `display.eng.speed`,
+  `display.train.cars[2].eng.doorsLeft`, `display.params.tex`,
+  `display.device.on`, `display.clock`. Set before the document's Lua runs
+  (its update, touches, keys), so no hidden elements bound to the data are
+  needed. A value not published is `nil`.
+- **TSRE's functions** (the table above) as Lua functions:
+  `local f = require "tsre.document"`, then
+  `f.minutes_until(stop.departs, display.clock, "up")`, `f.pad(day, 2)`,
+  `f.cycle(display.clock, 3, true, false)`; the value first, then the
+  arguments, as in an expression.
+- **Shared Lua**: `require "displays.common"` (escaping text for RML,
+  times as minutes, a value counting as on, pages as classes) and
+  `require "displays.maszyna_table"` (MaSzyna's driver's timetable table)
+  from TSRE; a pack's own modules in the user's `assets` folder
+  (`assets/displays/x.lua` is `require "displays.x"`), TSRE's own found
+  first.
+
 ## 6. What a document can read
 
 Every document:
@@ -265,6 +320,7 @@ Every document:
 | `date` | `yyyy-MM-dd`. |
 | `hours`, `minutes`, `seconds` | Numbers, for clock hands (`data-style-transform`). |
 | `year`, `month`, `day` | Numbers, for a date in another order (or `format_date`). |
+| `sun` | The sun's elevation in degrees, negative below the horizon: `data-if="sun &lt; 0"` for a night look. |
 
 With `Input ( Station )` (all the station's platforms), a station's
 boards:
@@ -313,7 +369,8 @@ With `Input ( Train )` (a car's display):
 | `train.delay` | Minutes late. |
 | `train.stops` | Its stops on the route, a list: `station`, `platform`, `arrives`, `departs` (booked), `passed` (left already). |
 | `train.extra.<key>` | The user's own data (section 7). |
-| `train.cars` | Its cars from its front, as they are now (cars coupled or cut off), a list: `index` (from 0), `number`, `tags` (section 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (the vehicle's file name). |
+| `train.cars` | Its cars from its front, as they are now (cars coupled or cut off), a list: `index` (from 0), `number`, `tags` (section 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (the vehicle's file name; a MaSzyna car's is its consist row, `<type>\|<skin>`, `218ma_a_p4\|sa132-006a`). |
+| `train.ahead` | A driven train's track ahead, as explore mode's track monitor shows it; `train.ahead.known` is false for any other train. `speed`, `projected`, `limit` (m/s) and `speed_text`, `projected_text`, `limit_text` (the user's units); `control` (`Auto Signal`, `Node : End Path`) and `why`; `gradient` (%, + uphill); `direction` (1 forward, 0, -1 back); `milepost` and `has_milepost` (the reading at its front); `metric_route`; `items` by distance, a list: `kind` (`signal`, `speed_signal`, `speed_post`, `milepost`, `station`, `reversal`, `switch`, `authority`), `distance` (m) and `distance_text`, `speed` (m/s, -1 none) and `speed_text` (both texts in the route's units, as on its signs), `speed_kind` (`standard`, `warning`, `zone_start`, `zone_end`), `aspect` (`clear_2` to `stop`, `permission`, `none`), `side` (a switch's `left` or `right`), `text` (a milepost's value), `length` (a station's platform), `enabled` (a reversal within reach), `authority`. |
 
 With `Input ( Car )`, all of that and the car the display is on, each car a
 document of its own:
@@ -455,6 +512,11 @@ per vehicle, and writes the row for all of them.
   a lamp reaches it. A printed board.
 - Without `Surface`, a replaced texture's parts keep the shape's own
   material, PBR included.
+- A document may say it itself on its body, `<body surface="paper">` (or
+  `"glass"`): it counts where its block gives no `Surface` (a square, a
+  replaced texture, a paper timetable where the binding makes screens
+  glass). A block's own `Surface` comes first: the shape's author knows
+  the part.
 
 The departures board in section 1 is shown both ways, by day under the
 platform's roof.
@@ -472,7 +534,6 @@ Problems are listed in **Window > Errors and Messages**, each once:
 - an `Image` the shape has not (nothing shows the document);
 - a `ShapeHierarchy` the shape has not (the square hangs on the root);
 - a picture not found;
-- a display's `Input ( Eng )`, not supported yet;
 - a document that did not load, and RmlUi's errors and warnings in a
   document (its log has the details).
 
@@ -509,3 +570,77 @@ for its texture or its square, and keep the rest.
   still drawn again (the same picture).
 - Not yet: displays in cabs (the cab's screens, CVF) and clicking on a
   display; both come later.
+
+## 12. Cameras and mirrors
+
+A vehicle can carry cameras and mirrors, blocks in its model's `.sd`
+beside its displays:
+
+- **A camera** (`ESD_TSRECamera`): a place and a look on the vehicle.
+  Monitors show its picture: a display block with `View` instead of
+  `Document`, or a picture in a document.
+- **A mirror** (`ESD_TSREMirror`): a glass, a square on the vehicle. It
+  shows the scene reflected in it as the eye sees it from where it is.
+
+```
+ESD_TSRECamera (
+    Name ( "rear-left" )
+    ShapeHierarchy ( "LUSTERKO_L" )
+    Position ( -1.62 2.9 0.4 )
+    Rotation ( 0 180 0 )
+    Fov ( 60 )
+    Resolution ( 512 384 )
+    RefreshRate ( 0.066 )
+    Far ( 300 )
+)
+ESD_TSREMirror (
+    Name ( "left" )
+    ShapeHierarchy ( "lusterko1" )
+    Position ( 0 0 0.002 )
+    Size ( 0.18 0.36 0 )
+    Outline ( -0.5 -0.5  0.5 -0.5  0.5 0.5  -0.38 0.5 )
+)
+ESD_TSREDisplay (
+    View ( "rear-left" )
+    Image ( "monitor.ace" )
+)
+```
+
+| Entry | Camera | Mirror | Meaning |
+| --- | --- | --- | --- |
+| `Name` | Required | Required | Its name: `View` and `view:` pictures find a camera by it. |
+| `ShapeHierarchy`, `Position`, `Rotation` | `Position` required | `Position` required | As a square's (section 4). A camera looks the way a square faces (+z after its turn), its up +y. A mirror's glass is the square, reflecting on the side it faces. Both move with their matrix: a folding arm takes them along. |
+| `Size` | | Required | The glass's width and height in metres (the third value 0). |
+| `Outline` | | Optional | The glass's shape where it is not the whole square (an analog mirror's rounded or cut corners): its edge's corners in order, `x y` pairs in the square's own units, -0.5 to 0.5 (+x the picture's left, as the square's texture; +y its top), either way round, at least three. The mirror is drawn in that shape, its view still the square's. |
+| `Fov` | Optional, 60 | | The camera's vertical field of view in degrees. |
+| `Resolution` | Optional, 512 × 384 | Optional, 256 pixels along the glass's longer side | Its picture in pixels. |
+| `RefreshRate` | Optional | | Seconds between a camera's pictures (`0.066`: 15 a second); none: as often as the frame's budget lets. |
+| `Far` | Optional | Optional | How far it sees, metres; none: 500. |
+
+Showing a camera:
+
+- `View ( "name" )` in a display block, with an `Image` or a square
+  (section 4) and no `Document`: the camera's picture fills it.
+- In a document: `<img src="view:name"/>`, its size as the style gives
+  it. A monitor's own layout (two cameras side by side with their labels)
+  is a document with such pictures, redrawn when a camera has a new
+  picture.
+- A name finds the vehicle's own camera first, then the nearest car's in
+  its train: a cab's monitor shows the cameras on the unit's other cars.
+
+Mirrors follow Settings → Rendering → Reflections: with reflections off,
+a mirror shows the model's own glass.
+
+Each frame draws at most one mirror (one in front of the eye, within
+40 m) and one camera (one shown in that frame, due by its
+`RefreshRate`), the longest waiting first.
+
+Until TSRE's renderers draw the views (a renderer task), each camera and
+mirror shows a placeholder: colour bars, its name, `camera` or `mirror`.
+That is enough to place them and to lay out monitors. For tests,
+`TSRE_VIEW_SURFACES=placeholder` keeps the placeholders and
+`TSRE_VIEW_SURFACES=off` leaves cameras and mirrors out.
+
+Not yet: route cameras (platform monitors), a closer look (E) at a
+monitor and touch on it, mirrors found in a model without an `.sd`
+(MaSzyna's).

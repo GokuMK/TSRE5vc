@@ -40,6 +40,7 @@
 #include <tsre/tests/TestRunner.h>
 #include <settings/SettingsRegistration.h>
 #include <settings/SettingsManager.h>
+#include <tsre/ui/UiScreen.h>
 #include <settings/SettingsProfile.h>
 #include <settings/SettingsAccess.h>
 #include <TranslationManager.h>
@@ -751,6 +752,9 @@ int main(int argc, char *argv[]){
         return TsreTests::run(opts);
     }
 
+    // The panels' places (task explore 07), kept in the profile; the
+    // checks above keep none.
+    Ui::Screen::setPlacesFile(QDir(SettingsManager::instance().profileDirectory()).filePath("ui-places.json"));
     //app.set
     Game::PixelRatio = app.devicePixelRatio();
     qDebug() << "devicePixelRatio"<< app.devicePixelRatio();

@@ -14,6 +14,7 @@
 #include <tsre/texture/AceLib.h>
 #include <tsre/texture/DdsLib.h>
 #include <tsre/texture/ImageLib.h>
+#include <tsre/texture/KtxLib.h>
 #include <tsre/texture/PaintTexLib.h>
 #include <tsre/texture/MapLib.h>
 #include <tsre/texture/Texture.h>
@@ -90,10 +91,19 @@ int findTexture(const QString &key, bool failed = false) {
 void loadAceForUnreadableDds(Texture *texture) {
     if(texture == nullptr || (!texture->missing && !texture->error))
         return;
+    static QMutex warnedMutex;
+    static QSet<QString> warned;
     const QString dds = texture->pathid;
     const QString ace = ContentPath::withExtension(dds, "ace");
-    if(!QFileInfo(ace).isFile())
+    if(!QFileInfo(ace).isFile()) {
+        // Nothing to load instead: said once a file.
+        QMutexLocker lock(&warnedMutex);
+        if(!texture->errorMessage.isEmpty() && !warned.contains(dds)) {
+            warned.insert(dds);
+            qWarning().noquote() << "DDS:" << dds << texture->errorMessage;
+        }
         return;
+    }
     AceLoadOptions options;
     options.quality = Game::textureQuality;
     QString error;
@@ -102,8 +112,6 @@ void loadAceForUnreadableDds(Texture *texture) {
     texture->missing = false;
     texture->error = false;
     texture->errorMessage.clear();
-    static QMutex warnedMutex;
-    static QSet<QString> warned;
     QMutexLocker lock(&warnedMutex);
     if(!warned.contains(dds)) {
         warned.insert(dds);
@@ -250,7 +258,7 @@ void releaseResident(Texture &texture) {
 
 // The loader of a texture file's type, false for none. Reloads run at once.
 bool fileType(const QString &type) {
-    return type == "ace" || type == "dds" || type == "png" || type == "bmp" || type == "jpg"
+    return type == "ace" || type == "dds" || type == "ktx2" || type == "png" || type == "bmp" || type == "jpg"
             || type == "jpeg" || type == "tga";
 }
 
@@ -272,6 +280,8 @@ void startLoad(Texture *texture, bool reload, TexLib::Loading loading = TexLib::
         loadTexture<AceLib>(texture, threaded(AceLib::IsThread));
     } else if(type == "dds"){
         loadTexture<DdsLib>(texture, threaded(DdsLib::IsThread));
+    } else if(type == "ktx2"){
+        loadTexture<KtxLib>(texture, threaded(KtxLib::IsThread));
     } else if(type == "png"||type == "bmp"||type == "jpg"||type == "jpeg"/*||type == "dds"*/||type == "tga"){
         loadTexture<ImageLib>(texture, threaded(ImageLib::IsThread));
     } else if(type == ":painttex"){
@@ -679,6 +689,13 @@ QSize TexLib::imageSize(QString pathid) {
         if(!header.startsWith("DDS "))
             return QSize();
         return QSize(int(u32(header, 16)), int(u32(header, 12)));
+    }
+    if(type == "ktx2"){
+        // The identifier, vkFormat, typeSize, width, height (0: 1D).
+        const QByteArray header = file->read(28);
+        if(!KtxDocument::isKtx2(header) || header.size() < 28)
+            return QSize();
+        return QSize(int(u32(header, 20)), std::max(1, int(u32(header, 24))));
     }
     if(type == "ace"){
         // The SIMISA envelope, then the ACE header: version, flags, width,

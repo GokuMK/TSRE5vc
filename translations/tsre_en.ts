@@ -4,88 +4,88 @@
 <context>
     <name></name>
     <message id="ace.converter.encoding.rgb">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="14"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="15"/>
         <source>RGB (24-bit, no alpha)</source>
         <translation>RGB (24-bit, no alpha)</translation>
     </message>
     <message id="ace.converter.encoding.rgba">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="16"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="17"/>
         <source>RGBA (8-bit alpha)</source>
         <translation>RGBA (8-bit alpha)</translation>
     </message>
     <message id="ace.converter.encoding.mask">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="18"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="19"/>
         <source>RGB + 1-bit mask</source>
         <translation>RGB + 1-bit mask</translation>
     </message>
     <message id="ace.converter.encoding.dxt1">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="20"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="21"/>
         <source>DXT1 (opaque)</source>
         <translation>DXT1 (opaque)</translation>
     </message>
     <message id="ace.converter.encoding.dxt1.mask">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="22"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="23"/>
         <source>DXT1 (1-bit alpha)</source>
         <translation>DXT1 (1-bit alpha)</translation>
     </message>
     <message id="ace.converter.encoding.dxt3">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="24"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="25"/>
         <source>DXT3 (4-bit alpha)</source>
         <translation>DXT3 (4-bit alpha)</translation>
     </message>
     <message id="ace.converter.encoding.dxt5">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="26"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="27"/>
         <source>DXT5 (interpolated alpha)</source>
         <translation>DXT5 (interpolated alpha)</translation>
     </message>
     <message id="ace.converter.encoding.rgb565">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="28"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="29"/>
         <source>RGB565 (16-bit, no alpha)</source>
         <translation>RGB565 (16-bit, no alpha)</translation>
     </message>
     <message id="ace.converter.encoding.argb1555">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="30"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="31"/>
         <source>ARGB1555 (1-bit alpha)</source>
         <translation>ARGB1555 (1-bit alpha)</translation>
     </message>
     <message id="ace.converter.encoding.argb4444">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="32"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="33"/>
         <source>ARGB4444 (4-bit alpha)</source>
         <translation>ARGB4444 (4-bit alpha)</translation>
     </message>
     <message id="ace.converter.encoding.dxt2">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="34"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="35"/>
         <source>DXT2 (premultiplied alpha)</source>
         <translation>DXT2 (premultiplied alpha)</translation>
     </message>
     <message id="ace.converter.encoding.dxt4">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="36"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="37"/>
         <source>DXT4 (premultiplied alpha)</source>
         <translation>DXT4 (premultiplied alpha)</translation>
     </message>
     <message id="ace.converter.encoding.indexed.rgb">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="38"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="39"/>
         <source>Indexed RGB (up to 256 colors)</source>
         <translation>Indexed RGB (up to 256 colors)</translation>
     </message>
     <message id="ace.converter.encoding.indexed.rgba">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="40"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="41"/>
         <source>Indexed RGBA (up to 256 colors)</source>
         <translation>Indexed RGBA (up to 256 colors)</translation>
     </message>
     <message id="ace.converter.filter.input.images">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="262"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="287"/>
         <source>Images</source>
         <oldsource>Images (%1);;All files (*)</oldsource>
         <translation>Images</translation>
     </message>
     <message id="ace.converter.filter.input.all.files">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="264"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="289"/>
         <source>All files</source>
         <translation>All files</translation>
     </message>
     <message id="ace.converter.filter.output.image">
-        <location filename="../src/aceConverter/AceConverter.cpp" line="272"/>
+        <location filename="../src/aceConverter/AceConverter.cpp" line="297"/>
         <source>%1 image</source>
         <oldsource>%1 image (*.%2)</oldsource>
         <translation>%1 image</translation>
@@ -1224,18 +1224,23 @@ Consist with this file name already exist. Overwrite?
         <source>Walk areas: recastnavigation © 2009 Mikko Mononen, &lt;a href=&quot;recast&quot;&gt;zlib licence&lt;/a&gt;.</source>
         <translation>Walk areas: recastnavigation © 2009 Mikko Mononen, &lt;a href=&quot;recast&quot;&gt;zlib licence&lt;/a&gt;.</translation>
     </message>
-    <message id="route.editor.about.window.label.rmlui">
+    <message id="route.editor.about.window.label.zstd">
         <location filename="../src/routeEditor/AboutWindow.cpp" line="88"/>
+        <source>Texture compression: zstd © Meta Platforms, Inc. and affiliates, &lt;a href=&quot;zstd&quot;&gt;BSD licence&lt;/a&gt;.</source>
+        <translation>Texture compression: zstd © Meta Platforms, Inc. and affiliates, &lt;a href=&quot;zstd&quot;&gt;BSD licence&lt;/a&gt;.</translation>
+    </message>
+    <message id="route.editor.about.window.label.rmlui">
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="98"/>
         <source>Game UI: RmlUi © The RmlUi Team, &lt;a href=&quot;rmlui&quot;&gt;MIT licence&lt;/a&gt;.</source>
         <translation>Game UI: RmlUi © The RmlUi Team, &lt;a href=&quot;rmlui&quot;&gt;MIT licence&lt;/a&gt;.</translation>
     </message>
     <message id="route.editor.about.window.label.style100">
-        <location filename="../src/routeEditor/AboutWindow.cpp" line="104"/>
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="114"/>
         <source>People&apos;s animations: &lt;a href=&quot;https://www.ianxmason.com/100style/&quot;&gt;The 100STYLE Dataset&lt;/a&gt; © Ian Mason, &lt;a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;&gt;CC BY 4.0&lt;/a&gt;, cut into loops and retargeted.</source>
         <translation>People&apos;s animations: &lt;a href=&quot;https://www.ianxmason.com/100style/&quot;&gt;The 100STYLE Dataset&lt;/a&gt; © Ian Mason, &lt;a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;&gt;CC BY 4.0&lt;/a&gt;, cut into loops and retargeted.</translation>
     </message>
     <message id="route.editor.about.window.button.browse">
-        <location filename="../src/routeEditor/AboutWindow.cpp" line="113"/>
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="123"/>
         <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="227"/>
         <source>Close</source>
         <translation>Close</translation>
@@ -2923,143 +2928,153 @@ Consist with this file name already exist. Overwrite?
         <translation>Procedural terrain</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.undo">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8170"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8566"/>
         <source>&amp;Undo</source>
         <translation>&amp;Undo</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5298"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5694"/>
         <source>OSM Data</source>
         <translation>OSM Data</translation>
     </message>
     <message id="route.editor.glwidget.walk.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1058"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1060"/>
         <source>Walk</source>
         <translation>Walk</translation>
     </message>
     <message id="route.editor.glwidget.walk.no.place">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1060"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1062"/>
         <source>No place to stand near the camera: within the route&apos;s reach of a track, on a floor where a person fits. Fly nearer to a track.</source>
         <translation>No place to stand near the camera: within the route&apos;s reach of a track, on a floor where a person fits. Fly nearer to a track.</translation>
     </message>
+    <message id="displays.focus.hint">
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4558"/>
+        <source>E: look closer</source>
+        <translation>E: look closer</translation>
+    </message>
+    <message id="displays.focus.look">
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4652"/>
+        <source>Look closer</source>
+        <translation>Look closer</translation>
+    </message>
     <message id="route.editor.route.editor.glwidget.osm.no.directory">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5303"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5699"/>
         <source>Set the OpenStreetMap data directory first, in Settings &gt; Maps and geodata &gt; Geodata. It holds the .osm.pbf files downloaded for your area, for example from Geofabrik.</source>
         <translation>Set the OpenStreetMap data directory first, in Settings &gt; Maps and geodata &gt; Geodata. It holds the .osm.pbf files downloaded for your area, for example from Geofabrik.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.no.reference">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5309"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5705"/>
         <source>This route has no geographic reference, so OSM data cannot be placed on it.</source>
         <translation>This route has no geographic reference, so OSM data cannot be placed on it.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5806"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6202"/>
         <source>Imagery</source>
         <translation>Imagery</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.no.reference">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5809"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6205"/>
         <source>This route has no geographic reference, so imagery cannot be placed on it.</source>
         <translation>This route has no geographic reference, so imagery cannot be placed on it.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.no.source">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5811"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6207"/>
         <source>No imagery source can be shown: %1</source>
         <translation>No imagery source can be shown: %1</translation>
     </message>
     <message id="route.editor.map.measure.distance">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5863"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6259"/>
         <source>Measure Distance</source>
         <translation>Measure Distance</translation>
     </message>
     <message id="route.editor.map.shunting.to.here">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5887"/>
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5913"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6283"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6309"/>
         <source>Shunting Path to Here</source>
         <translation>Shunting Path to Here</translation>
     </message>
     <message id="route.editor.map.shunting.end">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5892"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6288"/>
         <source>End Shunting</source>
         <translation>End Shunting</translation>
     </message>
     <message id="route.editor.map.shunting.no.track">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5915"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6311"/>
         <source>No track at the pointer: right-click on a track.</source>
         <translation>No track at the pointer: right-click on a track.</translation>
     </message>
     <message id="route.editor.glwidget.undo.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8099"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8495"/>
         <source>Undo</source>
         <translation>Undo</translation>
     </message>
     <message id="route.editor.glwidget.undo.activity.locked">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8101"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8497"/>
         <source>The last change is to the activity: it can be undone when the simulation stops.</source>
         <translation>The last change is to the activity: it can be undone when the simulation stops.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.copy">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8176"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8572"/>
         <source>&amp;Copy</source>
         <translation>&amp;Copy</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.paste">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8182"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8578"/>
         <source>&amp;Paste</source>
         <translation>&amp;Paste</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.similar.1x1">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8188"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8584"/>
         <source>&amp;Select Similar 1x1</source>
         <translation>&amp;Select Similar 1x1</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.similar.3x3">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8194"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8590"/>
         <source>&amp;Select Similar 3x3</source>
         <translation>&amp;Select Similar 3x3</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.tool">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8200"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8596"/>
         <source>&amp;Select Tool</source>
         <translation>&amp;Select Tool</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.terrain.object">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8206"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8602"/>
         <source>&amp;Set Terrain to Object</source>
         <translation>&amp;Set Terrain to Object</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.position.terrain">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8212"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8608"/>
         <source>&amp;Set position to Terrain</source>
         <translation>&amp;Set position to Terrain</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.rotation.terrain">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8218"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8614"/>
         <source>&amp;Set rotation to Terrain</source>
         <translation>&amp;Set rotation to Terrain</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8224"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8620"/>
         <source>&amp;Pick for placement</source>
         <translation>&amp;Pick for placement</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.rotation.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8230"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8626"/>
         <source>&amp;Pick rotation for placement</source>
         <translation>&amp;Pick rotation for placement</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.elevation.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8236"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8632"/>
         <source>&amp;Pick elevation for placement</source>
         <translation>&amp;Pick elevation for placement</translation>
     </message>
     <message id="route.editor.context.object">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8248"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8644"/>
         <source>Object: %1</source>
         <translation>Object: %1</translation>
     </message>
     <message id="route.editor.context.no.tool">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8266"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8662"/>
         <source>No Tool</source>
         <translation>No Tool</translation>
     </message>
@@ -3237,7 +3252,7 @@ Choose No to fill the whole tile with the selected material instead.</translatio
         <translation>&amp;Nearest TDB/RDB Vector</translation>
     </message>
     <message id="route.editor.context.edit">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8284"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8680"/>
         <source>Edit</source>
         <translation>Edit</translation>
     </message>
@@ -13245,37 +13260,37 @@ Profile used at application startup: %1</translation>
         <translation>Images (*.png *.bmp *.tga)</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.flip">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1160"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1170"/>
         <source>&amp;Flip</source>
         <translation>&amp;Flip</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.move.left">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1164"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1174"/>
         <source>&amp;Move Left</source>
         <translation>&amp;Move Left</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.move.right">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1168"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1178"/>
         <source>&amp;Move right</source>
         <translation>&amp;Move right</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.delete">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1172"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1182"/>
         <source>&amp;Delete</source>
         <translation>&amp;Delete</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.copy">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1176"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1186"/>
         <source>&amp;Copy</source>
         <translation>&amp;Copy</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.paste.right">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1180"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1190"/>
         <source>&amp;Paste Right</source>
         <translation>&amp;Paste Right</translation>
     </message>
     <message id="shape.viewer.context.selected.unit">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1194"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1204"/>
         <source>Selected Unit</source>
         <translation>Selected Unit</translation>
     </message>
@@ -13619,12 +13634,12 @@ Profile used at application startup: %1</translation>
         <translation>Saved %1</translation>
     </message>
     <message id="tsre.game.title.tsre">
-        <location filename="../src/tsre/Game.cpp" line="610"/>
+        <location filename="../src/tsre/Game.cpp" line="613"/>
         <source>TSRE</source>
         <translation>TSRE</translation>
     </message>
     <message id="tsre.game.text.welcome.in.tsre.this.is.experimental.version">
-        <location filename="../src/tsre/Game.cpp" line="613"/>
+        <location filename="../src/tsre/Game.cpp" line="616"/>
         <source>Welcome in TSRE!
 
 This is experimental version.
@@ -15623,7 +15638,7 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>Choose an activity first.</translation>
     </message>
     <message id="simulation.error.no.trains">
-        <location filename="../src/tsre/sim/SimulationSession.cpp" line="131"/>
+        <location filename="../src/tsre/sim/SimulationSession.cpp" line="133"/>
         <source>The activity has no train the simulation can run.</source>
         <translation>The activity has no train the simulation can run.</translation>
     </message>
@@ -15911,12 +15926,12 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>a standing consist</translation>
     </message>
     <message id="simulation.error.drive.timetable">
-        <location filename="../src/tsre/sim/SimulationSession.cpp" line="159"/>
+        <location filename="../src/tsre/sim/SimulationSession.cpp" line="161"/>
         <source>Choose the player&apos;s train first: a train with an engine.</source>
         <translation>Choose the player&apos;s train first: a train with an engine.</translation>
     </message>
     <message id="simulation.error.drive.player">
-        <location filename="../src/tsre/sim/SimulationSession.cpp" line="162"/>
+        <location filename="../src/tsre/sim/SimulationSession.cpp" line="164"/>
         <source>The activity has no player&apos;s train with an engine to drive.</source>
         <translation>The activity has no player&apos;s train with an engine to drive.</translation>
     </message>
@@ -17685,7 +17700,7 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>F</translation>
     </message>
     <message id="ui.loco.throttle">
-        <location filename="../src/tsre/tests/CabViewTestSuite.cpp" line="599"/>
+        <location filename="../src/tsre/tests/CabViewTestSuite.cpp" line="614"/>
         <location filename="../src/tsre/ui/UiTexts.cpp" line="63"/>
         <source>Throttle</source>
         <translation>Throttle</translation>
@@ -18175,6 +18190,41 @@ Missing local elevation files (downloaded automatically when supported):
         <source>Skip</source>
         <translation>Skip</translation>
     </message>
+    <message id="ui.explore.monitor.title">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="297"/>
+        <source>Track Monitor</source>
+        <translation>Track Monitor</translation>
+    </message>
+    <message id="ui.explore.monitor.speed">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="299"/>
+        <source>Speed:</source>
+        <translation>Speed:</translation>
+    </message>
+    <message id="ui.explore.monitor.projected">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="301"/>
+        <source>Projected:</source>
+        <translation>Projected:</translation>
+    </message>
+    <message id="ui.explore.monitor.limit">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="303"/>
+        <source>Limit:</source>
+        <translation>Limit:</translation>
+    </message>
+    <message id="ui.explore.monitor.milepost">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="305"/>
+        <source>Milepost</source>
+        <translation>Milepost</translation>
+    </message>
+    <message id="ui.explore.monitor.column.limit">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="307"/>
+        <source>Limit</source>
+        <translation>Limit</translation>
+    </message>
+    <message id="ui.explore.monitor.distance">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="309"/>
+        <source>Dist</source>
+        <translation>Dist</translation>
+    </message>
     <message id="ui.loco.shunt.field">
         <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="693"/>
         <location filename="../src/tsre/ui/UiTexts.cpp" line="175"/>
@@ -18627,55 +18677,61 @@ Missing local elevation files (downloaded automatically when supported):
         <source>Picked: %1 parts, materials %2.</source>
         <translation>Picked: %1 parts, materials %2.</translation>
     </message>
+    <message id="shape.materials.texture.filter.all.files">
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="754"/>
+        <source>All files</source>
+        <translation>All files</translation>
+    </message>
     <message id="shape.materials.texture.dialog">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="752"/>
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="802"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="758"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="808"/>
         <source>Texture</source>
         <translation>Texture</translation>
     </message>
     <message id="shape.materials.texture.filter">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="754"/>
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="804"/>
-        <source>Textures (*.ace *.dds *.png *.jpg *.jpeg *.bmp *.tga);;All files (*)</source>
-        <translation>Textures (*.ace *.dds *.png *.jpg *.jpeg *.bmp *.tga);;All files (*)</translation>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="752"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="810"/>
+        <source>Textures</source>
+        <oldsource>Textures (*.ace *.dds *.png *.jpg *.jpeg *.bmp *.tga);;All files (*)</oldsource>
+        <translation>Textures</translation>
     </message>
     <message id="shape.materials.error.copy">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="765"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="771"/>
         <source>Cannot copy %1 to %2.</source>
         <translation>Cannot copy %1 to %2.</translation>
     </message>
     <message id="shape.materials.pack.title">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="777"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="783"/>
         <source>Pack an ORM(C) texture</source>
         <translation>Pack an ORM(C) texture</translation>
     </message>
     <message id="shape.materials.pack.help">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="781"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="787"/>
         <source>Grayscale maps, one a channel; a channel without a map takes the value beside it. The maps are scaled to the largest.</source>
         <translation>Grayscale maps, one a channel; a channel without a map takes the value beside it. The maps are scaled to the largest.</translation>
     </message>
     <message id="shape.materials.pack.occlusion">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="784"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="790"/>
         <source>Occlusion (R)</source>
         <translation>Occlusion (R)</translation>
     </message>
     <message id="shape.materials.pack.roughness">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="786"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="792"/>
         <source>Roughness (G)</source>
         <translation>Roughness (G)</translation>
     </message>
     <message id="shape.materials.pack.metalness">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="788"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="794"/>
         <source>Metalness (B)</source>
         <translation>Metalness (B)</translation>
     </message>
     <message id="shape.materials.pack.clearcoat">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="790"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="796"/>
         <source>Clearcoat (A)</source>
         <translation>Clearcoat (A)</translation>
     </message>
     <message id="shape.materials.pack.out">
-        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="818"/>
+        <location filename="../src/shapeViewer/ShapeMaterialsWindow.cpp" line="824"/>
         <source>Texture file</source>
         <translation>Texture file</translation>
     </message>
@@ -18717,7 +18773,7 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>Cannot make the shape&apos;s .sd file.</translation>
     </message>
     <message id="ui.cab.master.key">
-        <location filename="../src/tsre/tests/CabViewTestSuite.cpp" line="600"/>
+        <location filename="../src/tsre/tests/CabViewTestSuite.cpp" line="615"/>
         <location filename="../src/tsre/trains/CabView.cpp" line="454"/>
         <source>Master key</source>
         <translation>Master key</translation>
@@ -18888,14 +18944,29 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>Tags:</translation>
     </message>
     <message id="displays.block.no.document">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="99"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="105"/>
         <source>no Document</source>
         <translation>no Document</translation>
     </message>
     <message id="displays.block.no.place">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="101"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="107"/>
         <source>neither an Image nor a Position and a Size</source>
         <translation>neither an Image nor a Position and a Size</translation>
+    </message>
+    <message id="displays.block.no.name">
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="129"/>
+        <source>no Name</source>
+        <translation>no Name</translation>
+    </message>
+    <message id="displays.block.no.position">
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="132"/>
+        <source>no Position</source>
+        <translation>no Position</translation>
+    </message>
+    <message id="displays.block.no.square">
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="135"/>
+        <source>no Position and Size</source>
+        <translation>no Position and Size</translation>
     </message>
     <message id="shapelights.problem.color.hex">
         <location filename="../src/tsre/shape/ShapeLights.cpp" line="215"/>
@@ -19077,8 +19148,38 @@ Missing local elevation files (downloaded automatically when supported):
         <source>%1, %2 m³/s</source>
         <translation>%1, %2 m³/s</translation>
     </message>
+    <message id="shapecontrols.alias.incomplete">
+        <location filename="../src/tsre/shape/ShapeControls.cpp" line="28"/>
+        <source>ESD_TSREControlAlias ( %1 ) left out: it needs a name and a part</source>
+        <translation>ESD_TSREControlAlias ( %1 ) left out: it needs a name and a part</translation>
+    </message>
+    <message id="shapecontrols.alias.several">
+        <location filename="../src/tsre/trains/Eng.cpp" line="1543"/>
+        <source>%1: ESD_TSREControlAlias ( %2 %3 ): the part serves several controls; name the control too</source>
+        <translation>%1: ESD_TSREControlAlias ( %2 %3 ): the part serves several controls; name the control too</translation>
+    </message>
+    <message id="shapecontrols.alias.none">
+        <location filename="../src/tsre/trains/Eng.cpp" line="1546"/>
+        <source>%1: ESD_TSREControlAlias ( %2 %3 %4 ): no control of the cab uses that part</source>
+        <translation>%1: ESD_TSREControlAlias ( %2 %3 %4 ): no control of the cab uses that part</translation>
+    </message>
+    <message id="devicestart.preset.none">
+        <location filename="../src/tsre/ui/UiDeviceStart.cpp" line="64"/>
+        <source>A display&apos;s start names the preset %1, which the template has not (step left as it is).</source>
+        <translation>A display&apos;s start names the preset %1, which the template has not (step left as it is).</translation>
+    </message>
+    <message id="devicestart.end.none">
+        <location filename="../src/tsre/ui/UiDeviceStart.cpp" line="212"/>
+        <source>A display&apos;s &lt;start&gt; has no end: its app shows at %1 s (its last step&apos;s).</source>
+        <translation>A display&apos;s &lt;start&gt; has no end: its app shows at %1 s (its last step&apos;s).</translation>
+    </message>
+    <message id="displays.power.none">
+        <location filename="../src/tsre/ui/UiRouteDisplays.cpp" line="461"/>
+        <source>A cab display&apos;s Power names %1, which its vehicle does not publish: the display counts as on.</source>
+        <translation>A cab display&apos;s Power names %1, which its vehicle does not publish: the display counts as on.</translation>
+    </message>
     <message id="displays.document.load">
-        <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="326"/>
+        <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="529"/>
         <source>The display document %1 did not load (its errors are in the log).</source>
         <translation>The display document %1 did not load (its errors are in the log).</translation>
     </message>
@@ -19088,44 +19189,44 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>A picture in a UI document was not found or could not be read: %1</translation>
     </message>
     <message id="displays.document.path">
-        <location filename="../src/tsre/ui/UiRuntime.cpp" line="93"/>
+        <location filename="../src/tsre/ui/UiRuntime.cpp" line="94"/>
         <source>The display document %1: a path refused: %2.</source>
         <translation>The display document %1: a path refused: %2.</translation>
     </message>
     <message id="displays.document.message">
-        <location filename="../src/tsre/ui/UiRuntime.cpp" line="164"/>
+        <location filename="../src/tsre/ui/UiRuntime.cpp" line="165"/>
         <source>The display document %1: %2</source>
         <translation>The display document %1: %2</translation>
     </message>
     <message id="displays.shape.left.out">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="78"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="88"/>
         <source>Shape %1: a display (ESD_TSREDisplay) left out: %2.</source>
         <translation>Shape %1: a display (ESD_TSREDisplay) left out: %2.</translation>
     </message>
     <message id="displays.shape.document.path">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="85"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="95"/>
         <source>Shape %1: the display document %2 cannot be used: %3.</source>
         <translation>Shape %1: the display document %2 cannot be used: %3.</translation>
     </message>
     <message id="displays.shape.document.missing">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="88"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="98"/>
         <source>Shape %1: the display document %2 was not found.</source>
         <translation>Shape %1: the display document %2 was not found.</translation>
     </message>
     <message id="displays.shape.image">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="94"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="104"/>
         <source>Shape %1: its display&apos;s Image %2 is not one of the shape&apos;s images; nothing shows it.</source>
         <translation>Shape %1: its display&apos;s Image %2 is not one of the shape&apos;s images; nothing shows it.</translation>
     </message>
-    <message id="displays.shape.input.eng">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="97"/>
-        <source>Shape %1: its display&apos;s Input ( Eng ) is not supported yet; it shows the clock only.</source>
-        <translation>Shape %1: its display&apos;s Input ( Eng ) is not supported yet; it shows the clock only.</translation>
-    </message>
     <message id="displays.shape.hierarchy">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="100"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="107"/>
         <source>Shape %1: its display&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; the square hangs on its root.</source>
         <translation>Shape %1: its display&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; the square hangs on its root.</translation>
+    </message>
+    <message id="displays.shape.view.hierarchy">
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="122"/>
+        <source>Shape %1: its camera&apos;s or mirror&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; it hangs on its root.</source>
+        <translation>Shape %1: its camera&apos;s or mirror&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; it hangs on its root.</translation>
     </message>
     <message id="shapelod.extension.unknown">
         <location filename="../src/tsre/shape/ShapeLod.cpp" line="106"/>
@@ -19189,22 +19290,22 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>Cannot open the file.</translation>
     </message>
     <message id="maszyna.e3d.material.missing">
-        <location filename="../src/tsre/shape/E3dShape.cpp" line="181"/>
+        <location filename="../src/tsre/shape/E3dShape.cpp" line="182"/>
         <source>Model %1: its material or texture %2 was not found (tried from %3 and the shared folders).</source>
         <translation>Model %1: its material or texture %2 was not found (tried from %3 and the shared folders).</translation>
     </message>
     <message id="maszyna.e3d.material.vehicle">
-        <location filename="../src/tsre/shape/E3dShape.cpp" line="184"/>
+        <location filename="../src/tsre/shape/E3dShape.cpp" line="185"/>
         <source>Model %1: its material or texture %2 is a vehicle&apos;s; a model placed in a route takes its textures from %3.</source>
         <translation>Model %1: its material or texture %2 is a vehicle&apos;s; a model placed in a route takes its textures from %3.</translation>
     </message>
     <message id="maszyna.e3d.material.missing.tsre">
-        <location filename="../src/tsre/shape/E3dShape.cpp" line="187"/>
+        <location filename="../src/tsre/shape/E3dShape.cpp" line="188"/>
         <source>Model %1: its material or texture %2 was not found in %3 (names as written).</source>
         <translation>Model %1: its material or texture %2 was not found in %3 (names as written).</translation>
     </message>
     <message id="maszyna.e3d.sd.failed">
-        <location filename="../src/tsre/shape/E3dShape.cpp" line="271"/>
+        <location filename="../src/tsre/shape/E3dShape.cpp" line="272"/>
         <source>Model %1: its %2 could not be read: %3</source>
         <translation>Model %1: its %2 could not be read: %3</translation>
     </message>
@@ -19214,12 +19315,12 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>its .sd&apos;s ESD_TSREAxes ( %1 ) is neither MSTS nor glTF; its positions are read as MSTS</translation>
     </message>
     <message id="maszyna.e3d.load.failed">
-        <location filename="../src/tsre/shape/E3dShape.cpp" line="326"/>
+        <location filename="../src/tsre/shape/E3dShape.cpp" line="327"/>
         <source>Model %1 could not be read: %2</source>
         <translation>Model %1 could not be read: %2</translation>
     </message>
     <message id="maszyna.vehicles.unlisted">
-        <location filename="../src/tsre/trains/EngLib.cpp" line="157"/>
+        <location filename="../src/tsre/trains/EngLib.cpp" line="160"/>
         <source>%1: %2 of its liveries are not in its textures.txt and are not listed.</source>
         <translation>%1: %2 of its liveries are not in its textures.txt and are not listed.</translation>
     </message>
@@ -19426,78 +19527,78 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>Speed limit %1 mph</translation>
     </message>
     <message id="ui.explore.passes">
-        <location filename="../src/explore/ExplorePanel.cpp" line="425"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="434"/>
         <source>passes %1</source>
         <translation>passes %1</translation>
     </message>
     <message id="ui.explore.timetable">
-        <location filename="../src/explore/ExplorePanel.cpp" line="842"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="851"/>
         <source>Timetable</source>
         <translation>Timetable</translation>
     </message>
     <message id="ui.explore.count.activities">
-        <location filename="../src/explore/ExplorePanel.cpp" line="976"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="985"/>
         <location filename="../src/tsre/tests/ExploreListsTestSuite.cpp" line="212"/>
         <source>Activities: %1</source>
         <translation>Activities: %1</translation>
     </message>
     <message id="ui.explore.count.timetables">
-        <location filename="../src/explore/ExplorePanel.cpp" line="978"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="987"/>
         <source>Timetables: %1</source>
         <translation>Timetables: %1</translation>
     </message>
     <message id="ui.explore.count.paths">
-        <location filename="../src/explore/ExplorePanel.cpp" line="980"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="989"/>
         <source>Player paths: %1</source>
         <translation>Player paths: %1</translation>
     </message>
     <message id="ui.explore.count.stations">
-        <location filename="../src/explore/ExplorePanel.cpp" line="983"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="992"/>
         <location filename="../src/tsre/tests/ExploreListsTestSuite.cpp" line="214"/>
         <source>Stations: %1</source>
         <translation>Stations: %1</translation>
     </message>
     <message id="ui.explore.explore.route">
-        <location filename="../src/explore/ExplorePanel.cpp" line="993"/>
-        <location filename="../src/explore/ExplorePanel.cpp" line="1583"/>
-        <location filename="../src/explore/ExplorePanel.cpp" line="1603"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="465"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="498"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1002"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1592"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1612"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="496"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="529"/>
         <source>Explore the route</source>
         <translation>Explore the route</translation>
     </message>
     <message id="ui.explore.activities">
-        <location filename="../src/explore/ExplorePanel.cpp" line="997"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1006"/>
         <source>Activities</source>
         <translation>Activities</translation>
     </message>
     <message id="ui.explore.timetables">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1001"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1010"/>
         <source>Timetables</source>
         <translation>Timetables</translation>
     </message>
     <message id="ui.explore.other.trains">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1027"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1036"/>
         <source>Other trains: %1</source>
         <translation>Other trains: %1</translation>
     </message>
     <message id="ui.explore.count.trains">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1049"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1058"/>
         <source>Trains: %1</source>
         <translation>Trains: %1</translation>
     </message>
     <message id="ui.explore.consist.is">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1075"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1084"/>
         <source>Consist: %1</source>
         <translation>Consist: %1</translation>
     </message>
     <message id="ui.explore.path.is">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1078"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1087"/>
         <source>Path: %1</source>
         <translation>Path: %1</translation>
     </message>
     <message id="ui.explore.cars">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1116"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1125"/>
         <location filename="../src/tsre/tests/ExploreListsTestSuite.cpp" line="250"/>
         <source>Cars: %1</source>
         <translation>Cars: %1</translation>
@@ -19513,7 +19614,7 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>No train</translation>
     </message>
     <message id="ui.explore.station">
-        <location filename="../src/explore/ExplorePanel.cpp" line="833"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="842"/>
         <source>Station</source>
         <translation>Station</translation>
     </message>
@@ -19528,67 +19629,67 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>Consist</translation>
     </message>
     <message id="ui.explore.time">
-        <location filename="../src/explore/ExplorePanel.cpp" line="851"/>
-        <location filename="../src/explore/ExplorePanel.cpp" line="859"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="860"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="868"/>
         <source>Time</source>
         <translation>Time</translation>
     </message>
     <message id="ui.explore.day">
-        <location filename="../src/explore/ExplorePanel.cpp" line="868"/>
-        <location filename="../src/explore/ExplorePanel.cpp" line="876"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="877"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="885"/>
         <source>Day</source>
         <translation>Day</translation>
     </message>
     <message id="ui.explore.weather">
-        <location filename="../src/explore/ExplorePanel.cpp" line="885"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="894"/>
         <source>Weather</source>
         <translation>Weather</translation>
     </message>
     <message id="ui.explore.preparing">
-        <location filename="../src/explore/ExploreRun.cpp" line="318"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="349"/>
         <source>Preparing the run: %1 s</source>
         <translation>Preparing the run: %1 s</translation>
     </message>
     <message id="ui.explore.error.no.route">
-        <location filename="../src/explore/ExploreRun.cpp" line="349"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="380"/>
         <source>The route %1 is not in the game root.</source>
         <translation>The route %1 is not in the game root.</translation>
     </message>
     <message id="ui.explore.error.route.load">
-        <location filename="../src/explore/ExploreRun.cpp" line="357"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="388"/>
         <source>The route %1 did not load.</source>
         <translation>The route %1 did not load.</translation>
     </message>
     <message id="ui.explore.error.activity">
-        <location filename="../src/explore/ExploreRun.cpp" line="430"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="461"/>
         <source>The activity %1 did not load.</source>
         <translation>The activity %1 did not load.</translation>
     </message>
     <message id="ui.explore.error.timetable">
-        <location filename="../src/explore/ExploreRun.cpp" line="438"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="469"/>
         <source>The timetable %1 did not load.</source>
         <translation>The timetable %1 did not load.</translation>
     </message>
     <message id="ui.explore.error.explore">
-        <location filename="../src/explore/ExploreRun.cpp" line="461"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="486"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="535"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="573"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="492"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="517"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="566"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="604"/>
         <source>The run could not be made.</source>
         <translation>The run could not be made.</translation>
     </message>
     <message id="ui.explore.error.walk.path">
-        <location filename="../src/explore/ExploreRun.cpp" line="526"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="557"/>
         <source>The train does not call at %1 on this path.</source>
         <translation>The train does not call at %1 on this path.</translation>
     </message>
     <message id="ui.explore.error.walk.platform">
-        <location filename="../src/explore/ExploreRun.cpp" line="544"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="575"/>
         <source>%1 has no platform in the route&apos;s track database.</source>
         <translation>%1 has no platform in the route&apos;s track database.</translation>
     </message>
     <message id="ui.explore.error.walk.place">
-        <location filename="../src/explore/ExploreRun.cpp" line="597"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="628"/>
         <source>No place to stand at %1.</source>
         <translation>No place to stand at %1.</translation>
     </message>
@@ -19623,36 +19724,66 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>Signal options set from the world file (TDB items %1).</translation>
     </message>
     <message id="ui.explore.wait.train.to">
-        <location filename="../src/explore/ExploreWait.cpp" line="145"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="149"/>
         <source>%1 to %2</source>
         <translation>%1 to %2</translation>
     </message>
     <message id="ui.explore.wait.until">
-        <location filename="../src/explore/ExploreWait.cpp" line="407"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="459"/>
         <source>until %1</source>
         <translation>until %1</translation>
     </message>
     <message id="ui.explore.wait.no.train">
-        <location filename="../src/explore/ExploreWait.cpp" line="412"/>
-        <location filename="../src/tsre/tests/ExploreWaitTestSuite.cpp" line="362"/>
-        <location filename="../src/tsre/tests/ExploreWaitTestSuite.cpp" line="380"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="464"/>
+        <location filename="../src/tsre/tests/ExploreWaitTestSuite.cpp" line="368"/>
+        <location filename="../src/tsre/tests/ExploreWaitTestSuite.cpp" line="386"/>
         <source>No train today</source>
         <translation>No train today</translation>
     </message>
     <message id="ui.explore.wait.waiting.until">
-        <location filename="../src/explore/ExploreWait.cpp" line="421"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="473"/>
         <source>Waiting until %1</source>
         <translation>Waiting until %1</translation>
     </message>
     <message id="ui.explore.wait.waiting.for">
-        <location filename="../src/explore/ExploreWait.cpp" line="424"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="476"/>
         <source>Waiting for %1</source>
         <translation>Waiting for %1</translation>
     </message>
     <message id="ui.explore.wait.left">
-        <location filename="../src/explore/ExploreWait.cpp" line="427"/>
+        <location filename="../src/explore/ExploreWait.cpp" line="479"/>
         <source>%1 left</source>
         <translation>%1 left</translation>
+    </message>
+    <message id="ui.explore.monitor.auto.signal">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="87"/>
+        <source>Auto Signal</source>
+        <translation>Auto Signal</translation>
+    </message>
+    <message id="ui.explore.monitor.end.path">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="92"/>
+        <source>End Path</source>
+        <translation>End Path</translation>
+    </message>
+    <message id="ui.explore.monitor.train.ahead">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="96"/>
+        <source>TrainAhd</source>
+        <translation>TrainAhd</translation>
+    </message>
+    <message id="ui.explore.monitor.max.distance">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="100"/>
+        <source>Max Dist</source>
+        <translation>Max Dist</translation>
+    </message>
+    <message id="ui.explore.monitor.end.authority">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="104"/>
+        <source>End Auth</source>
+        <translation>End Auth</translation>
+    </message>
+    <message id="ui.explore.monitor.node">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="110"/>
+        <source>Node</source>
+        <translation>Node</translation>
     </message>
 </context>
 </TS>

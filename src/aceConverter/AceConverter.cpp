@@ -1,5 +1,6 @@
 #include "AceConverter.h"
 #include <tsre/texture/DdsLib.h>
+#include <tsre/texture/KtxDocument.h>
 #include <QFileInfo>
 #include <QImageReader>
 #include <QImageWriter>
@@ -180,6 +181,30 @@ bool load(const QString &path, Image &out, QString &error) {
                 result.sourceEncoding = AceEncoding::Argb4444;
             break;
         }
+    } else if (suffix == "ktx2") {
+        // Read only (docs/tasks/textures/06-ktx2.md): level 0 shown, saved
+        // as ACE or an image.
+        KtxDocument doc;
+        KtxReadOptions options;
+        options.levelCount = 1;
+        if (!KtxDocument::read(path, doc, error, options)) return false;
+        QByteArray pixels;
+        if (!doc.decode(0, 4, pixels, error)) return false;
+        result.pixels = QImage(reinterpret_cast<const uchar *>(pixels.constData()), doc.width, doc.height,
+                               doc.width * 4, QImage::Format_RGBA8888).copy();
+        result.format = "KTX2";
+        result.storage = doc.encoding() + ", " + KtxDocument::supercompressionName(doc.supercompression);
+        result.mipCount = doc.fileLevels;
+        switch (doc.format) {
+        case KtxDocument::Format::Bc1Rgb: result.sourceEncoding = AceEncoding::Dxt1; break;
+        case KtxDocument::Format::Bc1Rgba: result.sourceEncoding = AceEncoding::Dxt1Mask; break;
+        case KtxDocument::Format::Bc2: result.sourceEncoding = AceEncoding::Dxt3; break;
+        case KtxDocument::Format::Bc3: result.sourceEncoding = AceEncoding::Dxt5; break;
+        default: break;
+        }
+        result.alpha = doc.format == KtxDocument::Format::Bc1Rgba ? AlphaKind::Binary
+                       : doc.hasAlpha()                           ? AlphaKind::Full
+                                                                  : AlphaKind::Opaque;
     } else {
         QImageReader reader(path);
         reader.setAutoTransform(true);
@@ -251,7 +276,7 @@ bool save(const Image &image, const QString &path, const AceWriteOptions &option
     return true;
 }
 QString inputFilter() {
-    QStringList patterns{"*.ace", "*.dds"};
+    QStringList patterns{"*.ace", "*.dds", "*.ktx2"};
     for (const QByteArray &format : QImageReader::supportedImageFormats())
         patterns.append("*." + QString::fromLatin1(format));
     patterns.removeDuplicates();

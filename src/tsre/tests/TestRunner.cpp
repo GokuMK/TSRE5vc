@@ -27,6 +27,7 @@
 #include <tsre/tests/ExploreListsTestSuite.h>
 #include <tsre/tests/ExploreStartTestSuite.h>
 #include <tsre/tests/ExploreWaitTestSuite.h>
+#include <tsre/tests/TrackMonitorTestSuite.h>
 #include <tsre/tests/ContentPathTestSuite.h>
 #include <tsre/tests/SFileComplexTestSuite.h>
 #include <routeEditor/TerrainProfileSelector.h>
@@ -91,6 +92,8 @@
 #include <tsre/tests/WeatherTestSuite.h>
 #include <tsre/tests/SkyTestSuite.h>
 #include <tsre/tests/DxtCodecTestSuite.h>
+#include <tsre/tests/Ktx2TestSuite.h>
+#include <tsre/tests/TextureLoadBenchmark.h>
 #include <tsre/tests/TextureResidencyTestSuite.h>
 #include <tsre/tests/RhiShaderTestSuite.h>
 #include <tsre/tests/GltfPbrTestSuite.h>
@@ -117,6 +120,7 @@
 #include <tsre/tests/ScriptTestSuite.h>
 #include <tsre/tests/RmlUiTestSuite.h>
 #include <tsre/tests/DisplaysTestSuite.h>
+#include <tsre/tests/DisplayRenderTestSuite.h>
 #include <tsre/tests/Cab3DTestSuite.h>
 #include <tsre/tests/NightTexturesTestSuite.h>
 #include <tsre/tests/GltfLodTestSuite.h>
@@ -4635,6 +4639,8 @@ QStringList TsreTests::listSuites() {
         "weather",
         "sky",
         "dxt-codec",
+        "ktx2",
+        "texture-load-benchmark",
         "texture-residency",
         "gltf-pbr-gl",
         "consist-preview-gl",
@@ -4666,6 +4672,7 @@ QStringList TsreTests::listSuites() {
         "script",
         "rmlui",
         "displays",
+        "display-render",
         "cab3d",
         "night-textures",
         "gltf-lod",
@@ -4746,6 +4753,7 @@ QStringList TsreTests::listSuites() {
         "explore-lists",
         "explore-start",
         "explore-wait",
+        "track-monitor",
         "tdb-fields",
         "terrain-files",
         "terrain-tfile",
@@ -4827,6 +4835,10 @@ int TsreTests::run(const TestRunOptions &opts) {
         return runSkySuite(opts.verbose);
     if (suite == "dxt-codec")
         return runDxtCodecSuite(opts.verbose);
+    if (suite == "ktx2")
+        return runKtx2Suite(opts.verbose);
+    if (suite == "texture-load-benchmark")
+        return runTextureLoadBenchmark(opts.casesFile, opts.verbose);
     if (suite == "texture-residency")
         return runTextureResidencySuite(opts.verbose);
     if (suite == "gltf-pbr-gl")
@@ -4898,6 +4910,8 @@ int TsreTests::run(const TestRunOptions &opts) {
         return runRmlUiSuite(opts.verbose);
     if (suite == "displays")
         return runDisplaysSuite(opts.verbose);
+    if (suite == "display-render")
+        return runDisplayRenderSuite(opts.casesFile, opts.verbose);
     if (suite == "cab3d")
         return runCab3DSuite(opts.verbose);
     if (suite == "night-textures")
@@ -5090,6 +5104,8 @@ int TsreTests::run(const TestRunOptions &opts) {
         return runExploreStartSuite(opts.verbose);
     if (suite == "explore-wait")
         return runExploreWaitSuite(opts.verbose);
+    if (suite == "track-monitor")
+        return runTrackMonitorSuite(opts.verbose);
     if (suite == "track-cant-benchmark")
         return runTrackCantBenchmark(opts.verbose);
 

@@ -1,0 +1,44 @@
+<rml>
+<head>
+<title>Timetable book</title>
+<!-- TSRE's timetable book (task maszyna 08; the user, 2026-11-29: the Polish railways' driver's timetable as printed,
+     shipped with TSRE): the driver's timetable on paper, lit by the scene (surface="paper"), on TSRE's own paper
+     (timetable-paper.png, extra/displays/paper.py). A MaSzyna cab's book ("scripts/timetable" or "timetable" in its
+     .mmd's pyscreen line, the part timetable, its texture tabor/timetable_bg 900x1274) shows it when its vehicle has
+     no DISPLAYS/timetable.rml of its own. The title line (the train's number and name, its route) and the page's
+     number; the table (header row on each page; the line number, km, line speeds Vp | VL, station, times, running
+     times, traction), its columns where MaSzyna's cabs print them; pages split by their rows' heights, the one holding
+     the stop the train stands at or runs to shown (timetable.lua). Blank: the line number, tracks, facilities, the
+     braking % (TSRE has no value); the km, line speed, mass and length (TSRE has them: the TDB's mileposts, the
+     simulation's speed limits SimulationInput::limits and allowedSpeedOf, Sim::Vehicle mass and length; documents
+     don't get them yet); the locos (documents read them: train.cars' kind and name). -->
+<script src="timetable.lua"></script>
+<style>
+body { margin: 0; width: 900px; height: 1274px; font-family: "Noto Sans"; color: #000000; }
+div, img { display: block; position: absolute; }
+.fill { left: 0; top: 0; width: 900px; height: 1274px; }
+.title { left: 50px; top: 46px; font-size: 17px; line-height: 24px; font-weight: bold; white-space: nowrap; }
+.upper { text-transform: uppercase; }
+.page-no { left: 750px; top: 46px; width: 100px; text-align: right; font-size: 17px; line-height: 24px; font-weight: bold; }
+.ln { background-color: #000000; }
+.ln.grey { background-color: #696969; }
+.t { white-space: nowrap; }
+.t.c { text-align: center; }
+.t.grey { color: #696969; }
+.name { font-size: 19px; line-height: 24px; }
+.bold { font-weight: bold; }
+.time { font-size: 19px; line-height: 24px; font-weight: bold; }
+.time.pass { font-weight: normal; }
+.small { font-size: 12px; line-height: 15px; }
+.head14 { font-size: 13px; line-height: 15px; }
+.head20 { font-size: 19px; line-height: 24px; }
+.number { font-size: 14px; line-height: 17px; font-weight: bold; }
+</style>
+</head>
+<body data-model="display" surface="paper" ondisplayupdate="timetableUpdate(event, document)">
+<img class="fill" src="timetable-paper.png"/>
+<div id="title" class="title"></div>
+<div id="page-no" class="page-no"></div>
+<div id="table"></div>
+</body>
+</rml>

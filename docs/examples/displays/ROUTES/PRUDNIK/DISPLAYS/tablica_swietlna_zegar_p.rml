@@ -1,0 +1,115 @@
+<rml>
+<head>
+<title>Tablica świetlna peronowa</title>
+<!--
+Example (TSRE displays): the light board over a platform, a face with
+the clock on its right (tablica_swietlna_zegar_l.rml: on the left; the
+same document otherwise, both styled by tablica_swietlna.rcss).
+
+Shape: tablicaswietlna_2.sd: a pole in the middle of an island
+platform, a board on each side of it across the platform, over its
+track, each with a face either way along the platform; four squares
+(1040 x 250, Surface Glass, RefreshRate 5, Input Platform), one over each
+face's black area, the clock at the track's end (away from the pole). A
+face reads the platform line nearest a point 3 m in front of it: its
+board's own track (Zawiercie: p2t2 on one board, p2t1 on the other). A
+board's two faces take the two documents (seen from the other way, the
+track is on the other side); faces with the same document and platform
+share a texture.
+
+Shows:
+- "peron X  tor Y": platform_number and edge, the first and second
+  numbers TSRE reads in the platform's name (Zawiercie p3t7: 3 and 7;
+  "tor" the platform's edge, the track along it); "tor" left out where
+  the name has one number; a name without numbers shown whole;
+- the platform's next train (trains[0]): leaving, its departure and
+  destination, under them smaller "przez/via/über" and the stations it
+  calls at on the way (row.stops, its destination left out); ending here,
+  "z/from/von", its arrival and origin;
+- the bottom line, the only one with more: the train's category, number
+  and name (else its timetable name), its operator, its delay (the line
+  yellow);
+- an analog clock at the track's end, hours and minutes (drawn every 5
+  seconds: no second hand).
+
+Data binding and TSRE's functions; no Lua.
+-->
+<link type="text/rcss" href="tablica_swietlna.rcss"/>
+</head>
+<body data-model="display" class="zegar-p">
+
+<div id="header">
+    <div class="sign" data-if="platform_number != ''">
+        <span class="word">peron</span><span class="number">{{platform_number}}</span>
+        <div class="small">platform / Bahnsteig</div>
+    </div>
+    <div class="sign" data-if="edge != ''">
+        <span class="word">tor</span><span class="number">{{edge}}</span>
+        <div class="small">track / Gleis</div>
+    </div>
+    <div class="sign" data-if="platform_number == ''">
+        <span class="name">{{platform}}</span>
+    </div>
+</div>
+
+<div id="band">
+    <div data-for="row, i : trains">
+        <div data-if="i == 0">
+            <!-- Leaving: its departure and where it goes; ending here: its
+                 arrival and where it comes from. -->
+            <div data-if="row.departs != ''">
+                <div class="time">{{row.departs}}</div>
+                <div class="where">{{row.destination}}</div>
+            </div>
+            <div data-if="row.departs == ''">
+                <div class="from">z/from/von</div>
+                <div class="time">{{row.arrives}}</div>
+                <div class="where">{{row.origin}}</div>
+            </div>
+
+            <!-- Leaving: the stations it calls at after this one, its
+                 destination left out (row.stops: the train's stops after
+                 this one, to its last on the route). Shown where one is
+                 not the destination; ?: as RmlUi's && evaluates both
+                 sides. -->
+            <div class="via" data-if="row.departs != '' &amp;&amp; (row.stops.size &gt; 1 || (row.stops.size == 1 ? row.stops[0].station != row.destination : false))">
+                <span class="small">przez/via/über</span><span data-for="s, j : row.stops"><span data-if="s.station != row.destination"><span data-if="j &gt; 0">, </span>{{s.station}}</span></span>
+            </div>
+
+            <!-- The bottom line: the train's category, number and name,
+                 else its timetable name; its operator; its delay. -->
+            <div class="remark" data-class-late="row.delay != ''">
+                <span data-if="row.category != '' || row.number != '' || row.name != ''">{{row.category}} {{row.number}} {{row.name}}</span>
+                <span data-if="row.category == '' &amp;&amp; row.number == '' &amp;&amp; row.name == ''">{{row.id}}</span>
+                <span class="operator" data-if="row.operator != ''">{{row.operator}}</span>
+                <span data-if="row.delay != ''">opóźniony ok. {{row.delay}} min / delayed / Verspätung</span>
+            </div>
+        </div>
+    </div>
+    <!-- The modules' borders, last: over the text. -->
+    <div class="module" id="m1"></div>
+    <div class="module" id="m2"></div>
+    <div class="module" id="m3"></div>
+    <div class="module" id="m4"></div>
+</div>
+
+<div id="face">
+    <div class="tick"><div></div></div>
+    <div class="tick h1"><div></div></div>
+    <div class="tick h2"><div></div></div>
+    <div class="tick h3"><div></div></div>
+    <div class="tick h4"><div></div></div>
+    <div class="tick h5"><div></div></div>
+    <div class="tick h6"><div></div></div>
+    <div class="tick h7"><div></div></div>
+    <div class="tick h8"><div></div></div>
+    <div class="tick h9"><div></div></div>
+    <div class="tick h10"><div></div></div>
+    <div class="tick h11"><div></div></div>
+    <div class="hand" id="hour" data-style-transform="'rotate(' + (hours * 30 + minutes * 0.5) + 'deg)'"></div>
+    <div class="hand" id="minute" data-style-transform="'rotate(' + (minutes * 6 + seconds * 0.1) + 'deg)'"></div>
+    <div id="pin"></div>
+</div>
+
+</body>
+</rml>

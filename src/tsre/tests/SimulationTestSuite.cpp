@@ -7,6 +7,7 @@
 #include <set>
 #include <queue>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
@@ -3595,6 +3596,38 @@ int TsreTests::runSimulationRouteSuite(bool verbose) {
                     logEvent(event.time, event.train, "arrived",
                              QJsonObject{{"stop", event.index}, {"platform", stop.platform}, {"booked", stop.arrival}},
                              event.travelled);
+                    // TSRE_TRACK_AHEAD_LOG=<folder> (task explore 07): the
+                    // player's train's track ahead at each of its stops, to
+                    // <folder>/<activity>.jsonl (the comparison with Open
+                    // Rails' track monitor).
+                    if (input->trains[size_t(event.train)].player && qEnvironmentVariableIsSet("TSRE_TRACK_AHEAD_LOG")) {
+                        Sim::TrackAhead ahead;
+                        if (core.trackAhead(event.train, ahead)) {
+                            QJsonArray items;
+                            static const char *kinds[] = {"signal", "speed_signal", "speed_post", "milepost", "station",
+                                                          "reversal", "switch", "authority"};
+                            for (const Sim::AheadItem &item : ahead.items)
+                                items.append(QJsonObject{{"kind", kinds[int(item.kind)]}, {"distance", item.distance},
+                                                         {"speed", item.speed}, {"aspect", Sim::MonitorAspectName(item.aspect)},
+                                                         {"speedKind", int(item.speedKind)}, {"text", item.text},
+                                                         {"right", item.right}, {"item", item.item},
+                                                         {"length", item.length}});
+                            QFile log(qEnvironmentVariable("TSRE_TRACK_AHEAD_LOG") + "/"
+                                      + QFileInfo(activity->name).completeBaseName() + ".jsonl");
+                            if (log.open(QIODevice::WriteOnly | QIODevice::Append))
+                                log.write(QJsonDocument(QJsonObject{{"time", event.time}, {"stop", event.index},
+                                                                    {"front", core.trains()[size_t(event.train)].front},
+                                                                    {"atStation", core.trains()[size_t(event.train)].atStation},
+                                                                    {"nextStop", core.trains()[size_t(event.train)].nextStop},
+                                                                    {"stopFront", stop.front}, {"platformStart", stop.platformStart},
+                                                                    {"platformEnd", stop.platformEnd},
+                                                                    {"platform", stop.platform}, {"allowed", ahead.allowed},
+                                                                    {"signalMode", ahead.signalMode},
+                                                                    {"why", Sim::AuthorityEndName(ahead.why)},
+                                                                    {"items", items}})
+                                                  .toJson(QJsonDocument::Compact) + "\n");
+                        }
+                    }
                     break;
                 }
                 case Sim::TrainEvent::Departed:

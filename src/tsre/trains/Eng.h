@@ -24,6 +24,7 @@
 struct SoundListener;
 #include <vector>
 #include <tsre/camera/CameraMount.h>
+#include <tsre/camera/DisplayFocus.h>
 #include <tsre/trains/VehicleDefinition.h>
 #include <tsre/sound/CarSoundInput.h>
 #include <tsre/trains/CarExhaust.h>
@@ -49,6 +50,7 @@ class CarLights;
 class ComplexShape;
 namespace Ui {
 struct PlacedDisplays;
+class DisplayDocument;
 }
 
 struct MapFeatures;
@@ -232,7 +234,29 @@ public:
     // ray's origin and direction in the view's space (the camera's tile, as
     // its placement); an interactive part's control (CabPicker), its parts
     // as posed. The parts' triangles are read on the first call.
-    CabPicker::Hit pickCab(const float *origin, const float *direction);
+    // Only the parts `accept` takes, where given (Eng::pickCabDisplay: the
+    // screens').
+    CabPicker::Hit pickCab(const float *origin, const float *direction,
+                           const std::function<bool(const CabPicker::Part &)> &accept = {});
+    // What a ray meets of the ridden cab's displays it drew last (task
+    // scripting 07: touch): as pickCab, the nearest square of the cab's
+    // displays (Ui::ShapeDisplays::pick): its document (null for none), how
+    // far along the ray, the point in the document's pixels.
+    struct CabTouch {
+        std::shared_ptr<Ui::DisplayDocument> document;
+        float distance = 0.0f;
+        float x = 0.0f, y = 0.0f;
+        // The display's face in the ray's space (task scripting 10: a
+        // square's from its matrix, a replaced texture's from the triangle
+        // met); `faced` false where it has none.
+        bool faced = false;
+        DisplayFocus::Face face;
+    };
+    CabTouch pickCabDisplay(const float *origin, const float *direction);
+    // A control's display key (task scripting 07): the document of the
+    // ridden cab's display its name gives (`<display>.<key>`, the display
+    // by its name) and the key; null for a control without one.
+    std::shared_ptr<Ui::DisplayDocument> cabDisplayKey(int control, QString &key) const;
     // A lever's paths for dragging it: where points of one of its cab's
     // parts would be at its control's stops (CabPose::stops: key frames,
     // positions), up to `samples` of them, in the view's space. The points:
@@ -352,12 +376,25 @@ private:
     int displayCar = -1;
     int displayStanding = -1;
     void dropDisplays();
+    // Its ridden 3D cab's displays (task scripting 07), in the cab's posed
+    // state, as its body's are; let go of before that state goes
+    // (dropCabDisplays).
+    std::unique_ptr<Ui::PlacedDisplays> cabDisplays;
+    // Its ridden cab's displays from the cab's description (a MaSzyna
+    // .mmd's pyscreen lines, CabControls::displays), made as it is posed.
+    QVector<ShapeDisplays::Display> cabScreens;
+    void dropCabDisplays();
     // Its 3D cab posed in a state of its own (task driving 08): the cab's
     // parts bound to the ridden cab's controls (CabControls::bind), posed
     // from the values its model gives for them (setCabControls) and the
     // stops it gives; the clock's last time (-1: not posed yet).
     unsigned int poseCab(ComplexShape *cab);
     std::vector<double> cabValues;
+    // Its ridden cab's control names (task scripting 07): the cab shape's
+    // .sd's ESD_TSREControlAlias lines, a name a control (empty none), made
+    // as its cab is posed; the problems told once to the cab's author.
+    std::vector<QString> cabControlNames;
+    void nameCabControls(const CabControls &controls, const ComplexShape &cab);
     std::shared_ptr<const CabControls> cabValuesFor;
     std::shared_ptr<const CabStops> cabStops;
     float cabLightLevel = 0.0f;

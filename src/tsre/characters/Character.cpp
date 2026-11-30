@@ -1181,6 +1181,7 @@ void Character::aimAt(float yaw, float pitch) {
         if (hit < best) {
             best = hit;
             aim = int(i);
+            aimDistance = hit;
         }
     }
 }

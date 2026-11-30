@@ -150,6 +150,8 @@ public:
     };
     // The thing aimed at now, null for none.
     const Usable *aimed() const { return aim >= 0 && aim < int(usables.size()) ? &usables[size_t(aim)] : nullptr; }
+    // How far along the eyes' ray it meets that (metres).
+    float aimedDistance() const { return aimDistance; }
     // Uses it (a click, E); false for nothing.
     bool use();
     // Captures: the nearest usable thing of a kind (within reach of its
@@ -235,6 +237,7 @@ private:
     int nextCars[2] = {-1, -1};
     std::vector<Usable> usables;
     int aim = -1;
+    float aimDistance = 0.0f;
     // Moving by itself in its frame (task 03: through a door): legs in
     // turn, each to a place, walking or holding its place playing a clip
     // (its height from where it began to where it ends, its place there at

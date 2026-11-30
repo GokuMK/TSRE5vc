@@ -65,7 +65,8 @@ public:
     PipeLaw pipeLaw() const override { return PipeLaw::Maszyna; }
     // auxiliaryReservoir, controlReservoir (a valve with one), valveChamber
     // (the distributor's komora wstępna), Pa; brakeForceRatio (forceRatio at
-    // the last step's speed).
+    // the last step's speed); brakeDelay, its setting as MaSzyna's flags (G
+    // 1, P 2, R 4, Mg 8).
     void values(const std::function<void(const char *name, double value)> &out) const override;
     // MaSzyna's brake force ratio for its brake sounds (DynObj.cpp's and
     // Train.cpp's brakeforceratio): a block's force (UnitBrakeForce) against

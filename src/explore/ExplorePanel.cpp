@@ -330,20 +330,29 @@ struct Panel::Data {
     Data(Rml::Context &context) : context(context) {}
 
     QString rememberedFile() const {
-        if (!rememberedOverride().isEmpty())
-            return rememberedOverride();
-        return QDir(SettingsManager::instance().profileDirectory()).filePath("explore.json");
+        return Panel::rememberedFile();
     }
     void loadRemembered() {
         QFile file(rememberedFile());
         if (file.open(QIODevice::ReadOnly))
             remembered = QJsonDocument::fromJson(file.readAll()).object();
     }
+    // Its own keys over the file's (task explore 07: the monitor's
+    // "monitor" kept as the file has it now).
     void saveRemembered() {
+        QJsonObject now;
+        {
+            QFile was(rememberedFile());
+            if (was.open(QIODevice::ReadOnly))
+                now = QJsonDocument::fromJson(was.readAll()).object();
+        }
+        for (auto it = remembered.constBegin(); it != remembered.constEnd(); ++it)
+            if (it.key() != "monitor")
+                now.insert(it.key(), it.value());
         QSaveFile file(rememberedFile());
         if (!file.open(QIODevice::WriteOnly))
             return;
-        file.write(QJsonDocument(remembered).toJson());
+        file.write(QJsonDocument(now).toJson());
         file.commit();
     }
 
@@ -1910,6 +1919,12 @@ void Panel::closePicker() {
 
 void Panel::setRememberedFile(const QString &file) {
     rememberedOverride() = file;
+}
+
+QString Panel::rememberedFile() {
+    if (!rememberedOverride().isEmpty())
+        return rememberedOverride();
+    return QDir(SettingsManager::instance().profileDirectory()).filePath("explore.json");
 }
 
 bool Panel::moveAcross(Rml::Element *focus, bool right) {

@@ -13,7 +13,7 @@
      (src/explore/ExploreWait.cpp). -->
 <body class="page" data-model="wait">
     <div id="wait-dim" data-class-on="skipping"></div>
-    <div id="wait-dialog">
+    <div id="wait-dialog" class="panel">
         <h2>ui.explore.wait.title</h2>
         <div id="wait-top">
             <div id="wait-clock">

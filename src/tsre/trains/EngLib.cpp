@@ -11,6 +11,7 @@
 #include <tsre/fileFunctions/ContentPath.h>
 #include <tsre/trains/EngLib.h>
 #include <tsre/trains/Eng.h>
+#include <tsre/maszyna/MaszynaPaths.h>
 #include <tsre/maszyna/MaszynaVehicle.h>
 #include <tsre/trains/VehicleDefinition.h>
 #include <tsre/trains/VehiclePreload.h>
@@ -117,6 +118,8 @@ int EngLib::loadAll(QString gameRoot, bool gui){
     unsigned long long timeNow = QDateTime::currentMSecsSinceEpoch();
     QStringList dirPaths;
     QStringList engPaths;
+    // MaSzyna's folders read again: files may have come or gone.
+    MaszynaPaths::forgetFolders();
     // A vehicle folder holds a vehicle's file; a folder without any is a
     // group, its subfolders checked once, no deeper. A folder listed once
     // (from cold, each listing waits for the disk), MaSzyna's check only
@@ -170,6 +173,7 @@ int EngLib::loadAll(QString gameRoot, bool gui){
                 addFolder(sub, subListed);
         }
     }
+    MaszynaPaths::logLookups(QStringLiteral("trainset scan"));
 
     QProgressDialog *progress = NULL;
     if(gui){

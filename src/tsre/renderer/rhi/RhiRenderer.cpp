@@ -4973,7 +4973,7 @@ void RhiRenderer::prepareLampTiles(const std::vector<quint64> &keys, const std::
     for (int set = 0; set < LampShadowSets; ++set)
         capacity[set] = lampShadowSets[set].array != nullptr ? int(lampShadowSets[set].tileTargets.size()) : 0;
     const std::vector<CarBox> &boxes = carBoxes();
-    // No cars and no people (task 53): no tiles (those held go back when
+    // No cars and no people (task 54): no tiles (those held go back when
     // they come; until then their lamps read their maps, the tiles no longer
     // drawn).
     if (boxes.empty() && movingCasters.empty() && !test)
@@ -5194,7 +5194,7 @@ void RhiRenderer::prepareLampTiles(const std::vector<quint64> &keys, const std::
             if (!matrices.empty())
                 recordDraw(box, matrices.data(), int(matrices.size()), 0, RenderStats::FrameStats::PassSlots - 1, 0);
             boxCount += int(matrices.size());
-            // Its people with their own shapes (task 53).
+            // Its people with their own shapes (task 54).
             if (!lamp->people.empty()) {
                 planGivenCasters(lamp->people);
                 recordCasters(RenderStats::FrameStats::PassSlots - 1);
@@ -5251,7 +5251,7 @@ void RhiRenderer::drawLampShadow(int set, int layer, const LightGrid::Light &lig
     gluu->pShadowMatrix = matrix;
     applyFrameUniforms();
     // A moving lamp's map, drawn each frame, takes the people in its reach
-    // too (task 53); a cached one cannot (the tiles draw them over it).
+    // too (task 54); a cached one cannot (the tiles draw them over it).
     if (own != nullptr)
         planOwnCasters(own, light.position, light.range, matrix);
     else
@@ -5383,7 +5383,7 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
     }
     ++lampShadowFrame;
     lampShadowsSerial = frameSerial;
-    // People (task 53): drawn by the lamps reaching them each frame;
+    // People (task 54): drawn by the lamps reaching them each frame;
     // TSRE_LAMP_PEOPLE=0: none, as before.
     static const bool lampPeople = qEnvironmentVariable("TSRE_LAMP_PEOPLE") != "0";
     if (lampPeople)

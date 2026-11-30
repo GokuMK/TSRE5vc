@@ -45,6 +45,13 @@ public:
     static Runtime *get();
 
     Script::State &lua();
+    // A document's load runs its scripts and makes its event handlers (Lua)
+    // between RmlUi parsing and styling it (C++), all under one deadline:
+    // this much, not the call limit. The Impuls TFT's display (task maszyna
+    // 08) took 76 ms to load on the test box (Release), 242 ms with its 700
+    // diagram elements: past the 100 ms limit, its handlers made after that
+    // failed and its touches did nothing.
+    static constexpr int LoadMs = 1000;
     const QString &folder() const { return uiFolder; }
     // A font file for documents (its family, style and weight read from
     // it); a fallback face fills characters other faces lack. The only way a
@@ -53,10 +60,14 @@ public:
     // Whether documents may read the file (task scripting 02's file access,
     // the user's 2026-11-03): inside TSRE's UI folder, the game folder
     // (Game::root) or a folder a display's document was loaded from
-    // (loadsFrom), symbolic links followed.
+    // (loadsFrom), either as written (cleaned: no `..`) or with symbolic
+    // links followed. A link the user put inside the game folder is the
+    // game's (task scripting 07: MaSzyna's dynamic/ linked into
+    // TRAINS/TRAINSET, its textures/ as TEXTURES).
     bool reads(const QString &path) const;
     // A display's document TSRE loads: its game folder becomes readable
-    // (::ShapeDisplays::roots), its own folder for one outside a game's.
+    // (::ShapeDisplays::roots), its own folder for one outside a game's (a
+    // shared one's: assets/displays).
     void loadsFrom(const QString &document);
     // Where the pointer shape RmlUi asks for ("pointer", "text", "move" or
     // empty) goes: the view showing the documents.

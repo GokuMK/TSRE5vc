@@ -9,6 +9,7 @@
  */
 
 #include <tsre/ui/UiScreen.h>
+#include <tsre/ui/UiKeys.h>
 #include <tsre/ui/UiRenderInterface.h>
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/Game.h>
@@ -19,6 +20,12 @@
 #include <RmlUi/Debugger.h>
 #include <QDebug>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -31,65 +38,6 @@ namespace Ui {
 namespace {
 
 int nextContext = 1;
-
-Rml::Input::KeyIdentifier keyIdentifier(int key) {
-    using namespace Rml::Input;
-    if (key >= Qt::Key_A && key <= Qt::Key_Z)
-        return KeyIdentifier(KI_A + (key - Qt::Key_A));
-    if (key >= Qt::Key_0 && key <= Qt::Key_9)
-        return KeyIdentifier(KI_0 + (key - Qt::Key_0));
-    if (key >= Qt::Key_F1 && key <= Qt::Key_F24)
-        return KeyIdentifier(KI_F1 + (key - Qt::Key_F1));
-    switch (key) {
-    case Qt::Key_Space: return KI_SPACE;
-    case Qt::Key_Return: return KI_RETURN;
-    case Qt::Key_Enter: return KI_NUMPADENTER;
-    case Qt::Key_Escape: return KI_ESCAPE;
-    case Qt::Key_Tab:
-    case Qt::Key_Backtab: return KI_TAB;
-    case Qt::Key_Backspace: return KI_BACK;
-    case Qt::Key_Delete: return KI_DELETE;
-    case Qt::Key_Insert: return KI_INSERT;
-    case Qt::Key_Home: return KI_HOME;
-    case Qt::Key_End: return KI_END;
-    case Qt::Key_PageUp: return KI_PRIOR;
-    case Qt::Key_PageDown: return KI_NEXT;
-    case Qt::Key_Left: return KI_LEFT;
-    case Qt::Key_Right: return KI_RIGHT;
-    case Qt::Key_Up: return KI_UP;
-    case Qt::Key_Down: return KI_DOWN;
-    case Qt::Key_Shift: return KI_LSHIFT;
-    case Qt::Key_Control: return KI_LCONTROL;
-    case Qt::Key_Alt: return KI_LMENU;
-    case Qt::Key_Meta: return KI_LMETA;
-    case Qt::Key_Semicolon: return KI_OEM_1;
-    case Qt::Key_Plus:
-    case Qt::Key_Equal: return KI_OEM_PLUS;
-    case Qt::Key_Comma: return KI_OEM_COMMA;
-    case Qt::Key_Minus: return KI_OEM_MINUS;
-    case Qt::Key_Period: return KI_OEM_PERIOD;
-    case Qt::Key_Slash: return KI_OEM_2;
-    case Qt::Key_QuoteLeft: return KI_OEM_3;
-    case Qt::Key_BracketLeft: return KI_OEM_4;
-    case Qt::Key_Backslash: return KI_OEM_5;
-    case Qt::Key_BracketRight: return KI_OEM_6;
-    case Qt::Key_Apostrophe: return KI_OEM_7;
-    default: return KI_UNKNOWN;
-    }
-}
-
-int modifiers(Qt::KeyboardModifiers qt) {
-    int state = 0;
-    if (qt & Qt::ControlModifier)
-        state |= Rml::Input::KM_CTRL;
-    if (qt & Qt::ShiftModifier)
-        state |= Rml::Input::KM_SHIFT;
-    if (qt & Qt::AltModifier)
-        state |= Rml::Input::KM_ALT;
-    if (qt & Qt::MetaModifier)
-        state |= Rml::Input::KM_META;
-    return state;
-}
 
 int buttonIndex(Qt::MouseButton button) {
     switch (button) {
@@ -127,7 +75,30 @@ Rml::Vector2f room(Rml::Element *element) {
                          std::max(0.0f, container->GetClientHeight() - element->GetOffsetHeight()));
 }
 
-// A widget a handle moved: its place kept as parts of the room around it.
+// Where the panels' places are kept (empty: not kept).
+QString &placesPath() {
+    static QString path;
+    return path;
+}
+
+// A panel's key there: its document's file name and its id; empty for a
+// panel without an id.
+QString placeKey(Rml::Element *widget) {
+    if (widget == nullptr || widget->GetId().empty() || widget->GetOwnerDocument() == nullptr)
+        return QString();
+    const QString source = QString::fromStdString(widget->GetOwnerDocument()->GetSourceURL());
+    return QFileInfo(source).fileName() + "#" + QString::fromStdString(widget->GetId());
+}
+
+QJsonObject readPlaces() {
+    QFile file(placesPath());
+    if (placesPath().isEmpty() || !file.open(QIODevice::ReadOnly))
+        return QJsonObject();
+    return QJsonDocument::fromJson(file.readAll()).object();
+}
+
+// A widget a handle moved: its place kept as parts of the room around it,
+// and saved (task explore 07).
 class Placer : public Rml::EventListener {
 public:
     void ProcessEvent(Rml::Event &event) override {
@@ -141,6 +112,16 @@ public:
         const float x = space.x > 0.0f ? std::clamp(widget->GetOffsetLeft() / space.x, 0.0f, 1.0f) : 0.0f;
         const float y = space.y > 0.0f ? std::clamp(widget->GetOffsetTop() / space.y, 0.0f, 1.0f) : 0.0f;
         widget->SetAttribute(PlaceAttribute, Rml::CreateString("%g %g", x, y));
+        const QString key = placeKey(widget);
+        if (placesPath().isEmpty() || key.isEmpty())
+            return;
+        QJsonObject places = readPlaces();
+        places.insert(key, QJsonArray{double(x), double(y)});
+        QSaveFile file(placesPath());
+        if (file.open(QIODevice::WriteOnly)) {
+            file.write(QJsonDocument(places).toJson());
+            file.commit();
+        }
     }
 };
 
@@ -160,6 +141,8 @@ struct Screen::Data {
     Placer placer;
     // The view's size or the scale changed: moved widgets placed again.
     bool resized = false;
+    // The documents seen, their panels given their saved places.
+    std::vector<Rml::ElementDocument *> known;
     Rml::Context *context = nullptr;
     std::string name;
     float pixelRatio = 1.0f;
@@ -226,6 +209,14 @@ bool Screen::ready(int width, int height, float pixelRatio, float scale) {
     return true;
 }
 
+void Screen::setPlacesFile(const QString &file) {
+    placesPath() = file;
+}
+
+QString Screen::placesFile() {
+    return placesPath();
+}
+
 bool Screen::usable() const {
     return !d->failed;
 }
@@ -241,6 +232,41 @@ void Screen::update() {
     timer.start();
     Deadline deadline;
     d->context->Update();
+    // Documents new since: their panels at their saved places (task explore
+    // 07), placed below as after a resize.
+    const int documents = d->context->GetNumDocuments();
+    bool changed = int(d->known.size()) != documents;
+    for (int i = 0; !changed && i < documents; ++i)
+        changed = d->known[size_t(i)] != d->context->GetDocument(i);
+    if (changed) {
+        std::vector<Rml::ElementDocument *> now;
+        QJsonObject places;
+        bool read = false;
+        for (int i = 0; i < documents; ++i) {
+            Rml::ElementDocument *document = d->context->GetDocument(i);
+            now.push_back(document);
+            if (placesPath().isEmpty() || std::find(d->known.begin(), d->known.end(), document) != d->known.end())
+                continue;
+            if (!read) {
+                places = readPlaces();
+                read = true;
+            }
+            if (places.isEmpty())
+                continue;
+            Rml::ElementList handles;
+            document->GetElementsByTagName(handles, "handle");
+            for (Rml::Element *handle : handles) {
+                Rml::Element *widget = moveTarget(handle);
+                const QJsonArray place = places.value(placeKey(widget)).toArray();
+                if (widget == nullptr || place.size() != 2 || widget->HasAttribute(PlaceAttribute))
+                    continue;
+                widget->SetAttribute(PlaceAttribute, Rml::CreateString("%g %g", std::clamp(place[0].toDouble(), 0.0, 1.0),
+                                                                       std::clamp(place[1].toDouble(), 0.0, 1.0)));
+                d->resized = true;
+            }
+        }
+        d->known = std::move(now);
+    }
     // Resized: widgets moved by handles back at their parts of the room
     // (laid out at the new size first, then moved).
     if (d->resized) {
@@ -313,7 +339,7 @@ bool Screen::mouseMove(QMouseEvent *event) {
     if (d->context == nullptr || d->viewButtons != 0)
         return false;
     Deadline deadline;
-    d->context->ProcessMouseMove(d->x(event->position()), d->y(event->position()), modifiers(event->modifiers()));
+    d->context->ProcessMouseMove(d->x(event->position()), d->y(event->position()), keyModifiers(event->modifiers()));
     return d->uiButtons != 0;
 }
 
@@ -327,7 +353,7 @@ bool Screen::mousePress(QMouseEvent *event) {
         return false;
     }
     Deadline deadline;
-    const int state = modifiers(event->modifiers());
+    const int state = keyModifiers(event->modifiers());
     d->context->ProcessMouseMove(d->x(event->position()), d->y(event->position()), state);
     if (d->uiButtons == 0 && !d->context->IsMouseInteracting() && keys() != Keys::Menu) {
         d->viewButtons |= 1 << button;
@@ -349,7 +375,7 @@ bool Screen::mouseRelease(QMouseEvent *event) {
     if (d->uiButtons & (1 << button)) {
         Deadline deadline;
         d->uiButtons &= ~(1 << button);
-        d->context->ProcessMouseButtonUp(button, modifiers(event->modifiers()));
+        d->context->ProcessMouseButtonUp(button, keyModifiers(event->modifiers()));
         keysChanged();
         return true;
     }
@@ -361,7 +387,7 @@ bool Screen::wheel(QWheelEvent *event) {
     if (d->context == nullptr || d->viewButtons != 0)
         return false;
     Deadline deadline;
-    const int state = modifiers(event->modifiers());
+    const int state = keyModifiers(event->modifiers());
     d->context->ProcessMouseMove(d->x(event->position()), d->y(event->position()), state);
     const bool menu = keys() == Keys::Menu;
     if (!d->context->IsMouseInteracting() && !menu)
@@ -385,22 +411,14 @@ bool Screen::keyPress(QKeyEvent *event) {
         return false;
     }
     Deadline deadline;
-    const int state = modifiers(event->modifiers());
+    const int state = keyModifiers(event->modifiers());
     // A menu's text field (the Explore window's filters, task explore 05)
     // takes the text typed too; the keys stay the menu's.
-    bool typing = owner == Keys::Text;
-    if (owner == Keys::Menu)
-        if (Rml::Element *focus = d->context->GetFocusElement()) {
-            const Rml::String tag = focus->GetTagName();
-            const Rml::String type = focus->GetAttribute<Rml::String>("type", "text");
-            typing = tag == "textarea" || (tag == "input" && (type == "text" || type == "password"));
-        }
+    const bool typing = owner == Keys::Text || (owner == Keys::Menu && isTextField(d->context->GetFocusElement()));
     const bool unused = d->context->ProcessKeyDown(keyIdentifier(event->key()), state);
     // Typing: printable text, not shortcuts.
-    const QString text = event->text();
-    if (typing && !text.isEmpty() && text.at(0).isPrint()
-            && !(event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)))
-        d->context->ProcessTextInput(text.toStdString());
+    if (typing && typesText(event->text(), event->modifiers()))
+        d->context->ProcessTextInput(event->text().toStdString());
     // Esc leaves a text field; it closes a menu unless the menu used it (a
     // list it closed).
     if (event->key() == Qt::Key_Escape && (unused || owner == Keys::Text))
@@ -413,7 +431,7 @@ bool Screen::keyRelease(QKeyEvent *event) {
     if (d->context == nullptr || keys() == Keys::View)
         return false;
     Deadline deadline;
-    d->context->ProcessKeyUp(keyIdentifier(event->key()), modifiers(event->modifiers()));
+    d->context->ProcessKeyUp(keyIdentifier(event->key()), keyModifiers(event->modifiers()));
     return true;
 }
 
@@ -459,12 +477,8 @@ Screen::Keys Screen::keys() const {
         if (document->IsVisible() && document->IsModal())
             return Keys::Menu;
     }
-    if (Rml::Element *focus = d->context->GetFocusElement()) {
-        const Rml::String tag = focus->GetTagName();
-        const Rml::String type = focus->GetAttribute<Rml::String>("type", "text");
-        if (tag == "textarea" || (tag == "input" && (type == "text" || type == "password")))
-            return Keys::Text;
-    }
+    if (isTextField(d->context->GetFocusElement()))
+        return Keys::Text;
     return Keys::View;
 }
 

@@ -136,7 +136,7 @@ nazwach nie ma znaczenia. Plik `.sd` musi być plikiem tekstowym (Unicode).
 
 | Wpis | Wartości | Znaczenie |
 | --- | --- | --- |
-| `Document` | `"plik.rml"` | Dokument, w folderze `DISPLAYS` trasy albo zestawu taboru; może leżeć w podfolderze (`"tablice/odjazdy.rml"`), a ścieżka może zaczynać się od korzenia (`"[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rml"`: jeden dokument dla wielu zestawów taboru; rozdział 5, Ścieżki). Wymagany. |
+| `Document` | `"plik.rml"` | Dokument, w folderze `DISPLAYS` trasy albo zestawu taboru; może leżeć w podfolderze (`"tablice/odjazdy.rml"`), a ścieżka może zaczynać się od korzenia (`"[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rml"`: jeden dokument dla wielu zestawów taboru; rozdział 5, Ścieżki). Sama nazwa, której nie ma w folderze, to dokument wspólny (rozdział 5, Dokumenty wspólne). Wymagany. |
 | `Image` | `"nazwa.ace"` | Podmiana tekstury: obraz tekstury, tak jak nazywa go lista `images` kształtu (bez folderu). |
 | `ShapeHierarchy` | `"MACIERZ"` | Prostokąt: macierz, na której wisi. Opcjonalny: domyślnie korzeń kształtu. |
 | `Position` | `x y z` | Prostokąt: jego środek, w metrach, w układzie tej macierzy. |
@@ -163,14 +163,19 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   `data-for="row, i : departures"`, warunki `data-if="…"`, a powiązać można
   każdy atrybut i styl (`data-attr-src`, `data-style-…`). Szczegóły w
   dokumentacji wiązania danych (data bindings) RmlUi.
-- **Czcionki:** czcionki interfejsu TSRE, `Noto Sans` zwykła i pogrubiona.
+- **Czcionki:** czcionki interfejsu TSRE, `Noto Sans` zwykła i pogrubiona,
+  oraz `Noto Sans Mono` zwykła i pogrubiona: każdy jej znak ma 0,6 em
+  szerokości (w całych pikselach: 32 px przy `font-size: 53px`), do tekstu
+  w siatce, jak na modułach wyświetlacza LCD (przykład tablicy świetlnej).
   Własne czcionki (plik czcionki, `@font-face`) nie są jeszcze czytane.
 - **Obrazy:** `<img src="…">` i `decorator: image(…)` są czytane z
   **folderu tekstur** zasobu, tak jak tekstury jego kształtów: z `TEXTURES`
   trasy dla dokumentu trasy, z własnego folderu zestawu taboru dla dokumentu
   pociągu. Formaty: ACE, DDS, PNG, JPG, BMP, TGA. Obrazy wczytują się w tle;
   wyświetlacz narysowany, zanim dotrą, jest rysowany ponownie, gdy tylko
-  będą gotowe.
+  będą gotowe. Obraz jest rysowany tak, jak zapisuje go plik, od górnego
+  wiersza; obrazy DDS MaSzyny są zapisane od dolnego wiersza, więc dokument
+  je odwraca: `transform: scale(1, -1)`.
 - **Arkusze stylów i skrypty** (`.rcss`, `.lua`) są czytane z folderu
   dokumentu.
 - **Ścieżki:** ścieżka w dokumencie (arkusz stylów, skrypt, obraz) i
@@ -183,7 +188,35 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   korzenia). Na przykład
   `<link type="text/rcss" href="[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rcss"/>`.
   Nie używaj `..` ani ścieżek bezwzględnych: `..` jest odrzucane, a
-  dokument nie czyta niczego poza folderem gry i folderem interfejsu TSRE.
+  dokument nie czyta niczego poza folderem gry, folderem interfejsu TSRE i
+  folderem wspólnym, w którym leży.
+- **Dokumenty wspólne:** samą nazwę w `Document` (`"timetable.rml"`: bez
+  folderu i korzenia), której nie ma w folderze `DISPLAYS` trasy albo
+  zestawu taboru, TSRE szuka w swoim folderze `assets/displays` (Twoim:
+  dokumenty pobrane albo napisane dla wszystkich folderów gry; TSRE go nie
+  dostarcza), a potem we własnym `appdata/<wersja>/ui/displays`: książka
+  rozkładu jazdy, `timetable.rml`, i panel radiotelefonu w kabinie,
+  `koliber.rml` (`Input ( Eng )`, 512 × 128: przełącznik radia `cabRadio`,
+  jego kanał i głośność; kwadrat 4:1 albo tekstura ekranu, na przykład
+  `Document ( "koliber.rml" ) Image ( "radio.ace" ) Resolution ( 512 128 )
+  Surface ( Glass ) Input ( Eng )`). Kształt spoza trasy i zestawu taboru
+  (`GLOBAL`) też z nich korzysta, a własny dokument w `DISPLAYS` zawsze ma
+  pierwszeństwo. W dokumencie wspólnym ścieżki prowadzą w dół od jego
+  folderu (obrazy też), korzenie wskazują uruchomioną grę (`[[Textures]]`,
+  `[[Game]]`, `[[Route]]`…), a `[[Vehicle]]` jest odrzucany: nie ma jednego
+  pojazdu.
+- **Z bliska:** gracz przygląda się wyświetlaczowi klawiszem E: w kabinie
+  temu pod myszą, w czasie chodzenia prostokątowi w odległości do 10 m, w
+  który celuje środek widoku. Kamera staje przed nim, wyświetlacz zajmuje
+  60 % szerokości widoku (85 % wysokości dla wysokiego); za mały na to z
+  0,25 m jest przybliżany. Przytrzymany E oddala kamerę, Esc ją cofa. Gdy
+  gracz mu się przygląda, dokument dostaje klawisze jako pierwszy:
+  zdarzenia RmlUi `keydown` i `keyup` na swoim body (`onkeydown`,
+  porównując `event.parameters.key_identifier` z
+  `rmlui.key_identifier.X`) oraz tekst wpisany w aktywne pole tekstowe.
+  Klawisz zatrzymany przez obsługę (`event:StopPropagation()`) nie idzie
+  dalej; każdy inny działa jak dotąd (klawisze jazdy). E i Esc nigdy nie
+  trafiają do dokumentu.
 - **Współdzielenie:** wyświetlacze, które pokazują ten sam dokument z tymi
   samymi danymi wejściowymi (ten sam peron, stacja albo pociąg) w tej samej
   rozdzielczości, dzielą jedną teksturę: tablice jednej stacji, wagony
@@ -219,9 +252,12 @@ pociąg nie ma) daje pusty tekst, z wyjątkiem `default`.
 | `pad(szerokość, znak)` | Uzupełnia z lewej (zerami, chyba że podano `znak`). | `{{ day \| pad(2) }}` → `02` |
 | `default(tekst)` | `tekst`, gdy wartość jest pusta. | `{{ row.platform \| default('-') }}` |
 | `add_minutes(n)` | Czas o `n` minut późniejszy. | `{{ row.time \| add_minutes(row.delay) }}`: czas rzeczywisty |
-| `minutes_until(clock)` | Minuty od zegara do danego czasu, ujemne, gdy minął. | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
+| `minutes_until(clock)`, `minutes_until(clock, 'up')` | Minuty od zegara do danego czasu, ujemne, gdy minął; zaokrąglone w dół albo w górę z `'up'` (terminale MaSzyny: 30 s to 1 minuta). | `{{ row.time \| add_minutes(row.delay) \| minutes_until(clock) }} min` |
+| `bit(mask)` | Czy liczba ma którykolwiek bit maski. | `data-if="eng.lamps1 \| bit(4)"` |
+| `countdown(clock)` | Czas pozostały od zegara do danego czasu jako `H:MM:SS`, pusty, gdy minął. | `{{ train.departs \| countdown(clock) }}` → `0:07:20` |
 | `cycle(sekundy, a, b, …)` | Po kolei jedna z wartości według zegara, każda przez tyle sekund. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
 | `has(słowo)` | Słowa rozdzielone spacjami zawierają to słowo: znaczniki wagonu. | `data-if="car.tags \| has('bike')"` |
+| `seven_segment(miejsce, miejsca)` | Zapalone segmenty jednego miejsca wyświetlacza siedmiosegmentowego jako nazwy klas `seg-a` do `seg-g` (`seg-dp`: kropka): wartość wyrównana do prawej na `miejsca` miejscach, `miejsce` od 0 z lewej; liczba bez części ułamkowej i bez zer na początku, tekst tak, jak jest (cyfry, `-`, litery takie jak `E`, `r`). Cyfry rysowane w CSS bez czcionki: każde miejsce to element z siedmioma segmentami, jedna reguła na segment go pokazuje (`.seg-a .a { display: block; }`). | `data-attr-class="'digit ' + (speed \| seven_segment(0, 3))"` |
 
 Zegar trafia do `cycle` i `minutes_until` jako `clock`: RmlUi oblicza
 wyrażenie ponownie tylko wtedy, gdy zmienią się dane w nim użyte. Są też
@@ -259,6 +295,27 @@ nazwy, które nie zderzą się z funkcjami innego dokumentu. Lua działa z
 limitem czasu. (Ten przykład, z2_drzwi_lua.rml, jest też w wersji bez Lua:
 z2_drzwi.rml robi to samo funkcją `cycle`.)
 
+Co Lua czyta i wywołuje:
+
+- **`display`**: dane dokumentu (rozdział 6) jako tabele Lua, pod tymi
+  samymi nazwami, listy od 1: `display.train.stops[1].station`,
+  `display.eng.speed`, `display.train.cars[2].eng.doorsLeft`,
+  `display.params.tex`, `display.device.on`, `display.clock`. Ustawiane
+  przed uruchomieniem Lua dokumentu (jego aktualizacja, dotyk, klawisze),
+  więc ukryte elementy powiązane z danymi nie są potrzebne. Wartość
+  nieopublikowana to `nil`.
+- **Funkcje TSRE** (tabela wyżej) jako funkcje Lua:
+  `local f = require "tsre.document"`, potem
+  `f.minutes_until(stop.departs, display.clock, "up")`, `f.pad(day, 2)`,
+  `f.cycle(display.clock, 3, true, false)`; najpierw wartość, potem
+  argumenty, jak w wyrażeniu.
+- **Wspólne Lua**: `require "displays.common"` (tekst do RML, czasy jako
+  minuty, wartość liczona jako włączona, strony jako klasy) i
+  `require "displays.maszyna_table"` (tabela rozkładu jazdy maszynisty z
+  MaSzyny) z TSRE; własne moduły paczki w folderze `assets` użytkownika
+  (`assets/displays/x.lua` to `require "displays.x"`), najpierw własne
+  moduły TSRE.
+
 ## 6. Co dokument może odczytać
 
 Każdy dokument:
@@ -270,6 +327,7 @@ Każdy dokument:
 | `date` | `yyyy-MM-dd`. |
 | `hours`, `minutes`, `seconds` | Liczby, do wskazówek zegara (`data-style-transform`). |
 | `year`, `month`, `day` | Liczby, do daty w innym porządku (albo `format_date`). |
+| `sun` | Wysokość słońca w stopniach, ujemna pod horyzontem: `data-if="sun &lt; 0"` dla wyglądu nocnego. |
 
 Z `Input ( Station )` (wszystkie perony stacji), tablice stacji:
 
@@ -318,7 +376,8 @@ Z `Input ( Train )` (wyświetlacz wagonu):
 | `train.delay` | Minuty opóźnienia. |
 | `train.stops` | Jego postoje na trasie, lista: `station`, `platform`, `arrives`, `departs` (według rozkładu), `passed` (już odjechał). |
 | `train.extra.<klucz>` | Własne dane użytkownika (rozdział 7). |
-| `train.cars` | Jego wagony od czoła, takie, jakie są teraz (po doczepieniu lub odczepieniu wagonów), lista: `index` (od 0), `number`, `tags` (rozdział 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (nazwa pliku pojazdu). |
+| `train.cars` | Jego wagony od czoła, takie, jakie są teraz (po doczepieniu lub odczepieniu wagonów), lista: `index` (od 0), `number`, `tags` (rozdział 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (nazwa pliku pojazdu; pojazdu MaSzyny to jego wiersz w składzie, `<typ>\|<skóra>`, `218ma_a_p4\|sa132-006a`). |
+| `train.ahead` | Tor przed prowadzonym pociągiem, tak jak pokazuje go monitor toru trybu eksploracji; `train.ahead.known` jest fałszywe dla każdego innego pociągu. `speed`, `projected`, `limit` (m/s) oraz `speed_text`, `projected_text`, `limit_text` (w jednostkach użytkownika); `control` (`Auto Signal`, `Node : End Path`) i `why`; `gradient` (%, + pod górę); `direction` (1 naprzód, 0, -1 wstecz); `milepost` i `has_milepost` (odczyt kilometrażu przy czole); `metric_route`; `items` według odległości, lista: `kind` (`signal`, `speed_signal`, `speed_post`, `milepost`, `station`, `reversal`, `switch`, `authority`), `distance` (m) i `distance_text`, `speed` (m/s, -1 brak) i `speed_text` (oba teksty w jednostkach trasy, jak na jej tablicach), `speed_kind` (`standard`, `warning`, `zone_start`, `zone_end`), `aspect` (od `clear_2` do `stop`, `permission`, `none`), `side` (`left` lub `right` rozjazdu), `text` (wartość słupka kilometrowego), `length` (peron stacji), `enabled` (zmiana kierunku w zasięgu), `authority`. |
 
 Z `Input ( Car )` to wszystko oraz wagon, na którym jest wyświetlacz; każdy
 wagon ma własny dokument:
@@ -461,6 +520,11 @@ każdy pojazd i zapisuje wiersz rozkładu dla wszystkich.
   ciemny, chyba że dosięga go lampa. Drukowana tablica.
 - Bez `Surface` części podmienionej tekstury zachowują własny materiał
   kształtu, łącznie z PBR.
+- Dokument może to określić sam na swoim body, `<body surface="paper">`
+  (albo `"glass"`): liczy się to tam, gdzie jego blok nie podaje `Surface`
+  (prostokąt, podmieniona tekstura, papierowy rozkład jazdy tam, gdzie
+  powiązanie robi z ekranów szkło). Własne `Surface` bloku ma pierwszeństwo:
+  autor kształtu zna tę część.
 
 Tablica odjazdów z rozdziału 1 jest pokazana na oba sposoby, w dzień pod
 dachem peronu.
@@ -477,7 +541,6 @@ Problemy pojawiają się w **Okno > Błędy i komunikaty**, każdy jeden raz:
 - `ShapeHierarchy`, której kształt nie ma (prostokąt wisi na korzeniu
   kształtu);
 - nie znaleziono obrazu;
-- `Input ( Eng )` wyświetlacza, jeszcze nieobsługiwany;
 - dokument się nie wczytał, a także błędy i ostrzeżenia RmlUi w dokumencie
   (szczegóły są w dzienniku).
 
@@ -515,3 +578,77 @@ jego prostokąta, a resztę zostaw.
   wyświetlacz zegara wciąż jest rysowany ponownie (ten sam obraz).
 - Jeszcze nie: wyświetlacze w kabinie (ekrany kabiny, CVF) i klikanie w
   wyświetlacz; oba przyjdą później.
+
+## 12. Kamery i lusterka
+
+Pojazd może mieć kamery i lusterka, bloki w `.sd` jego modelu obok
+wyświetlaczy:
+
+- **Kamera** (`ESD_TSRECamera`): miejsce i kierunek patrzenia na
+  pojeździe. Monitory pokazują jej obraz: blok wyświetlacza z `View`
+  zamiast `Document` albo obraz w dokumencie.
+- **Lusterko** (`ESD_TSREMirror`): szyba, kwadrat na pojeździe. Pokazuje
+  scenę odbitą w nim tak, jak oko widzi ją z miejsca, w którym jest.
+
+```
+ESD_TSRECamera (
+    Name ( "rear-left" )
+    ShapeHierarchy ( "LUSTERKO_L" )
+    Position ( -1.62 2.9 0.4 )
+    Rotation ( 0 180 0 )
+    Fov ( 60 )
+    Resolution ( 512 384 )
+    RefreshRate ( 0.066 )
+    Far ( 300 )
+)
+ESD_TSREMirror (
+    Name ( "left" )
+    ShapeHierarchy ( "lusterko1" )
+    Position ( 0 0 0.002 )
+    Size ( 0.18 0.36 0 )
+    Outline ( -0.5 -0.5  0.5 -0.5  0.5 0.5  -0.38 0.5 )
+)
+ESD_TSREDisplay (
+    View ( "rear-left" )
+    Image ( "monitor.ace" )
+)
+```
+
+| Pole | Kamera | Lusterko | Znaczenie |
+| --- | --- | --- | --- |
+| `Name` | Wymagane | Wymagane | Nazwa: po niej `View` i obrazy `view:` znajdują kamerę. |
+| `ShapeHierarchy`, `Position`, `Rotation` | `Position` wymagane | `Position` wymagane | Jak w kwadracie (rozdział 4). Kamera patrzy tam, gdzie zwrócony jest kwadrat (+z po obrocie), jej góra to +y. Szyba lusterka to kwadrat, odbijający po stronie, w którą jest zwrócony. Oba poruszają się ze swoją macierzą: składane ramię zabiera je ze sobą. |
+| `Size` | | Wymagane | Szerokość i wysokość szyby w metrach (trzecia wartość 0). |
+| `Outline` | | Opcjonalne | Kształt szyby, gdy nie jest całym kwadratem (zaokrąglone albo ścięte rogi lusterka): kolejne narożniki jej krawędzi, pary `x y` we własnych jednostkach kwadratu, od -0.5 do 0.5 (+x to lewa strona obrazu, jak tekstura kwadratu; +y jego góra), w dowolnym kierunku, co najmniej trzy. Lusterko jest rysowane w tym kształcie, a jego widok nadal jest widokiem kwadratu. |
+| `Fov` | Opcjonalne, 60 | | Pionowy kąt widzenia kamery w stopniach. |
+| `Resolution` | Opcjonalne, 512 × 384 | Opcjonalne, 256 pikseli wzdłuż dłuższego boku szyby | Obraz w pikselach. |
+| `RefreshRate` | Opcjonalne | | Sekundy między obrazami kamery (`0.066`: 15 na sekundę); bez niego: tak często, jak pozwala budżet klatki. |
+| `Far` | Opcjonalne | Opcjonalne | Jak daleko widzi, w metrach; bez niego: 500. |
+
+Pokazywanie kamery:
+
+- `View ( "nazwa" )` w bloku wyświetlacza, z `Image` albo kwadratem
+  (rozdział 4) i bez `Document`: obraz kamery go wypełnia.
+- W dokumencie: `<img src="view:nazwa"/>`, o rozmiarze ze stylu. Własny
+  układ monitora (dwie kamery obok siebie z podpisami) to dokument z
+  takimi obrazami, rysowany ponownie, gdy kamera ma nowy obraz.
+- Nazwa znajduje najpierw kamerę tego samego pojazdu, potem najbliższego
+  wagonu w jego pociągu: monitor w kabinie pokazuje kamery na innych
+  członach jednostki.
+
+Lusterka idą za Ustawienia → Renderowanie → Odbicia: przy wyłączonych
+odbiciach lusterko pokazuje własną szybę modelu.
+
+Każda klatka rysuje najwyżej jedno lusterko (przed okiem, w promieniu
+40 m) i jedną kamerę (pokazaną w tej klatce, gdy minie jej
+`RefreshRate`), najdłużej czekające najpierw.
+
+Dopóki renderery TSRE nie rysują widoków (zadanie renderera), każda
+kamera i lusterko pokazuje obraz zastępczy: paski kolorów, nazwę,
+`camera` albo `mirror`. To wystarczy, by je ustawić i rozplanować
+monitory. Do testów `TSRE_VIEW_SURFACES=placeholder` zostawia obrazy
+zastępcze, a `TSRE_VIEW_SURFACES=off` pomija kamery i lusterka.
+
+Jeszcze nie: kamery na trasie (monitory na peronach), bliższe spojrzenie
+(E) na monitor i dotyk, lusterka znalezione w modelu bez `.sd`
+(MaSzyny).

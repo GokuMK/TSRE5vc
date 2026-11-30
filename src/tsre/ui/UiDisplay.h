@@ -12,6 +12,8 @@
 #define UIDISPLAY_H
 
 #include <QString>
+#include <QStringList>
+#include <functional>
 #include <memory>
 
 class Renderer;
@@ -46,6 +48,9 @@ public:
     Rml::ElementDocument *document() const;
     // The document's scripts and bindings brought up to date.
     void update();
+    // Its texture's rows bottom first (task scripting 07: for an .e3d model,
+    // its v up), else top first.
+    void setBottomRowFirst(bool bottomFirst);
     // The document rendered into its draw list (what draw() hands the
     // renderer).
     UiDrawList &render();
@@ -53,6 +58,11 @@ public:
     // first draw: the texture, 0 when the renderer cannot.
     unsigned int draw(Renderer &renderer);
     unsigned int texture() const;
+    // Its pictures of cameras' views (task scripting 11, view:<name>): the
+    // texture object for a name when it is drawn (0: none yet); and the
+    // names they show.
+    void setViews(std::function<unsigned int(const QString &name)> views);
+    QStringList viewNames() const;
     // Its last draw had pictures not yet uploaded (TexLib loads them in the
     // background; a draw may leave them out).
     bool picturesPending() const;

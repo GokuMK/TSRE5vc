@@ -632,6 +632,10 @@ wyświetlacz peronowy:</p>
 <td> <code>train.cars</code> </td>
 <td> Jego wagony od czoła, takie, jakie są teraz (po doczepieniu lub odczepieniu wagonów), lista: <code>index</code> (od 0), <code>number</code>, <code>tags</code> (rozdział 7), <code>kind</code> (<code>engine</code>, <code>carriage</code>, <code>freight</code>, <code>tender</code>), <code>name</code> (nazwa pliku pojazdu). </td>
 </tr>
+<tr>
+<td> <code>train.ahead</code> </td>
+<td> Tor przed prowadzonym pociągiem, tak jak pokazuje go monitor toru trybu eksploracji; <code>train.ahead.known</code> jest fałszywe dla każdego innego pociągu. <code>speed</code>, <code>projected</code>, <code>limit</code> (m/s) oraz <code>speed_text</code>, <code>projected_text</code>, <code>limit_text</code> (w jednostkach użytkownika); <code>control</code> (<code>Auto Signal</code>, <code>Node : End Path</code>) i <code>why</code>; <code>gradient</code> (%, + pod górę); <code>direction</code> (1 naprzód, 0, -1 wstecz); <code>milepost</code> i <code>has_milepost</code> (odczyt kilometrażu przy czole); <code>metric_route</code>; <code>items</code> według odległości, lista: <code>kind</code> (<code>signal</code>, <code>speed_signal</code>, <code>speed_post</code>, <code>milepost</code>, <code>station</code>, <code>reversal</code>, <code>switch</code>, <code>authority</code>), <code>distance</code> (m) i <code>distance_text</code>, <code>speed</code> (m/s, -1 brak) i <code>speed_text</code> (oba teksty w jednostkach trasy, jak na jej tablicach), <code>speed_kind</code> (<code>standard</code>, <code>warning</code>, <code>zone_start</code>, <code>zone_end</code>), <code>aspect</code> (od <code>clear_2</code> do <code>stop</code>, <code>permission</code>, <code>none</code>), <code>side</code> (<code>left</code> lub <code>right</code> rozjazdu), <code>text</code> (wartość słupka kilometrowego), <code>length</code> (peron stacji), <code>enabled</code> (zmiana kierunku w zasięgu), <code>authority</code>. </td>
+</tr>
 </tbody>
 </table></div>
 

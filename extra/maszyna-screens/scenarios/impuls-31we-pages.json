@@ -1,0 +1,375 @@
+{
+ "about": "Impuls 31WE's TFT, every reachable page (MaSzyna's page logic, en63_renderer.py 522-566): cruise control, messages, inverters, brakes and the simplified brake test step by step, headlights, the status driving",
+ "date": "2026-06-15",
+ "clock": "10:30:00",
+ "step": 0.1,
+ "end": 94,
+ "seed": 0,
+ "timetable": {
+  "number": "55324",
+  "category": "R",
+  "name": "",
+  "stations": [
+   {
+    "name": "Baltyk Miasto",
+    "fclt": "",
+    "km": 0.0,
+    "vmax": 60,
+    "depart": "10:35",
+    "tracks": 2
+   },
+   {
+    "name": "Calkowo Baltyckie",
+    "fclt": "po",
+    "km": 3.2,
+    "vmax": 100,
+    "arrive": "10:39",
+    "depart": "10:40",
+    "tracks": 2
+   },
+   {
+    "name": "Alakowice",
+    "fclt": "po",
+    "km": 5.6,
+    "vmax": 100,
+    "arrive": "10:43",
+    "depart": "10:43",
+    "tracks": 2
+   },
+   {
+    "name": "Baltyk Plaza",
+    "fclt": "",
+    "km": 7.9,
+    "vmax": 80,
+    "arrive": "10:46",
+    "tracks": 2
+   }
+  ]
+ },
+ "state": {
+  "name": "31we-027a",
+  "cab": 1,
+  "cabactive": 1,
+  "master": true,
+  "car_no": 4,
+  "power_no": 2,
+  "unit_no": 1,
+  "train_length": 75.0,
+  "mainctrl_pos_count": 6,
+  "car_name1": "31we-027a",
+  "car_name2": "31we-027b",
+  "car_name3": "31we-027c",
+  "car_name4": "31we-027d",
+  "code_1": "1a",
+  "code_2": "1b",
+  "code_3": "1c",
+  "code_4": "1d",
+  "doors_no_1": 2,
+  "doors_no_2": 2,
+  "doors_no_3": 2,
+  "doors_no_4": 2,
+  "eimp_c1_invno": 2,
+  "eimp_c2_invno": 2,
+  "compressors_no": 2,
+  "compressors_1_allow": true,
+  "compressors_1_work": false,
+  "compressors_1_car_no": 1,
+  "compressors_2_allow": true,
+  "compressors_2_work": false,
+  "compressors_2_car_no": 4,
+  "radio_channel": 3,
+  "light_level": 1.0,
+  "air_temperature": 18.0,
+  "eimp_pn1_bp": 5.0,
+  "eimp_pn2_bp": 5.0,
+  "eimp_pn3_bp": 5.0,
+  "eimp_pn4_bp": 5.0,
+  "eimp_pn1_sp": 8.0,
+  "eimp_pn2_sp": 8.0,
+  "eimp_pn3_sp": 8.0,
+  "eimp_pn4_sp": 8.0,
+  "eimp_pn1_rp": 5.0,
+  "eimp_pn2_rp": 5.0,
+  "eimp_pn3_rp": 5.0,
+  "eimp_pn4_rp": 5.0,
+  "eimp_pn1_cp": 6.0,
+  "eimp_pn2_cp": 6.0,
+  "eimp_pn3_cp": 6.0,
+  "eimp_pn4_cp": 6.0,
+  "eimp_pn1_mass": 45.0,
+  "eimp_pn2_mass": 45.0,
+  "eimp_pn3_mass": 45.0,
+  "eimp_pn4_mass": 45.0
+ },
+ "events": [
+  {
+   "at": 0,
+   "frames": {
+    "until": 22,
+    "every": 1,
+    "screens": [
+     "ekran_prawy"
+    ]
+   }
+  },
+  {
+   "at": 1,
+   "set": {
+    "battery": true,
+    "eimp_c1_batt": true,
+    "eimp_c2_batt": true,
+    "eimp_c1_cv": 24.0,
+    "eimp_c2_cv": 24.0
+   },
+   "note": "battery on"
+  },
+  {
+   "at": 2,
+   "set": {
+    "radio": true,
+    "radio_fuse": true
+   }
+  },
+  {
+   "at": 4,
+   "set": {
+    "eimp_u1_pf": true,
+    "pantpress": 5.0,
+    "traction_voltage": 3000.0,
+    "eimp_c1_uhv": 3000.0,
+    "eimp_c2_uhv": 3000.0
+   }
+  },
+  {
+   "at": 6,
+   "set": {
+    "linebreaker": true,
+    "converter": true,
+    "voltage": 3000.0,
+    "compress": true,
+    "compressors_1_work": true,
+    "compressors_2_work": true,
+    "epfuse": true,
+    "eimp_c1_ms": true,
+    "eimp_c2_ms": true,
+    "eimp_c1_conv": true,
+    "eimp_c2_conv": true,
+    "door_lock": true,
+    "lights_compartments": true
+   }
+  },
+  {
+   "at": 8,
+   "set": {
+    "direction": 1,
+    "lights_train_front": 21,
+    "lights_train_rear": 34
+   }
+  },
+  {
+   "at": 23,
+   "set": {
+    "doors_r_2": true,
+    "sanding": true
+   },
+   "note": "a door open, sanding: white messages"
+  },
+  {
+   "at": 25,
+   "shot": "p0-status"
+  },
+  {
+   "at": 26,
+   "toggle": "universal0",
+   "note": "u0: cruise control's keypad (page 1)"
+  },
+  {
+   "at": 28,
+   "shot": "p1-cruise"
+  },
+  {
+   "at": 29,
+   "set": {
+    "speedctrlactive": true,
+    "speedctrl": 80.0
+   }
+  },
+  {
+   "at": 30,
+   "shot": "p1-cruise-on"
+  },
+  {
+   "at": 31,
+   "toggle": "universal0",
+   "note": "u0: back to the status"
+  },
+  {
+   "at": 32,
+   "set": {
+    "doors_r_2": false,
+    "sanding": false,
+    "speedctrlactive": false
+   }
+  },
+  {
+   "at": 33,
+   "toggle": "universal5",
+   "note": "u5: messages (page 2)"
+  },
+  {
+   "at": 35,
+   "shot": "p2-messages"
+  },
+  {
+   "at": 36,
+   "set": {
+    "eimp_c1_inv1_allow": true,
+    "eimp_c1_inv2_allow": true,
+    "eimp_c2_inv1_allow": true,
+    "eimp_c2_inv2_allow": true,
+    "eimp_c1_inv1_act": true,
+    "eimp_c2_inv1_act": true,
+    "eimp_c1_im": 210.0,
+    "eimp_c2_im": 205.0,
+    "eimp_c1_ihv": 180.0,
+    "eimp_c2_ihv": 175.0,
+    "eimp_c1_pr": 0.4,
+    "eimp_c2_pr": 0.4
+   }
+  },
+  {
+   "at": 36.5,
+   "toggle": "universal6",
+   "note": "u6: inverters (page 3)"
+  },
+  {
+   "at": 38,
+   "shot": "p3-inverters"
+  },
+  {
+   "at": 39,
+   "toggle": "universal7",
+   "note": "u7: brakes (page 6)"
+  },
+  {
+   "at": 41,
+   "shot": "p6-brakes"
+  },
+  {
+   "at": 42,
+   "set": {
+    "brakes_1_spring_active": true,
+    "eimp_pn1_bc": 0.0
+   },
+   "note": "the brake test may start"
+  },
+  {
+   "at": 43,
+   "toggle": "universal8",
+   "note": "u8: the simplified brake test"
+  },
+  {
+   "at": 45,
+   "shot": "p6-test-1"
+  },
+  {
+   "at": 50,
+   "set": {
+    "eimp_pn4_bc": 1.6,
+    "eimp_pn4_bp": 4.5
+   },
+   "note": "step 2: pneumatic braking"
+  },
+  {
+   "at": 52,
+   "shot": "p6-test-2"
+  },
+  {
+   "at": 53,
+   "set": {
+    "eimp_pn4_bc": 0.0,
+    "eimp_pn4_bp": 5.0
+   },
+   "note": "step 3: pneumatic release"
+  },
+  {
+   "at": 56,
+   "set": {
+    "eimp_pn4_bc": 1.6
+   },
+   "note": "step 4: EP braking"
+  },
+  {
+   "at": 59,
+   "set": {
+    "eimp_pn4_bc": 0.0
+   },
+   "note": "step 5: EP release"
+  },
+  {
+   "at": 62,
+   "shot": "p6-test-passed"
+  },
+  {
+   "at": 63,
+   "toggle": "universal8",
+   "note": "u8: the test's window closed"
+  },
+  {
+   "at": 65,
+   "shot": "p6-after-test"
+  },
+  {
+   "at": 66,
+   "set": {
+    "brakes_1_spring_active": false
+   }
+  },
+  {
+   "at": 67,
+   "toggle": "universal9",
+   "note": "u9: headlights (page 7)"
+  },
+  {
+   "at": 69,
+   "shot": "p7-headlights"
+  },
+  {
+   "at": 70,
+   "toggle": "universal4",
+   "note": "u4: the status"
+  },
+  {
+   "at": 71,
+   "set": {
+    "mainctrl_pos": 3,
+    "eimp_t_pd": 0.6,
+    "eimp_t_itothv": 820.0,
+    "tractionforce": 120000.0
+   },
+   "ramp": {
+    "velocity": [
+     0,
+     90,
+     20
+    ]
+   }
+  },
+  {
+   "at": 90,
+   "shot": "p0-driving"
+  },
+  {
+   "at": 91,
+   "set": {
+    "linebreaker": false,
+    "mainctrl_pos": 2
+   },
+   "note": "controller in drive with the main switch open: a yellow message"
+  },
+  {
+   "at": 93,
+   "shot": "p0-switch-open"
+  }
+ ]
+}

@@ -53,6 +53,48 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   its step); the ET22 125.5 to 49.0 µs a step, `electric.lua` 75.2 to
   20.8. Next by gain: the values' copy, the scripts' per-step tables and
   strings, an allocator.
+- [ ] `07-cab-displays.md` (design 2026-11-28, from task maszyna 08's
+  decisions of 2026-11-27): displays on the ridden 3D cab's model (S and
+  `.e3d`), `Input ( Eng )` from the loco script's `display` table,
+  `E3dShape` texture overrides, and touch: a click on a display goes to
+  its document (the user: a core feature, built here). Was the Later item
+  "Cab displays"; CVF screens and ETCS stay later. Steps 1-4 built and
+  merged into main with task maszyna 08 (2026-11-29): the ridden cab's
+  displays, squares on `.e3d` cabs, `Input ( Eng )`, touch, named frame
+  keys, the `pyscreen:` binding, `sun`, a document load's own Lua limit;
+  step 5 (the guide's examples) once the format settles.
+- [ ] `08-device-template.md` (design 2026-11-28, the same decisions): a
+  shared template in TSRE's appdata for a device starting (BIOS, boot
+  loader, the system's messages, a splash), each display then its own
+  app; loaded by name when the UI starts, no new root. Steps 1-2 built
+  (2026-11-28, `feature/maszyna-screens`): `tsre-device.rml`, the start's
+  steps by `device.on_for` at a timescale, the power from `cabPower` or
+  `Power ( name )`, five presets, the display-render tool. Merged into
+  main with task maszyna 08 (2026-11-29).
+- [ ] `09-platform-light-board.md` (the user's, 2026-11-28; on
+  `feature/light-board`): OR_PSK's `tablicaswietlna_2.s` at Zawiercie,
+  four squares (the next train, the stations on its way, an analog clock
+  at the track's end); `platform_number` and `edge` read from platform
+  names (the first number and the second); `row.stops`, a row's stops
+  after this one.
+- [x] `10-display-focus.md` (the user's, 2026-11-30; built on
+  `feature/maszyna-screens`, merged into main 2b3ecc11): E on a display (under the mouse in a cab, aimed
+  at while walking) takes the camera in front of it (60 % of the view's
+  width); E held moves out gradually, Esc back; the display looked at
+  gets the keys; E on a cab's clickable control uses it.
+
+- [ ] `11-view-surfaces.md` (the user's, 2026-11-30; the go the same day,
+  on `feature/maszyna-screens`, merged into main 2026-11-30): view
+  surfaces, a texture the renderer
+  draws a view into, shown where displays are: cameras (monitors) and
+  mirrors (reflections), `ESD_TSRECamera` and `ESD_TSREMirror` in `.sd`,
+  `View` in display blocks, `view:` pictures in documents, placeholders
+  until the renderer draws them; the survey (`extra/view-surfaces`); the
+  renderer's part is renderer task 53. Content: MaSzyna's mirrors (with
+  their glass's outlines) and the Impuls's cameras as a set, the Impuls's
+  monitor in the user's assets (not applied). Left: the Elf's camera box,
+  OR_PSK's mirrors, mirrors found at load (with shapes task 19's hook),
+  route cameras.
 
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
@@ -77,11 +119,13 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   too), no `..`: built 2026-11-03 on `feature/file-access`, merged into
   main (c01e0d41), font files opened only by TSRE. On the user's
   go: kerning from `GPOS` (no text is kerned today); more Noto fonts
-  shipped; content's fonts in `DISPLAYS/FONTS`, loaded by TSRE (not
+  shipped (Noto Sans Mono shipped 2026-11-30, task 09); content's fonts in `DISPLAYS/FONTS`, loaded by TSRE (not
   `@font-face`), TSRE's own staying in `appdata/<version>/ui/fonts`.
-- Cab displays (a task of their own: task 02 left them out, with the CVF
-  screens, ETCS and clicking on a display): an RmlUi context drawn into a
-  texture on a 3D cab's screen part, `Input ( Eng )`'s data.
+- CVF screens and ETCS (task 02 left them out with the cab displays,
+  which are task 07 now).
+- Camera views on displays (the user, 2026-11-28): mirror and camera
+  monitors as real renders, a view drawn into a texture at a low size and
+  rate; MaSzyna's mirror monitors (still photographs) are not ported.
 - Loco scripts on the simulation's Lua state (driving tasks, after the
   vehicle definitions).
 - Advanced signal scripts in Lua (MSTS `sigscr` stays on its own

@@ -106,6 +106,8 @@ void SFileLegacy::adopt(ComplexShape &copy) {
     std::swap(pbrFactors, o.pbrFactors);
     std::swap(sdDisplays, o.sdDisplays);
     std::swap(sdDisplayProblems, o.sdDisplayProblems);
+    std::swap(sdControlAliases, o.sdControlAliases);
+    std::swap(sdControlAliasProblems, o.sdControlAliasProblems);
     std::swap(sdLights, o.sdLights);
     std::swap(sdLightProblems, o.sdLightProblems);
     std::swap(sdEmitters, o.sdEmitters);
@@ -539,6 +541,8 @@ void SFileLegacy::loadSd() {
     pbrFactors.clear();
     sdDisplays.clear();
     sdDisplayProblems.clear();
+    sdControlAliases.clear();
+    sdControlAliasProblems.clear();
     sdLights.clear();
     sdLightProblems.clear();
     sdEmitters.clear();
@@ -631,13 +635,23 @@ void SFileLegacy::loadSd() {
                     ParserX::SkipToken(data);
                     continue;
                 }
-                // Displays (task scripting 02).
-                if (sh == ("esd_tsredisplay")) {
+                // Displays (task scripting 02); cameras and mirrors (task
+                // scripting 11).
+                ShapeDisplays::Display::Kind displayKind;
+                if (ShapeDisplays::blockKind(sh, displayKind)) {
                     ShapeDisplays::Display display;
-                    if (ShapeDisplays::readBlock(data, display))
+                    if (ShapeDisplays::readBlock(data, display, displayKind))
                         sdDisplays.push_back(display);
                     else
                         sdDisplayProblems << ShapeDisplays::leftOut(display);
+                    ParserX::SkipToken(data);
+                    continue;
+                }
+                // A cab's names for its controls (task scripting 07).
+                if (sh == ("esd_tsrecontrolalias")) {
+                    ShapeControls::Alias alias;
+                    if (ShapeControls::readLine(data, alias, &sdControlAliasProblems))
+                        sdControlAliases.push_back(alias);
                     ParserX::SkipToken(data);
                     continue;
                 }

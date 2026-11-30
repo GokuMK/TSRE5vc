@@ -72,7 +72,7 @@ public:
         // moving: the lamps' maps and tiles know the car by it.
         const void *lampOwner = nullptr;
         // Moving without a car (RenderQueue::setLampMoving, people): drawn
-        // by the lamps reaching it each frame (task renderer 53).
+        // by the lamps reaching it each frame (task renderer 54).
         bool lampMoving = false;
         // Animated (RenderQueue::setAnimated): no roof in the sky enclosure.
         bool animated = false;
@@ -285,7 +285,7 @@ protected:
     void planLampCasters(const float *centre, float range, const float *viewProjection,
                          const std::vector<const DrawInstance *> *moving = nullptr);
     // The casters moving without a car (people; RenderQueue::setLampMoving,
-    // task renderer 53), gathered once a frame: their shadow level where
+    // task renderer 54), gathered once a frame: their shadow level where
     // they have one, else their view's parts.
     void gatherMovingCasters(std::vector<const DrawInstance *> &casters) const;
     // Casters already chosen (a lamp's tile's people) into shadowCasters,

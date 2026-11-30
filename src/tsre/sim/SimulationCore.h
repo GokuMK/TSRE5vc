@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 #include <tsre/sim/SimulationInput.h>
+#include <tsre/sim/TrackAhead.h>
 #include <tsre/sim/VehicleModel.h>
 
 namespace Sim {
@@ -202,6 +203,9 @@ public:
     static constexpr double AuthorityMargin = 10.0;
     // The step while a train is driven (task driving 02's decision).
     static constexpr double DrivenStep = 0.01;
+    // A driven train's cars' odometer at a run's start (m): 100 000 km, the
+    // run's distance added (the user, 2026-11-29; its "odometer" value).
+    static constexpr double OdometerStart = 1.0e8;
     // The step while the run plays in real time (the user's decision of
     // 2026-10-23, done 2026-11-03: AI trains as smooth as a driven one;
     // measured: the same waits, stops and ends as at 0.1 s, times within a
@@ -409,6 +413,10 @@ public:
     // its least restrictive NORMAL head's aspect, how far ahead (m); -1
     // none (comparisons with Open Rails, task 05).
     int nextSignalAhead(int train, int *aspect = nullptr, double *distance = nullptr) const;
+    // What a train has ahead on its route part (task explore 07: Open
+    // Rails' track monitor's data, TrackAhead.h); false for a train not on
+    // its route.
+    bool trackAhead(int train, TrackAhead &out) const;
     // The activity's events (the input's list): their states, the
     // activity's end and when (seconds after midnight, -1 not yet); the
     // serial changes whenever any of them does.
@@ -964,6 +972,9 @@ private:
     void advanceDriven(int train, double from, double to);
     void drivenStops(int train, double t);
     void drivenReversal(int train, double t);
+    // A driven train's part of its track ahead (task explore 07): its
+    // projected speed, its reverser's direction, its gradient.
+    void drivenAhead(int train, TrackAhead &out) const;
     // Task 10: the player's shunting path (command's `shunting`): planned
     // from where the driven train stands and put in as its moves, its own
     // route kept; ended, back on its own route where it is on it (false:

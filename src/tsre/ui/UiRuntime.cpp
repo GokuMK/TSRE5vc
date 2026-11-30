@@ -9,8 +9,12 @@
  */
 
 #include <tsre/ui/UiRuntime.h>
+#include <tsre/fileFunctions/ContentPath.h>
+#include <tsre/ui/UiRenderInterface.h>
+#include <tsre/ui/UiDocumentFunctions.h>
 #include <tsre/Game.h>
 #include <tsre/ui/UiDisplayDocument.h>
+#include <tsre/ui/UiDeviceStart.h>
 #include <tsre/fileFunctions/SimisDocument.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/shape/ShapeDisplays.h>
@@ -44,12 +48,6 @@ QString reportedDocument;
 // In Runtime::loadFont: a font file may be opened (Files).
 bool loadingFont = false;
 
-#ifdef Q_OS_WIN
-constexpr Qt::CaseSensitivity PathCase = Qt::CaseInsensitive;
-#else
-constexpr Qt::CaseSensitivity PathCase = Qt::CaseSensitive;
-#endif
-
 QString fromRml(const Rml::String &text) {
     return QString::fromUtf8(text.data(), qsizetype(text.size()));
 }
@@ -64,19 +62,6 @@ QString fromRmlPath(const Rml::String &path) {
     return name;
 }
 
-// A path with its symbolic links followed: a missing file's as its folder's.
-QString realPath(const QString &path) {
-    const QFileInfo info(path);
-    const QString real = info.canonicalFilePath();
-    if (!real.isEmpty())
-        return real;
-    const QString folder = QFileInfo(info.absolutePath()).canonicalFilePath();
-    return folder.isEmpty() ? QDir::cleanPath(info.absoluteFilePath()) : folder + "/" + info.fileName();
-}
-
-bool inside(const QString &path, const QString &folder) {
-    return !folder.isEmpty() && (path.compare(folder, PathCase) == 0 || path.startsWith(folder + "/", PathCase));
-}
 
 bool isFont(const QString &path) {
     static const QStringList kinds = {"ttf", "otf", "ttc", "otc", "woff", "woff2"};
@@ -130,6 +115,11 @@ public:
         translated.clear();
         if (file.isEmpty())
             return;
+        // A camera's view (task scripting 11), no file: RenderInterface.
+        if (RenderInterface::viewName(file)) {
+            translated = path;
+            return;
+        }
         if (QDir::isAbsolutePath(file)) {
             if (running != nullptr && running->reads(file))
                 translated = path;
@@ -230,6 +220,14 @@ public:
             qWarning().noquote() << "[ui]" << fromRml(path) << "is compiled Lua, which documents cannot load";
             return 0;
         }
+        // TSRE's template names (task scripting 08): another file's refused,
+        // TSRE's kept; a document's whole text read for them (a long comment
+        // first does not hide one), up to 4 MB.
+        const bool rml = name.endsWith(QLatin1String(".rml"), Qt::CaseInsensitive);
+        if (rml && Templates::refuses(name, file->peek(std::min<qint64>(file->size(), 4 << 20)))) {
+            refused(QString("%1: a template named tsre-... (TSRE's names; TSRE's own template is used)").arg(name));
+            return 0;
+        }
         return reinterpret_cast<Rml::FileHandle>(file.release());
     }
 
@@ -275,7 +273,12 @@ bool Runtime::start(const QString &folder) {
         return true;
     auto runtime = std::unique_ptr<Runtime>(new Runtime(QDir(folder).absolutePath()));
     runtime->state.reset(new Script::State(Script::State::Kind::Ui));
-    runtime->state->setModuleRoots({runtime->uiFolder});
+    // TSRE's UI folder, then the user's assets (task maszyna 08's review: a
+    // pack's documents' shared Lua, `require "displays.<name>"`); TSRE's own
+    // modules first, so an asset cannot take one's place. TSRE's document
+    // functions as tsre.document.
+    runtime->state->setModuleRoots({runtime->uiFolder, QDir("assets").absolutePath()});
+    runtime->state->addNativeModule("tsre.document", openDocumentFunctions);
     // The UI's Lua collects generationally (task scripting 04): each frame
     // hands it short-lived userdata with finalizers (elements, events),
     // which Lua's incremental collector, paced by the bytes allocated, fell
@@ -293,6 +296,8 @@ bool Runtime::start(const QString &folder) {
         return false;
     }
     running = runtime.release();
+    // TSRE's display templates' style sheets (task scripting 08).
+    Templates::registerPlugin();
     // Fonts and contexts only TSRE's (task scripting 02's file access):
     // rmlui's LoadFontFace and CreateContext gone (rmlui's methods are the
     // global table LuaRmlUi).
@@ -315,6 +320,7 @@ void Runtime::stop() {
         return;
     // RmlUi first: its Lua plugin lets go of the state, its fonts of Qt's.
     Rml::Shutdown();
+    Templates::forget();
     delete running;
     running = nullptr;
 }
@@ -427,16 +433,17 @@ bool Runtime::loadFont(const QString &path, bool fallback) {
 }
 
 bool Runtime::reads(const QString &path) const {
-    const QString file = realPath(path);
-    if (inside(file, realPath(uiFolder)) || (!Game::root.isEmpty() && inside(file, realPath(Game::root))))
+    const auto within = [&path](const QString &folder) { return ContentPath::within(path, folder); };
+    if (within(uiFolder) || (!Game::root.isEmpty() && within(Game::root)))
         return true;
-    return std::any_of(readable.cbegin(), readable.cend(),
-                       [&file](const QString &folder) { return inside(file, folder); });
+    return std::any_of(readable.cbegin(), readable.cend(), within);
 }
 
 void Runtime::loadsFrom(const QString &document) {
-    const QString game = ::ShapeDisplays::roots(document).game;
-    const QString folder = realPath(game.isEmpty() ? QFileInfo(document).absolutePath() : game);
+    // A shared document's own folder (its game's is Game::root, readable).
+    const QString game = ::ShapeDisplays::isShared(document) ? QString() : ::ShapeDisplays::roots(document).game;
+    const QString folder = QDir::cleanPath(QFileInfo(game.isEmpty() ? QFileInfo(document).absolutePath() : game)
+                                                   .absoluteFilePath());
     if (!readable.contains(folder))
         readable.push_back(folder);
 }

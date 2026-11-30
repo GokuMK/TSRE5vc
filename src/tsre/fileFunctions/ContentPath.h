@@ -46,16 +46,23 @@ inline QString withExtension(const QString &path,const QString &extension) {
 // The file a texture name loads, as Open Rails picks it (SharedTextureManager):
 // for an .ace or a .dds name its .dds when there is one, else its .ace, else
 // the name as given. An .ace name's .dds is looked for in lowercase; a .dds
-// name as spelt, its .ace only when it is not there.
+// name as spelt, its .ace only when it is not there. TSRE's own step after
+// them (docs/tasks/textures/06-ktx2.md): the name's .ktx2 when none of the
+// files it could load is there, so an existing .ace or .dds always wins.
 inline QString textureSource(const QString &path) {
     const QString source=normalize(path);
     if(source.endsWith(".ace",Qt::CaseInsensitive)) {
         const QString dds=withExtension(source,"dds");
-        return QFileInfo(dds).isFile() ? dds : source;
+        if(QFileInfo(dds).isFile())return dds;
+        if(QFileInfo(source).isFile())return source;
+        const QString ktx2=withExtension(source,"ktx2");
+        return QFileInfo(ktx2).isFile() ? ktx2 : source;
     }
     if(source.endsWith(".dds",Qt::CaseInsensitive) && !QFileInfo(source).isFile()) {
         const QString ace=withExtension(source,"ace");
         if(QFileInfo(ace).isFile())return ace;
+        const QString ktx2=withExtension(source,"ktx2");
+        if(QFileInfo(ktx2).isFile())return ktx2;
     }
     return source;
 }
@@ -74,5 +81,33 @@ inline bool requiredDirectory(const QString &path) {
         if(entry.compare(wanted.fileName(),Qt::CaseInsensitive)==0)
             qWarning()<<"Directory has a different spelling:"<<wanted.dir().filePath(entry);
     return false;
+}
+// A path's absolute, clean spelling with its symbolic links followed (a
+// missing file's by its folder's links); empty for an empty path.
+inline QString linksFollowed(const QString &path) {
+    if(path.isEmpty())return QString();
+    const QFileInfo info(path);
+    const QString real=info.canonicalFilePath();
+    if(!real.isEmpty())return real;
+    const QString folder=QFileInfo(info.absolutePath()).canonicalFilePath();
+    return folder.isEmpty()?QDir::cleanPath(info.absoluteFilePath()):folder+"/"+info.fileName();
+}
+// Whether `path` is `folder` or lies in it: as written (absolute, clean) or
+// with links followed on both (a linked assets folder); case as the file
+// system has it (Windows: any case). Documents' file access (Ui::Runtime),
+// shared display documents, TSRE's UI folder.
+inline bool within(const QString &path,const QString &folder) {
+#ifdef Q_OS_WIN
+    constexpr Qt::CaseSensitivity sensitivity=Qt::CaseInsensitive;
+#else
+    constexpr Qt::CaseSensitivity sensitivity=Qt::CaseSensitive;
+#endif
+    const auto in=[sensitivity](const QString &file,const QString &root) {
+        return !file.isEmpty()&&!root.isEmpty()
+                &&(file.compare(root,sensitivity)==0||file.startsWith(root+"/",sensitivity));
+    };
+    if(path.isEmpty()||folder.isEmpty())return false;
+    return in(QDir::cleanPath(QFileInfo(path).absoluteFilePath()),QDir::cleanPath(QFileInfo(folder).absoluteFilePath()))
+            ||in(linksFollowed(path),linksFollowed(folder));
 }
 }

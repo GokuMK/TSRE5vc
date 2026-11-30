@@ -11,6 +11,7 @@
 #include <tsre/sim/steam/SteamModule.h>
 #include <tsre/maszyna/MaszynaDiesel.h>
 #include <tsre/maszyna/MaszynaHandle.h>
+#include <tsre/sim/TrackAhead.h>
 #include <tsre/trains/CabControls.h>
 #include <tsre/trains/VehicleDefinition.h>
 #include <tsre/trains/VehicleKeys.h>
@@ -601,6 +602,7 @@ public:
         }
         lua_State *L = lua->lua();
         host.current = this;
+        ahead = in.trackAhead;
         lua_pushnumber(L, in.dt);
         lua->push(inputsRef);
         const std::pair<const char *, double> numbers[] = {
@@ -618,6 +620,8 @@ public:
         lua_setfield(L, -2, "cab");
         lua_pushinteger(L, in.cabFacing);
         lua_setfield(L, -2, "cabFacing");
+        lua_pushinteger(L, in.place);
+        lua_setfield(L, -2, "place");
         lua_pushboolean(L, in.offline);
         lua_setfield(L, -2, "offline");
         // Nil while the host gives none.
@@ -637,7 +641,9 @@ public:
         lua_setfield(L, -2, "heatingCable");
         lua_pushnil(L);
         lua_setfield(L, -2, "heating");
-        if (!lua->call(4, 0)) {
+        const bool called = lua->call(4, 0);
+        ahead = nullptr;
+        if (!called) {
             problem = lua->lastError();
             host.current = nullptr;
             report(out);
@@ -712,6 +718,8 @@ public:
 
     // What send() and line() gave, until the next step's outputs.
     std::vector<Message> events, line;
+    // Its train's track ahead while its step runs (task explore 07).
+    const std::function<const TrackAhead *()> *ahead = nullptr;
 
 private:
     LocoScripts &host;
@@ -808,6 +816,63 @@ int sendMessage(lua_State *L, bool toLine) {
 int send(lua_State *L) { return sendMessage(L, false); }
 int line(lua_State *L) { return sendMessage(L, true); }
 
+// trackAhead() (task explore 07): a table of the train's track ahead.
+int trackAhead(lua_State *L) {
+    const auto *host = static_cast<const LocoScripts *>(lua_touserdata(L, lua_upvalueindex(1)));
+    const TrackAhead *a = host != nullptr ? host->trackAheadNow() : nullptr;
+    if (a == nullptr) {
+        lua_pushnil(L);
+        return 1;
+    }
+    auto number = [L](const char *name, double value) {
+        lua_pushnumber(L, value);
+        lua_setfield(L, -2, name);
+    };
+    auto flag = [L](const char *name, bool value) {
+        lua_pushboolean(L, value);
+        lua_setfield(L, -2, name);
+    };
+    auto text = [L](const char *name, const QString &value) {
+        const QByteArray utf8 = value.toUtf8();
+        lua_pushlstring(L, utf8.constData(), size_t(utf8.size()));
+        lua_setfield(L, -2, name);
+    };
+    static const char *kinds[] = {"signal", "speed_signal", "speed_post", "milepost", "station", "reversal", "switch",
+                                  "authority"};
+    static const char *speedKinds[] = {"standard", "warning", "zone_start", "zone_end"};
+    lua_createtable(L, 0, 12);
+    number("speed", a->speed);
+    number("projected", a->projected);
+    number("allowed", a->allowed);
+    number("gradient", a->gradient);
+    lua_pushinteger(L, a->direction);
+    lua_setfield(L, -2, "direction");
+    flag("signalMode", a->signalMode);
+    text("why", AuthorityEndName(a->why));
+    if (a->hasMilepost)
+        number("milepost", a->milepost);
+    flag("metricRoute", a->metricRoute);
+    flag("rearFree", a->rearFree);
+    lua_createtable(L, int(a->items.size()), 0);
+    int k = 0;
+    for (const AheadItem &item : a->items) {
+        lua_createtable(L, 0, 11);
+        text("kind", kinds[std::min<int>(item.kind, 7)]);
+        number("distance", item.distance);
+        number("speed", item.speed);
+        text("aspect", MonitorAspectName(item.aspect));
+        text("speedKind", speedKinds[std::min<int>(item.speedKind, 3)]);
+        text("text", item.text);
+        number("length", item.length);
+        flag("enabled", item.enabled);
+        flag("right", item.right);
+        text("authority", AuthorityEndName(item.authority));
+        lua_rawseti(L, -2, ++k);
+    }
+    lua_setfield(L, -2, "items");
+    return 1;
+}
+
 } // namespace
 
 LocoScripts::LocoScripts(const QString &folder, unsigned seed) : folder(folder), seed(seed) {}
@@ -815,6 +880,10 @@ LocoScripts::LocoScripts(const QString &folder, unsigned seed) : folder(folder),
 void LocoScripts::deliver(const Message &message, bool toLine) {
     if (current)
         (toLine ? current->line : current->events).push_back(message);
+}
+
+const TrackAhead *LocoScripts::trackAheadNow() const {
+    return current != nullptr && current->ahead != nullptr && *current->ahead ? (*current->ahead)() : nullptr;
 }
 
 LocoScripts::~LocoScripts() = default;
@@ -843,7 +912,8 @@ Script::State &LocoScripts::lua() {
         // reads them.
         lua_State *L = state->lua();
         lua_pushglobaltable(L);
-        const std::pair<const char *, lua_CFunction> functions[] = {{"send", send}, {"line", line}};
+        const std::pair<const char *, lua_CFunction> functions[] = {
+                {"send", send}, {"line", line}, {"trackAhead", trackAhead}};
         for (const auto &[name, function] : functions) {
             lua_pushstring(L, name);
             lua_pushlightuserdata(L, this);

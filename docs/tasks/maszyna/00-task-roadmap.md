@@ -114,6 +114,28 @@ cars proper.
   model's lamps with a beam each through TSRE's car lights, the train's
   rules and the cab's switches; smoke presets fitted to MaSzyna's
   templates; the line voltage rule. In main (8c3d8284).
+- [ ] [08 - MaSzyna screens](08-screens.md) (the user, 2026-11-27): TSRE's
+  own displays in place of MaSzyna's Python screens, new work from a
+  review of each device, made per vehicle and shared as packs outside
+  TSRE's repository; [the review](reports/python-screens.md); the
+  `.mmd`'s `pyscreen:` lines and `.sd` blocks both bind them; modern units
+  first (the Impuls, the Elf); the harness in `extra/maszyna-screens/`;
+  the per-vehicle reviews in `~/maszyna-displays/`. The generic parts are
+  tasks scripting 07 (cab displays, touch) and 08 (the device template).
+  Built on `feature/maszyna-screens` and merged into main (2026-11-29): the
+  `pyscreen:` binding, touch on replaced textures, the cars' values on cab
+  displays, MaSzyna's inverters (cab buttons and the unit's numbering), the
+  odometer, the motors' temperature; packs outside the repository for the
+  Elf (TFT, PESA, Ente) and the Impuls (TFT with its diagram and dark
+  theme, Aksel). Then (merged into main 2b3ecc11, 2026-11-30): the devices
+  most cabs share, the Koliber radio (MaSzyna's look and its three
+  variants with a speed indicator in the user's assets, TSRE's own in
+  appdata) and the timetable book (TSRE's, in appdata), shared display
+  documents. Then (merged into main 2026-11-30): the review's duplicates
+  fixed (`[[Trainset]]` for `dynamic/`, the documents' Lua reading their
+  data as `display` with TSRE's shared modules), the Impuls's mirror
+  monitor (`newag_lusterka`, in the user's assets) showing the cameras of
+  task scripting 11. Next (the user): other vehicles' screens.
 - [ ] Brakes and the train lines (the user, 2026-11-13: next; a host task,
   MaSzyna's brakes as inspiration): ED and air blending (EP09, EW58), ED
   from the brake handles, `BrakeIntervention`, `Parking`, brake force by
@@ -123,6 +145,13 @@ cars proper.
   cars). First a comparison against MaSzyna (the same consist accelerating
   and braking in both), to be designed.
 - [ ] Control cars proper (after the brakes).
+- [ ] The pack's textures as KTX2 (the user, 2026-11-28): [textures task
+  06](../textures/06-ktx2.md). The DDS (57.3 GB of the 81 GB pack) become
+  KTX2 with Zstandard, their blocks unchanged, at about a quarter of the
+  size. MaSzyna reads the same files once it supports KTX2, which its team
+  has promised; if that does not come, we add it to MaSzyna. Built on
+  `feature/ktx2` and merged into main (2026-11-28): the pack's DDS converted to
+  14.1 GB of KTX2 (from 57.3 GB), the pack 81 GB to 40 GB.
 - [x] ~~Later: MaSzyna's C++ mover as a vehicle model~~: retired
   2026-11-11 (the user), after [the review](reports/mover-core-or-modules.md):
   modules for the engines; MaSzyna's brakes inspire a later host task.

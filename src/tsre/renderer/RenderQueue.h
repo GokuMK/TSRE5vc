@@ -129,7 +129,7 @@ public:
         currentLampOwner = owner;
     }
     // Whether following submissions move on their own, without a car
-    // (people, task renderer 53): the lamps' cached maps cannot hold them, so
+    // (people, task renderer 54): the lamps' cached maps cannot hold them, so
     // the lamps reaching them draw them each frame, over their maps in tiles
     // (as the moving cars, task 46 A) and into the trains' head lamps' maps.
     // A new frame turns it off.

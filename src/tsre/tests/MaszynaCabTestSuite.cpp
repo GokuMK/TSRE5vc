@@ -9,6 +9,7 @@
  */
 
 #include <tsre/tests/MaszynaCabTestSuite.h>
+#include <tsre/trains/CabPicker.h>
 #include <tsre/tests/TokenTestSupport.h>
 #include <tsre/maszyna/E3dFile.h>
 #include <tsre/maszyna/MaszynaCab.h>
@@ -22,6 +23,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QDirIterator>
+#include <QImage>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QMap>
@@ -62,6 +64,153 @@ QStringList labels(const MaszynaCab::End &end) {
     for (const MaszynaCab::Control &c : end.controls)
         list << c.label;
     return list;
+}
+
+}
+
+namespace {
+
+// A cab model naming its parts' images (a screen's target's).
+class ScreensShape : public ComplexShape {
+public:
+    QString path = "mmd-cab-screens";
+    QMap<QString, QString> images;
+    float bounds[6] = {0, 0, 0, 0, 0, 0};
+    const QString &getPathId() const override { return path; }
+    bool isLoaded() const override { return true; }
+    float getSize() const override { return 1; }
+    const float *getBound() const override { return bounds; }
+    bool getBoxPoints(QVector<float> &) override { return false; }
+    void load() override {}
+    void reload() override {}
+    unsigned int newState() override { return 1; }
+    void setAnimated(unsigned int, bool) override {}
+    void updateSim(float, unsigned int) override {}
+    void pushRenderItem(RenderQueue &) override {}
+    void pushRenderItem(RenderQueue &, quint32, unsigned int) override {}
+    void invalidateRenderState(bool) override {}
+    QString partImage(const QString &part, QString *file) const override {
+        const QString found = images.value(part.toLower());
+        if (file != nullptr)
+            *file = found;
+        return found.isEmpty() ? QString() : QFileInfo(found).fileName();
+    }
+};
+
+// A cab's displays from its .mmd's pyscreen lines (task scripting 07,
+// design 2 of task maszyna 08): those with a document in the vehicle's
+// DISPLAYS, named after the script, on the target's image at its size,
+// redrawn at updatetime (the line's, else pyscreenupdatetime), the
+// parameters its params; none for a script without a document or a target
+// without an image.
+// A screen's part (no control) in front of a control's: the mouse's own
+// pick passes over the screen (the control behind its glass still worked),
+// a display's pick (screens only) takes it.
+void checkScreenPick(TokenTest::Suite &test) {
+    const auto square = [](int part, int control, float z) {
+        CabPicker::Part p;
+        p.part = part;
+        p.control = control;
+        p.points = {-1, -1, z, 1, -1, z, 1, 1, z, -1, -1, z, 1, 1, z, -1, 1, z};
+        p.center[2] = z;
+        p.radius = 2.0f;
+        return p;
+    };
+    CabPicker picker;
+    picker.add(square(0, -1, 1.0f));
+    picker.add(square(1, 3, 1.01f));
+    const float origin[3] = {0.0f, 0.0f, 0.0f}, direction[3] = {0.0f, 0.0f, 1.0f};
+    const auto identity = [](int, float *m) {
+        std::fill(m, m + 16, 0.0f);
+        m[0] = m[5] = m[10] = m[15] = 1.0f;
+        return true;
+    };
+    const CabPicker::Hit plain = picker.pick(origin, direction, identity);
+    const CabPicker::Hit screen = picker.pick(origin, direction, identity,
+                                              [](const CabPicker::Part &p) { return p.control < 0; });
+    test.check(plain.control == 3 && plain.part == 1 && screen.control == -1 && screen.part == 0,
+               QString("a screen in front of a control: the mouse's pick the control (%1), a display's the screen "
+                       "(part %2)").arg(plain.control).arg(screen.part));
+}
+
+void checkScreenDisplays(TokenTest::Suite &test) {
+    // In a game folder (ShapeDisplays::documentFile: a vehicle's DISPLAYS
+    // under TRAINS/TRAINSET), beside another vehicle whose DISPLAYS a
+    // dynamic/ line names ([[Trainset]]).
+    QTemporaryDir root;
+    QDir(root.path()).mkpath("TRAINS/TRAINSET/pkp/v/DISPLAYS");
+    QDir(root.path()).mkpath("TRAINS/TRAINSET/pkp/other/DISPLAYS");
+    QDir folder(root.filePath("TRAINS/TRAINSET/pkp/v"));
+    QFile(folder.filePath("v.fiz")).open(QIODevice::WriteOnly);
+    QFile mmd(folder.filePath("v.mmd"));
+    mmd.open(QIODevice::WriteOnly);
+    mmd.write("cab1definition:\n"
+              "-1.2 1.5 7.3 1.2 1.5 8.55\n"
+              "pyscreen: { scripts/rozklad_ente target: ekran_ente parameters: tex=\"./a/b\"&tex2=c }\n"
+              "pyscreen: { scripts/no_such_screen target: radio updatetime: 100 }\n"
+              "pyscreen: ekrany en76ks_renderer\n"
+              "pyscreen: brak scripts/brak\n"
+              "pyscreen: { dynamic/pkp/other/atm target: radio }\n"
+              "pyscreen: { dynamic/pkp/other/en76ks_renderer target: ekran_ente }\n"
+              "pyscreenupdatetime: 250\n"
+              "universal3: tft_up rot -30 0 0\n");
+    mmd.close();
+    for (const QString &name : {folder.filePath("DISPLAYS/rozklad_ente.rml"), folder.filePath("DISPLAYS/en76ks_renderer.rml"),
+                                folder.filePath("DISPLAYS/brak.rml"), root.filePath("TRAINS/TRAINSET/pkp/other/DISPLAYS/atm.rml")}) {
+        QFile document(name);
+        document.open(QIODevice::WriteOnly);
+        document.write("<rml><body/></rml>");
+    }
+    QImage(64, 32, QImage::Format_RGBA8888).save(folder.filePath("ente.png"));
+    QImage(128, 64, QImage::Format_RGBA8888).save(folder.filePath("ekrany.png"));
+    const std::shared_ptr<const MaszynaVehicle> vehicle = MaszynaVehicle::read(folder.path(), "v");
+    if (vehicle == nullptr) {
+        test.check(false, "a vehicle with pyscreen lines read");
+        return;
+    }
+    ScreensShape cab;
+    cab.images.insert("ekran_ente", folder.filePath("ente.png"));
+    cab.images.insert("ekrany", folder.filePath("ekrany.png"));
+    cab.images.insert("radio", folder.filePath("ekrany.png"));
+    const MaszynaCabControls controls(vehicle, 1);
+    // A frame key's alias by the model's part: the control's submodel, or
+    // its _off or _on part (a model with only those).
+    const int up = controls.controlOfPart("TFT_UP", QString());
+    test.check(up >= 0 && controls.controlOfPart("tft_up_off", QString()) == up
+                       && controls.controlOfPart("tft_up_on", "universal3") == up
+                       && controls.controlOfPart("tft_up_off", "universal4") == -1
+                       && controls.controlOfPart("tft_upper", QString()) == -1,
+               QString("a control by its model's part: its submodel, its _off and _on parts (%1)").arg(up));
+    const QVector<ShapeDisplays::Display> displays = controls.displays(cab);
+    const auto params = [](const ShapeDisplays::Display &d) {
+        QStringList out;
+        for (auto it = d.params.cbegin(); it != d.params.cend(); ++it)
+            out << it.key() + "=" + it.value();
+        return out.join('&');
+    };
+    QStringList seen;
+    for (const ShapeDisplays::Display &d : displays)
+        seen << QString("%1 %2 %3 %4x%5 %6 %7").arg(d.name, d.image, d.part).arg(d.resolution[0]).arg(d.resolution[1])
+                        .arg(double(d.refreshSeconds)).arg(params(d));
+    // A dynamic/ line: the named folder's document (atm), else by its
+    // file name the vehicle's own (en76ks_renderer).
+    test.check(displays.size() == 4 && displays[2].name == "atm"
+                       && QFileInfo(displays[2].document)
+                                  == QFileInfo(root.filePath("TRAINS/TRAINSET/pkp/other/DISPLAYS/atm.rml"))
+                       && displays[3].name == "en76ks_renderer"
+                       && QFileInfo(displays[3].document) == QFileInfo(folder.filePath("DISPLAYS/en76ks_renderer.rml")),
+               "a dynamic/ pyscreen line ([[Trainset]]): the named vehicle's DISPLAYS first, else the vehicle's own: "
+                       + seen.join(" | "));
+    test.check(displays.size() >= 2 && displays[0].name == "rozklad_ente" && displays[0].image == "ente.png"
+                       && displays[0].part == "ekran_ente" && displays[0].resolution[0] == 64
+                       && displays[0].resolution[1] == 32 && std::abs(displays[0].refreshSeconds - 0.25f) < 1e-6f
+                       && displays[0].input == ShapeDisplays::Display::Input::Eng
+                       && params(displays[0]) == "tex=./a/b&tex2=c"
+                       && QFileInfo(displays[0].document) == QFileInfo(folder.filePath("DISPLAYS/rozklad_ente.rml"))
+                       && displays[1].name == "en76ks_renderer" && displays[1].image == "ekrany.png"
+                       && displays[1].resolution[0] == 128,
+               "a cab's displays from its pyscreen lines: a document's (rozklad_ente, en76ks_renderer), none "
+               "without a document here, in the assets or TSRE's (no_such_screen) or a target's image (brak): " + seen.join(" | "));
 }
 
 }
@@ -188,8 +337,9 @@ int TsreTests::runMmdCabSuite(bool verbose) {
                "clock: analog, its three hands (TTrain's clock gauges)");
     test.check(two.screens.size() == 2 && two.screens[0].target == "timetable"
                        && two.screens[0].script == "scripts/timetable" && two.screens[1].target == "ekran"
-                       && two.screens[1].script == "scripts/sterownik" && two.screens[1].keys.size() == 1,
-               "Python screens, old and block");
+                       && two.screens[1].script == "scripts/sterownik" && two.screens[1].keys.size() == 1
+                       && two.screenUpdateMs == 50,
+               "Python screens, old and block; pyscreenupdatetime");
     const MaszynaCab::Control *coupling = find(two, "couplingdisconnect_sw");
     const MaszynaCab::Control *sand = find(two, "sand_bt");
     test.check(coupling != nullptr && coupling->submodel == "sprzeg2" && near(coupling->scale, -0.1f)
@@ -238,6 +388,8 @@ int TsreTests::runMmdCabSuite(bool verbose) {
     test.check(labels(none) == QStringList({"clock_seconds"}) && alone != nullptr && alone->word.isEmpty()
                        && alone->submodel == "ClockMhand",
                "clock_seconds: without clock: analog: a gauge as written, not the clock's");
+    checkScreenDisplays(test);
+    checkScreenPick(test);
     return test.finish();
 }
 
@@ -497,6 +649,40 @@ int TsreTests::runMmdCabScriptSuite(bool verbose) {
                 return i;
         return -1;
     };
+    // A control by the part it uses (task scripting 07: the .sd's
+    // ESD_TSREControlAlias): any case, its label a check; a part serving
+    // two worked controls only with a label; none for a part no control
+    // uses or a label that does not use it.
+    {
+        int universal = -1, shared = -1, sharedOther = -1;
+        for (int i = 0; i < end.controls.size() && universal < 0; ++i)
+            if (end.controls[i].label.startsWith("universal") && !end.controls[i].submodel.isEmpty())
+                universal = i;
+        for (int i = 0; i < end.controls.size() && shared < 0; ++i)
+            for (int k = i + 1; k < end.controls.size(); ++k) {
+                const MaszynaCab::Control &a = end.controls[i], &b = end.controls[k];
+                if (!a.lamp && !b.lamp && MaszynaCabControls::worked(a.label) && MaszynaCabControls::worked(b.label)
+                        && a.label != b.label && !a.submodel.isEmpty()
+                        && a.submodel.compare(b.submodel, Qt::CaseInsensitive) == 0) {
+                    shared = i;
+                    sharedOther = k;
+                    break;
+                }
+            }
+        const bool byPart = universal >= 0
+                && controls->controlOfPart(end.controls[universal].submodel.toUpper(), QString()) == universal
+                && controls->controlOfPart(end.controls[universal].submodel, end.controls[universal].label) == universal
+                && controls->controlOfPart(end.controls[universal].submodel, "mainctrl") == -1
+                && controls->controlOfPart("no_such_part", QString()) == -1
+                && controls->label(universal) == end.controls[universal].label;
+        const bool several = shared < 0
+                || (controls->controlOfPart(end.controls[shared].submodel, QString()) == -2
+                    && controls->controlOfPart(end.controls[shared].submodel, end.controls[sharedOther].label)
+                            == sharedOther);
+        test.check(byPart && several, QString("a control by its part (%1), a shared part (%2) by its label too")
+                                              .arg(universal >= 0 ? end.controls[universal].label : QString("none"),
+                                                   shared >= 0 ? end.controls[shared].submodel : QString("none")));
+    }
     // The cab model bound: its parts for the mouse from the file read again.
     {
         const QFileInfo model(front.shape);
@@ -728,6 +914,87 @@ int TsreTests::runMmdCabScriptSuite(bool verbose) {
                            "its start button without fuel does nothing %3, with it starts the engine %4; the main "
                            "switch off stops it %5")
                            .arg(hot).arg(starved).arg(noFuel).arg(started).arg(stopped));
+    }
+    // The Elf 22WE's inverter switches (task maszyna 08): invertertoggle1_bt,
+    // a turned switch, at its inverter's state; a click turns it and the
+    // inverter off, another back on.
+    const QString elfFolder = QDir::cleanPath(Game::root) + "/dynamic/pkp/elf_v1";
+    const QString elfRow = MaszynaVehicles::firstRow(elfFolder, "22we-a");
+    if (!elfRow.isEmpty()) {
+        const auto elf = MaszynaVehicles::definition(elfFolder, elfRow);
+        const std::shared_ptr<const CabControls> elfControls = elf ? elf->cab3DControlsAt(false) : nullptr;
+        std::unique_ptr<Sim::VehicleModel> loco = elfControls ? scripts.make(elf) : nullptr;
+        test.check(loco != nullptr, "the Elf gets its script and its cab's controls");
+        if (!loco)
+            return test.finish();
+        const auto &elfEnd = static_cast<const MaszynaCabControls &>(*elfControls).end();
+        int toggle = -1;
+        for (int i = 0; i < elfEnd.controls.size(); ++i)
+            if (elfEnd.controls[i].label == QLatin1String("invertertoggle1_bt"))
+                toggle = i;
+        Sim::VehicleOutputs elfOut;
+        in.speed = 0.0;
+        in.place = 0;
+        const auto run = [&](double seconds) {
+            for (int i = 0; i < int(seconds / in.dt); ++i) {
+                elfOut.events.clear();
+                loco->step(in, elfOut);
+            }
+        };
+        const auto shown = [&] {
+            std::vector<double> v;
+            loco->cabValues(*elfControls, in.speed, v, nullptr);
+            return toggle >= 0 && size_t(toggle) < v.size() ? v[size_t(toggle)] : std::numeric_limits<double>::quiet_NaN();
+        };
+        const auto active = [&] { return Sim::Message{QString(), elfOut.values.value("inverter1Active", -1.0)}.number(); };
+        const auto click = [&] {
+            loco->command({QString("cab.%1").arg(toggle), QString("press")});
+            loco->command({QString("cab.%1").arg(toggle), QString("release")});
+        };
+        run(1.0);
+        const double shownOn = shown(), activeOn = active();
+        click();
+        run(0.1);
+        const double shownOff = shown(), activeOff = active();
+        click();
+        run(0.1);
+        const double shownBack = shown(), activeBack = active();
+        // Its radio (task maszyna 08, the Koliber): the channel and volume
+        // buttons do nothing with the radio off; on, they step the channel
+        // (1 to 10) and the volume (eighths).
+        const auto at = [&](const char *label) {
+            for (int i = 0; i < elfEnd.controls.size(); ++i)
+                if (elfEnd.controls[i].label == QLatin1String(label))
+                    return i;
+            return -1;
+        };
+        const auto press = [&](const char *label) {
+            loco->command({QString("cab.%1").arg(at(label)), QString("press")});
+            loco->command({QString("cab.%1").arg(at(label)), QString("release")});
+            run(0.1);
+        };
+        const auto number = [&](const char *name) { return Sim::Message{QString(), elfOut.values.value(name, -1.0)}.number(); };
+        press("radiochannelnext_sw");
+        const double channelOff = number("radioChannel");
+        press("radio_sw");
+        press("radiochannelnext_sw");
+        press("radiochannelnext_sw");
+        press("radiovolumeprev_sw");
+        const double channelOn = number("radioChannel"), volume = number("radioVolume");
+        for (int i = 0; i < 12; ++i)
+            press("radiochannelnext_sw");
+        const double channelTop = number("radioChannel");
+        test.check(at("radiochannelnext_sw") >= 0 && channelOff == 1.0 && channelOn == 3.0
+                           && std::fabs(volume - 0.625) < 1e-9 && channelTop == 10.0,
+                   QString("the Elf's radio: its channel button with the radio off does nothing (%1); on, two "
+                           "presses to channel %2, volume down to %3, the channel at most 10 (%4)")
+                           .arg(channelOff).arg(channelOn).arg(volume).arg(channelTop));
+        in.place = -1;
+        test.check(toggle >= 0 && shownOn == 1.0 && activeOn == 1.0 && shownOff == 0.0 && activeOff == 0.0
+                           && shownBack == 1.0 && activeBack == 1.0,
+                   QString("the Elf's inverter switch: on with its inverter (%1 %2), a click turns both off (%3 %4), "
+                           "another back on (%5 %6)")
+                           .arg(shownOn).arg(activeOn).arg(shownOff).arg(activeOff).arg(shownBack).arg(activeBack));
     }
     // 4e grey (task sound 04): its drop window written the other way (0
     // open), shut at the start at 1, unlike MaSzyna, where it starts open.

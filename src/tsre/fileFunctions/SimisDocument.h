@@ -64,8 +64,9 @@ class SimisDocument {
     // as '/', `[[SameName]]` as the file name of `holder` (the file it was
     // written in), a root, else relative to the folder of `holder`;
     // cleaned. Empty, with `problem`, for an unknown root, an absolute path
-    // or one leaving the game folder; under Rule::Documents also for a `..`
-    // (and `[[SameName]]` is no root there).
+    // or (Rule::Includes) one leaving the game folder; under Rule::Documents
+    // for a `..` (so a path stays below its folder or root, a shared
+    // document's own outside the game) and `[[SameName]]` is no root there.
     static QString resolve(QStringView written, const QString &holder, const Roots &roots,
                            QString *problem = nullptr, Rule rule = Rule::Includes);
 

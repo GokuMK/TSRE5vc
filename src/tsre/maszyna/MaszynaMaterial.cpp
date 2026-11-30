@@ -12,12 +12,14 @@
 #include <tsre/maszyna/Cp1250.h>
 #include <tsre/maszyna/MaszynaPaths.h>
 #include <tsre/Game.h>
+#include <tsre/texture/KtxDocument.h>
 #include <QFile>
 #include <QHash>
 #include <QImage>
 #include <QImageReader>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QtEndian>
 #include <algorithm>
 #include <cstring>
 #include <limits>
@@ -227,10 +229,25 @@ QString seasonKey() {
     return Game::season.isEmpty() ? QStringLiteral("summer:") : Game::season.toLower() + QLatin1Char(':');
 }
 
-// The file's header only: DDS by its pixel format, others as Qt reads them.
+// The file's header only: DDS by its pixel format, KTX2 by its vkFormat,
+// others as Qt reads them.
 bool fileHasAlphaChannel(const QString &path) {
     if (path.isEmpty())
         return false;
+    if (path.endsWith(QLatin1String(".ktx2"), Qt::CaseInsensitive)) {
+        // As the DDS each came from (docs/tasks/textures/06-ktx2.md): any
+        // BC1 has none, as MaSzyna counts DXT1; BC2 and BC3 have it, pixels
+        // by their alpha channel.
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            return false;
+        const QByteArray header = file.read(16);
+        if (header.size() < 16 || !KtxDocument::isKtx2(header))
+            return false;
+        const KtxDocument::Format format = KtxDocument::formatOf(qFromLittleEndian<quint32>(header.constData() + 12));
+        return format == KtxDocument::Format::Bc2 || format == KtxDocument::Format::Bc3 ||
+               format == KtxDocument::Format::Rgba8 || format == KtxDocument::Format::Bgra8;
+    }
     if (!path.endsWith(QLatin1String(".dds"), Qt::CaseInsensitive)) {
         const QImage::Format format = QImageReader(path).imageFormat();
         return format != QImage::Format_Invalid && QImage::toPixelFormat(format).alphaUsage() == QPixelFormat::UsesAlpha;
@@ -262,7 +279,7 @@ std::shared_ptr<const MaszynaMaterial> read(const QString &name, const MaszynaPa
     if (file.isEmpty()) {
         material->baseName = cleaned.text;
         material->textureCount = 1;
-        material->base = MaszynaPaths::findTexture(places);
+        material->base = MaszynaPaths::findTexture(places, cleaned.ktx2);
         material->found = !material->base.isEmpty();
         material->clampS = cleaned.clampS;
         material->clampT = cleaned.clampT;
@@ -279,7 +296,7 @@ std::shared_ptr<const MaszynaMaterial> read(const QString &name, const MaszynaPa
         if (written.isEmpty())
             return;
         const MaszynaPaths::Name texture = MaszynaPaths::clean(written, lookup.rules);
-        path = MaszynaPaths::findTexture(MaszynaPaths::places(texture.text, lookup));
+        path = MaszynaPaths::findTexture(MaszynaPaths::places(texture.text, lookup), texture.ktx2);
         if (clampS != nullptr) {
             *clampS = texture.clampS;
             *clampT = texture.clampT;
@@ -402,10 +419,11 @@ bool MaszynaMaterial::exists(const QString &name, const QString &vehicleFolder) 
 bool MaszynaMaterial::exists(const QString &name, const MaszynaPaths::Lookup &lookup) {
     const MaszynaPaths::Name cleaned = MaszynaPaths::clean(name, lookup.rules);
     const QStringList places = MaszynaPaths::places(cleaned.text, lookup);
-    return !MaszynaPaths::findMaterial(places).isEmpty() || !MaszynaPaths::findTexture(places).isEmpty();
+    return !MaszynaPaths::findMaterial(places).isEmpty() || !MaszynaPaths::findTexture(places, cleaned.ktx2).isEmpty();
 }
 
 void MaszynaMaterial::forget() {
+    MaszynaPaths::forgetFolders();
     QMutexLocker lock(&readMutex);
     materials.clear();
 }

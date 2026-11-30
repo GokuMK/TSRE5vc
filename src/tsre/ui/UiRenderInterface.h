@@ -13,6 +13,10 @@
 
 #include <RmlUi/Core/RenderInterface.h>
 #include <tsre/renderer/UiDrawList.h>
+#include <QString>
+#include <QStringList>
+#include <functional>
+#include <unordered_map>
 
 namespace Ui {
 
@@ -29,6 +33,19 @@ public:
     // A new frame of the given size in pixels: the last frame's draws gone.
     void beginFrame(int width, int height);
     UiDrawList &list() { return drawList; }
+    // A picture of a camera's view (task scripting 11): <img src="view:name"/>
+    // takes the texture object `views` gives for the name when the frame is
+    // drawn (0: none yet, the picture left out); laid out at the size its
+    // style gives (else 512 x 384).
+    using Views = std::function<unsigned int(const QString &name)>;
+    void setViews(Views resolve) { views = std::move(resolve); }
+    // The view names its pictures show.
+    QStringList viewNames() const;
+    // Each view picture's texture object as `views` gives it now (before a
+    // frame's draws are handed to a renderer).
+    void resolveViews();
+    // Whether a picture's source names a view (view:<name>), and the name.
+    static bool viewName(const QString &source, QString *name = nullptr);
 
     Rml::CompiledGeometryHandle CompileGeometry(Rml::Span<const Rml::Vertex> vertices,
                                                 Rml::Span<const int> indices) override;
@@ -44,6 +61,9 @@ public:
 
 private:
     UiDrawList drawList;
+    Views views;
+    // The view pictures' ids and names.
+    std::unordered_map<quint64, QString> viewPictures;
     bool scissor = false;
     int scissorRect[4] = {0, 0, 0, 0};
     bool transformed = false;

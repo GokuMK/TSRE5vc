@@ -107,6 +107,12 @@ public:
     // when it opened one. Without it Esc stays the view's.
     void setMenuHandler(std::function<bool()> handler);
     void toggleDebugger();
+    // Where the panels' places are kept (task explore 07): a panel moved by
+    // its handle is saved by its document's file name and its id, and
+    // placed there again when its document loads. Empty: not kept (the
+    // checks; the app names the profile's ui-places.json).
+    static void setPlacesFile(const QString &file);
+    static QString placesFile();
     // A part of this frame's work done (TSRE_UI_LOG); the frame ends with
     // draw().
     void measured(Part part, qint64 ns);

@@ -379,4 +379,17 @@ void bleedBc3Transparent(QByteArray &bc3, int width, int height) {
         qToLittleEndian<quint32>(0, block + 12);
     }
 }
+
+bool dxt1HasTransparentTexel(const QByteArray &dxt1) {
+    const auto *data = reinterpret_cast<const unsigned char *>(dxt1.constData());
+    for (qsizetype b = 0; b + 8 <= dxt1.size(); b += 8) {
+        if (qFromLittleEndian<quint16>(data + b) > qFromLittleEndian<quint16>(data + b + 2))
+            continue;
+        const quint32 selectors = qFromLittleEndian<quint32>(data + b + 4);
+        for (int t = 0; t < 16; ++t)
+            if (((selectors >> (2 * t)) & 3) == 3)
+                return true;
+    }
+    return false;
+}
 } // namespace DxtCodec

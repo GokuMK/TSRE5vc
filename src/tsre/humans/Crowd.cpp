@@ -1016,7 +1016,7 @@ void Crowd::push(RenderQueue &queue) {
     queue.setLayer(RenderQueue::LAYER_SCENE);
     queue.setAnimated(true);
     // Moving without a car: the lamps reaching them draw them each frame
-    // (task renderer 53; their cached maps hold only what stands still).
+    // (task renderer 54; their cached maps hold only what stands still).
     const bool lampMoving = queue.lampMovingEnabled();
     queue.setLampMoving(true);
     for (std::unique_ptr<Kind> &kind : kinds)
