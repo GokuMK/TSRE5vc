@@ -849,3 +849,20 @@ the Impuls's review from it and the Elf's.
     fails. Not fixed there (the run used a copy with `import time as
     _maszyna_time`). `maszyna.sh` gives the variants a writable
     `scripts/kilometry` (their odometer files; the content is read only).
+- **Other vehicles** (2026-11-30, the user: "proceed with other vehicles
+  screens"; the timetable's data is the user's meanwhile). By how many
+  `.mmd` name each script over the pack: `koliber` 101, `timetable` 98,
+  `ksiazka_wozu` 68 (the logbook, later), `en63_renderer` 33,
+  `etcs_180kmh` 20 (ETCS, later), `rozklad_aksel` 18, `newag_lusterka` 18
+  (the mirrors, skipped), `screen_tablet_km` 17, `sa134_atm` 17,
+  `pyrylandia` 17, `koliber_hasler_elektroniczny` 15, `screen_en57al` 14,
+  `pixel_xc4` 14, `screen_218md` 13, `rozklad_ente` 13, `srg5000p` 11,
+  `sterownik_macrosystem` 10, `rozklad_aksel_dotykowy` 10.
+  - **The Ente and the Aksel shared** (first step): `rozklad_ente` and
+    `rozklad_aksel`, made for the Elf and the Impuls in their packs, moved
+    to the user's assets as shared documents (as the Koliber), so every
+    `.mmd` naming them shows them (the EN57AL, AKL and AKM too). Their
+    paths were `[[Textures]]` only. Rendered as before
+    (`~/maszyna-displays/shared/render/ente-shared.json`,
+    `aksel-shared.json`; the Ente's route line now has its dash, a font
+    fixed since).
