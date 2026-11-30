@@ -1,8 +1,9 @@
 # Explore task 07 - Track monitor: F4 while driving, Open Rails' first
 
-Status 2026-11-30: design only, nothing built. It waits for the user's
-answers to the questions at the end, then an explicit go. Part of the
-[explore set](00-task-roadmap.md).
+Status 2026-11-30: design only, nothing built. The user answered the
+first questions the same day (below). The design now follows those
+answers. Five questions are still open (at the end). After them it waits
+for an explicit go. Part of the [explore set](00-task-roadmap.md).
 
 ## The user's request (2026-11-30)
 "New feature for explore mode: "Track Monitor display".
@@ -15,6 +16,31 @@ color background. But for now keep what we have.
 All data that track monitor needs should be easily available.
 Out track monitor is html/css only, no external images.
 Review and design."
+
+## The user's answers (2026-11-30)
+- **Manual layout:** "I am not sure if manual don't apply when we allow
+  manual shunting. But for now can be skipped." Skipped now. The track
+  ahead keeps room for the items behind the train, which a manual layout
+  needs.
+- **Mileposts:** "worth to implement this in simulation as we are going
+  to use milepost feature heavily. It's shared object with speedpost, so
+  won't be difficult." So mileposts become part of the simulation's
+  track network (below).
+- **The shared panel style:** "what about train hud and driving dialog?"
+  Answered in "The panel style" below; question 9.
+- **1. Where the data is made:** "In the sim."
+- **2. Remembering:** "Do we already have place to remember it?" Yes:
+  `explore.json` (below). The design keeps the monitor's mode and place
+  there; question 9 asks about the HUD's and loco controls' places.
+- **3. Shift+F4:** "What does it mean?" Explained below; asked again as
+  question 7.
+- **4. Units:** "Units should be route based I think, otherwise mileposts
+  wont match those on the ground. Train speed should be user setting
+  based." The split is in "Units" below; question 8 confirms the `Limit`
+  row. The OR web API check: "explain". Explained below; question 10.
+- **5. Displays and loco scripts:** "yes, we need it for in cab track
+  monitor (will be done with mode 2)". Now, in this task.
+- **6. Station bars:** "do as recommended": on the platform itself.
 
 ## Open Rails' track monitor (read 2026-11-30)
 Sources in `../openrails-linux-spike`:
@@ -151,10 +177,14 @@ codes.
   `SignalType::Aspect` (`STOP` to `CLEAR_2`) are the same MSTS states OR
   maps to its ten lamps. `SignalKind::Aspect::speed` is an aspect's
   speed.
-- **Speed posts.** `SpeedPost` in `TrackNetwork` has `Limit`, `Warning`
-  and `Resume`, for passenger or freight trains. Mileposts are left out of
-  the network, but the TDB has them (`TRitem` `MILEPOST`, `SpeedPost`
-  items).
+- **Speed posts and mileposts.** `SpeedPost` in `TrackNetwork` has
+  `Limit`, `Warning` and `Resume`, for passenger or freight trains. A
+  milepost is the same TDB item (`speedpostitem`) of type
+  `TRitem::MILEPOST`. `TrackSpeedPosts::read` skips it, so the network
+  has no mileposts today.
+- **The route's units.** `Trk::milepostUnitsKilometers` (the TRK's
+  `MilepostUnitsKilometers` or `Miles`). The explore lists already read
+  it (`route.metric`).
 - **Speed zones.** `SimulationInput::zones` are merged into the limits.
 - **The driven train's frame.** `DrivenFrame` holds the train, its cab and
   every vehicle's values, including the cab's `direction` (the reverser).
@@ -168,14 +198,30 @@ codes.
   `transform`, `vertical-gradient` and `horizontal-gradient` (vertex
   colours), borders. The wait's analog clock and `seven_segment` are
   drawn in CSS already.
-- **Our dialogs' palette** (`explore.rcss`, the wait dialog):
-  - panel `#0b0d10ee` with a 1dp `#c4a48066` border;
-  - text `#c8c8c8`, headings white, accent `#c4a480`.
+- **Two looks for panels today:**
+  - **The explore dialogs** (`explore.rcss`: the Explore window, the game
+    menu, the wait): `#0b0d10` at e6 to ee, square corners, a 1dp
+    `#c4a48066` (sand) border, text `#c8c8c8`, headings white, accent
+    `#c4a480`.
+  - **The HUD** (`hud.rcss`) and **the loco controls**, the driving
+    dialog (`loco.rcss`): blue-black `#10141c` at c8 and eb, 8dp round
+    corners, no border, blue-gray labels `#a8b4c8`, blue buttons
+    `#3a4a63`. Their bars keep colours that mean something (throttle
+    green, brake red). The editor's driving uses the same two documents.
   - dp are 1080p pixels: the view's height over 1080, times the scale.
 - **Units.** `Units::format` and `Units::unit` follow
   `core.interface.units`, as the HUD does.
-- **Remembered choices.** `explore.json` in the profile already keeps the
-  explore choices.
+- **Remembering.** `explore.json` in the profile's folder keeps the
+  Explore window's last choices (`Explore::Panel`). A panel dragged by
+  its handle keeps its place through `Ui::Screen`'s `Placer`: as a share
+  of the room around it, so it stays put when the view is resized. That
+  lasts only while its document lives. Nothing writes a panel's place to
+  disk today, the HUD's included.
+- **Displays.** A train's displays read `train.*` with `Input ( Train )`
+  or `Input ( Car )` (the displays guide, section 6), drawn on the main
+  thread from the frame.
+- **Loco scripts.** `update(dt, inputs, state, out)` gets `inputs` each
+  step (speed, gradient, pipes, voltages, …; `LocoScript.cpp`).
 
 ## Design
 
@@ -183,13 +229,27 @@ codes.
 - **F4 while driving** (an explore run with a train driven) steps through
   Off, then ORTS, then later modes, then Off. With one mode, F4 shows it
   and hides it.
-- **Shift+F4** in the ORTS mode switches All and Static only, as OR does.
+- **Shift+F4** in the ORTS mode switches All and Static only, as OR does
+  (question 7). The two show the same track; they differ in what the
+  driver is told:
+  - **All:** each signal's lamp in the colours it shows now, the speed it
+    allows beside it, and an arrow at each facing switch set to diverge.
+  - **Static only:** only what a driver knows of the route by heart. Each
+    signal is a gray lamp (where it stands, not what it shows), with no
+    speed and no switch arrows. Speed posts, mileposts, the station, the
+    reversal and the authority stay. The driver must read the signals
+    from the cab, which makes driving harder and more real.
 - **Walking:** F4 does nothing. The monitor hides when driving ends and
   comes back in its mode when the player drives again.
 - **The game menu** (Esc) draws over it. It stays under the menu.
 - **Explore mode only.** In the editor, F4 stays the Activity window.
-- **Remembered** in `explore.json`: the mode, Static only, and where the
-  panel was dragged (question 2).
+- **Remembered** in `explore.json`, under `"monitor"`: the mode, Static
+  only, and the panel's place as the `Placer` keeps it (shares of the
+  room). It is read when a run starts and written when one of them
+  changes (question 9 asks about the HUD's and loco controls' places).
+- **Manual layout later**, with manual shunting: OR's train in the middle
+  and items both ways. The track ahead can already hold items behind the
+  train (`behind`, empty for now).
 
 ### One source: the driven train's track ahead
 The user wants every piece of data the monitor needs easy to get. So the
@@ -199,7 +259,7 @@ train's frame.
 `Sim::TrackAhead` (new, `src/tsre/sim/TrackAhead.h`) is held in
 `DrivenFrame::ahead` (`shared_ptr<const TrackAhead>`). `SimulationHost`
 makes it when it publishes a frame, only for driven trains. On a server it
-travels with the crew's values (question 1).
+travels with the crew's values (the user: "In the sim").
 
 **The train:**
 | Field | Meaning |
@@ -212,6 +272,8 @@ travels with the crew's values (question 1).
 | `cabForward` | The cab looks along the path (the eye at the top). |
 | `rearFree` | False when its rear is held at its part's start (OR's red line). |
 | `control` | `Signal`, or `Node` with why: `EndOfPath`, `TrainAhead`, `MaxDistance`. |
+| `milepost` | The front's milepost reading, between the two mileposts around it (question 11); none outside them. |
+| `metricRoute` | The route's milepost units (for the texts on the ground, "Units" below). |
 
 **The items ahead.** Each has a kind, a distance (m from the front) and
 what its kind needs. Kinds:
@@ -221,7 +283,7 @@ what its kind needs. Kinds:
 | `SpeedSignal` | Heads of kind Speed on the way: their aspect's speed. |
 | `SpeedPost` | The way's `speedPosts` for the train's kind (passenger or freight). A warning is flagged; a `Resume` gives the route's limit. |
 | `Zone` | The activity's speed zones: start (its speed) and end, OR's temporary restriction colours. |
-| `Milepost` | Its value as text. New: mileposts in `TrackNetwork` and `Projection::mileposts`, from the TDB's milepost items (both ways), OR's rule of one per value within 50 m. |
+| `Milepost` | `Projection::mileposts` ("Mileposts in the simulation" below): its value, as a number and as the TDB's text. |
 | `Station` | The plan's next stop (`nextStop`) on this part, with the platform's two ends. |
 | `Reversal` | The part's end (or `reversalAt`) when another part follows. Enabled within `ReversalReach`. |
 | `Switch` | Junctions on the way entered by pin 0 (facing) and left by the pin that is not `mainPin` (diverging). Left or right: worked out once per junction when the network is made, from the two branches' headings a few metres past the points. |
@@ -247,16 +309,74 @@ never says so.
 **Cost.** Binary searches in each part's ordered lists. At most about a
 hundred items, only for driven trains, only when the host publishes.
 
-**Who else can read it:**
-- the monitor's data model (below);
-- later modes;
-- later, display documents and loco scripts (question 5). Task driving
-  09's SHP and an ETCS screen need the same signals and limits ahead.
+**Who reads it:** the monitor's data model and its later modes; the
+driven train's displays and its loco scripts (below; the in-cab track
+monitor of mode 2 needs them). Task driving 09's SHP and an ETCS screen
+need the same signals and limits ahead.
+
+### Mileposts in the simulation
+The user: "we are going to use milepost feature heavily". So mileposts
+become part of the track network, as speed posts are, and are not made
+for the monitor alone:
+- **`TrackNetwork::mileposts()`**: every TDB `speedpostitem` of type
+  `MILEPOST`, which `TrackSpeedPosts::read` skips today. Each has its
+  item, node and distance, its value (the TDB's number, in the route's
+  units) and the text the TDB gives it.
+- **`Projection::mileposts`**: those on a route part's way at their route
+  distances, both ways (a milepost reads the same from either side). OR's
+  rule: one per value within 50 m, as routes often have a post on each
+  side of the track.
+- **A reading at any route distance**
+  (`TrackNetwork::milepostReading(way, at)`): the value between the two
+  mileposts around it, in proportion to the distance. None outside them.
+  `TrackAhead::milepost` is the front's reading (question 11). OR has no
+  such reading; it is for later modes, displays, scripts and messages
+  ("standing at km 23.4").
+- **Who else:** whatever reads a train's way later (timetables by
+  kilometre, radio messages, SHP's placement rules) reads the same list.
+
+### Units
+The user: route units for what is on the ground, so the mileposts match
+the posts by the track; the user's units for the train's speed.
+- **The route's units** (`Trk::milepostUnitsKilometers`, carried in
+  `SimulationInput`) for everything in the monitor's column:
+  - milepost values;
+  - the speed numbers at speed posts and signals, which match the signs
+    by the track;
+  - the distances and the distance markers (m and km, or yards and
+    miles).
+- **The user's units** (`core.interface.units`, as the HUD) for the rows
+  above the column: `Speed`, `Projected` and `Limit` (question 8).
+- **Example:** an imperial route with the metric setting. The rows read
+  `Speed: 80.5 km/h` and `Limit: 80 km/h`. In the column, a post reads
+  `50` and the markers read 1, 2, 3 mi.
+- OR uses the route's units for all of it.
+
+### Displays and loco scripts (the user: now)
+The user: "we need it for in cab track monitor (will be done with mode
+2)".
+- **Displays.** Documents with `Input ( Train )` or `Input ( Car )` on a
+  driven train read `train.ahead`. It holds the rows (speed, projected
+  and limit as numbers in m/s and as texts, control, gradient, milepost)
+  and `train.ahead.items`. Each item has a kind, a distance (m) and its
+  text in the route's units, a speed (m/s) and its text, an aspect, a
+  side and a text. Other trains have none, as the core makes it only for
+  driven trains: `train.ahead.items` is empty for them. The data comes
+  from `DrivenFrame::ahead`, so a crew's displays on a server get it too.
+  The displays guide, section 6 (English and Polish), gains its table.
+- **Loco scripts.** A host function, `tsre.trackAhead()`, can be called
+  from `update`. It returns the same fields as a table, in SI. It is
+  made by `SimulationCore::trackAhead(train)` on the first call in a step
+  and kept until the next step, so a script that never asks costs
+  nothing. It returns nil for a vehicle not in a driven train.
+- **One builder.** `SimulationCore::trackAhead(train)` makes the track
+  ahead for the frame, the displays and the scripts alike.
 
 ### Two kinds of difference from OR, made on purpose
 - **Station bars** span the platform itself, from `platformStart` to
   `platformEnd`. OR draws them from the stop point down by the platform's
-  length, which puts them partly off the platform (question 6).
+  length, which puts them partly off the platform (the user: "do as
+  recommended").
 - **Reversal "enabled"** turns light green within TSRE's `ReversalReach`
   (100 m), where a driven train standing reverses. OR uses its own 50 m.
 
@@ -272,9 +392,10 @@ The model has three parts.
 
 **For any mode:**
 - `speed`, `projected`, `limit`: texts in the user's units;
+- `milepost`: the front's reading, in the route's units;
 - `control`, and `gradient` with `downhill` or `uphill`;
 - `ahead`: the raw items, each with kind, distance (m), distance text,
-  speed text, aspect, side and text.
+  speed text (the route's units), aspect, side and text.
 
 A new mode that only needs those is a document and nothing else.
 
@@ -307,15 +428,36 @@ Later modes add their own documents, such as an ETCS planning area.
   - a title row "Track Monitor" in white, which is the drag handle (OR's
     is the window's title bar);
   - labels `#c8c8c8`, values white, separators `#c4a48033`.
-- **One rule for the panel.** The wait dialog and the monitor share a
-  `.panel` rule in `explore.rcss`. If all our dialogs later become
-  transparent black, that is one change.
+- **One rule for the panel:** see "The panel style" below.
 - **Size.** OR's grid at about 1.25 dp a unit: about 190 x 470 dp, 44 % of
   the view's height, close to OR's window at 1080p. Text 14 to 16 dp. It
   scales with `core.interface.hud.scale`. The exact numbers come from
   captures beside OR's window.
 - **Place.** Top right at first, as OR's. It can be dragged by its title,
   as the HUD's panel can, and stays inside the view.
+
+### The panel style (the user: "what about train hud and driving dialog?")
+Today TSRE has two panel looks ("What TSRE has already"): the explore
+dialogs' and the HUD's and loco controls'. A shared rule only in
+`explore.rcss` would leave the HUD and the driving dialog out. The
+proposal (question 9):
+- **One panel look in `base.rcss`**, which every document links:
+  - `.panel`: background, border, corners, text colour;
+  - `.panel-title`: the title row in white, which is also the drag
+    handle;
+  - `.panel-label`, `.panel-separator`, and buttons inside a panel.
+- **In the explore dialogs' palette** (`#0b0d10` at ee, the sand border,
+  `#c8c8c8` text), as the request asks the monitor to match them.
+- **Used by four panels:** the wait dialog, the monitor, the HUD
+  (`hud.rcss`) and the loco controls (`loco.rcss`). Colours that mean
+  something stay their own: throttle green, brake red, the monitor's
+  lamps and rails.
+- **The editor's driving changes too,** since it shows the same HUD and
+  loco controls.
+- **The Explore window and the game menu** keep their own larger layouts.
+  They already use this palette, and take their colours from the same
+  rule.
+- **Transparent black later** is then one rule for all of them.
 
 ### Its pictures, in CSS only
 No images: every OR picture is a few elements.
@@ -339,12 +481,35 @@ path on a server too, so the monitor draws the same Auto layout.
 `putDriven`, with the wire's `Version` going up to 3. Viewers that are not
 the crew never get it, and need none.
 
+### Checking against OR (the user: "explain")
+OR has a small web server built in, on port 2150 of the computer it runs
+on (`Program/Content/Web`). Its call `/API/TRACKMONITORDISPLAY` returns
+the rows OR's track monitor would draw, as text with colour codes: each
+row's milepost, track picture, speed, signal and distance.
+
+**The idea.** Run the same activity in OR (our Linux build, used before
+for parity runs) and in TSRE. Read OR's rows and our track ahead at the
+same places: at the start standing, then at a few points while running.
+Compare them item by item: which signals, speed posts and mileposts,
+their distances and speeds. That checks the data, not only the look.
+
+**Why about half a day.** Both simulations must be at the same place at
+the same moment. OR's train is driven by keys held in its window, with no
+autopilot to a point, and its physics differs from ours. So the rows are
+matched by item and not by time. OR's web server must also be switched on
+in its settings.
+
+**The cheap part** is a capture of OR's window (F4) at the activity's
+start, standing, with no driving: about 30 minutes, and enough to compare
+the look (question 10).
+
 ### What changes in the code
 - `src/tsre/sim/TrackAhead.h/.cpp` (new): the struct, OR's aspect
   mapping, and `SimulationCore::trackAhead(train)`, which builds it from
   the runtime.
-- `TrackNetwork`: mileposts, `Projection::mileposts`, and each junction's
-  diverging side.
+- `TrackSpeedPosts`, `TrackNetwork`: mileposts, `Projection::mileposts`,
+  `milepostReading`, and each junction's diverging side.
+- `SimulationInput`: the route's milepost units.
 - `SimulationFrame.h` (`DrivenFrame::ahead`), `SimulationHost.cpp` (made
   when the frame is published), `SimulationWire.cpp` (sent to the crew,
   `Version` 3).
@@ -355,19 +520,28 @@ the crew never get it, and need none.
 - `RouteEditorGLWidget`: F4 and Shift+F4 while driving in explore mode
   (`setExploreMonitorKey`, as the wait's T).
 - `appdata/0.7/ui/explore-monitor-orts.rml` (new), `explore.rcss` (the
-  monitor, and the shared `.panel` rule).
+  monitor). `base.rcss` (the shared panel), `hud.rcss` and `loco.rcss`
+  taking it (question 9).
+- The displays' data model: `train.ahead` for a driven train's
+  documents. The displays guide, section 6, English and Polish, `.md` and
+  `.html`.
+- `LocoScript.cpp`: `tsre.trackAhead()`.
 - `UiTexts.cpp`, `translations/tsre_en.ts`, `tsre_pl.ts`: the rows, the
   control modes and the reasons.
 - A new suite, `track-monitor`, in `TestRunner.cpp`.
 
 ## Steps
-1. **The core's track ahead:** `TrackAhead`, mileposts and switch sides
-   in the network, the frame, the wire. The suite's core part.
-2. **The monitor:** `Explore::Monitor`, its data model and OR's layout;
+1. **Mileposts in the network:** the list, the projections, the reading.
+2. **The core's track ahead:** `TrackAhead`, switch sides, the frame, the
+   wire. The suite's core part.
+3. **The monitor:** `Explore::Monitor`, its data model and OR's layout;
    F4 and Shift+F4; `explore.json`. The suite's layout part.
-3. **The document and its CSS pictures.** Captures beside OR's window.
-4. **Texts and both translations.**
-5. **Checks** (below), then a live run on Xvfb.
+4. **The document and its CSS pictures,** and the shared panel. Captures
+   beside OR's window.
+5. **Displays and loco scripts:** `train.ahead`, `tsre.trackAhead()`, the
+   displays guide.
+6. **Texts and both translations.**
+7. **Checks** (below), then a live run on Xvfb.
 
 ## Checks
 - **Suite `track-monitor`, the core part** (`TestTrack` layouts):
@@ -375,7 +549,8 @@ the crew never get it, and need none.
     beyond the reach;
   - speed posts (limit, warning, resume to the route's limit) and a zone's
     start and end;
-  - mileposts, with one of two duplicates dropped;
+  - mileposts, with one of two duplicates dropped, and the reading
+    between two of them;
   - facing diverging switches left and right, trailing ones and the main
     route left out;
   - the next station's extent;
@@ -384,16 +559,22 @@ the crew never get it, and need none.
   - the reverser's direction, the eye, the rear line;
   - static only.
 - **Suite `track-monitor`, the layout part:**
-  - markers at 1, 2, 3 and 4 km, and in miles in imperial;
+  - markers at 1, 2, 3 and 4 km on a metric route, in miles on an
+    imperial one; the rows in the user's units either way;
   - the rails' colours at limit - 1, limit and limit + 5 m/s;
   - label spacing, and the first-label rule;
   - the signal at the top edge;
   - Static only's gray lamps, with no speeds and no switches.
+- **Displays and scripts:** a driven train's display reads
+  `train.ahead`, an AI train's has no items (`displays` suite); a loco
+  script's `tsre.trackAhead()` gives the next signal's distance
+  (`driving` suite).
 - **Content:** driving runs on PRUDNIK and EUROPE1. Each signal's distance
-  matches `nextSignalAhead`; `Limit` matches `allowedSpeedOf`.
-- **OR side by side (question 4):** OR's `/API/TRACKMONITORDISPLAY` on
-  the same activity at the same times (OR's Linux runs, `open-rails-runs`).
-  The same items, distances within a few metres.
+  matches `nextSignalAhead`; `Limit` matches `allowedSpeedOf`; the
+  mileposts found match the TDB's milepost items.
+- **OR side by side** (question 10): a capture of OR's window at an
+  activity's start; later perhaps the item comparison through OR's web
+  API.
 - **Live on Xvfb** at 16:9 and 4:3, beside a capture of OR's window:
   - F4 on and off, Shift+F4;
   - the monitor hidden while walking and back when driving.
@@ -401,22 +582,25 @@ the crew never get it, and need none.
   `server-simulation` (the wire).
 
 ## Questions
-1. **Where the data is made.**
-   - (a) In the core, for each driven train, sent with its frame and to
-     the crew on a server (recommended): the runtime's own way, authority
-     and limits; one source for the monitor, later modes, displays and
-     scripts.
-   - (b) In the view, from the frame and the plan: no core or wire change,
-     but it repeats the core's rules and cannot see the runtime's changes.
-2. **Remember the mode, Static only and the panel's place** in
-   `explore.json` (recommended)? Or start each run with the monitor off?
-3. **Shift+F4 for All and Static only**, as OR has it (recommended)? Or
-   F4 alone, with Static only as a later F4 mode of its own?
-4. **Speeds and distances in the user's units**, as the HUD
-   (recommended)? OR uses the route's milepost units. And is the side by
-   side check against OR's web API (about half a day) worth it now?
-5. **Display documents and loco scripts** reading the track ahead: later,
-   with the structure ready for it (recommended)? Or now, as `train.ahead`
-   in displays and a Lua table for loco scripts?
-6. **Station bars on the platform itself** (recommended), or OR's bars
-   from the stop point down by the platform's length?
+Questions 1 to 6 are answered (above). Still open:
+
+7. **Static only** (explained under "Keys and modes"):
+   - (a) Shift+F4 switches it in the ORTS mode, as OR has it
+     (recommended);
+   - (b) it is an F4 mode of its own (Off, ORTS, ORTS static, mode 2,
+     Off);
+   - (c) leave it out.
+8. **The `Limit` row** in the user's units, beside `Speed`, so the two
+   compare (recommended)? Or in the route's units, as the posts in the
+   column?
+9. **One panel look** in `base.rcss` for the HUD, the loco controls, the
+   wait and the monitor, in the explore dialogs' palette, in this task
+   (recommended)? This changes the editor's driving panels too. And the
+   HUD's and loco controls' dragged places: remembered later (recommended)
+   or now? The monitor's place is remembered in any case.
+10. **Checking against OR:** the capture of OR's window now, for the look
+    (recommended), and the item by item comparison only if the content
+    runs leave doubts? Or the comparison now as well (about half a day)?
+11. **The milepost reading** at the train's front (`milepost`,
+    interpolated between the posts) in the track ahead, for later modes,
+    displays and scripts (recommended)? Or only the posts themselves?
