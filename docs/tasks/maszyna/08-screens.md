@@ -887,3 +887,14 @@ the Impuls's review from it and the Elf's.
     17 have a radio switch) and its volume tracking (`koliber.lua`, held
     `koliber-volume-seconds`). Rendered against the harness's run (its off
     frame equal within 1 level).
+  - **The SRG-5000P** (`srg5000p`, 11 `.mmd`: Elfs, EN57AL, EN57KM; 168
+    lines): a passenger information controller. A shared document
+    `srg5000p.rml` with its Lua: the start on the device template (6 s
+    white, MaSzyna's boot picture to 108 s: its 30 s wait for the active
+    cab folded in, TSRE having no cab activation), then MaSzyna's main
+    picture with "Kierunek:" and the destination, the clock, "Linia:" and
+    the train's number, "Przystanek:" and the stop's place (from 0, the
+    origin not counted), the stop (the first not left), the minutes to its
+    departure floored, "+" ahead; two stops or fewer: "Nie znaleziono
+    kursówki". Arial is Noto Sans bold. Rendered against the harness (the
+    Elf scenario).
