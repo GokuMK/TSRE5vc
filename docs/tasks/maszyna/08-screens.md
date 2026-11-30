@@ -846,8 +846,10 @@ the Impuls's review from it and the Elf's.
     (`staticFiles/python/local/abstractscreenrenderer.py`) uses `time`,
     which a screen's `from time import time` replaces in the namespace the
     screens share (the EP07's `screen_tablet.py`): every later picture load
-    fails. Not fixed there (the run used a copy with `import time as
-    _maszyna_time`). `maszyna.sh` gives the variants a writable
+    fails. Fixed there on the user's word (2026-11-30): its own branch
+    `fix/python-screens-time-name` (0bcb02b4, `monotonic` imported under
+    its own name), merged into `workbench`, follow-up 17 in its notes; not
+    pushed. `maszyna.sh` gives the variants a writable
     `scripts/kilometry` (their odometer files; the content is read only).
 - **Other vehicles** (2026-11-30, the user: "proceed with other vehicles
   screens"; the timetable's data is the user's meanwhile). By how many

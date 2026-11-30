@@ -83,6 +83,13 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   width); E held moves out gradually, Esc back; the display looked at
   gets the keys; E on a cab's clickable control uses it.
 
+- [ ] `11-view-surfaces.md` (the user's, 2026-11-30; proposal, waiting for
+  answers): view surfaces, a texture the renderer draws a view into, shown
+  where displays are: cameras (monitors) and mirrors (reflections), declared
+  in `.sd`, `View` in display blocks, `view:` pictures in documents; a
+  survey finding mirrors in MaSzyna and OR content; a brief for the
+  renderer.
+
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
   messages as one list, `train.messages`, instead of an event each;
