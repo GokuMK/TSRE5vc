@@ -91,6 +91,64 @@ def pieces(tris):
     return list(groups.values())
 
 
+def boundary(tris, tol=0.003, most=48):
+    """The outer edge of triangles (those of one side of a glass): the edges used once (corners joined to 0.1 mm)
+    chained into loops, the loop of the widest extent (a frame's hole left out), its corners dropped while one lies
+    within `tol` metres of the line between its neighbours, then the least telling ones down to `most`; model-space
+    points in order, none for no closed loop."""
+    key = lambda p: (round(p[0] * 1e4), round(p[1] * 1e4), round(p[2] * 1e4))  # noqa: E731
+    count, pos = collections.Counter(), {}
+    for tri in tris:
+        ks = [key(q) for q in tri]
+        for q, k in zip(tri, ks):
+            pos[k] = q
+        for i in range(3):
+            a, b = ks[i], ks[(i + 1) % 3]
+            if a != b:
+                count[(a, b) if a < b else (b, a)] += 1
+    edges = [e for e, c in count.items() if c == 1]
+    near = collections.defaultdict(list)
+    for a, b in edges:
+        near[a].append(b)
+        near[b].append(a)
+    used, loops = set(), []
+    for a, b in edges:
+        if (a, b) in used:
+            continue
+        used.add((a, b))
+        loop, cur = [a], b
+        while cur != a and len(loop) < 100000:
+            loop.append(cur)
+            nxt = [n for n in near[cur] if ((cur, n) if cur < n else (n, cur)) not in used]
+            if not nxt:
+                break
+            used.add((cur, nxt[0]) if cur < nxt[0] else (nxt[0], cur))
+            cur = nxt[0]
+        if cur == a and len(loop) >= 3:
+            loops.append([pos[k] for k in loop])
+    if not loops:
+        return []
+
+    def extent(points):
+        return max(math.dist(p, q) for p in points[:: max(1, len(points) // 32)] for q in points)
+    points = max(loops, key=extent)
+
+    def off(i):
+        p, a, b = points[i], points[i - 1], points[(i + 1) % len(points)]
+        ab = sub(b, a)
+        length = math.sqrt(dot(ab, ab))
+        if length < 1e-9:
+            return math.dist(p, a)
+        c = cross(ab, sub(p, a))
+        return math.sqrt(dot(c, c)) / length
+    while len(points) > 3:
+        worst = min(range(len(points)), key=off)
+        if len(points) <= most and off(worst) > tol:
+            break
+        del points[worst]
+    return points
+
+
 def flat_piece(tris, named=False):
     """A glass-like piece: its centre, normal, size (along its two widest
     in-plane axes), area, depth (along its normal: a convex or bent glass),
@@ -148,8 +206,10 @@ def flat_piece(tris, named=False):
     # Its centre: the middle of its extent in the plane (a glass's frame).
     mid_u, mid_v = (max(us) + min(us)) / 2.0, (max(vs) + min(vs)) / 2.0
     centre = tuple(centre[k] + side[k] * mid_u + up[k] * mid_v for k in range(3))
+    edge = boundary([t for f, _, t in aligned if dot(f, n) > 0.0])
     return {"centre": r(centre), "normal": r(n), "up": r(up), "size": [round(w, 3), round(h, 3)],
-            "depth": round(depth, 3), "area": round(max(front, back), 4), "twoSided": two_sided}
+            "depth": round(depth, 3), "area": round(max(front, back), 4), "twoSided": two_sided,
+            "edge": [[round(x, 4) for x in q] for q in edge]}
 
 
 def planar_faces(tagged, min_area=0.01, lean=8.0, off=0.01):
@@ -208,9 +268,11 @@ def planar_faces(tagged, min_area=0.01, lean=8.0, off=0.01):
         for j in members:
             parts[tagged[j][1]] += areas[j]
         r = lambda v: [round(x, 4) for x in v]  # noqa: E731
+        edge = boundary([tris[j] for j in members if dot(normals[j], n) > 0.0])
         out.append({"centre": r(centre), "normal": r(n), "up": r(up), "size": [round(max(us) - min(us), 3),
                     round(max(vs) - min(vs), 3)], "area": round(total, 4), "part": parts.most_common(1)[0][0],
-                    "twoSided": min(front, total - front) > 0.05 * total, "depth": 0.0})
+                    "twoSided": min(front, total - front) > 0.05 * total, "depth": 0.0,
+                    "edge": [r(q) for q in edge]})
     return out
 
 
@@ -418,6 +480,76 @@ def local_square(frame, matrix, offset):
             [round(frame["size"][0] * sx, 4), round(frame["size"][1] * sy, 4)])
 
 
+def fit_glass(frame, edge):
+    """A glass's frame turned in its plane to the smallest rectangle round its edge (a glass set at a slant on its
+    head: the Impuls's, 12 degrees), its y the rectangle's side nearest the frame's; the frame as it was where that
+    saves less than 3 % of its area (an upright glass stays upright) or there is no edge."""
+    if len(edge) < 3:
+        return frame
+    c, x, y, z = frame["centre"], frame["x"], frame["y"], frame["z"]
+    pts = [(dot(sub(q, c), x), dot(sub(q, c), y)) for q in edge]
+    hull = []
+    for q in sorted(set(pts)) + sorted(set(pts), reverse=True):
+        while len(hull) >= 2 and (hull[-1][0] - hull[-2][0]) * (q[1] - hull[-2][1]) \
+                - (hull[-1][1] - hull[-2][1]) * (q[0] - hull[-2][0]) <= 0:
+            hull.pop()
+        hull.append(q)
+    best = None
+    for i in range(len(hull) - 1):
+        dx, dy = hull[i + 1][0] - hull[i][0], hull[i + 1][1] - hull[i][1]
+        length = math.hypot(dx, dy)
+        if length < 1e-6:
+            continue
+        ux, uy = dx / length, dy / length
+        us = [p[0] * ux + p[1] * uy for p in hull]
+        vs = [-p[0] * uy + p[1] * ux for p in hull]
+        area = (max(us) - min(us)) * (max(vs) - min(vs))
+        if best is None or area < best[0]:
+            best = (area, ux, uy, us, vs)
+    if best is None:
+        return frame
+    area, ux, uy, us, vs = best
+    if area > 0.97 * frame["size"][0] * frame["size"][1]:
+        return frame
+    # The rectangle's sides: (ux, uy) and (-uy, ux); y the one nearest the frame's y, pointing its way.
+    sides = [((ux, uy), us), ((-uy, ux), vs)]
+    ny, nx = sorted(sides, key=lambda s: -abs(s[0][1]))
+    (ay, by), ys = ny
+    flip = -1.0 if by < 0 else 1.0
+    new_y = unit(tuple(flip * (ay * x[k] + by * y[k]) for k in range(3)))
+    new_x = cross(new_y, z)
+    mid = tuple(c[k] + (x[k] * ux + y[k] * uy) * (max(us) + min(us)) / 2.0
+                + (-x[k] * uy + y[k] * ux) * (max(vs) + min(vs)) / 2.0 for k in range(3))
+    xs = nx[1]
+    return {"centre": mid, "x": new_x, "y": new_y, "z": z,
+            "size": [round(max(xs) - min(xs), 3), round(max(ys) - min(ys), 3)]}
+
+
+def local_outline(edge, frame, matrix, gltf):
+    """A glass's edge (model-space points) on its square (local_square's, on the part), in the square's own units
+    (-0.5 to 0.5; TSRE draws a square with its x reversed on a model of glTF axes, squareMatrix); None where it is
+    near enough the whole square (98 % of it) or has fewer than 3 points."""
+    if len(edge) < 3:
+        return None
+    inv = mat_inverse(matrix) if matrix else [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
+    centre = mat_mul_vec(inv, tuple(frame["centre"]), 1.0)
+    lx, ly, lz = (mat_mul_vec(inv, frame[a], 0.0) for a in ("x", "y", "z"))
+    w, h = frame["size"][0] * math.sqrt(dot(lx, lx)), frame["size"][1] * math.sqrt(dot(ly, ly))
+    if w <= 0.0 or h <= 0.0:
+        return None
+    z = unit(lz)
+    y = unit(sub(ly, tuple(z[k] * dot(ly, z) for k in range(3))))
+    x = cross(y, z)
+    out = []
+    for q in edge:
+        d = sub(mat_mul_vec(inv, tuple(q), 1.0), centre)
+        a, b = dot(d, x) / w, dot(d, y) / h
+        out.append((max(-0.5, min(0.5, -a if gltf else a)), max(-0.5, min(0.5, b))))
+    twice = sum(out[i][0] * out[(i + 1) % len(out)][1] - out[(i + 1) % len(out)][0] * out[i][1]
+                for i in range(len(out)))
+    return None if abs(twice) / 2.0 >= 0.98 else out
+
+
 MIRROR_FACE_NAME = re.compile(r"zwierciad|mirror_?glass", re.I)
 PANE_NAME = re.compile(r"szyb", re.I)
 
@@ -449,7 +581,8 @@ def mirror_face(m, shift):
 
 def views_blocks(model, mirrors, letter, shift=90.0):
     """The model's mirror blocks (and, `letter` given, its cameras: <letter>-left/right) as (kind, name, part,
-    position, rotation, size) in the model's axes."""
+    position, rotation, size, outline) in the model's axes; a mirror's outline its glass's edge on its square
+    (local_outline: None for the square), a camera's None."""
     out, names = [], set()
     for m in mirrors:
         arm_matrix = m["matrices"].get(m["arm"]) if m.get("animated") else None
@@ -468,15 +601,17 @@ def views_blocks(model, mirrors, letter, shift=90.0):
                 name += "2"
             names.add(name)
             matrix = m["matrices"].get(c["part"])
-            pos, rot, size = local_square(frame, matrix, 0.002)
-            out.append(("mirror", name, c["part"], pos, rot, size))
+            glass = fit_glass(frame, c.get("edge", []))
+            pos, rot, size = local_square(glass, matrix, 0.002)
+            outline = local_outline(c.get("edge", []), glass, matrix, cs.own_axes(model) == "gltf")
+            out.append(("mirror", name, c["part"], pos, rot, size, outline))
             if letter:
                 # The camera behind its window (a pane on the arm: the
                 # Impuls's szybka_lusterko), else on the mirror.
                 pane = panes[0] if panes else c
                 pane_frame = glass_frame(pane, arm_matrix, shift) if pane is not c else frame
                 pos, rot, size = local_square(pane_frame, m["matrices"].get(pane["part"]), 0.05)
-                out.append(("camera", "%s-%s" % (letter, name), pane["part"], pos, rot, size))
+                out.append(("camera", "%s-%s" % (letter, name), pane["part"], pos, rot, size, None))
     return out
 
 
@@ -485,14 +620,15 @@ def block_lines(blocks, mirror_x):
     model of glTF's): x negated, the turns about y and z negated (ShapeAxes::mirrorRotation)."""
     lines = []
     f = lambda v: ("%.4f" % v).rstrip("0").rstrip(".") if v != 0 else "0"  # noqa: E731
-    for kind, name, part, pos, rot, size in blocks:
+    for kind, name, part, pos, rot, size, outline in blocks:
         if mirror_x:
             pos, rot = [-pos[0], pos[1], pos[2]], [rot[0], -rot[1], -rot[2]]
         place = "ShapeHierarchy ( \"%s\" ) Position ( %s ) Rotation ( %s )" % (
             part, " ".join(f(v) for v in pos), " ".join(f(v) for v in rot))
         if kind == "mirror":
-            lines.append("\tESD_TSREMirror ( Name ( \"%s\" ) %s Size ( %s %s 0 ) Far ( 300 ) )"
-                         % (name, place, f(size[0]), f(size[1])))
+            shape = (" Outline ( %s )" % " ".join("%s %s" % (f(x), f(y)) for x, y in outline)) if outline else ""
+            lines.append("\tESD_TSREMirror ( Name ( \"%s\" ) %s Size ( %s %s 0 ) Far ( 300 )%s )"
+                         % (name, place, f(size[0]), f(size[1]), shape))
         else:
             lines.append("\tESD_TSRECamera ( Name ( \"%s\" ) %s Fov ( 40 ) Resolution ( 280 186 ) RefreshRate ( 0.1 )"
                          " Far ( 300 ) )" % (name, place))

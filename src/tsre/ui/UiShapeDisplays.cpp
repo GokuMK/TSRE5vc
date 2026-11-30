@@ -24,6 +24,8 @@
 #include <QFileInfo>
 #include <tsre/fileFunctions/RouteFiles.h>
 #include <QSet>
+#include <QHash>
+#include <QPair>
 #include <algorithm>
 #include <cmath>
 
@@ -48,6 +50,34 @@ MeshHandle squareMesh() {
         data.vertices.insert(data.vertices.end(), {c[0], c[1], 0.0f, 0.0f, 0.0f, 1.0f, c[2], c[3], 1.0f});
     }
     mesh = Meshes::create(std::move(data));
+    return mesh;
+}
+
+// A mirror's glass in its outline's shape (task scripting 11): the outline's
+// triangles in the square's plane, each point's texture coordinates its
+// place in the square (as squareMesh's), so the mirror's view lies as on the
+// square. One mesh an outline, kept as the square's is (shared by every
+// mirror of that shape, never freed while a frame may draw it).
+MeshHandle outlineMesh(const QVector<float> &outline, int &count) {
+    static QHash<QByteArray, QPair<MeshHandle, int>> meshes;
+    const QByteArray key(reinterpret_cast<const char *>(outline.constData()), qsizetype(outline.size() * sizeof(float)));
+    auto found = meshes.find(key);
+    if (found != meshes.end() && found->first.valid()) {
+        count = found->second;
+        return found->first;
+    }
+    if (!RenderContext::ready())
+        return MeshHandle();
+    const QVector<float> triangles = ::ShapeDisplays::triangulate(outline);
+    MeshData data;
+    data.layout = RenderItem::VNTA;
+    for (int i = 0; i + 1 < triangles.size(); i += 2) {
+        const float x = triangles[i], y = triangles[i + 1];
+        data.vertices.insert(data.vertices.end(), {x, y, 0.0f, 0.0f, 0.0f, 1.0f, 0.5f - x, 0.5f - y, 1.0f});
+    }
+    count = int(triangles.size() / 2);
+    MeshHandle mesh = Meshes::create(std::move(data));
+    meshes.insert(key, {mesh, count});
     return mesh;
 }
 
@@ -270,7 +300,10 @@ void ShapeDisplays::push(RenderQueue &queue, ComplexShape &shape, unsigned int s
         }
         if (!d.square || texture == 0)
             continue;
-        const MeshHandle mesh = squareMesh();
+        // A mirror's glass in its outline's shape, else the square.
+        int vertices = 6;
+        const MeshHandle mesh = d.kind == Kind::Mirror && !d.outline.isEmpty() ? outlineMesh(d.outline, vertices)
+                                                                              : squareMesh();
         if (!mesh.valid())
             return;
         if (s.part == -2)
@@ -280,7 +313,7 @@ void ShapeDisplays::push(RenderQueue &queue, ComplexShape &shape, unsigned int s
             RenderItem &r = *s.square;
             r.mesh.handle = mesh;
             r.mesh.first = 0;
-            r.mesh.count = 6;
+            r.mesh.count = vertices;
             r.mesh.primitive = RenderItem::PRIMITIVE_TRIANGLES;
             r.setVertexAttributes(RenderItem::VNTA);
             ::ShapeDisplays::applySurface(r, surface == ::ShapeDisplays::Display::Surface::Paper

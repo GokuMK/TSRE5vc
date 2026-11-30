@@ -591,9 +591,10 @@ ESD_TSRECamera (
 )
 ESD_TSREMirror (
     Name ( "left" )
-    ShapeHierarchy ( "szybka_lusterko_l" )
+    ShapeHierarchy ( "lusterko1" )
     Position ( 0 0 0.002 )
-    Size ( 0.22 0.33 0 )
+    Size ( 0.18 0.36 0 )
+    Outline ( -0.5 -0.5  0.5 -0.5  0.5 0.5  -0.38 0.5 )
 )
 ESD_TSREDisplay (
     View ( "rear-left" )
@@ -606,6 +607,7 @@ ESD_TSREDisplay (
 | `Name` | Required | Required | Its name: `View` and `view:` pictures find a camera by it. |
 | `ShapeHierarchy`, `Position`, `Rotation` | `Position` required | `Position` required | As a square's (section 4). A camera looks the way a square faces (+z after its turn), its up +y. A mirror's glass is the square, reflecting on the side it faces. Both move with their matrix: a folding arm takes them along. |
 | `Size` | | Required | The glass's width and height in metres (the third value 0). |
+| `Outline` | | Optional | The glass's shape where it is not the whole square (an analog mirror's rounded or cut corners): its edge's corners in order, `x y` pairs in the square's own units, -0.5 to 0.5 (+x the picture's left, as the square's texture; +y its top), either way round, at least three. The mirror is drawn in that shape, its view still the square's. |
 | `Fov` | Optional, 60 | | The camera's vertical field of view in degrees. |
 | `Resolution` | Optional, 512 × 384 | Optional, 256 pixels along the glass's longer side | Its picture in pixels. |
 | `RefreshRate` | Optional | | Seconds between a camera's pictures (`0.066`: 15 a second); none: as often as the frame's budget lets. |

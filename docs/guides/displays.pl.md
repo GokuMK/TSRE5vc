@@ -599,9 +599,10 @@ ESD_TSRECamera (
 )
 ESD_TSREMirror (
     Name ( "left" )
-    ShapeHierarchy ( "szybka_lusterko_l" )
+    ShapeHierarchy ( "lusterko1" )
     Position ( 0 0 0.002 )
-    Size ( 0.22 0.33 0 )
+    Size ( 0.18 0.36 0 )
+    Outline ( -0.5 -0.5  0.5 -0.5  0.5 0.5  -0.38 0.5 )
 )
 ESD_TSREDisplay (
     View ( "rear-left" )
@@ -614,6 +615,7 @@ ESD_TSREDisplay (
 | `Name` | Wymagane | Wymagane | Nazwa: po niej `View` i obrazy `view:` znajdują kamerę. |
 | `ShapeHierarchy`, `Position`, `Rotation` | `Position` wymagane | `Position` wymagane | Jak w kwadracie (rozdział 4). Kamera patrzy tam, gdzie zwrócony jest kwadrat (+z po obrocie), jej góra to +y. Szyba lusterka to kwadrat, odbijający po stronie, w którą jest zwrócony. Oba poruszają się ze swoją macierzą: składane ramię zabiera je ze sobą. |
 | `Size` | | Wymagane | Szerokość i wysokość szyby w metrach (trzecia wartość 0). |
+| `Outline` | | Opcjonalne | Kształt szyby, gdy nie jest całym kwadratem (zaokrąglone albo ścięte rogi lusterka): kolejne narożniki jej krawędzi, pary `x y` we własnych jednostkach kwadratu, od -0.5 do 0.5 (+x to lewa strona obrazu, jak tekstura kwadratu; +y jego góra), w dowolnym kierunku, co najmniej trzy. Lusterko jest rysowane w tym kształcie, a jego widok nadal jest widokiem kwadratu. |
 | `Fov` | Opcjonalne, 60 | | Pionowy kąt widzenia kamery w stopniach. |
 | `Resolution` | Opcjonalne, 512 × 384 | Opcjonalne, 256 pikseli wzdłuż dłuższego boku szyby | Obraz w pikselach. |
 | `RefreshRate` | Opcjonalne | | Sekundy między obrazami kamery (`0.066`: 15 na sekundę); bez niego: tak często, jak pozwala budżet klatki. |

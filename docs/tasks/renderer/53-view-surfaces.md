@@ -42,7 +42,11 @@ two display layers).
   texture lies on the glass square by the square's own texture coordinates,
   right for the eye where it is now: no screen-space sampling, nothing in
   the water's shader. Tested in the displays suite: each texel shows what
-  the eye sees through its place on the glass.
+  the eye sees through its place on the glass. A glass that is not the
+  whole square (`Outline`: an analog mirror's round or cut corners) is
+  drawn as that shape's mesh with the square's texture coordinates
+  (`Ui::ShapeDisplays`); the view is still the square's, nothing to do
+  here for it.
 - **Where the textures go.** `RenderItem::Material::textureObject` (the
   mirror's glass square, a `View` display's square or replaced texture) and
   `UiDrawList::objectTextures` (a document's `<img src="view:name"/>`; both

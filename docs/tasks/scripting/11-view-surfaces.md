@@ -250,8 +250,29 @@ What changed against the proposal above:
   looks back along the car once out, 8 to 45 cm a side (not the head's
   whole side, 0.54 x 0.50 m) and filling 60 % of its rectangle (not the
   frame's ring); the camera on a pane (`szyb...`) of the arm, else on the
-  mirror. The set again: 61 `.sd`, 115 mirrors, 32 cameras; the Impuls's
+  mirror. The set again: 61 `.sd`, 111 mirrors, 32 cameras; the Impuls's
   placeholder now covers its glass from the driver's seat.
+- **The glass's shape** (the user, 2026-11-30: "how will be the square
+  rendered frame cut to the analog mirror shape? Is that our part or
+  renderer part?"): ours. `ESD_TSREMirror`'s `Outline ( x1 y1 x2 y2 ... )`
+  gives the glass's edge in the square's own units (-0.5 to 0.5);
+  `ShapeDisplays::triangulate` (ear clipping, either winding, a fan where
+  none clips) makes its triangles and `Ui::ShapeDisplays` draws the mirror
+  as that mesh (cached by outline), its texture coordinates the square's.
+  The view is still the square's (the frustum through its corners), so the
+  renderer task does not change: the picture is drawn for the square and
+  only the part inside the outline is shown. The writer takes each glass's
+  outline from its face: the face's edges used once chained into loops
+  (the widest kept), corners within 3 mm of their neighbours' line
+  dropped, at most 48; none written where it fills 98 % of the square. It
+  first turns the square in the glass's plane to the smallest rectangle
+  round the edge where that saves 3 % (the Impuls's glass is set 12
+  degrees off upright: 0.26 x 0.39 m square to 0.18 x 0.36 m, its outline
+  then nearly the square, one corner cut; the Elf's 15 degrees, its round
+  corners within 2 %), so the picture's pixels go to the glass; cameras
+  stay upright. The set again: 81 of the 111 mirrors with an outline (4 to
+  14 points). Checked in the Impuls's cab: the placeholder on the glass,
+  its slant too.
 - **The set:** `~/view-surfaces/sets/maszyna-sd-views-20261130.zip` (and
   `-backup.zip`, `NEW-SD.txt`): unzip over MaSzyna's root (paths
   `dynamic/...`); not applied (MaSzyna's content is the user's to change).

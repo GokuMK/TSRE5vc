@@ -45,6 +45,12 @@ struct Display {
     // `far`: Windows' headers define it away.
     float fov = 60.0f;
     float farthest = 0.0f;
+    // A mirror's glass where it is not the whole square (Outline ( x1 y1 x2
+    // y2 ... ), the user's 2026-11-30: an analog mirror's shape): its edge in
+    // order, x and y in the square's own units (-0.5 to 0.5: its texture's
+    // left at +x, its top at +y); the mirror drawn in that shape, its view
+    // the square's. Empty: the square.
+    QVector<float> outline;
     // The .rml file as written: in the documents folder (documentsFolder),
     // or from a root (documentFile).
     QString document;
@@ -102,6 +108,10 @@ QVector<Display> read(const QString &shapePath);
 // 11): false for a camera without a Name or a Position, a mirror without a
 // Name or a square.
 bool readBlock(FileBuffer *data, Display &display, Display::Kind kind = Display::Kind::Document);
+// A simple polygon's triangles (an Outline: x y pairs, either way round), x
+// y of each corner in turn, three corners a triangle, each counter-clockwise
+// (x right, y up: as a square's mesh); none for fewer than three points.
+QVector<float> triangulate(const QVector<float> &outline);
 // The block's kind for its .sd name (lower case: esd_tsredisplay,
 // esd_tsrecamera, esd_tsremirror); false for another name.
 bool blockKind(const QString &name, Display::Kind &kind);

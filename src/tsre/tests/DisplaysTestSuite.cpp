@@ -1132,7 +1132,8 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
     const QString text = "SIMISA@@@@@@@@@@JINX0t1t______\r\n\r\nShape ( v.s\r\n\tESD_Detail_Level ( 0 )\r\n"
             "\tESD_TSRECamera ( Name ( \"rear-left\" ) ShapeHierarchy ( \"LUSTERKO_L\" ) Position ( -1.6 2.9 0.4 )\r\n"
             "\t\tRotation ( 0 180 0 ) Fov ( 50 ) Resolution ( 320 240 ) RefreshRate ( 0.1 ) Far ( 300 ) )\r\n"
-            "\tESD_TSREMirror ( Name ( left ) ShapeHierarchy ( szybka ) Position ( 0 0 0.002 ) Size ( 0.22 0.33 0 ) Far ( 200 ) )\r\n"
+            "\tESD_TSREMirror ( Name ( left ) ShapeHierarchy ( szybka ) Position ( 0 0 0.002 ) Size ( 0.22 0.33 0 ) Far ( 200 )\r\n"
+            "\t\tOutline ( -0.5 -0.5 0.5 -0.5 0.5 0.3 0.3 0.5 -0.5 0.5 ) )\r\n"
             "\tESD_TSREDisplay ( View ( \"rear-left\" ) Image ( \"monitor.ace\" ) )\r\n"
             "\tESD_TSREDisplay ( View ( rear-left ) Position ( 0 1 0 ) Size ( 0.3 0.2 0 ) )\r\n"
             "\tESD_TSRECamera ( Position ( 0 0 0 ) )\r\n"
@@ -1151,10 +1152,10 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
     const auto describe = [](const QVector<ShapeDisplays::Display> &list) {
         QStringList out;
         for (const ShapeDisplays::Display &d : list)
-            out << QString("%1 %2 %3 %4 %5 %6x%7 %8 %9 %10 %11")
+            out << QString("%1 %2 %3 %4 %5 %6x%7 %8 %9 %10 %11 %12")
                            .arg(int(d.kind)).arg(d.name, d.view, d.hierarchy, d.image).arg(d.resolution[0])
                            .arg(d.resolution[1]).arg(double(d.fov)).arg(double(d.farthest))
-                           .arg(double(d.refreshSeconds)).arg(d.square);
+                           .arg(double(d.refreshSeconds)).arg(d.square).arg(d.outline.size());
         return out.join(" | ");
     };
     bool fields = read.size() == 4;
@@ -1166,6 +1167,8 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
                 && camera.resolution[0] == 320 && std::abs(camera.rotation[1] - 180.0f) < 1e-5f
                 && mirror.kind == Kind::Mirror && mirror.name == "left" && mirror.square
                 && std::abs(mirror.size[0] - 0.22f) < 1e-6f && mirror.farthest == 200.0f
+                && mirror.outline.size() == 10 && std::abs(mirror.outline[5] - 0.3f) < 1e-6f
+                && camera.outline.isEmpty()
                 && onImage.kind == Kind::View && onImage.view == "rear-left" && onImage.image == "monitor.ace"
                 && !onImage.square && onSquare.kind == Kind::View && onSquare.square
                 && !ShapeDisplays::showsPicture(camera) && !ShapeDisplays::showsPicture(mirror)
@@ -1175,6 +1178,41 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
                QString("cameras, mirrors and View displays read from the .sd (both readers; a camera without a Name "
                        "or a Position, a mirror without a Size, a View without a place left out and told: %1): ")
                        .arg(problems.join("; ")) + describe(read));
+
+    // A mirror's outline as triangles (the user's 2026-11-30: an analog
+    // mirror's shape): the same area, either way round; an L (concave)
+    // without a triangle outside it; three points one; fewer none.
+    // The triangles' area, each counter-clockwise (a clockwise one counts
+    // against it).
+    const auto area = [](const QVector<float> &triangles) {
+        double sum = 0.0;
+        for (int i = 0; i + 5 < triangles.size(); i += 6)
+            sum += ((triangles[i + 2] - triangles[i]) * (triangles[i + 5] - triangles[i + 1])
+                    - (triangles[i + 3] - triangles[i + 1]) * (triangles[i + 4] - triangles[i])) / 2.0;
+        return sum;
+    };
+    const QVector<float> squareOutline = {-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f};
+    const QVector<float> lShape = {0, 0, 2, 0, 2, 1, 1, 1, 1, 2, 0, 2};
+    QVector<float> lBackwards;
+    for (int i = int(lShape.size()) - 2; i >= 0; i -= 2)
+        lBackwards << lShape[i] << lShape[i + 1];
+    const QVector<float> lTriangles = ShapeDisplays::triangulate(lShape);
+    bool lInside = true;
+    for (int i = 0; i + 5 < lTriangles.size(); i += 6) {
+        const float cx = (lTriangles[i] + lTriangles[i + 2] + lTriangles[i + 4]) / 3.0f;
+        const float cy = (lTriangles[i + 1] + lTriangles[i + 3] + lTriangles[i + 5]) / 3.0f;
+        lInside = lInside && !(cx > 1.0f && cy > 1.0f);
+    }
+    test.check(std::abs(area(ShapeDisplays::triangulate(squareOutline)) - 1.0) < 1e-6
+                       && ShapeDisplays::triangulate(squareOutline).size() == 12
+                       && std::abs(area(lTriangles) - 3.0) < 1e-6 && lTriangles.size() == 4 * 6 && lInside
+                       && std::abs(area(ShapeDisplays::triangulate(lBackwards)) - 3.0) < 1e-6
+                       && std::abs(area(ShapeDisplays::triangulate({-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.3f, 0.3f, 0.5f,
+                                                                    -0.5f, 0.5f})) - 0.98) < 1e-6
+                       && ShapeDisplays::triangulate({0, 0, 1, 0, 0, 1}).size() == 6
+                       && ShapeDisplays::triangulate({0, 0, 1, 0}).isEmpty(),
+               "a mirror's outline as triangles: a square two, an L (concave) four inside it, either way round "
+               "(counter-clockwise as the square's mesh), a cut corner's area");
 
     // A camera at (0, 1, 0) looking along +x (turned about y), up +y: a
     // point ahead in the middle, one above higher up, one to its right
