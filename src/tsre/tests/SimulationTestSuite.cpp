@@ -3616,6 +3616,11 @@ int TsreTests::runSimulationRouteSuite(bool verbose) {
                                       + QFileInfo(activity->name).completeBaseName() + ".jsonl");
                             if (log.open(QIODevice::WriteOnly | QIODevice::Append))
                                 log.write(QJsonDocument(QJsonObject{{"time", event.time}, {"stop", event.index},
+                                                                    {"front", core.trains()[size_t(event.train)].front},
+                                                                    {"atStation", core.trains()[size_t(event.train)].atStation},
+                                                                    {"nextStop", core.trains()[size_t(event.train)].nextStop},
+                                                                    {"stopFront", stop.front}, {"platformStart", stop.platformStart},
+                                                                    {"platformEnd", stop.platformEnd},
                                                                     {"platform", stop.platform}, {"allowed", ahead.allowed},
                                                                     {"signalMode", ahead.signalMode},
                                                                     {"why", Sim::AuthorityEndName(ahead.why)},

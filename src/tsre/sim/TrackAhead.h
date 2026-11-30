@@ -41,8 +41,10 @@ struct AheadItem {
         SpeedPost,
         // A milepost: `value`, `text`.
         Milepost,
-        // The next station stop: `distance` to the platform's far end,
-        // `length` the platform's length back toward the train.
+        // The next station stop (the one it stands at while there):
+        // `distance` to the platform's far end (negative when that is
+        // behind the front), `length` the platform's length back toward
+        // the train.
         Station,
         // The end of the train's route part, where it reverses: `enabled`
         // within reach of it (it reverses there standing).

@@ -150,7 +150,7 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
     // ---- The core's track ahead on hand-made track. ----
     // Track 10, 6000 m (100 m pieces) from track end 1 to junction 2; its
     // main output track 11 to end 3, its other (left) output track 12,
-    // 3000 m, to end 4. Home signals at 1200 m on track 10 and 2500 m on
+    // 3000 m, to end 4. Home signals at 5500 m on track 10 and 2500 m on
     // track 12; a 60 km/h post at 900 m facing the train, one facing the
     // other way at 950 m; a 50 km/h warning at 2000 m; a resume at 3000 m; a
     // restricted zone from 2500 to 2700 m; mileposts 11 at 100 m, 12 at 500
@@ -188,7 +188,7 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
         l.end(3, 11);
         l.track(12, 2, 4, 30, true);
         l.end(4, 12);
-        TestTrack::signalHead(l, 10, 801, 1200.0f, true, "Home");
+        TestTrack::signalHead(l, 10, 801, 5500.0f, true, "Home");
         TestTrack::signalHead(l, 12, 802, 2500.0f, true, "Home");
         TestTrack::speedLimit(l, 10, 810, 900.0f, true, 60.0f);
         TestTrack::speedLimit(l, 10, 811, 950.0f, false, 40.0f);
@@ -264,13 +264,18 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
                                   << Sim::MonitorAspectName(item.aspect) << item.text << item.length << item.right;
         const Sim::AheadItem *first = find(ahead, Sim::AheadItem::Signal, 0);
         const Sim::AheadItem *far = find(ahead, Sim::AheadItem::Signal, 1);
-        test.check(first != nullptr && near(first->distance, 1200.0 - onNode) && first->item == 801
+        test.check(first != nullptr && near(first->distance, 5500.0 - onNode) && first->item == 801
                            && (first->aspect == Sim::MonitorAspect::Clear2 || first->aspect == Sim::MonitorAspect::Stop),
-                   QString("the home signal at 1200 m, %1 m ahead, its aspect %2")
+                   QString("the home signal at 5500 m, %1 m ahead, its aspect %2")
                            .arg(first ? first->distance : -1.0).arg(first ? Sim::MonitorAspectName(first->aspect) : ""));
-        test.check(far != nullptr && near(far->distance, 6000.0 + 2500.0 - onNode, 2.0) && far->distance > Sim::AheadReach,
-                   QString("the first signal beyond the reach (7000 m): track 12's, %1 m ahead")
-                           .arg(far ? far->distance : -1.0));
+        // Past a signal at STOP nothing of signals (Open Rails' list ends
+        // there); else the first beyond the reach.
+        const bool stopped = first != nullptr && first->aspect == Sim::MonitorAspect::Stop;
+        test.check(stopped ? far == nullptr
+                           : far != nullptr && near(far->distance, 6000.0 + 2500.0 - onNode, 2.0) && far->distance > Sim::AheadReach,
+                   stopped ? QString("past the signal at STOP no other signal")
+                           : QString("the first signal beyond the reach (7000 m): track 12's, %1 m ahead")
+                                     .arg(far ? far->distance : -1.0));
         const Sim::AheadItem *limit = find(ahead, Sim::AheadItem::SpeedPost, 0);
         test.check(limit != nullptr && near(limit->distance, 900.0 - onNode) && near(limit->speed * 3.6, 60.0, 0.1)
                            && limit->speedKind == Sim::AheadItem::Standard,

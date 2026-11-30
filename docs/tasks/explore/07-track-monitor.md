@@ -709,6 +709,35 @@ Built on `feature/explore` the same day, after the user's go.
   `driving` 83, `settings` 306, `server-simulation` 59 (EUROPE1
   lclsrvce), `simulation-route` EUROPE1 9, `explore-start` EUROPE1 73 (on
   Xvfb; offscreen has no GL context for it).
+- **Open Rails side by side** (EUROPE1 `lowwater`, all 15 of the player's
+  stops; the user: an MSTS route, not PRUDNIK). Open Rails: the trace
+  build `../openrails-wz-trace` (local branch, never pushed) with
+  `TSRE_OR_TRACE_MONITOR=1`, its autopilot through
+  `scripts/orts-simulation-compare.sh`; TSRE: `simulation-route` with
+  `TSRE_TRACK_AHEAD_LOG`; `~/track-monitor/compare.py` (outputs in
+  `~/track-monitor`). Where both list an item it is at the same place:
+  50 mileposts within 3.4 m, signals within 0.1 m after the stop's own
+  offset (where each train stands, 0 to 4 m), speed posts within 2.5 m,
+  the platforms' lengths within 1 m, Auto Signal at every stop. What it
+  changed in TSRE:
+  - **signals and speed posts end at the first signal at STOP**, as Open
+    Rails' signal list does (`Train.InitializeSignals`: its loop stops at
+    a STOP aspect); before, TSRE listed every one within 7000 m;
+  - **the station a train stands at** stays the station item until it
+    moves off (Open Rails keeps it first in `StationStops`); its far end
+    may be behind the front (TSRE's stop point is past the platform's end
+    on these stations, Open Rails' 3 m past its own stop point).
+  What stays different, explained: Open Rails' station distance is to
+  its stop point, ours to the platform's far end (the design); a resume
+  post shows the route's limit, which `simulation-route`'s input does not
+  read (its Route object has no TRK: TSRE's default 44.4 m/s against
+  Open Rails' 46.9; live runs read the TRK's 105 mph); an aspect read a
+  moment apart (Little Salkeld: TSRE had cleared its signal); Open Rails'
+  own lists stale at Cumwhinton (every item 214 m off: what its train ran
+  since it last made them), empty at Lazonby and cut short at Little
+  Salkeld (mileposts). The first run, on Local Service, stood at
+  Carlisle's red exit signal under Open Rails' autopilot for 45 minutes
+  of game time and was stopped.
 - **Live** (Xvfb, EUROPE1 Local Service driven): F4, the ORTS mode beside
   the loco controls, mileposts in miles (EUROPE1's units), lamps, switch
   arrows, the station's bars, the eye, the train and its arrow; Shift+F4

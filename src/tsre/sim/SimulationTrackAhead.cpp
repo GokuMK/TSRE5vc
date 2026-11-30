@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <tsre/sim/TrackNetwork.h>
 #include <tsre/tdb/SignalType.h>
 
@@ -175,7 +176,11 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
 
     std::vector<AheadItem> &items = out.items;
     // Stop signals: every one up to the reach, and the first beyond it on
-    // the part (Open Rails draws it at the monitor's top edge).
+    // the part (Open Rails draws it at the monitor's top edge); none past
+    // the first showing STOP, and no speed signals or posts past it either
+    // (Open Rails' SignalObjectItems end there: what lies beyond a red
+    // signal is not known yet).
+    double signalled = std::numeric_limits<double>::infinity();
     for (size_t k = std::min(rt.passed, way.stopSignals.size()); k < way.stopSignals.size(); ++k) {
         const ProjectedSignal &signal = way.stopSignals[k];
         if (signal.at < front)
@@ -195,9 +200,14 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
         items.push_back(item);
         if (signal.at > reach)
             break;
+        if (shown == SignalType::STOP) {
+            signalled = signal.at;
+            break;
+        }
     }
+    const double postsReach = std::min(reach, signalled);
     // Heads of SPEED signals, with a speed for the aspect they show.
-    for (auto it = firstFrom(way.heads, front, itemAt); it != way.heads.end() && it->at <= reach; ++it) {
+    for (auto it = firstFrom(way.heads, front, itemAt); it != way.heads.end() && it->at <= postsReach; ++it) {
         const ProjectedItem &on = *it;
         const SignalHead &head = network.heads()[size_t(on.index)];
         if (head.kind < 0 || network.kinds()[size_t(head.kind)].function != SignalFunction::Speed)
@@ -218,7 +228,8 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
     }
     // Speed posts for its kind of train; a resume post gives the route's
     // limit (Open Rails' 999 in activities).
-    for (auto it = firstFrom(way.speedPosts, front, itemAt); it != way.speedPosts.end() && it->at <= reach; ++it) {
+    for (auto it = firstFrom(way.speedPosts, front, itemAt); it != way.speedPosts.end() && it->at <= postsReach;
+         ++it) {
         const ProjectedItem &on = *it;
         const SpeedPost &post = network.speedPosts()[size_t(on.index)];
         if (!(rt.passenger ? post.passenger : post.freight) && post.kind != SpeedPost::Resume)
@@ -241,7 +252,7 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
             continue;
         if (a > b)
             std::swap(a, b);
-        if (a >= front && a <= reach) {
+        if (a >= front && a <= postsReach) {
             AheadItem item;
             item.kind = AheadItem::SpeedPost;
             item.distance = a - front;
@@ -249,7 +260,7 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
             item.speedKind = AheadItem::ZoneStart;
             items.push_back(item);
         }
-        if (b >= front && b <= reach) {
+        if (b >= front && b <= postsReach) {
             float after = in->routeSpeedLimit;
             if (size_t(s.part) < rt.limits.size())
                 for (const SpeedLimit &limit : rt.limits[size_t(s.part)])
@@ -287,11 +298,17 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
     }
     // The next station stop on this part, by its platform, at any distance
     // (Open Rails' StationStops[0]; the monitor draws it within its reach).
-    if (s.nextStop >= 0 && size_t(s.nextStop) < rt.stops.size()) {
-        const StopPlan &stop = rt.stops[size_t(s.nextStop)];
+    // Standing at a stop: that one, until it moves off (Open Rails keeps
+    // it first in StationStops until the train departs).
+    const int stopIndex = s.atStation >= 0 ? s.atStation : s.nextStop;
+    if (stopIndex >= 0 && size_t(stopIndex) < rt.stops.size()) {
+        const StopPlan &stop = rt.stops[size_t(stopIndex)];
         const double farEnd = std::max(stop.platformEnd, stop.platformStart);
         const double nearEnd = std::min(stop.platformEnd, stop.platformStart);
-        if (stop.part == s.part && farEnd > front) {
+        // Standing there, kept with its far end behind the front (a stop
+        // point past the platform's end): Open Rails draws it beside the
+        // train then.
+        if (stop.part == s.part && (farEnd > front || stopIndex == s.atStation)) {
             AheadItem item;
             item.kind = AheadItem::Station;
             item.distance = farEnd - front;
