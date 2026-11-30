@@ -4998,6 +4998,15 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
         event->accept();
         return;
     }
+    // Explore mode's track monitor (task explore 07): F4 while driving,
+    // Shift+F4 its Static only; before the cab's keys.
+    if (exploring() && event->key() == Qt::Key_F4 && !event->isAutoRepeat() && exploreMonitorKey) {
+        const Qt::KeyboardModifiers mods = event->modifiers() & ~Qt::KeypadModifier;
+        if ((mods == Qt::NoModifier || mods == Qt::ShiftModifier) && exploreMonitorKey(mods == Qt::ShiftModifier)) {
+            event->accept();
+            return;
+        }
+    }
     
     if (event->key() == Qt::Key_F10
             && (event->modifiers() & Qt::ControlModifier)

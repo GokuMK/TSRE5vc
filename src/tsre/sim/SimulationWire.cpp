@@ -23,8 +23,9 @@ constexpr quint32 FrameMark = 0x46535254; // "TRSF"
 constexpr quint32 EventsMark = 0x45535254; // "TRSE"
 constexpr quint32 MessagesMark = 0x4D535254; // "TRSM"
 // 2: task server 06 (the frame's driven trains a list, their values apart,
-// commands naming their train).
-constexpr quint8 Version = 2;
+// commands naming their train). 3: task explore 07 (a driven train's track
+// ahead with its values).
+constexpr quint8 Version = 3;
 
 // Little-endian bytes out.
 class Out {
@@ -379,6 +380,81 @@ bool cabRear(const DrivenFrame &d, const std::vector<Vehicle> *vehicles) {
 
 }
 
+// A driven train's track ahead (task explore 07).
+static void putAheadItems(Out &out, const std::vector<AheadItem> &items) {
+    out.u32(quint32(items.size()));
+    for (const AheadItem &item : items) {
+        out.u8(quint8(item.kind));
+        out.f64(item.distance);
+        out.f32(item.speed);
+        out.u8(quint8(item.aspect));
+        out.u8(quint8(item.speedKind));
+        out.u8(quint8(item.authority));
+        out.f32(item.value);
+        out.str(item.text);
+        out.f64(item.length);
+        out.flag(item.enabled);
+        out.flag(item.right);
+        out.i32(item.item);
+    }
+}
+
+static void putAhead(Out &out, const TrackAhead &a) {
+    out.f32(a.speed);
+    out.f32(a.projected);
+    out.f32(a.allowed);
+    out.f32(a.gradient);
+    out.i32(a.direction);
+    out.flag(a.cabForward);
+    out.flag(a.rearFree);
+    out.flag(a.signalMode);
+    out.u8(quint8(a.why));
+    out.flag(a.hasMilepost);
+    out.f32(a.milepost);
+    out.flag(a.metricRoute);
+    putAheadItems(out, a.items);
+    putAheadItems(out, a.behind);
+}
+
+static bool getAheadItems(In &r, std::vector<AheadItem> &items) {
+    items.resize(r.count(38));
+    for (AheadItem &item : items) {
+        const quint8 kind = r.u8();
+        item.kind = AheadItem::Kind(std::min<quint8>(kind, AheadItem::Authority));
+        item.distance = r.f64();
+        item.speed = r.f32();
+        item.aspect = MonitorAspect(std::min<quint8>(r.u8(), quint8(MonitorAspect::Permission)));
+        item.speedKind = AheadItem::SpeedKind(std::min<quint8>(r.u8(), AheadItem::ZoneEnd));
+        item.authority = AuthorityEnd(std::min<quint8>(r.u8(), quint8(AuthorityEnd::EndOfAuthority)));
+        item.value = r.f32();
+        item.text = r.str();
+        item.length = r.f64();
+        item.enabled = r.flag();
+        item.right = r.flag();
+        item.item = r.i32();
+    }
+    return r.ok;
+}
+
+static std::shared_ptr<const TrackAhead> getAhead(In &r) {
+    auto a = std::make_shared<TrackAhead>();
+    a->speed = r.f32();
+    a->projected = r.f32();
+    a->allowed = r.f32();
+    a->gradient = r.f32();
+    a->direction = std::clamp(int(r.i32()), -1, 1);
+    a->cabForward = r.flag();
+    a->rearFree = r.flag();
+    a->signalMode = r.flag();
+    a->why = AuthorityEnd(std::min<quint8>(r.u8(), quint8(AuthorityEnd::EndOfAuthority)));
+    a->hasMilepost = r.flag();
+    a->milepost = r.f32();
+    a->metricRoute = r.flag();
+    if (!getAheadItems(r, a->items) || !getAheadItems(r, a->behind))
+        return nullptr;
+    return a;
+}
+
 // One driven train's values (task server 06: in a frame, or a record of
 // their own to the clients that need them): whole, or by the names that
 // changed since `before` (its values before); its cab's controls whole.
@@ -403,6 +479,15 @@ void putDriven(Out &out, const DrivenFrame &d, const DrivenFrame *before, const 
             for (double stop : stops)
                 out.f64(stop);
         }
+    }
+    // Its track ahead (task explore 07): none, as before, or whole.
+    if (d.ahead == nullptr) {
+        out.u8(None);
+    } else if (before != nullptr && before->ahead != nullptr && *before->ahead == *d.ahead) {
+        out.u8(Same);
+    } else {
+        out.u8(Whole);
+        putAhead(out, *d.ahead);
     }
 }
 
@@ -455,6 +540,21 @@ std::shared_ptr<DrivenFrame> getDriven(In &r, const std::function<const DrivenFr
                 stop = r.f64();
         }
         d->cabStops = std::move(stops);
+    }
+    // Its track ahead (task explore 07).
+    const quint8 ahead = r.u8();
+    if (ahead == Same) {
+        const DrivenFrame *bd = before(d->train);
+        if (bd == nullptr) {
+            why = "a driven train's track ahead as before, none before";
+            return nullptr;
+        }
+        d->ahead = bd->ahead;
+    } else if (ahead == Whole) {
+        d->ahead = getAhead(r);
+    } else if (ahead != None) {
+        why = "a driven train's track ahead of no kind";
+        return nullptr;
     }
     if (!r.ok) {
         why = "a driven train cut short";

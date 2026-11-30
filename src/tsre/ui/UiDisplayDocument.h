@@ -26,6 +26,10 @@
 
 class Renderer;
 
+namespace Sim {
+struct TrackAhead;
+}
+
 namespace Ui {
 
 class Display;
@@ -113,6 +117,8 @@ public:
         QVector<Stop> stops;
         QMap<QString, QString> extra;
         QVector<Car> cars;
+        // A driven train's track ahead (task explore 07), null for another.
+        std::shared_ptr<const Sim::TrackAhead> ahead;
     };
     // What a display shows besides the clock: a station's departures and
     // arrivals, a platform's trains in the order they come (task scripting

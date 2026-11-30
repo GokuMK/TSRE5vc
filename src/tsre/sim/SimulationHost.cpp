@@ -142,6 +142,16 @@ std::shared_ptr<SimulationFrame> MakeFrame(const SimulationCore &core, const Sim
         for (size_t v = 0; v < n; ++v)
             if (const VehicleOutputs *out = core.outputsOf(train, int(v)))
                 driven->values[v] = out->values;
+        // Its track ahead (task explore 07), the frame before's while the
+        // same.
+        TrackAhead ahead;
+        if (core.trackAhead(train, ahead)) {
+            const DrivenFrame *was = before != nullptr ? before->drivenOf(train) : nullptr;
+            if (was != nullptr && was->ahead != nullptr && *was->ahead == ahead)
+                driven->ahead = was->ahead;
+            else
+                driven->ahead = std::make_shared<const TrackAhead>(std::move(ahead));
+        }
         frame->drivenValues.push_back(std::move(driven));
     }
     // The heard trains' values: shared with their shadows until they step.

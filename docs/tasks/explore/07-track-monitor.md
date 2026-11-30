@@ -1,8 +1,10 @@
 # Explore task 07 - Track monitor: F4 while driving, Open Rails' first
 
-Status 2026-11-30: design only, nothing built. The user answered all
-eleven questions the same day (below), and the design follows them. It
-waits for an explicit go. Part of the [explore set](00-task-roadmap.md).
+Status 2026-11-30: the user answered all eleven questions the same day
+(below), and the design follows them. The user's go the same day:
+"Otherwise, proceed with implementation. Feature branch from main, sync
+your worktree." Built on `feature/explore` (`../TSRE5vc-explore`). Part
+of the [explore set](00-task-roadmap.md).
 
 ## The user's request (2026-11-30)
 "New feature for explore mode: "Track Monitor display".
@@ -58,6 +60,8 @@ Second round, the same day:
 - **10.** "Do some quick comparsion": with OR's autopilot, at station
   stops ("Checking against OR").
 - **11.** "Do recommended": the milepost reading at the front.
+- **The comparison's route:** "go with simpler MSTS route, not heavy
+  prudnik that lacks activities anyway."
 
 ## Open Rails' track monitor (read 2026-11-30)
 Sources in `../openrails-linux-spike`:
@@ -545,8 +549,9 @@ row's milepost, track picture, speed, signal and distance.
   Distances should agree within a few metres. Aspects are not compared,
   as they depend on the traffic's timing.
 - **The look:** a capture of OR's window (F4) beside ours.
-- **Content:** a PRUDNIK activity (OR_PSK_NEW), and EUROPE1's if it has
-  mileposts. The samples and captures go in a work folder outside the
+- **Content:** an activity on one of MSTS's own routes (the user: not
+  PRUDNIK, which is heavy and has no activities), one with mileposts and
+  speed posts. The samples and captures go in a work folder outside the
   repository, `~/track-monitor`, named in "As built" (no images in task docs).
 
 ### What changes in the code
@@ -624,7 +629,7 @@ row's milepost, track picture, speed, signal and distance.
   matches `nextSignalAhead`; `Limit` matches `allowedSpeedOf`; the
   mileposts found match the TDB's milepost items.
 - **OR side by side:** the quick comparison above, at the station stops
-  of a PRUDNIK activity, and a capture of OR's window beside ours.
+  of an MSTS route's activity, and a capture of OR's window beside ours.
 - **Panel places:** a dragged panel's place saved and applied again when
   its document loads (`rmlui` suite, its own places file).
 - **Live on Xvfb** at 16:9 and 4:3, beside a capture of OR's window:

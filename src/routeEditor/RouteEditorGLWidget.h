@@ -162,6 +162,9 @@ public:
     // keys, not at a driver's place) calls `handler`; true when it opened
     // the dialog (the pointer let go).
     void setExploreWaitKey(std::function<bool()> handler) { exploreWaitKey = std::move(handler); }
+    // Explore mode's track monitor (task explore 07): F4 (Shift+F4: `shift`
+    // true) calls `handler`; true when it took the key (a train driven).
+    void setExploreMonitorKey(std::function<bool(bool shift)> handler) { exploreMonitorKey = std::move(handler); }
     // The player's walking character, null when none walks or it sits at a
     // driver's place.
     Characters::Character *exploreWalker() const;
@@ -1047,6 +1050,7 @@ private:
     Role viewRole = Role::Editor;
     std::function<void(Ui::Screen &)> uiFrame;
     std::function<bool()> exploreWaitKey;
+    std::function<bool(bool)> exploreMonitorKey;
     bool worldHidden = false;
     // The editor's map layers or explore mode's fewer (task explore 01).
     void setExploreMapLayers();
