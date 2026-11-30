@@ -1,11 +1,14 @@
 # Task 11 - View surfaces: camera monitors and mirrors
 
 Status: the go (2026-11-30, "After review, proceed with 11"); steps 1
-(the survey) and 2 (the surface) built on `feature/maszyna-screens`; step 3
-is renderer task 53 (`docs/tasks/renderer/53-view-surfaces.md`); step 4
-(content) begun: MaSzyna's mirrors and the Impuls's monitor (the user:
-"I guess renderer needs content to have anything to test on"). Until the
-renderer draws the views, cameras and mirrors show placeholders.
+(the survey) and 2 (the surface) built on `feature/maszyna-screens`, merged
+into main 2026-11-30 (the user: "check if ready to merge with main and
+merge") with step 4's tools and mirror outlines; step 3 is renderer task 53
+(`docs/tasks/renderer/53-view-surfaces.md`); step 4 (content) begun:
+MaSzyna's mirrors and the Impuls's monitor (the user: "I guess renderer
+needs content to have anything to test on"), a set and a test kit outside
+the repository. Until the renderer draws the views, cameras and mirrors
+show placeholders.
 
 The user (2026-11-30): "Regarding mirrors, it would be nice to prepare a
 surface for renderer agent. Propose a solution. Like we should prepare

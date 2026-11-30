@@ -2,7 +2,8 @@
 
 Status: brief (2026-11-30), for the renderer agent; the displays' side
 (task scripting 11, `docs/tasks/scripting/11-view-surfaces.md`) is built on
-`feature/maszyna-screens` and shows placeholders until this is done.
+`feature/maszyna-screens`, merged into main 2026-11-30, and shows
+placeholders until this is done.
 
 The user (2026-11-30): "it would be nice to prepare a surface for renderer
 agent. Propose a solution. Like we should prepare texture a renderer is

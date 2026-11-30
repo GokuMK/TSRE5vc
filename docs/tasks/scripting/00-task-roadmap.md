@@ -84,14 +84,17 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   gets the keys; E on a cab's clickable control uses it.
 
 - [ ] `11-view-surfaces.md` (the user's, 2026-11-30; the go the same day,
-  on `feature/maszyna-screens`): view surfaces, a texture the renderer
+  on `feature/maszyna-screens`, merged into main 2026-11-30): view
+  surfaces, a texture the renderer
   draws a view into, shown where displays are: cameras (monitors) and
   mirrors (reflections), `ESD_TSRECamera` and `ESD_TSREMirror` in `.sd`,
   `View` in display blocks, `view:` pictures in documents, placeholders
   until the renderer draws them; the survey (`extra/view-surfaces`); the
-  renderer's part is renderer task 53. Left: content (the Impuls's and
-  the Elf's monitors, mirrors' `.sd` for MaSzyna and OR_PSK), mirrors found
-  at load (with shapes task 19's hook), route cameras.
+  renderer's part is renderer task 53. Content: MaSzyna's mirrors (with
+  their glass's outlines) and the Impuls's cameras as a set, the Impuls's
+  monitor in the user's assets (not applied). Left: the Elf's camera box,
+  OR_PSK's mirrors, mirrors found at load (with shapes task 19's hook),
+  route cameras.
 
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
