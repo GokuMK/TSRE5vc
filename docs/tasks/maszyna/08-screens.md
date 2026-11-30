@@ -898,3 +898,8 @@ the Impuls's review from it and the Elf's.
     departure floored, "+" ahead; two stops or fewer: "Nie znaleziono
     kursówki". Arial is Noto Sans bold. Rendered against the harness (the
     Elf scenario).
+  - **The Macrosystem controller** (`sterownik_macrosystem`, 10 `.mmd`:
+    Elfs, Impulses, EN57AKM; 123 lines): a shared document
+    `sterownik_macrosystem.rml`, no Lua: 70 s its start picture (the device
+    template), then its working picture with the clock (HH:MM), the
+    destination and the train's number. Rendered against the harness.
