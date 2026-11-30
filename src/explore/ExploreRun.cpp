@@ -9,6 +9,7 @@
  */
 
 #include <explore/ExploreLists.h>
+#include <explore/ExploreMonitor.h>
 #include <explore/ExploreRun.h>
 #include <explore/ExploreWait.h>
 #include <explore/ExploreWalk.h>
@@ -83,6 +84,10 @@ struct Run::Data {
     // The wait (task explore 06): its model and its dialog.
     std::unique_ptr<Wait> wait;
     Rml::ElementDocument *waitDocument = nullptr;
+    // The track monitor (task explore 07): its model and its modes'
+    // documents.
+    std::unique_ptr<Monitor> monitor;
+    std::vector<Rml::ElementDocument *> monitorDocuments;
     // A timetable's trains' comments by name (the wait names trains by
     // them), read on a worker when a run starts.
     struct Names {
@@ -133,6 +138,11 @@ Run::Run(RouteEditorGLWidget &view, std::function<void(const QString &)> menu, s
 
 Run::~Run() {
     view.setExploreWaitKey(nullptr);
+    view.setExploreMonitorKey(nullptr);
+    if (d->monitor != nullptr) {
+        d->monitor->hide();
+        d->monitor->setDocuments({});
+    }
     for (const auto &[element, listener] : d->attached)
         element->RemoveEventListener(listener.first, listener.second);
     if (d->screen != nullptr)
@@ -147,11 +157,15 @@ Run::~Run() {
         d->game->Close();
     if (d->waitDocument != nullptr)
         d->waitDocument->Close();
-    // The documents go at the context's next update; the wait's model after
+    for (Rml::ElementDocument *document : d->monitorDocuments)
+        if (document != nullptr)
+            document->Close();
+    // The documents go at the context's next update; the models after
     // them.
-    if (d->wait != nullptr && d->screen != nullptr && d->screen->context() != nullptr)
+    if ((d->wait != nullptr || d->monitor != nullptr) && d->screen != nullptr && d->screen->context() != nullptr)
         d->screen->context()->Update();
     d->wait.reset();
+    d->monitor.reset();
     if (d->picture >= 0)
         TexLib::delRef(d->picture);
 }
@@ -164,15 +178,28 @@ bool Run::loadDocuments() {
     Ui::Runtime *runtime = Ui::Runtime::get();
     if (context == nullptr || runtime == nullptr)
         return false;
-    // The wait's model first: its document binds it as it loads.
+    // The wait's and the monitor's models first: their documents bind them
+    // as they load.
     d->wait = std::make_unique<Wait>(*context, view);
+    d->monitor = std::make_unique<Monitor>(*context);
     {
         Script::State::Deadline deadline(runtime->lua());
         d->loading = context->LoadDocument((runtime->folder() + "/loading.rml").toStdString());
         d->game = context->LoadDocument((runtime->folder() + "/explore-game.rml").toStdString());
         if (d->wait->usable())
             d->waitDocument = context->LoadDocument((runtime->folder() + "/explore-wait.rml").toStdString());
+        // The monitor's modes (task explore 07), hidden until F4.
+        if (d->monitor->usable())
+            for (const QString &mode : Monitor::modes()) {
+                const QString path = runtime->folder() + "/explore-monitor-" + mode + ".rml";
+                Rml::ElementDocument *document = context->LoadDocument(path.toStdString());
+                if (document == nullptr)
+                    qWarning().noquote() << "[explore] the track monitor's document did not load:" << path;
+                d->monitorDocuments.push_back(document);
+            }
     }
+    if (d->monitor != nullptr)
+        d->monitor->setDocuments(d->monitorDocuments);
     if (d->waitDocument != nullptr) {
         // Closed: the walking character's pointer again (not under the
         // game menu).
@@ -226,6 +253,8 @@ bool Run::loadDocuments() {
     // walking, the wait.
     d->screen->setMenuHandler([this] { return showGameMenu(); });
     view.setExploreWaitKey([this] { return openWait(); });
+    // F4 while driving: the track monitor's next mode; Shift+F4 Static only.
+    view.setExploreMonitorKey([this](bool shift) { return monitorKey(shift); });
     return true;
 }
 
@@ -234,6 +263,8 @@ void Run::frame(Ui::Screen &screen) {
     loadDocuments();
     if (d->wait != nullptr && onTrack())
         d->wait->frame();
+    if (d->monitor != nullptr)
+        d->monitor->frame(driving());
     if (now == State::Running && d->walking != Data::Walking::None) {
         walkFrame();
         return;
@@ -614,6 +645,8 @@ void Run::leave() {
         return;
     if (d->wait != nullptr)
         d->wait->reset();
+    if (d->monitor != nullptr)
+        d->monitor->hide();
     d->waitingForTrain = false;
     d->walking = Data::Walking::None;
     d->probe.reset();
@@ -682,6 +715,24 @@ bool Run::openWait() {
 
 Wait *Run::wait() const {
     return d->wait.get();
+}
+
+bool Run::driving() const {
+    return onTrack() && Sim::SimulationController::instance()->driven() >= 0;
+}
+
+bool Run::monitorKey(bool shift) {
+    if (!driving() || d->monitor == nullptr)
+        return false;
+    if (shift)
+        d->monitor->toggleStatic();
+    else
+        d->monitor->cycle();
+    return true;
+}
+
+Monitor *Run::monitor() const {
+    return d->monitor.get();
 }
 
 }

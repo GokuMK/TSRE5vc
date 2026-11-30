@@ -507,6 +507,9 @@ struct SimulationInput {
     int driven = -1;
     // The route's line voltage (TRK MaxLineVoltage), V.
     double lineVoltage = 0.0;
+    // The route's milepost units are kilometres, else miles (task explore
+    // 07: the track monitor's distances and posts).
+    bool metricRoute = true;
     // The outside air (task driving 06): its temperature over the run; its
     // date the run's first day.
     OutsideAir air;

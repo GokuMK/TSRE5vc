@@ -106,6 +106,17 @@ struct SpeedPost {
     float speed = 0.0f;
 };
 
+// A milepost item (task explore 07): a speed post item of the milepost
+// kind. Its value as the TDB gives it, in the route's milepost units (km or
+// miles): whole unless the post shows a decimal point (Open Rails' rule).
+// It reads the same from either side.
+struct Milepost {
+    int item = -1;
+    int node = -1;
+    float distance = 0.0f;
+    float value = 0.0f;
+};
+
 // A level crossing's track item (task traffic 01): where a road crosses the
 // track. Its world object groups it with others and gives its warning time
 // and minimum distance; the network knows only the item.
@@ -131,8 +142,12 @@ struct TrackSection {
     // Junction: the track sections at its pins (0 the input, 1 and 2 the
     // outputs).
     int link[3] = {-1, -1, -1};
-    // Junction: the output pin of its main route.
+    // Junction: the output pin of its main route; its other route turns
+    // right (seen from its input), by the first curve of the switch shape's
+    // other path in tsection.dat (Open Rails' TrJunctionNode.GetAngle: a
+    // negative angle turns left).
     int mainPin = 1;
+    bool divergesRight = true;
     float length() const { return to - from; }
 };
 
@@ -171,6 +186,8 @@ struct Projection {
     std::vector<ProjectedItem> speedPosts;
     // Level crossings on its way, either way (task traffic 01).
     std::vector<ProjectedItem> levelCrossings;
+    // Mileposts on its way, either way (task explore 07), each once.
+    std::vector<ProjectedItem> mileposts;
     // In the order passed.
     std::vector<ProjectedSignal> stopSignals;
 };
@@ -188,6 +205,8 @@ public:
     const std::vector<SignalHead> &heads() const { return signalHeads; }
     const std::vector<SignalGroup> &signalGroups() const { return groups; }
     const std::vector<SpeedPost> &speedPosts() const { return posts; }
+    // The mileposts (task explore 07).
+    const std::vector<Milepost> &mileposts() const { return milepostItems; }
     // The head of a TDB item, -1 none.
     int headOfItem(int item) const;
     // The level crossings' track items (task traffic 01), and the one of a
@@ -286,12 +305,19 @@ private:
     };
     std::vector<std::vector<OnNode>> headsOnNode;
     std::vector<std::vector<OnNode>> postsOnNode;
+    std::vector<Milepost> milepostItems;
+    std::vector<std::vector<OnNode>> milepostsOnNode;
     std::vector<std::vector<OnNode>> crossingsOnNode;
     std::vector<std::pair<int, int>> headItems;
     std::vector<LevelCrossing> crossingItems;
     std::vector<std::vector<OnNode>> levelCrossingsOnNode;
     std::vector<std::pair<int, int>> levelCrossingItems;
 };
+
+// The milepost reading at route distance `at` on a way (task explore 07):
+// between the two mileposts around it, in proportion to the distance (at a
+// post, its value); false outside the way's first and last mileposts.
+bool MilepostReading(const Projection &way, const TrackNetwork &network, double at, float &value);
 
 // The sigcfg.dat the simulation reads for the current route: the route's
 // OpenRails/sigcfg.dat when there is one (as Open Rails does), else the

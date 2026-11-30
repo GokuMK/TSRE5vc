@@ -22,6 +22,7 @@ class Activity;
 class RouteEditorGLWidget;
 
 namespace Explore {
+class Monitor;
 class Wait;
 }
 
@@ -37,7 +38,8 @@ namespace Explore {
 // and weather, and the player's train driven from its start, the camera in
 // its cab (SimulationController::playDriving). Esc in it shows the game
 // menu (appdata/<version>/ui/explore-game.rml): Resume, Wait (walking, task
-// explore 06), Main menu, Exit. T while walking opens the wait (Wait).
+// explore 06), Main menu, Exit. T while walking opens the wait (Wait). F4
+// while driving shows the track monitor (Monitor, task explore 07).
 class Run : public QObject {
 public:
     enum class State { None, Loading, Running };
@@ -73,6 +75,12 @@ public:
     bool canWait() const;
     bool openWait();
     Wait *wait() const;
+    // The track monitor (task explore 07): while a train is driven, F4 its
+    // next mode, Shift+F4 Static only; false when not driving. The monitor
+    // itself, null before the documents loaded.
+    bool driving() const;
+    bool monitorKey(bool shift);
+    Monitor *monitor() const;
 
 private:
     struct Data;

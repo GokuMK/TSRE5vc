@@ -53,3 +53,50 @@ h1 { font-size: 2em; font-weight: bold; }
 h2 { font-size: 1.5em; font-weight: bold; }
 h3 { font-size: 1.17em; font-weight: bold; }
 strong, b { font-weight: bold; }
+
+/* One look for TSRE's panels (task explore 07; the user: "do one style",
+   with "some transparency to this black background"): the HUD, the loco
+   controls, the wait, the track monitor. Colours that mean something (a
+   throttle's green, a brake's red, a signal's lamp) stay their own. */
+.panel
+{
+    background-color: #0b0d10c8;
+    border: 1dp #c4a48066;
+    color: #c8c8c8;
+}
+
+.panel-title
+{
+    display: block;
+    color: #ffffff;
+}
+
+.panel-label
+{
+    color: #c8c8c8;
+}
+
+.panel-separator
+{
+    height: 1dp;
+    margin: 4dp 0dp;
+    background-color: #c4a48033;
+}
+
+.panel button
+{
+    color: #ffffff;
+    background-color: #ffffff14;
+    border: 1dp #ffffff26;
+}
+
+.panel button:hover
+{
+    background-color: #ffffff1e;
+    border-color: #c4a480;
+}
+
+.panel button:active
+{
+    background-color: #c4a48040;
+}

@@ -20,6 +20,12 @@
 #include <RmlUi/Debugger.h>
 #include <QDebug>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -69,7 +75,30 @@ Rml::Vector2f room(Rml::Element *element) {
                          std::max(0.0f, container->GetClientHeight() - element->GetOffsetHeight()));
 }
 
-// A widget a handle moved: its place kept as parts of the room around it.
+// Where the panels' places are kept (empty: not kept).
+QString &placesPath() {
+    static QString path;
+    return path;
+}
+
+// A panel's key there: its document's file name and its id; empty for a
+// panel without an id.
+QString placeKey(Rml::Element *widget) {
+    if (widget == nullptr || widget->GetId().empty() || widget->GetOwnerDocument() == nullptr)
+        return QString();
+    const QString source = QString::fromStdString(widget->GetOwnerDocument()->GetSourceURL());
+    return QFileInfo(source).fileName() + "#" + QString::fromStdString(widget->GetId());
+}
+
+QJsonObject readPlaces() {
+    QFile file(placesPath());
+    if (placesPath().isEmpty() || !file.open(QIODevice::ReadOnly))
+        return QJsonObject();
+    return QJsonDocument::fromJson(file.readAll()).object();
+}
+
+// A widget a handle moved: its place kept as parts of the room around it,
+// and saved (task explore 07).
 class Placer : public Rml::EventListener {
 public:
     void ProcessEvent(Rml::Event &event) override {
@@ -83,6 +112,16 @@ public:
         const float x = space.x > 0.0f ? std::clamp(widget->GetOffsetLeft() / space.x, 0.0f, 1.0f) : 0.0f;
         const float y = space.y > 0.0f ? std::clamp(widget->GetOffsetTop() / space.y, 0.0f, 1.0f) : 0.0f;
         widget->SetAttribute(PlaceAttribute, Rml::CreateString("%g %g", x, y));
+        const QString key = placeKey(widget);
+        if (placesPath().isEmpty() || key.isEmpty())
+            return;
+        QJsonObject places = readPlaces();
+        places.insert(key, QJsonArray{double(x), double(y)});
+        QSaveFile file(placesPath());
+        if (file.open(QIODevice::WriteOnly)) {
+            file.write(QJsonDocument(places).toJson());
+            file.commit();
+        }
     }
 };
 
@@ -102,6 +141,8 @@ struct Screen::Data {
     Placer placer;
     // The view's size or the scale changed: moved widgets placed again.
     bool resized = false;
+    // The documents seen, their panels given their saved places.
+    std::vector<Rml::ElementDocument *> known;
     Rml::Context *context = nullptr;
     std::string name;
     float pixelRatio = 1.0f;
@@ -168,6 +209,14 @@ bool Screen::ready(int width, int height, float pixelRatio, float scale) {
     return true;
 }
 
+void Screen::setPlacesFile(const QString &file) {
+    placesPath() = file;
+}
+
+QString Screen::placesFile() {
+    return placesPath();
+}
+
 bool Screen::usable() const {
     return !d->failed;
 }
@@ -183,6 +232,41 @@ void Screen::update() {
     timer.start();
     Deadline deadline;
     d->context->Update();
+    // Documents new since: their panels at their saved places (task explore
+    // 07), placed below as after a resize.
+    const int documents = d->context->GetNumDocuments();
+    bool changed = int(d->known.size()) != documents;
+    for (int i = 0; !changed && i < documents; ++i)
+        changed = d->known[size_t(i)] != d->context->GetDocument(i);
+    if (changed) {
+        std::vector<Rml::ElementDocument *> now;
+        QJsonObject places;
+        bool read = false;
+        for (int i = 0; i < documents; ++i) {
+            Rml::ElementDocument *document = d->context->GetDocument(i);
+            now.push_back(document);
+            if (placesPath().isEmpty() || std::find(d->known.begin(), d->known.end(), document) != d->known.end())
+                continue;
+            if (!read) {
+                places = readPlaces();
+                read = true;
+            }
+            if (places.isEmpty())
+                continue;
+            Rml::ElementList handles;
+            document->GetElementsByTagName(handles, "handle");
+            for (Rml::Element *handle : handles) {
+                Rml::Element *widget = moveTarget(handle);
+                const QJsonArray place = places.value(placeKey(widget)).toArray();
+                if (widget == nullptr || place.size() != 2 || widget->HasAttribute(PlaceAttribute))
+                    continue;
+                widget->SetAttribute(PlaceAttribute, Rml::CreateString("%g %g", std::clamp(place[0].toDouble(), 0.0, 1.0),
+                                                                       std::clamp(place[1].toDouble(), 0.0, 1.0)));
+                d->resized = true;
+            }
+        }
+        d->known = std::move(now);
+    }
     // Resized: widgets moved by handles back at their parts of the room
     // (laid out at the new size first, then moved).
     if (d->resized) {

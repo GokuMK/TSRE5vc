@@ -80,6 +80,9 @@ struct DrivenFrame {
     std::vector<double> cabControls;
     std::shared_ptr<const CabControls> cabControlsFor;
     std::shared_ptr<const CabStops> cabStops;
+    // What it has ahead (task explore 07: SimulationCore::trackAhead),
+    // shared with the frame before while the same; null for none.
+    std::shared_ptr<const TrackAhead> ahead;
 };
 
 // A heard train (task sound 02): an AI train whose vehicles' models run as

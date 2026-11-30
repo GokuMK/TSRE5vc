@@ -15,6 +15,8 @@
 #include <tsre/ui/UiDocumentFunctions.h>
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/tdb/StationPlatforms.h>
+#include <tsre/sim/TrackAhead.h>
+#include <tsre/units/Units.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/ErrorMessage.h>
 #include <tsre/ErrorMessagesLib.h>
@@ -154,12 +156,86 @@ struct ModelRow : ModelFields {
 };
 
 // The data model's train (a car's display).
+// A driven train's track ahead (task explore 07): Open Rails' track
+// monitor's data, speeds in m/s and as texts, distances in metres and as
+// the route's texts.
+struct ModelAheadItem {
+    Rml::String kind, distanceText, speedText, speedKind, aspect, side, text, authority;
+    double distance = 0.0, speed = -1.0, length = 0.0;
+    bool enabled = false;
+};
+
+struct ModelAhead {
+    bool known = false;
+    double speed = 0.0, projected = 0.0, limit = 0.0, gradient = 0.0, milepost = 0.0;
+    Rml::String speedText, projectedText, limitText, control, why;
+    int direction = 0;
+    bool signalMode = true, hasMilepost = false, metricRoute = true, rearFree = true;
+    std::vector<ModelAheadItem> items;
+};
+
 struct ModelTrain : ModelFields {
     Rml::String id, state, at, next, previous, platform, platformNumber, edge, departs, arrives, distance, delay;
     std::vector<ModelStop> stops;
     ModelExtra extra;
     std::vector<ModelCar> cars;
+    ModelAhead ahead;
 };
+
+const char *aheadKindName(Sim::AheadItem::Kind kind) {
+    switch (kind) {
+    case Sim::AheadItem::Signal: return "signal";
+    case Sim::AheadItem::SpeedSignal: return "speed_signal";
+    case Sim::AheadItem::SpeedPost: return "speed_post";
+    case Sim::AheadItem::Milepost: return "milepost";
+    case Sim::AheadItem::Station: return "station";
+    case Sim::AheadItem::Reversal: return "reversal";
+    case Sim::AheadItem::Switch: return "switch";
+    case Sim::AheadItem::Authority: return "authority";
+    }
+    return "";
+}
+
+ModelAhead modelAhead(const Sim::TrackAhead *ahead) {
+    ModelAhead out;
+    if (ahead == nullptr)
+        return out;
+    out.known = true;
+    out.speed = ahead->speed;
+    out.projected = ahead->projected;
+    out.limit = ahead->allowed;
+    out.gradient = ahead->gradient;
+    out.milepost = ahead->milepost;
+    out.speedText = Units::format(std::fabs(ahead->speed), Units::Quantity::Speed, 1).toStdString();
+    out.projectedText = Units::format(std::fabs(ahead->projected), Units::Quantity::Speed, 1).toStdString();
+    out.limitText = Units::format(ahead->allowed, Units::Quantity::Speed, 0).toStdString();
+    out.control = Sim::AheadControlText(*ahead).toStdString();
+    out.why = Sim::AuthorityEndName(ahead->why);
+    out.direction = ahead->direction;
+    out.signalMode = ahead->signalMode;
+    out.hasMilepost = ahead->hasMilepost;
+    out.metricRoute = ahead->metricRoute;
+    out.rearFree = ahead->rearFree;
+    static const char *speedKinds[] = {"standard", "warning", "zone_start", "zone_end"};
+    for (const Sim::AheadItem &item : ahead->items) {
+        ModelAheadItem row;
+        row.kind = aheadKindName(item.kind);
+        row.distance = item.distance;
+        row.distanceText = Sim::AheadDistanceText(item.distance, ahead->metricRoute).toStdString();
+        row.speed = item.speed;
+        row.speedText = item.speed > 0.0f ? Sim::AheadSpeedText(item.speed, ahead->metricRoute).toStdString() : "";
+        row.speedKind = speedKinds[std::min<int>(item.speedKind, 3)];
+        row.aspect = item.kind == Sim::AheadItem::Signal || item.kind == Sim::AheadItem::SpeedSignal
+                ? Sim::MonitorAspectName(item.aspect) : "";
+        row.side = item.kind == Sim::AheadItem::Switch ? (item.right ? "right" : "left") : "";
+        row.text = item.text.toStdString();
+        row.authority = item.kind == Sim::AheadItem::Authority ? Sim::AuthorityEndName(item.authority) : "";
+        row.length = item.length;
+        row.enabled = item.enabled;
+        out.items.push_back(std::move(row));
+    }
+    return out;
+}
 
 // A platform's name, and its number and its edge read from it
 // (StationPlatforms::numbers: "Zawiercie p3t7" 3 and 7).
@@ -252,6 +328,7 @@ ModelTrain modelTrain(const DisplayDocument::Train &train) {
     out.extra = modelExtra(train.extra);
     for (const DisplayDocument::Car &car : train.cars)
         out.cars.push_back(modelCar(car));
+    out.ahead = modelAhead(train.ahead.get());
     return out;
 }
 
@@ -667,6 +744,40 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             row.RegisterMember("cars", &ModelRow::cars);
         }
         constructor.RegisterArray<std::vector<ModelRow>>();
+        if (auto item = constructor.RegisterStruct<ModelAheadItem>()) {
+            item.RegisterMember("kind", &ModelAheadItem::kind);
+            item.RegisterMember("distance", &ModelAheadItem::distance);
+            item.RegisterMember("distance_text", &ModelAheadItem::distanceText);
+            item.RegisterMember("speed", &ModelAheadItem::speed);
+            item.RegisterMember("speed_text", &ModelAheadItem::speedText);
+            item.RegisterMember("speed_kind", &ModelAheadItem::speedKind);
+            item.RegisterMember("aspect", &ModelAheadItem::aspect);
+            item.RegisterMember("side", &ModelAheadItem::side);
+            item.RegisterMember("text", &ModelAheadItem::text);
+            item.RegisterMember("authority", &ModelAheadItem::authority);
+            item.RegisterMember("length", &ModelAheadItem::length);
+            item.RegisterMember("enabled", &ModelAheadItem::enabled);
+        }
+        constructor.RegisterArray<std::vector<ModelAheadItem>>();
+        if (auto ahead = constructor.RegisterStruct<ModelAhead>()) {
+            ahead.RegisterMember("known", &ModelAhead::known);
+            ahead.RegisterMember("speed", &ModelAhead::speed);
+            ahead.RegisterMember("projected", &ModelAhead::projected);
+            ahead.RegisterMember("limit", &ModelAhead::limit);
+            ahead.RegisterMember("gradient", &ModelAhead::gradient);
+            ahead.RegisterMember("milepost", &ModelAhead::milepost);
+            ahead.RegisterMember("has_milepost", &ModelAhead::hasMilepost);
+            ahead.RegisterMember("speed_text", &ModelAhead::speedText);
+            ahead.RegisterMember("projected_text", &ModelAhead::projectedText);
+            ahead.RegisterMember("limit_text", &ModelAhead::limitText);
+            ahead.RegisterMember("control", &ModelAhead::control);
+            ahead.RegisterMember("why", &ModelAhead::why);
+            ahead.RegisterMember("direction", &ModelAhead::direction);
+            ahead.RegisterMember("signal_mode", &ModelAhead::signalMode);
+            ahead.RegisterMember("metric_route", &ModelAhead::metricRoute);
+            ahead.RegisterMember("rear_free", &ModelAhead::rearFree);
+            ahead.RegisterMember("items", &ModelAhead::items);
+        }
         if (auto train = constructor.RegisterStruct<ModelTrain>()) {
             train.RegisterMember("id", &ModelTrain::id);
             registerFields(train);
@@ -684,6 +795,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             train.RegisterMember("stops", &ModelTrain::stops);
             train.RegisterMember("extra", &ModelTrain::extra);
             train.RegisterMember("cars", &ModelTrain::cars);
+            train.RegisterMember("ahead", &ModelTrain::ahead);
         }
         Model &m = *model;
         registerDocumentFunctions(constructor);

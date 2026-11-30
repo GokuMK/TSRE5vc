@@ -15,6 +15,9 @@
 #include <tsre/tdb/TDB.h>
 #include <tsre/tdb/TRitem.h>
 #include <tsre/tdb/TRnode.h>
+#include <tsre/tdb/TSection.h>
+#include <tsre/tdb/TSectionDAT.h>
+#include <tsre/tdb/TrackShape.h>
 #include <tsre/tdb/TrackSpeedPosts.h>
 #include <tsre/trains/PathTrack.h>
 
@@ -88,6 +91,32 @@ QString fileIn(const QString &folder, const QString &name) {
     return RouteFiles::exists(path) ? path : QString();
 }
 
+// A junction's other route turns right, seen from its input (task explore
+// 07): the first curve of the switch shape's paths other than its main
+// route, Open Rails' TrJunctionNode.GetAngle (the last such path's; no
+// curve found: right, as Open Rails takes an angle of 0).
+bool DivergesRight(TDB *tdb, const TRnode *junction) {
+    if (tdb == nullptr || tdb->tsection == nullptr || junction == nullptr)
+        return true;
+    auto shape = tdb->tsection->shape.find(int(junction->junction.shapeIndex));
+    if (shape == tdb->tsection->shape.end() || shape->second == nullptr || shape->second->path == nullptr)
+        return true;
+    const TrackShape &track = *shape->second;
+    float angle = 0.0f;
+    for (int p = 0; p < track.numpaths; ++p) {
+        if (p == track.mainroute)
+            continue;
+        const TrackShape::SectionIdx &path = track.path[p];
+        for (int k = 0; k < path.n && k < TrackShape::MaxSectionIdxCount; ++k) {
+            auto section = tdb->tsection->sekcja.find(int(path.sect[k]));
+            if (section != tdb->tsection->sekcja.end() && section->second != nullptr && section->second->type == 1) {
+                angle = section->second->angle;
+                break;
+            }
+        }
+    }
+    return angle >= 0.0f;
+}
 }
 
 TrackNetwork::TrackNetwork(TDB *tdb, const TrackGeometry &geometry, const SigCfg *config, bool openRailsConfig) {
@@ -115,6 +144,7 @@ TrackNetwork::TrackNetwork(TDB *tdb, const TrackGeometry &geometry, const SigCfg
     nodes.resize(size_t(maxNode) + 1);
     headsOnNode.resize(nodes.size());
     postsOnNode.resize(nodes.size());
+    milepostsOnNode.resize(nodes.size());
     crossingsOnNode.resize(nodes.size());
     levelCrossingsOnNode.resize(nodes.size());
     junctions.assign(nodes.size(), -1);
@@ -150,6 +180,20 @@ TrackNetwork::TrackNetwork(TDB *tdb, const TrackGeometry &geometry, const SigCfg
                 headsOnNode[size_t(id)].push_back({distance, int(signalHeads.size())});
                 headItems.push_back({head.item, int(signalHeads.size())});
                 signalHeads.push_back(head);
+            } else if (item->type == "speedpostitem" && item->speedpostTrItemData != nullptr
+                       && item->getSpeedpostType() == TRitem::MILEPOST) {
+                // A milepost (task explore 07): its value the item's number
+                // before its angle, whole unless it shows a decimal point
+                // (flag bit 9),
+                // as Open Rails reads it (SpeedPostItem.SpeedInd).
+                Milepost post;
+                post.item = int(item->trItemId);
+                post.node = id;
+                post.distance = distance;
+                const float value = item->getSpeedpostNumber();
+                post.value = ((int(item->speedpostTrItemData[0]) >> 9) & 1) ? value : std::trunc(value);
+                milepostsOnNode[size_t(id)].push_back({distance, int(milepostItems.size())});
+                milepostItems.push_back(post);
             } else if (item->type == "speedpostitem" && item->speedpostTrItemData != nullptr) {
                 // As Open Rails reads it (TrackSpeedPosts, shared with the
                 // superelevation): warning posts come before their limits
@@ -205,6 +249,7 @@ TrackNetwork::TrackNetwork(TDB *tdb, const TrackGeometry &geometry, const SigCfg
     for (size_t i = 0; i < nodes.size(); ++i) {
         std::sort(headsOnNode[i].begin(), headsOnNode[i].end(), byDistance);
         std::sort(postsOnNode[i].begin(), postsOnNode[i].end(), byDistance);
+        std::sort(milepostsOnNode[i].begin(), milepostsOnNode[i].end(), byDistance);
         std::sort(crossingsOnNode[i].begin(), crossingsOnNode[i].end(), byDistance);
         std::sort(levelCrossingsOnNode[i].begin(), levelCrossingsOnNode[i].end(), byDistance);
     }
@@ -252,6 +297,7 @@ TrackNetwork::TrackNetwork(TDB *tdb, const TrackGeometry &geometry, const SigCfg
         section.kind = TrackSection::Junction;
         section.node = id;
         section.mainPin = std::max(1, PathTrack::junctionMainPin(tdb, n));
+        section.divergesRight = DivergesRight(tdb, n);
         junctions[size_t(id)] = int(all.size());
         all.push_back(section);
     }
@@ -538,7 +584,7 @@ int TrackNetwork::endPin(int node, int end) const {
 
 Projection TrackNetwork::project(const RouteTrack &route) const {
     Projection projection;
-    std::vector<int> seenHeads, seenPosts;
+    std::vector<int> seenHeads, seenPosts, seenMileposts;
     const std::vector<RouteInterval> &intervals = route.intervals();
     const RouteInterval *previous = nullptr;
     // The route's first and last intervals on the track: level crossings
@@ -623,6 +669,12 @@ Projection TrackNetwork::project(const RouteTrack &route) const {
                 seenPosts.push_back(on.index);
                 projection.speedPosts.push_back({on.index, routeAt(on.distance)});
             }
+        for (const OnNode &on : milepostsOnNode[size_t(interval.node)])
+            if (on.distance >= low - Same && on.distance <= high + Same
+                    && std::find(seenMileposts.begin(), seenMileposts.end(), on.index) == seenMileposts.end()) {
+                seenMileposts.push_back(on.index);
+                projection.mileposts.push_back({on.index, routeAt(on.distance)});
+            }
         // Level crossings, whichever way the train passes them: once each
         // time the route passes (an interval cut where nothing is gives the
         // same place twice); beyond the route's ends, before its start or
@@ -654,6 +706,7 @@ Projection TrackNetwork::project(const RouteTrack &route) const {
     auto byAt = [](const ProjectedItem &a, const ProjectedItem &b) { return a.at < b.at; };
     std::stable_sort(projection.heads.begin(), projection.heads.end(), byAt);
     std::stable_sort(projection.speedPosts.begin(), projection.speedPosts.end(), byAt);
+    std::stable_sort(projection.mileposts.begin(), projection.mileposts.end(), byAt);
     std::stable_sort(projection.levelCrossings.begin(), projection.levelCrossings.end(), byAt);
     // Stop signals: the facing heads' signals with NORMAL heads, each with
     // the first section of its block.
@@ -742,17 +795,38 @@ size_t TrackNetwork::memory() const {
     size_t bytes = nodes.capacity() * sizeof(Node) + all.capacity() * sizeof(TrackSection)
             + junctions.capacity() * sizeof(int) + signalHeads.capacity() * sizeof(SignalHead)
             + posts.capacity() * sizeof(SpeedPost) + headItems.capacity() * sizeof(std::pair<int, int>)
+            + milepostItems.capacity() * sizeof(Milepost)
             + crossingItems.capacity() * sizeof(LevelCrossing) + levelCrossingItems.capacity() * sizeof(std::pair<int, int>);
     for (const SignalGroup &group : groups)
         bytes += sizeof(SignalGroup) + group.heads.capacity() * sizeof(int);
     for (const SignalKind &kind : types)
         bytes += sizeof(SignalKind) + kind.aspects.capacity() * sizeof(SignalKind::Aspect);
-    for (const auto *list : {&headsOnNode, &postsOnNode, &crossingsOnNode, &levelCrossingsOnNode}) {
+    for (const auto *list : {&headsOnNode, &postsOnNode, &milepostsOnNode, &crossingsOnNode, &levelCrossingsOnNode}) {
         bytes += list->capacity() * sizeof(std::vector<OnNode>);
         for (const std::vector<OnNode> &on : *list)
             bytes += on.capacity() * sizeof(OnNode);
     }
     return bytes;
+}
+
+bool MilepostReading(const Projection &way, const TrackNetwork &network, double at, float &value) {
+    const std::vector<ProjectedItem> &posts = way.mileposts;
+    if (posts.empty() || at < posts.front().at - Same || at > posts.back().at + Same)
+        return false;
+    auto after = std::lower_bound(posts.begin(), posts.end(), at,
+                                  [](const ProjectedItem &item, double d) { return item.at < d; });
+    if (after == posts.end())
+        after = posts.end() - 1;
+    const auto valueOf = [&](const ProjectedItem &item) { return network.mileposts()[size_t(item.index)].value; };
+    if (after == posts.begin() || after->at - at < Same) {
+        value = valueOf(*after);
+        return true;
+    }
+    const ProjectedItem &before = *(after - 1);
+    const double span = after->at - before.at;
+    const double share = span > Same ? (at - before.at) / span : 0.0;
+    value = float(valueOf(before) + (valueOf(*after) - valueOf(before)) * share);
+    return true;
 }
 
 std::shared_ptr<const SigCfg> SimulationSigCfg(TDB *tdb, bool *openRails) {
