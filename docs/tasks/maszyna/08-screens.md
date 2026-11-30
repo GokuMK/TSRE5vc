@@ -866,3 +866,13 @@ the Impuls's review from it and the Elf's.
     (`~/maszyna-displays/shared/render/ente-shared.json`,
     `aksel-shared.json`; the Ente's route line now has its dash, a font
     fixed since).
+  - **The touch Aksel** (`rozklad_aksel_dotykowy`, 10 `.mmd`: eight
+    Impulses, two Elfs; a variant differing little, the user's rule of
+    2026-11-28): MaSzyna's script is the Aksel's with the touch panel's
+    backgrounds (a button bar on the right, drawn only), a narrower table
+    with its own columns and the band's box over the GPS mark only. A
+    shared document `rozklad_aksel_dotykowy.rml` beside the Aksel's, its
+    columns given on its body (`aksel-columns`, read by
+    `rozklad_aksel.lua`). Rendered against MaSzyna's script in the harness
+    (the Impuls scenario on `31we-a_pr.mmd`); the Aksel's own renders
+    unchanged.
