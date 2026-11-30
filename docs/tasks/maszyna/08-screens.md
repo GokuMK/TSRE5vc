@@ -905,3 +905,20 @@ the Impuls's review from it and the Elf's.
     `sterownik_macrosystem.rml`, no Lua: 70 s its start picture (the device
     template), then its working picture with the clock (HH:MM), the
     destination and the train's number. Rendered against the harness.
+  - **The KM tablet** (`screen_tablet_km`, 17 `.mmd`: EN57KM, AL, AKM,
+    Elfs, Impulses, an E186; 182 lines and MaSzyna's table generator
+    `rozklad_tabelka.py`, 456): a shared document `screen_tablet_km.rml`
+    with its Lua. Its 1366x768 page stretched onto the texture as MaSzyna
+    stretches it (1.4963 x 1.3281); the bars, the battery full (the user,
+    2026-11-30: "We can show it as full for now"; MaSzyna makes a charge
+    up), the date, the train's number, the clocks, "<number> Relacja
+    <origin> - <destination>" (the made-up order number left out), the
+    page; the driver's timetable in pages as the generator's page mode (the
+    title row on the first page only, rows of 72 and 48 px, a page to 490
+    px, the page holding the stop the train is at or runs to). Its rows are
+    the Aksel's (`rozklad_aksel.lua` now gives `akselRows` and
+    `akselReadStops` as globals: MaSzyna's tables come from one generator;
+    the Aksels' renders unchanged). The km, line speed and traction columns
+    blank, as on the Aksel (TSRE has no values). Night: white on black.
+    Rendered against the harness (the Impuls scenario on `en71km_ra.mmd`)
+    and a 15-stop timetable on its second page.
