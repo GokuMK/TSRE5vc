@@ -119,9 +119,10 @@ local function row(add, train, i, y)
     local opening = i == 1
     local h = rowHeight(i)
     -- Lines: the line number's and line speed's columns where they begin
-    -- (the timetable's start: TSRE has no line speeds yet), the train's
-    -- number's box, the running times' divider, the traction columns (grey
-    -- where unchanged: after the start).
+    -- (the timetable's start; TSRE's speed limits, SimulationInput::limits,
+    -- are not given to documents yet), the train's number's box, the
+    -- running times' divider, the traction columns (grey where unchanged:
+    -- after the start).
     if opening then
         add(hline(X[1], X[2], y))
         add(hline(X[2], X[4], y))

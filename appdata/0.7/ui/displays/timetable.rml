@@ -8,8 +8,10 @@
      no DISPLAYS/timetable.rml of its own. The title line (the train's number and name, its route) and the page's
      number; the table (header row on each page; the line number, km, line speeds Vp | VL, station, times, running
      times, traction), its columns where MaSzyna's cabs print them; pages split by their rows' heights, the one holding
-     the stop the train stands at or runs to shown (timetable.lua). Blank, TSRE has no value yet: the line number, km,
-     line speed, tracks, facilities, the traction columns. -->
+     the stop the train stands at or runs to shown (timetable.lua). Blank: the line number, tracks, facilities, the
+     braking % (TSRE has no value); the km, line speed, mass and length (TSRE has them: the TDB's mileposts, the
+     simulation's speed limits SimulationInput::limits and allowedSpeedOf, Sim::Vehicle mass and length; documents
+     don't get them yet); the locos (documents read them: train.cars' kind and name). -->
 <script src="timetable.lua"></script>
 <style>
 body { margin: 0; width: 900px; height: 1274px; font-family: "Noto Sans"; color: #000000; }

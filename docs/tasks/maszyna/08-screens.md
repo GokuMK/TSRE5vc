@@ -487,8 +487,8 @@ the Impuls's review from it and the Elf's.
   pack (`~/maszyna-displays/elf-22we/pack`, `tft.rml`, `tft.lua`,
   `pesa.rml`):
   - **PESA:** its Linux console log, then the vehicle's `tacho.png` with a
-    CSS needle, the speed, the clock, the date, and the run's distance (no
-    odometer yet).
+    CSS needle, the speed, the clock, the date, and the run's distance (the
+    odometer, `eng.odometer`, since 2026-11-29: below).
   - **TFT:** a Windows-like start (the template's preset, maker PESA),
     then the pages over the vehicle's page pictures, turned by the frame
     keys as MaSzyna turns them. Every page has the four bars (demand,
@@ -497,9 +497,12 @@ the Impuls's review from it and the Elf's.
     control. The train strip shows units by four cars; the car views show
     car numbers and doors.
   - **Not shown yet, TSRE has no value:** the door lock, compartment
-    lights, the brake setting P/R, wheel slip, other cars' and units'
-    states, the light dots, the odometer, Vmax from the vehicle (fixed in
-    `tacho.png`).
+    lights, wheel slip. Shown since (below): the brake setting P/R
+    (`eng.brakeDelay`), other cars' and units' states
+    (`train.cars[i].eng`), the light dots (`lamps1`, `lamps2`), the
+    odometer (`eng.odometer`). Vmax stays fixed in `tacho.png`: TSRE
+    reads the vehicle's (`VehicleDefinition::maxSpeedMps`, the `.fiz`'s
+    `Vmax`), documents don't get it yet.
   - Checked by display-render sequences (`~/maszyna-displays/elf-22we/render`).
   - The TFT starts on the vehicle's own `bootowanie.png` (the user,
     2026-11-28: "if it is available there, why not").
@@ -520,9 +523,13 @@ the Impuls's review from it and the Elf's.
   - the route page;
   - touch: Zamknij to the system state, the bottom bar's Trasa and
     Rozkład. Live in the cab, a press on Zamknij turned the page.
-  - Not shown: the shutdown and login console (TSRE has no cab
-    activation); MaSzyna's made-up line numbers, running times and
-    faults; the km, line speed and track columns (the TDB, later).
+  - Not shown: the shutdown and login console (MaSzyna's cab activation
+    isn't modelled; MSTS/OR locos have Open Rails' master key,
+    `eng.masterKey`, folded into `eng.cabPower`); MaSzyna's made-up line
+    numbers, running times and faults; the km and line speed columns
+    (TSRE has the TDB's mileposts and the simulation's speed limits,
+    `SimulationInput::limits`, `allowedSpeedOf`; documents don't get them
+    yet); the track column (no value).
 - **The Impuls 31WE's driver's TFT** (`impuls_v1/DISPLAYS/en63_renderer.rml`
   with its `.lua`, in `~/maszyna-displays/impuls-31we/pack`), bound by the
   `.mmd`'s line on `ekran_prawy` for all 29 Impuls `.mmd` with that screen,
@@ -636,9 +643,14 @@ the Impuls's review from it and the Elf's.
     degrees, from the view (`Game::sunElevation`; a day's 45° before any
     view; the display-render tool's `sun`);
   - without a timetable the login picture.
-  - Blank, TSRE has no value yet: the line number, km, line speed, tracks,
-    facilities, the traction columns. MaSzyna's made-up order number and
-    shortened running times are left out.
+  - Blank, TSRE has no value yet: the line number, tracks, facilities,
+    braking %. Blank, TSRE has them but documents don't get them yet: the
+    km (the TDB's mileposts), the line speed (the simulation's speed
+    limits, `SimulationInput::limits`, `allowedSpeedOf`), the train's mass
+    and length (`Sim::Vehicle::mass()`, `length()`). Blank though
+    documents read them: the locos (`train.cars[i].kind`, `.name`).
+    MaSzyna's made-up order number and shortened running times are left
+    out.
   - Checked by display-render (`~/maszyna-displays/impuls-31we/render/aksel.json`)
     and live in the Impuls's cab (`captures/impuls-aksel.json`).
 - **The Impuls TFT's train diagram and dark theme** (2026-11-29, the small
@@ -657,7 +669,9 @@ the Impuls's review from it and the Elf's.
     (the 45WE's middle car with two), heating icons (`sniezki=1`, the
     unit's train heating).
   - Not in TSRE: compartment lights, door locks and steps, wheel slip,
-    spring brakes; 2-3 units (one unit's diagram, up to six cars).
+    spring brakes. Not drawn: 2-3 units (one unit's diagram, up to six
+    cars; `train.cars` has every unit's cars, but where a unit ends isn't
+    given).
   - The dark theme (`ciemne_pixy=1`: 31WE kmal, 45WE kmal and km): the
     pages' `_ciemny` pictures, a white speedometer disc with its needle,
     the speed in black and the set speed's triangle (blue on, grey off),
@@ -700,8 +714,8 @@ the Impuls's review from it and the Elf's.
   the paper `timetable` of 96 `.mmd`: the title (number, name in capitals,
   route), the page's number, a header row, the stations as the Aksel's
   rows, pages split as MaSzyna splits them and the one holding the current
-  stop shown; blank where TSRE has no data (line number, km, line speeds,
-  tracks, traction).
+  stop shown; the line number, km, line speed, tracks and traction columns
+  blank, as the Aksel's (what TSRE has for them: the Aksel, above).
   - **Ships with TSRE** (the user, 2026-11-29: the Polish railways'
     timetable design, not a MaSzyna layout):
     `appdata/0.7/ui/displays/timetable.rml` with its `.lua` and TSRE's own
@@ -893,7 +907,7 @@ the Impuls's review from it and the Elf's.
     lines): a passenger information controller. A shared document
     `srg5000p.rml` with its Lua: the start on the device template (6 s
     white, MaSzyna's boot picture to 108 s: its 30 s wait for the active
-    cab folded in, TSRE having no cab activation), then MaSzyna's main
+    cab folded in: no MaSzyna cab activation in TSRE), then MaSzyna's main
     picture with "Kierunek:" and the destination, the clock, "Linia:" and
     the train's number, "Przystanek:" and the stop's place (from 0, the
     origin not counted), the stop (the first not left), the minutes to its
@@ -919,7 +933,7 @@ the Impuls's review from it and the Elf's.
     the Aksel's (`rozklad_aksel.lua` now gives `akselRows` and
     `akselReadStops` as globals: MaSzyna's tables come from one generator;
     the Aksels' renders unchanged). The km, line speed and traction columns
-    blank, as on the Aksel (TSRE has no values). Night: white on black.
+    blank, as on the Aksel (see there what TSRE has). Night: white on black.
     Rendered against the harness (the Impuls scenario on `en71km_ra.mmd`)
     and a 15-stop timetable on its second page.
   - **The Ente with the mirror monitor** (`rozklad_ente_lusterka`, 8
@@ -941,7 +955,8 @@ the Impuls's review from it and the Elf's.
     its columns, the stop at green, red when late), "Trasa nie wybrana"
     without a timetable; the tabs and keys drawn only (pages later); the
     monitor dark. Its rows stay 48 px where MaSzyna's grow at a line speed
-    change (TSRE has none).
+    change (TSRE's speed limits, `SimulationInput::limits`, are not given
+    to documents yet).
   - Found building it: the old Ente's console showed every line white (the
     white of `.console-lines line` won over a colour class alone); fixed
     with `line.<colour>` rules, the console's colours now MaSzyna's.
@@ -954,8 +969,10 @@ the Impuls's review from it and the Elf's.
     Pixel XC4 (480x272, a menu, a route page). The documents follow the
     `21xm_v1` scripts: 28 of the 34 lines run them; the 6 naming the older
     `sa134_v1` copies are the 214M, 214MB and 401M, whose models are not in
-    the pack. Values TSRE lacks: wheel slip, door permits, heating, air
-    conditioning, blower and Webasto states, the recorder's hours. The
+    the pack. Values TSRE lacks: wheel slip, door permits, air
+    conditioning, blower and Webasto states, the recorder's hours; the
+    heating it has: `eng.trainHeating` (on), `eng.trainheating_sw`,
+    `eng.heatingVoltage` (MaSzyna's generator heating, auxiliaries). The
     Pixel's pictures are in MaSzyna's `scripts/` (decision 3: nothing from
     there). The user's answers (2026-11-30, `review.md`): a pyscreen line
     naming a vehicle folder (`dynamic/pkp/21xm_v1/sa134_atm`) looks there
@@ -966,3 +983,84 @@ the Impuls's review from it and the Elf's.
     the `|`); oil pressure in MaSzyna's MPa from Pa; the Pixel in CSS; the
     recorder's hours from a fixed start; the door icon lit while the doors
     are open; no random flicker, no snake game. No go yet.
+
+## Review: claims and duplicates (2026-11-30)
+
+The user (2026-11-30), after `car.name` and the cars' inside air were
+called missing: "it would be good of review the whole mmd displays features
+if we didn't miss more things like that and duplicate them." Two reviews of
+everything since task 07 (the specs, these docs, the documents and their
+Lua, the code).
+
+**Claims.** Corrected in these docs, the specs and reviews in the work
+folder and the documents' comments (the user's assets copied again):
+- Wrong: the heating (`eng.trainHeating`, `trainheating_sw`,
+  `heatingVoltage`: MaSzyna's generator heating, `maszyna/auxiliaries.lua`),
+  the Elf TFT's and the Impuls TFT's "no value" lists (P/R as
+  `eng.brakeDelay`, other cars as `train.cars[i].eng`, the light dots as
+  `lamps1`/`lamps2`, `eng.motorTemperature`, the inverters as
+  `eng.inverters` and `inverter<i>Active`), the timetables' locos
+  (`train.cars[i].kind`, `.name`), the oil pressure's settings
+  (`OilMinPressure`/`OilMaxPressure` are read: auxiliaries models MaSzyna's
+  MPa, `a.pressure`, not published), wheel slip given as a value in two
+  specs (TSRE has none).
+- TSRE has them, documents don't get them yet: the line speed (the
+  simulation's speed limits, `SimulationInput::limits`,
+  `SimulationCore::allowedSpeedOf`), the km (the TDB's mileposts, which the
+  simulation leaves out), mass and length (`Sim::Vehicle::mass()`,
+  `length()`), Vmax and wheel size (`VehicleDefinition::maxSpeedMps`,
+  `wheelRadius`), MaSzyna's oil pressure in MPa.
+- Partly: cab activation (MSTS/OR's master key, `eng.masterKey`, folded
+  into `eng.cabPower`; MaSzyna's not modelled), units (`train.cars` has
+  every unit's cars, not where a unit ends).
+
+**Duplicates** (not changed; for the user):
+1. Lua copied between documents: the timetable book's table
+   (`appdata/.../timetable.lua`) and the Aksel's (`akselRows`) are one
+   generator twice (already drifted by a line), the KM tablet's header a
+   third; `escape` four times, `minutesOf` three, page switching three;
+   the Koliber's Lua twice (TSRE's and the assets'), with prefixed globals.
+   The UI's Lua state has TSRE's `require` (task scripting 08's notes:
+   `UiRuntime.cpp`, the UI folder its module root); no document uses it.
+   Fix: one module in TSRE's UI folder, required by them; the shared
+   displays' folders as module roots too.
+2. The model's data reaches Lua through hidden elements bound to it
+   (`#stops` six times with three parsers, `#values` three times, the
+   Impuls TFT's 23 attributes): justified today (`displayupdate` passes
+   the time only; RmlUi's Lua cannot read a C++ data model). Fix: a Lua
+   table from the document's data before `displayupdate`, as the HUD's
+   `LocoControls` fills `train.values`.
+3. Lua doing what document functions do (`cycle`, `minutes_until`, a
+   clock's format): `minutes_until` rounds down where MaSzyna rounds up.
+   Fix: a rounding argument; the functions in Lua as a native module.
+4. The pyscreen binding finds its document by hand
+   (`MaszynaCabControls::displays`: the vehicle's DISPLAYS, then shared),
+   which `ShapeDisplays::documentFile` does (with `SimisDocument::resolve`);
+   its absolute path needed a bypass in `Ui::ShapeDisplays::documentPath`.
+   Fix: call `documentFile` with the `.mmd`'s path; the SA134's
+   `dynamic/...` lines (the user's answer 1) then are `[[Trainset]]/...`
+   given to the same call.
+5. `ESD_TSREControlAlias` read by a second read of the `.sd`
+   (`ShapeControls::read` from `Eng::nameCabControls`) where
+   `ShapeMetadata` is the one reader at load. Fix: the aliases in
+   `ShapeMetadata`, the legacy reader too.
+6. Whole documents copied: `rozklad_ente_lusterka.rml` (a generated copy,
+   the title differs), `rozklad_aksel_dotykowy.rml` (4 lines differ).
+   Templates do not fit (both use `tsre-device`, a body takes one
+   template); fix: a shared `.rcss` and the module of 1.
+7. "Is this path inside that folder" three times (`UiRuntime.cpp`,
+   `ShapeDisplays::isShared`, `UiDeviceStart.cpp`); a display's typing
+   rules repeat `Ui::Screen::keyPress` (to `UiKeys`); `powerOf` a
+   truthiness test beside `Sim::Message::flag()` (text differs);
+   `Ui::ShapeDisplays::pick` repeats `eachSquare`; `E3dShape::imageKey`'s
+   texture extensions beside `MaszynaPaths::clean`'s (they differ); the
+   MaSzyna run's preparation in `extra/maszyna-screens/maszyna.sh` and
+   `extra/sound-compare/maszyna/run.sh`.
+- Checked, not duplicates: `UiKeys` (moved, not copied), the GPS position
+  (`OsmMapLayer::toLatLon`), the odometer (moved into the simulation),
+  `CameraFree::ownOf`, the display focus beside the character's aim,
+  `DeviceStart`'s steps (on the simulation's power-on time, not RmlUi's
+  clock).
+- The SA134's oil pressure (answer 2: MaSzyna's MPa from an SI value): with
+  auxiliaries' MPa model there, publishing it (in Pa) would replace Open
+  Rails' model on MaSzyna diesels; for the user.
