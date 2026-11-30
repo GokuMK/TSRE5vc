@@ -191,12 +191,14 @@ places outside the view; its setting goes (question 2: yes).
   it in time-lapse, Skip dims the view; Next train on a platform and Next
   stop in a car end 30 s before the train arrives; a server's run waits
   at 1x with the dialog open.
-- [ ] 07 [Track monitor](07-track-monitor.md) (design 2026-11-30; the
-  user's answers 1-6 the same day, 7-11 open): F4 while driving steps through the monitor's
+- [ ] 07 [Track monitor](07-track-monitor.md) (design 2026-11-30, all
+  questions answered the same day, waiting for a go): F4 while driving steps through the monitor's
   modes and off; the first, Open Rails' track monitor in HTML and CSS
   only, in our dialogs' palette; the driven train's track ahead made once
   in the core and published with its frame, for the driven train's
-  displays and loco scripts too; mileposts in the simulation.
+  displays and loco scripts too; mileposts in the simulation; one
+  see-through panel style for the HUD, loco controls, wait and monitor,
+  their places saved.
 
 Later, not designed yet:
 - **Options** in RmlUi: pages made from the settings registry (names,
