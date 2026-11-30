@@ -922,3 +922,15 @@ the Impuls's review from it and the Elf's.
     blank, as on the Aksel (TSRE has no values). Night: white on black.
     Rendered against the harness (the Impuls scenario on `en71km_ra.mmd`)
     and a 15-stop timetable on its second page.
+  - **The Ente with the mirror monitor** (`rozklad_ente_lusterka`, 8
+    `.mmd`: Impulses, Elfs): MaSzyna's Ente with its fake mirror monitor
+    (four photographs) below it on the same texture (`monitor_x`,
+    `monitor_y`: 0, 654). The user (2026-11-30): "build just the part": the
+    Ente, a copy of `rozklad_ente.rml` under the script's name (a
+    `pyscreen:` binds by name), written by
+    `~/maszyna-displays/shared/tools/make-copies.py`; the monitor's area
+    dark (real views: task scripting 11). Its renders the Ente's.
+  - **The new Ente with the mirror monitor** (`rozklad_nowe_ente_lusterka`,
+    4 `.mmd`, Impulses): another look (a blue header, tabs along the
+    bottom, buttons on the right, its own table's columns); its Ente part
+    built apart.
