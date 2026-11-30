@@ -1,7 +1,7 @@
 # Task 11 - View surfaces: camera monitors and mirrors
 
-Status: proposal (2026-11-30), waiting for the user's answers; nothing
-built.
+Status: proposal (2026-11-30); answers 1 and 2 in, 3 to 5 explained;
+nothing built.
 
 The user (2026-11-30): "Regarding mirrors, it would be nice to prepare a
 surface for renderer agent. Propose a solution. Like we should prepare
@@ -131,6 +131,14 @@ counted cab controls), with TSRE's own readers, over the user's game roots:
    mirrors (planar reflections in any plane).
 4. Content: the Impuls's monitor and the Elf's camera box as documents,
    mirrors on MaSzyna vehicles and OR_PSK.
+
+## The user's answers (2026-11-30)
+
+1. Mirrors: real reflections; start with a budget of one mirror a frame.
+2. Cameras declared by authors in `.sd`, defaults at load for mirrors only:
+   "probably yes".
+3. to 5.: explanations asked for (below, as answered).
+- No go for the build yet.
 
 ## Questions for the user
 
