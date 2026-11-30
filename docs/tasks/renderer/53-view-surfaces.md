@@ -57,7 +57,8 @@ two display layers).
 ## To do
 
 1. `drawsViews()` true and `drawViews` in both backends: for each request,
-   a target of its size (made once, kept while the request names it),
+   a target (for now the cube's face size, the request's size a
+   recommendation: review) made once, kept while the request names it,
    colour and depth; the scene drawn into it from the gathered queue as
    the water's reflection is (`Renderer::renderLayeredView` with a
    `LayeredView` from the request: `view`, the projection from `frustum`
@@ -71,10 +72,9 @@ two display layers).
    view's. Fog yes; the main view's own post passes (motion blur, TAA,
    AO, shafts) no: `secondaryView` already leaves most out.
 4. What is drawn: the world and the trains, shadows from the maps as they
-   are; a level-of-detail bias for the small target. Check that the gather
-   holds what a mirror looking back or a camera on another car sees (the
-   environment map's faces suggest it does: culling per view at draw
-   time).
+   are; a level-of-detail bias for the small target. The gather is the
+   environment cube's, and it does not yet hold what lies behind the
+   camera past 150 m (review: the user's decision, one fix for both).
 5. The cab: while the eye is in a cab, check what of its own train a
    mirror shows (the train's exterior may not be drawn in the cab view).
 6. Cost: per view at a mirror's 171 x 256 and a camera's 512 x 384, on
@@ -119,22 +119,29 @@ The user's points first, then what the code showed.
   away when it is behind the camera (`zz > 0`), and with `skipLevel == 1`
   when it is outside the view's cone. The cube draws to 300 m
   (`core.rendering.environmentMap.objectDistance`), so its back faces
-  already miss 150 to 300 m. A mirror looks back by its nature, its `Far`
-  300 m in the Impuls's set: past 150 m behind the eye its picture would
-  have terrain and trains (and no buildings, signals, catenary). The
-  views are known only after the gather (`due` runs after it), so the
-  gather can use last frame's views (the surfaces placed and shown then):
-  no cut for an object within a view's `Far` of its eye. Terrain's own cut
-  is commented out.
+  already miss 150 to 300 m. A mirror looks back by its nature: past
+  150 m behind the eye its picture would have terrain and trains (and no
+  buildings, signals, catenary). Terrain's own cut is commented out.
+  **Decided (the user, 2026-12-01):** the views share the environment
+  cube's gather, so the gather holds what the cube needs all round, to
+  its object distance (one fix for the cube's back faces and the views).
+  An `.sd`'s `Resolution` and `Far` are recommendations only: for now the
+  views take the cube's values (`core.rendering.environmentMap.faceSize`,
+  `objectDistance`, the cube's `ViewLimits`: `minAngularRadius` by the
+  target's texels, terrain's distance). Performance work is done with the
+  cube's, later.
+- **Four cameras on the Impuls's monitor, not two** (checked,
+  `newag_lusterka.lua`): its top row the cab's own `-left` and `-right`,
+  its bottom row the train's other end's (`c-right`, `c-left` on the
+  36WEa), cameras a train's length apart: four pictures to draw, besides
+  the cab's two mirrors.
 - **The CPU's cost** (renderer task 52, the user's Prudnik ride): the
   draws' recording is about 0.9 µs a draw on the Deck (by the profile's
   share: 15 ms for 16,700 draws), and the cube's two faces about 6 ms of
   CPU measured (turned off), 12 ms by the profile's share. A view
   costs about its draw count times that, on top of a CPU already at 41 ms
-  there: the mirror's narrow frustum and `Far`, and the cube's limits
-  (`minAngularRadius` by the target's texels, terrain's distance), keep it
-  small. Measure with `TSRE_FRAME_LOG` (paint) on a moving ride, not only
-  the GPU.
+  there. Measure with `TSRE_FRAME_LOG` (paint) on a moving ride, not only
+  the GPU; savings come later with the cube's (above).
 - **Exposure:** the view tone-mapped with the main view's exposure of the
   frame (no adaptation of its own, or a mirror would pump against the cab
   view), no bloom; the lamps' glow splats are a pass of the main view
