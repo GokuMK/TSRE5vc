@@ -231,8 +231,14 @@ What changed against the proposal above:
   letter and side (`a-left`, `d-right`: the type's letter after its first
   `-`; the side from the part's name, `_l`/`_p`, else its place). Values in
   the model's own axes (a new `.sd`: `ESD_TSREAxes ( glTF )`), else in the
-  `.sd`'s. A two-sided glass faces back along the car from its end, or
-  outward lying along it (an arm folded at rest, as the Impuls's).
+  `.sd`'s. A two-sided glass on a folding arm reflects on the face that
+  looks back along the car once the arm is out as TSRE's rig turns it
+  (about the arm's y by the `.fiz`'s `MirrorMaxShift`, else 90 degrees);
+  first written outward when folded, which faced front when out (the
+  user, 2026-11-30, from the Impuls's cab: "Opposite should be on other
+  mirror side"); others away from their housing, else back along the car.
+  Checked in the game (`impuls-views5`): folded, hidden against the body;
+  out, facing the driver through the cab's side window.
 - **The set:** `~/view-surfaces/sets/maszyna-sd-views-20261130.zip` (and
   `-backup.zip`, `NEW-SD.txt`): unzip over MaSzyna's root (paths
   `dynamic/...`); not applied (MaSzyna's content is the user's to change).

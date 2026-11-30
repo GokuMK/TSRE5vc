@@ -206,11 +206,13 @@ def mirrors_of(model, tsre, prefix):
         by_part[name.split("/")[-1]].append(t)
     arms = []
     names = list(info)
+    animated = False
     if prefix:
         for n in range(1, 9):
             arm = next((k for k in names if k.lower() == (prefix + str(n)).lower()), None)
             if arm:
                 arms.append(arm)
+        animated = bool(arms)
     if not arms:
         upper = model.lower().endswith(".s")
         arms = [k for k in names if (k.upper().startswith("MIRROR") if upper else MIRROR_NAME.match(k))
@@ -227,8 +229,13 @@ def mirrors_of(model, tsre, prefix):
                     f["part"], f["material"] = part, info[part]["material"]
                     candidates.append(f)
         verdict, chosen = glass_of(candidates)
+        # The housing: the centre of the mirror's other parts (its glass's
+        # reflecting face points away from it: glass_frame).
+        for c in candidates:
+            points = [q for part in parts if part != c["part"] for tri in by_part.get(part, []) for q in tri]
+            c["housing"] = [round(sum(q[k] for q in points) / len(points), 3) for k in range(3)] if points else None
         out.append({"arm": arm, "parts": parts, "materials": sorted({info[p]["material"] for p in parts}),
-                    "candidates": candidates, "verdict": verdict, "glass": chosen,
+                    "candidates": candidates, "verdict": verdict, "glass": chosen, "animated": animated,
                     "matrices": {p: info[p].get("matrix") for p in parts}})
     return out
 
@@ -295,14 +302,36 @@ def side_of(part, centre):
     return "left" if (centre[0] > 0) == (centre[2] >= 0) else "right"
 
 
-def glass_frame(c):
+def opened(direction, arm_matrix, degrees):
+    """A direction (the model's space, at rest) once the arm is out: TSRE's mirror rig turns the arm about its own y
+    by `degrees` (CarAnimation: local = rest x rotate(degrees, 0, 1, 0)), its children with it."""
+    inv = mat_inverse(arm_matrix)
+    d = mat_mul_vec(inv, direction, 0.0)
+    a = math.radians(degrees)
+    d = (d[0] * math.cos(a) + d[2] * math.sin(a), d[1], -d[0] * math.sin(a) + d[2] * math.cos(a))
+    return mat_mul_vec(arm_matrix, d, 0.0)
+
+
+def glass_frame(c, arm_matrix=None, degrees=0.0):
     """A glass's frame in the model's space: its centre, axes x, y, z (z out of its reflecting face) and size. A
-    two-sided glass faces back along the car from its end (its cab's) or, lying along the car (an arm folded at
-    rest), outward."""
+    two-sided glass on a folding arm (`arm_matrix`, out by `degrees`) reflects on the face looking back along the car
+    once out; else on the face away from its housing (the mirror's other parts); without one, back along the car
+    from its end (its cab's)."""
     n, centre = list(c["normal"]), c["centre"]
-    if c.get("twoSided"):
-        want = (0, math.copysign(1.0, centre[0])) if abs(n[2]) < 0.5 else (2, -math.copysign(1.0, centre[2] or 1.0))
-        if n[want[0]] * want[1] < 0:
+    back = -math.copysign(1.0, centre[2] or 1.0)
+    # A folding arm's two-sided glass: the face that looks back along the car
+    # once the arm is out (TSRE's rig; the user, 2026-11-30: the Impuls's faced
+    # front when out, outward folded, by the housing's rule).
+    swung = opened(tuple(n), arm_matrix, degrees) if c.get("twoSided") and arm_matrix and degrees else None
+    if swung is not None and abs(swung[2]) > 0.2:
+        if swung[2] * back < 0:
+            n = [-v for v in n]
+    elif c.get("twoSided"):
+        housing = c.get("housing")
+        if housing is not None and abs(dot(sub(centre, housing), n)) > 1e-4:
+            if dot(sub(centre, housing), n) < 0:
+                n = [-v for v in n]
+        elif n[2] * back < 0:
             n = [-v for v in n]
     z = unit(tuple(n))
     up = c["up"]
@@ -326,7 +355,7 @@ def local_square(frame, matrix, offset):
             [round(frame["size"][0] * sx, 4), round(frame["size"][1] * sy, 4)])
 
 
-def views_blocks(model, mirrors, letter):
+def views_blocks(model, mirrors, letter, shift=90.0):
     """The model's mirror blocks (and, `letter` given, its cameras: <letter>-left/right) as (kind, name, part,
     position, rotation, size) in the model's axes."""
     out, names = [], set()
@@ -334,7 +363,7 @@ def views_blocks(model, mirrors, letter):
         if m["verdict"] not in ("named", "one", "by facing"):
             continue
         for c in m["glass"]:
-            frame = glass_frame(c)
+            frame = glass_frame(c, m["matrices"].get(m["arm"]) if m.get("animated") else None, shift)
             side = side_of(c["part"], frame["centre"])
             name = side
             while name in names:
@@ -398,7 +427,7 @@ def write(folders, root, stage, archive, jobs):
     packed as a set (<archive>.zip and -backup.zip) to apply over the game root."""
     cs.STAGE.update({"root": os.path.abspath(root), "dir": os.path.abspath(stage)})
     users = collections.defaultdict(set)
-    letters = {}
+    letters, shifts = {}, {}
     for v in vehicles(folders):
         if not v.lower().endswith(".mmd"):
             continue
@@ -407,9 +436,16 @@ def write(folders, root, stage, archive, jobs):
         prefix = m.group(1) if m else ""
         monitor = re.search(r"(?im)^\s*pyscreen:.*\b(%s)\b" % "|".join(MONITOR_SCRIPTS), text) is not None
         letter = re.match(r"^[^-]+-([a-z])", os.path.splitext(os.path.basename(v))[0])
+        fiz = os.path.splitext(v)[0] + ".fiz"
+        shift = None
+        if os.path.exists(fiz):
+            m = re.search(rb"(?i)MirrorMaxShift\s*=\s*([0-9.]+)", open(fiz, "rb").read())
+            shift = float(m.group(1)) if m else None
         for model, kind, name in cs.maszyna_models(v):
             if kind == "shape" and model and model.lower().endswith(".e3d"):
                 users[(model, prefix)].add(v)
+                if shift and shift > 0:
+                    shifts[model] = shift
                 if monitor and letter:
                     letters[model] = letter.group(1)
     tasks = [("maszyna", model, None, prefix) for model, prefix in users]
@@ -417,7 +453,7 @@ def write(folders, root, stage, archive, jobs):
     with multiprocessing.Pool(jobs) as pool:
         for task, r in pool.imap_unordered(job, tasks, chunksize=4):
             model = task[1]
-            blocks = views_blocks(model, r.get("mirrors", []), letters.get(model))
+            blocks = views_blocks(model, r.get("mirrors", []), letters.get(model), shifts.get(model, 90.0))
             if not blocks:
                 continue
             sd, text = views_sd_text(model, blocks)
