@@ -24,6 +24,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <algorithm>
 
 namespace ShapeDisplays {
 
@@ -297,24 +298,10 @@ QString sharedDocument(const QString &name, const QStringList &folders) {
 }
 
 bool isShared(const QString &documentPath, const QStringList &folders) {
-#ifdef Q_OS_WIN
-    constexpr Qt::CaseSensitivity sensitivity = Qt::CaseInsensitive;
-#else
-    constexpr Qt::CaseSensitivity sensitivity = Qt::CaseSensitive;
-#endif
     // The folder itself too (RmlUi's base for a document's pictures); as
     // written, and with links followed (a linked assets folder).
-    const auto within = [sensitivity](const QString &path, const QString &folder) {
-        return !path.isEmpty() && !folder.isEmpty()
-                && (path.compare(folder, sensitivity) == 0 || path.startsWith(folder + "/", sensitivity));
-    };
-    const QString path = QDir::cleanPath(QFileInfo(documentPath).absoluteFilePath());
-    const QString real = QFileInfo(documentPath).canonicalFilePath();
-    for (const QString &folder : folders)
-        if (within(path, QDir::cleanPath(QFileInfo(folder).absoluteFilePath()))
-                || within(real, QFileInfo(folder).canonicalFilePath()))
-            return true;
-    return false;
+    return std::any_of(folders.cbegin(), folders.cend(),
+                       [&documentPath](const QString &folder) { return ContentPath::within(documentPath, folder); });
 }
 
 SimisDocument::Roots roots(const QString &path) {

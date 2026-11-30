@@ -9,6 +9,8 @@
  */
 
 #include <tsre/shape/ShapeControls.h>
+#include <tsre/fileFunctions/FileBuffer.h>
+#include <tsre/fileFunctions/ParserX.h>
 #include <tsre/fileFunctions/ContentPath.h>
 #include <tsre/shape/SFileDocument.h>
 #include <QFileInfo>
@@ -33,14 +35,16 @@ QVector<Alias> read(const SFileDetail::Node &shape, QStringList *problems) {
     return aliases;
 }
 
-QVector<Alias> read(const QString &shapePath, QStringList *problems) {
-    const QString path = ContentPath::withExtension(shapePath, "sd");
-    if (!QFileInfo::exists(path))
-        return {};
-    SFileDetail::Document document;
-    if (!document.read(path))
-        return {};
-    return read(document.root, problems);
+bool readLine(FileBuffer *data, Alias &alias, QStringList *problems) {
+    alias = Alias();
+    alias.name = ParserX::GetStringInside(data).trimmed();
+    alias.part = alias.name.isEmpty() ? QString() : ParserX::GetStringInside(data).trimmed();
+    alias.control = alias.part.isEmpty() ? QString() : ParserX::GetStringInside(data).trimmed();
+    if (!alias.name.isEmpty() && !alias.part.isEmpty())
+        return true;
+    if (problems != nullptr)
+        *problems << qtTrId("shapecontrols.alias.incomplete").arg(alias.name);
+    return false;
 }
 
 bool displayKey(const QString &name, QString &display, QString &key) {

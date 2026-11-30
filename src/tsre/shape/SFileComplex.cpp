@@ -655,6 +655,8 @@ void SFileComplex::loadMetadata(bool readFile) {
     d->pbrFactors.clear();
     d->displays.clear();
     d->displayProblems.clear();
+    d->controlAliases.clear();
+    d->controlAliasProblems.clear();
     d->lights.clear();
     d->lightProblems.clear();
     d->emitters.clear();
@@ -687,6 +689,8 @@ void SFileComplex::loadMetadata(bool readFile) {
     resolvePbrFactors();
     d->displays = std::move(read.displays);
     d->displayProblems = std::move(read.displayProblems);
+    d->controlAliases = std::move(read.controlAliases);
+    d->controlAliasProblems = std::move(read.controlAliasProblems);
     d->lights = std::move(read.lights);
     d->lightProblems = std::move(read.lightProblems);
     d->emitters = std::move(read.emitters);
@@ -739,6 +743,8 @@ void SFileComplex::setTextureOverride(unsigned int id, const QString &image, uns
 }
 const QVector<ShapeDisplays::Display> &SFileComplex::displays() const { return d->displays; }
 const QStringList &SFileComplex::displayProblems() const { return d->displayProblems; }
+const QVector<ShapeControls::Alias> &SFileComplex::controlAliases() const { return d->controlAliases; }
+const QStringList &SFileComplex::controlAliasProblems() const { return d->controlAliasProblems; }
 const QVector<ShapeLights::Light> &SFileComplex::lights() const { return d->lights; }
 const QStringList &SFileComplex::lightProblems() const { return d->lightProblems; }
 const QVector<ShapeEmitters::Emitter> &SFileComplex::emitters() const { return d->emitters; }

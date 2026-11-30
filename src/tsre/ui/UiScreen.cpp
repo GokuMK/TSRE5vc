@@ -330,19 +330,11 @@ bool Screen::keyPress(QKeyEvent *event) {
     const int state = keyModifiers(event->modifiers());
     // A menu's text field (the Explore window's filters, task explore 05)
     // takes the text typed too; the keys stay the menu's.
-    bool typing = owner == Keys::Text;
-    if (owner == Keys::Menu)
-        if (Rml::Element *focus = d->context->GetFocusElement()) {
-            const Rml::String tag = focus->GetTagName();
-            const Rml::String type = focus->GetAttribute<Rml::String>("type", "text");
-            typing = tag == "textarea" || (tag == "input" && (type == "text" || type == "password"));
-        }
+    const bool typing = owner == Keys::Text || (owner == Keys::Menu && isTextField(d->context->GetFocusElement()));
     const bool unused = d->context->ProcessKeyDown(keyIdentifier(event->key()), state);
     // Typing: printable text, not shortcuts.
-    const QString text = event->text();
-    if (typing && !text.isEmpty() && text.at(0).isPrint()
-            && !(event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)))
-        d->context->ProcessTextInput(text.toStdString());
+    if (typing && typesText(event->text(), event->modifiers()))
+        d->context->ProcessTextInput(event->text().toStdString());
     // Esc leaves a text field; it closes a menu unless the menu used it (a
     // list it closed).
     if (event->key() == Qt::Key_Escape && (unused || owner == Keys::Text))
@@ -401,12 +393,8 @@ Screen::Keys Screen::keys() const {
         if (document->IsVisible() && document->IsModal())
             return Keys::Menu;
     }
-    if (Rml::Element *focus = d->context->GetFocusElement()) {
-        const Rml::String tag = focus->GetTagName();
-        const Rml::String type = focus->GetAttribute<Rml::String>("type", "text");
-        if (tag == "textarea" || (tag == "input" && (type == "text" || type == "password")))
-            return Keys::Text;
-    }
+    if (isTextField(d->context->GetFocusElement()))
+        return Keys::Text;
     return Keys::View;
 }
 

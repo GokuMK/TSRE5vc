@@ -17,6 +17,7 @@
 #include <array>
 #include <vector>
 #include <tsre/shape/ShapeAxes.h>
+#include <tsre/shape/ShapeControls.h>
 #include <tsre/shape/ShapeDisplays.h>
 #include <tsre/shape/ShapeEmitters.h>
 #include <tsre/shape/ShapeLights.h>
@@ -49,6 +50,10 @@ struct ShapeMetadata {
     QString collision;
     QVector<ShapeDisplays::Display> displays;
     QStringList displayProblems;
+    // ESD_TSREControlAlias lines: a cab's names for its controls (task
+    // scripting 07).
+    QVector<ShapeControls::Alias> controlAliases;
+    QStringList controlAliasProblems;
     QVector<ShapeLights::Light> lights;
     QStringList lightProblems;
     QVector<ShapeEmitters::Emitter> emitters;

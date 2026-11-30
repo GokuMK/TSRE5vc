@@ -500,22 +500,33 @@ QVector<ShapeDisplays::Display> MaszynaCabControls::displays(const ComplexShape 
         return out;
     const QDir folder = QFileInfo(vehicle->mmdPath).absoluteDir();
     for (const MaszynaCab::Screen &screen : cabEnd->screens) {
-        // Its document: the vehicle's DISPLAYS/<script>.rml (the script's
-        // file name, "scripts/rozklad_ente" or "en76ks_renderer"), else the
-        // shared one of that name (ShapeDisplays::sharedDocument: the
-        // user's assets, Koliber's "koliber", then TSRE's, the timetable
-        // book's "timetable").
-        QString script = QFileInfo(screen.script).fileName();
-        if (script.endsWith(QLatin1String(".py"), Qt::CaseInsensitive))
-            script.chop(3);
+        // Its document, found from the .mmd's place as a display block's
+        // (ShapeDisplays::documentFile): a script in a vehicle's folder
+        // (dynamic/pkp/21xm_v1/sa134_atm; dynamic/ is [[Trainset]], task
+        // maszyna 02; the user's, 2026-11-30) in that folder's DISPLAYS
+        // first; then by the script's file name ("scripts/rozklad_ente",
+        // "en76ks_renderer"): the vehicle's own DISPLAYS, else the shared
+        // one of that name (the user's assets, Koliber's "koliber", then
+        // TSRE's, the timetable book's "timetable").
+        QString written = screen.script.trimmed();
+        while (written.startsWith(QLatin1String("./")) || written.startsWith(QLatin1Char('/')))
+            written = written.mid(written.startsWith(QLatin1Char('/')) ? 1 : 2);
+        if (written.endsWith(QLatin1String(".py"), Qt::CaseInsensitive))
+            written.chop(3);
+        const QString script = QFileInfo(written).fileName();
         const QString own = folder.filePath(QLatin1String("DISPLAYS/") + script + QLatin1String(".rml"));
-        QString document = own;
-        if (!script.isEmpty() && !RouteFiles::exists(own)) {
-            const QString shared = ShapeDisplays::sharedDocument(script);
-            if (!shared.isEmpty())
-                document = shared;
+        QString document;
+        if (!script.isEmpty() && written.startsWith(QLatin1String("dynamic/"), Qt::CaseInsensitive)
+                && written.count(QLatin1Char('/')) >= 2) {
+            const QString named = ShapeDisplays::documentFile(
+                    vehicle->mmdPath, QLatin1String("[[Trainset]]/") + written.mid(8).section(QLatin1Char('/'), 0, -2)
+                                              + QLatin1String("/DISPLAYS/") + script + QLatin1String(".rml"));
+            if (!named.isEmpty() && RouteFiles::exists(named))
+                document = named;
         }
-        if (script.isEmpty() || !RouteFiles::exists(document)) {
+        if (document.isEmpty() && !script.isEmpty())
+            document = ShapeDisplays::documentFile(vehicle->mmdPath, script + QLatin1String(".rml"));
+        if (script.isEmpty() || document.isEmpty() || !RouteFiles::exists(document)) {
             // For a pack's author (a vehicle with a DISPLAYS folder): which
             // of its screens has no document yet, once, to the log only.
             static QSet<QString> told;

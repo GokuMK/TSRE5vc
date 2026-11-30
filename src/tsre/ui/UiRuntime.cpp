@@ -9,6 +9,7 @@
  */
 
 #include <tsre/ui/UiRuntime.h>
+#include <tsre/fileFunctions/ContentPath.h>
 #include <tsre/ui/UiRenderInterface.h>
 #include <tsre/Game.h>
 #include <tsre/ui/UiDisplayDocument.h>
@@ -46,12 +47,6 @@ QString reportedDocument;
 // In Runtime::loadFont: a font file may be opened (Files).
 bool loadingFont = false;
 
-#ifdef Q_OS_WIN
-constexpr Qt::CaseSensitivity PathCase = Qt::CaseInsensitive;
-#else
-constexpr Qt::CaseSensitivity PathCase = Qt::CaseSensitive;
-#endif
-
 QString fromRml(const Rml::String &text) {
     return QString::fromUtf8(text.data(), qsizetype(text.size()));
 }
@@ -66,19 +61,6 @@ QString fromRmlPath(const Rml::String &path) {
     return name;
 }
 
-// A path with its symbolic links followed: a missing file's as its folder's.
-QString realPath(const QString &path) {
-    const QFileInfo info(path);
-    const QString real = info.canonicalFilePath();
-    if (!real.isEmpty())
-        return real;
-    const QString folder = QFileInfo(info.absolutePath()).canonicalFilePath();
-    return folder.isEmpty() ? QDir::cleanPath(info.absoluteFilePath()) : folder + "/" + info.fileName();
-}
-
-bool inside(const QString &path, const QString &folder) {
-    return !folder.isEmpty() && (path.compare(folder, PathCase) == 0 || path.startsWith(folder + "/", PathCase));
-}
 
 bool isFont(const QString &path) {
     static const QStringList kinds = {"ttf", "otf", "ttc", "otc", "woff", "woff2"};
@@ -445,11 +427,7 @@ bool Runtime::loadFont(const QString &path, bool fallback) {
 }
 
 bool Runtime::reads(const QString &path) const {
-    const QString written = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
-    const QString file = realPath(path);
-    const auto within = [&](const QString &folder) {
-        return inside(file, realPath(folder)) || inside(written, QDir::cleanPath(QFileInfo(folder).absoluteFilePath()));
-    };
+    const auto within = [&path](const QString &folder) { return ContentPath::within(path, folder); };
     if (within(uiFolder) || (!Game::root.isEmpty() && within(Game::root)))
         return true;
     return std::any_of(readable.cbegin(), readable.cend(), within);

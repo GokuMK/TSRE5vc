@@ -99,8 +99,9 @@ ShapeDisplays::~ShapeDisplays() {
 
 QString ShapeDisplays::documentPath(const ComplexShape &shape, const ::ShapeDisplays::Display &display,
                                     QString *problem) {
-    // A cab description's (a MaSzyna screen's): the vehicle's own document
-    // or a shared one (::ShapeDisplays::sharedDocument).
+    // A cab description's (a MaSzyna screen's): found already, from the
+    // .mmd's place (MaszynaCabControls::displays; the cab's model may lie
+    // in another folder).
     if (!display.part.isEmpty() && QDir::isAbsolutePath(display.document))
         return display.document;
     return ::ShapeDisplays::documentFile(shape.getPathId(), display.document, problem);
@@ -330,23 +331,16 @@ ShapeDisplays::Touched ShapeDisplays::pick(const ComplexShape &shape, unsigned i
     Touched best;
     if (origin == nullptr || direction == nullptr)
         return best;
-    for (size_t i = 0; i < blocks.size(); ++i) {
-        const ::ShapeDisplays::Display &d = blocks[i];
-        const std::shared_ptr<DisplayDocument> &document = docs[i];
-        if (!d.square || document == nullptr || document->failed())
-            continue;
-        Shown &s = shown[i];
-        if (s.part == -2)
-            s.part = squarePart(shape, d);
-        float distance = 0.0f, x = 0.0f, y = 0.0f;
-        const QMatrix4x4 square = placement * squareMatrix(shape, stateId, s.part, d);
-        if (!hitSquare(square, documentSize(shape, d), origin, direction, distance, x, y))
-            continue;
-        if (best.document == nullptr || distance < best.distance) {
-            best = {document, distance, x, y};
-            std::copy(square.constData(), square.constData() + 16, best.square);
-        }
-    }
+    eachSquare(shape, stateId, placement.constData(),
+               [&](const std::shared_ptr<DisplayDocument> &document, QSize size, const QMatrix4x4 &square) {
+                   float distance = 0.0f, x = 0.0f, y = 0.0f;
+                   if (!hitSquare(square, size, origin, direction, distance, x, y))
+                       return;
+                   if (best.document == nullptr || distance < best.distance) {
+                       best = {document, distance, x, y};
+                       std::copy(square.constData(), square.constData() + 16, best.square);
+                   }
+               });
     return best;
 }
 

@@ -1392,7 +1392,7 @@ unsigned int Eng::poseCab(ComplexShape *cab) {
             cab->setRepaint(posedCabState, definition->skin);
         posedCabControls = controls;
         cabPose = controls->bind(*cab, cab3DShapePath());
-        nameCabControls(*controls);
+        nameCabControls(*controls, *cab);
         cabScreens = controls->displays(*cab);
         cabPose->setStops(cabStops);
         cabClock = -1;
@@ -1530,11 +1530,12 @@ Eng::CabTouch Eng::pickCabDisplay(const float *origin, const float *direction) {
     return touch;
 }
 
-void Eng::nameCabControls(const CabControls &controls) {
+void Eng::nameCabControls(const CabControls &controls, const ComplexShape &cab) {
     cabControlNames.assign(size_t(std::max(0, controls.count())), QString());
     const QString path = cab3DShapePath();
-    QStringList problems;
-    for (const ShapeControls::Alias &alias : ShapeControls::read(path, &problems)) {
+    // Its .sd's lines, read with the cab shape (ComplexShape::controlAliases).
+    QStringList problems = cab.controlAliasProblems();
+    for (const ShapeControls::Alias &alias : cab.controlAliases()) {
         const int control = controls.controlOfPart(alias.part, alias.control);
         if (control >= 0) {
             cabControlNames[size_t(control)] = alias.name;

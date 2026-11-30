@@ -343,17 +343,14 @@ bool DisplayDocument::keyboard(bool pressed, int key, Qt::KeyboardModifiers modi
         document->Focus();
         focus = context->GetFocusElement();
     }
-    const Rml::String tag = focus != nullptr ? focus->GetTagName() : Rml::String();
-    const Rml::String type = focus != nullptr ? focus->GetAttribute<Rml::String>("type", "text") : Rml::String();
-    const bool field = tag == "textarea" || (tag == "input" && (type == "text" || type == "password"));
+    const bool field = isTextField(focus);
     const Rml::Input::KeyIdentifier identifier = keyIdentifier(key);
     const int state = keyModifiers(modifiers);
     // RmlUi's: true when no handler stopped the event.
     bool taken = false;
     if (identifier != Rml::Input::KI_UNKNOWN)
         taken = !(pressed ? context->ProcessKeyDown(identifier, state) : context->ProcessKeyUp(identifier, state));
-    if (pressed && field && !text.isEmpty() && text.at(0).isPrint()
-            && !(modifiers & (Qt::ControlModifier | Qt::MetaModifier)))
+    if (pressed && field && typesText(text, modifiers))
         context->ProcessTextInput(text.toStdString());
     touched = true;
     return taken || field;

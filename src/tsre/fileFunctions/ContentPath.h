@@ -82,4 +82,32 @@ inline bool requiredDirectory(const QString &path) {
             qWarning()<<"Directory has a different spelling:"<<wanted.dir().filePath(entry);
     return false;
 }
+// A path's absolute, clean spelling with its symbolic links followed (a
+// missing file's by its folder's links); empty for an empty path.
+inline QString linksFollowed(const QString &path) {
+    if(path.isEmpty())return QString();
+    const QFileInfo info(path);
+    const QString real=info.canonicalFilePath();
+    if(!real.isEmpty())return real;
+    const QString folder=QFileInfo(info.absolutePath()).canonicalFilePath();
+    return folder.isEmpty()?QDir::cleanPath(info.absoluteFilePath()):folder+"/"+info.fileName();
+}
+// Whether `path` is `folder` or lies in it: as written (absolute, clean) or
+// with links followed on both (a linked assets folder); case as the file
+// system has it (Windows: any case). Documents' file access (Ui::Runtime),
+// shared display documents, TSRE's UI folder.
+inline bool within(const QString &path,const QString &folder) {
+#ifdef Q_OS_WIN
+    constexpr Qt::CaseSensitivity sensitivity=Qt::CaseInsensitive;
+#else
+    constexpr Qt::CaseSensitivity sensitivity=Qt::CaseSensitive;
+#endif
+    const auto in=[sensitivity](const QString &file,const QString &root) {
+        return !file.isEmpty()&&!root.isEmpty()
+                &&(file.compare(root,sensitivity)==0||file.startsWith(root+"/",sensitivity));
+    };
+    if(path.isEmpty()||folder.isEmpty())return false;
+    return in(QDir::cleanPath(QFileInfo(path).absoluteFilePath()),QDir::cleanPath(QFileInfo(folder).absoluteFilePath()))
+            ||in(linksFollowed(path),linksFollowed(folder));
+}
 }

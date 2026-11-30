@@ -118,6 +118,8 @@ class SFileComplex final : public ComplexShape {
     void setTextureOverride(unsigned int, const QString &, unsigned int, ShapeDisplays::Display::Surface) override;
     const QVector<ShapeDisplays::Display> &displays() const override;
     const QStringList &displayProblems() const override;
+    const QVector<ShapeControls::Alias> &controlAliases() const override;
+    const QStringList &controlAliasProblems() const override;
     const QVector<ShapeLights::Light> &lights() const override;
     const QStringList &lightProblems() const override;
     void setLightStrength(unsigned int, int, float) override;

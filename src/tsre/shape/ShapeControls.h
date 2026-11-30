@@ -15,6 +15,7 @@
 #include <QStringList>
 #include <QVector>
 
+class FileBuffer;
 namespace SFileDetail {
 struct Node;
 }
@@ -36,10 +37,13 @@ struct Alias {
 };
 
 // The lines of a parsed .sd's shape block; one without a name or a part
-// left out, why into `problems`.
+// left out, why into `problems`. Read with the shape's other .sd blocks
+// (ShapeMetadata, SFileLegacy: ComplexShape::controlAliases), never again.
 QVector<Alias> read(const SFileDetail::Node &shape, QStringList *problems = nullptr);
-// The lines of the .sd beside `shapePath`; none without one.
-QVector<Alias> read(const QString &shapePath, QStringList *problems = nullptr);
+// One line's words read by tokens (ParserX, the line's name read: the
+// legacy S file reader's); false, why into `problems`, for one without a
+// name or a part.
+bool readLine(FileBuffer *data, Alias &alias, QStringList *problems = nullptr);
 
 // A display's key: `name` split at its first dot into the display's name and
 // the key; false for a name without one (TSRE's own names: windowLeft ...).

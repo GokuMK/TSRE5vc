@@ -9,6 +9,7 @@
  */
 
 #include <tsre/ui/UiKeys.h>
+#include <RmlUi/Core/Element.h>
 
 namespace Ui {
 
@@ -69,6 +70,18 @@ int keyModifiers(Qt::KeyboardModifiers qt) {
     if (qt & Qt::MetaModifier)
         state |= Rml::Input::KM_META;
     return state;
+}
+
+bool isTextField(const Rml::Element *element) {
+    if (element == nullptr)
+        return false;
+    const Rml::String tag = element->GetTagName();
+    const Rml::String type = element->GetAttribute<Rml::String>("type", "text");
+    return tag == "textarea" || (tag == "input" && (type == "text" || type == "password"));
+}
+
+bool typesText(const QString &text, Qt::KeyboardModifiers modifiers) {
+    return !text.isEmpty() && text.at(0).isPrint() && !(modifiers & (Qt::ControlModifier | Qt::MetaModifier));
 }
 
 }

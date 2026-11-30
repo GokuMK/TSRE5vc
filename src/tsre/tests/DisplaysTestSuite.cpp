@@ -10,6 +10,10 @@
 #include <tsre/shape/SFileDocument.h>
 #include <tsre/shape/ShapeControls.h>
 #include <tsre/shape/ShapeDisplays.h>
+#include <tsre/fileFunctions/FileBuffer.h>
+#include <tsre/fileFunctions/ReadFile.h>
+#include <tsre/fileFunctions/ParserX.h>
+#include <tsre/shape/ShapeMetadata.h>
 #include <tsre/sim/SimulationFrame.h>
 #include <tsre/sim/SimulationInput.h>
 #include <tsre/tdb/StationPlatforms.h>
@@ -1497,8 +1501,40 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     // Its names for its cab's controls (task scripting 07): name, part,
     // control; a line without a part left out and told; a display's key by
     // its first dot.
-    QStringList aliasProblems;
-    const QVector<ShapeControls::Alias> aliases = ShapeControls::read(shapes + "/d.s", &aliasProblems);
+    // Read with the shape's other .sd blocks (ShapeMetadata); the legacy S
+    // file reader's token reader gives the same.
+    ShapeMetadata metadata;
+    ShapeMetadata::read(shapes + "/d.s", metadata);
+    const QVector<ShapeControls::Alias> &aliases = metadata.controlAliases;
+    const QStringList &aliasProblems = metadata.controlAliasProblems;
+    QVector<ShapeControls::Alias> byTokens;
+    QStringList tokenProblems;
+    {
+        QFile sd(shapes + "/d.sd");
+        sd.open(QIODevice::ReadOnly);
+        FileBuffer *data = ReadFile::read(&sd);
+        data->toUtf16();
+        data->skipBOM();
+        QString sh;
+        while (!((sh = ParserX::NextTokenInside(data).toLower()) == "")) {
+            if (sh != "shape")
+                continue;
+            ParserX::GetString(data);
+            while (!((sh = ParserX::NextTokenInside(data).toLower()) == "")) {
+                ShapeControls::Alias alias;
+                if (sh == "esd_tsrecontrolalias" && ShapeControls::readLine(data, alias, &tokenProblems))
+                    byTokens.push_back(alias);
+                ParserX::SkipToken(data);
+            }
+            ParserX::SkipToken(data);
+        }
+        delete data;
+    }
+    bool sameByTokens = byTokens.size() == aliases.size() && tokenProblems.size() == aliasProblems.size();
+    for (int i = 0; sameByTokens && i < aliases.size(); ++i)
+        sameByTokens = byTokens[i].name == aliases[i].name && byTokens[i].part == aliases[i].part
+                && byTokens[i].control == aliases[i].control;
+    test.check(sameByTokens, "ESD_TSREControlAlias by the legacy reader's tokens the same as the parsed .sd's");
     QString display, key;
     test.check(aliases.size() == 2 && aliases[0].name == "screen.confirm" && aliases[0].part == "pixy_8"
                        && aliases[0].control.isEmpty() && aliases[1].name == "windowLeft" && aliases[1].part == "okno l"
