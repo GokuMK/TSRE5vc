@@ -239,6 +239,19 @@ What changed against the proposal above:
   mirror side"); others away from their housing, else back along the car.
   Checked in the game (`impuls-views5`): folded, hidden against the body;
   out, facing the driver through the cab's side window.
+- **Which face is the mirror** (the user, 2026-11-30, a picture from the
+  Impuls's cab: "Red rectangle I drew where it should be, blue is your
+  location"): the Impuls's `szybka_lusterko_l` is a small pane beside the
+  mirror (its camera's window), the optical glass a face of the arm itself
+  (`lusterko1`), welded to the head's shell, so no piece of its own. The
+  writer finds flat faces (coplanar triangles joined, 8 degrees, 1 cm) on
+  the arm's parts and puts the mirror on a face of a part named as a
+  mirror's glass (`zwierciad...`, the Elf's), else the largest one that
+  looks back along the car once out, 8 to 45 cm a side (not the head's
+  whole side, 0.54 x 0.50 m) and filling 60 % of its rectangle (not the
+  frame's ring); the camera on a pane (`szyb...`) of the arm, else on the
+  mirror. The set again: 61 `.sd`, 115 mirrors, 32 cameras; the Impuls's
+  placeholder now covers its glass from the driver's seat.
 - **The set:** `~/view-surfaces/sets/maszyna-sd-views-20261130.zip` (and
   `-backup.zip`, `NEW-SD.txt`): unzip over MaSzyna's root (paths
   `dynamic/...`); not applied (MaSzyna's content is the user's to change).

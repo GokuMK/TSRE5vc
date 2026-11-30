@@ -152,6 +152,68 @@ def flat_piece(tris, named=False):
             "depth": round(depth, 3), "area": round(max(front, back), 4), "twoSided": two_sided}
 
 
+def planar_faces(tagged, min_area=0.01, lean=8.0, off=0.01):
+    """The flat faces among triangles tagged by their part ((triangle, part) each): triangles joined by shared
+    corners, within `lean` degrees of the first's (the largest's) normal either way and `off` metres of its plane;
+    each face's centre (its extent's middle), normal (its larger side's), up, size, area, part (the most of its
+    area's) and whether triangles face both ways. A mirror's face may share corners with its housing (the Impuls's
+    slab with its shell), so a piece is not a face."""
+    key = lambda p: (round(p[0] * 1e4), round(p[1] * 1e4), round(p[2] * 1e4))  # noqa: E731
+    tris = [tri for tri, _ in tagged]
+    normals, areas, centres = [], [], []
+    for tri in tris:
+        n = cross(sub(tri[1], tri[0]), sub(tri[2], tri[0]))
+        a = 0.5 * math.sqrt(dot(n, n))
+        normals.append(unit(n))
+        areas.append(a)
+        centres.append(tuple((tri[0][k] + tri[1][k] + tri[2][k]) / 3.0 for k in range(3)))
+    at = collections.defaultdict(list)
+    for i, tri in enumerate(tris):
+        for q in tri:
+            at[key(q)].append(i)
+    done = [False] * len(tris)
+    cos_lean = math.cos(math.radians(lean))
+    out = []
+    for i in sorted(range(len(tris)), key=lambda j: -areas[j]):
+        if done[i] or areas[i] < 1e-7:
+            continue
+        n0, p0 = normals[i], centres[i]
+        done[i] = True
+        members, stack = [], [i]
+        while stack:
+            j = stack.pop()
+            members.append(j)
+            for q in tris[j]:
+                for k in at[key(q)]:
+                    if not done[k] and areas[k] > 1e-7 and abs(dot(normals[k], n0)) >= cos_lean \
+                            and abs(dot(sub(centres[k], p0), n0)) <= off:
+                        done[k] = True
+                        stack.append(k)
+        total = sum(areas[j] for j in members)
+        if total < min_area:
+            continue
+        front = sum(areas[j] for j in members if dot(normals[j], n0) > 0)
+        n = n0 if front >= total - front else tuple(-v for v in n0)
+        up = sub((0.0, 1.0, 0.0), tuple(n[k] * n[1] for k in range(3)))
+        if dot(up, up) < 0.01:
+            up = sub((1.0, 0.0, 0.0), tuple(n[k] * n[0] for k in range(3)))
+        up = unit(up)
+        side = cross(up, n)
+        points = [q for j in members for q in tris[j]]
+        us = [dot(sub(q, p0), side) for q in points]
+        vs = [dot(sub(q, p0), up) for q in points]
+        mid_u, mid_v = (max(us) + min(us)) / 2.0, (max(vs) + min(vs)) / 2.0
+        centre = tuple(p0[k] + side[k] * mid_u + up[k] * mid_v for k in range(3))
+        parts = collections.Counter()
+        for j in members:
+            parts[tagged[j][1]] += areas[j]
+        r = lambda v: [round(x, 4) for x in v]  # noqa: E731
+        out.append({"centre": r(centre), "normal": r(n), "up": r(up), "size": [round(max(us) - min(us), 3),
+                    round(max(vs) - min(vs), 3)], "area": round(total, 4), "part": parts.most_common(1)[0][0],
+                    "twoSided": min(front, total - front) > 0.05 * total, "depth": 0.0})
+    return out
+
+
 def glass_of(candidates):
     """The glass of a mirror's candidates: (verdict, chosen). Parts named as
     glass first (`named`: szyb..., zwierciad..., glass), one per side of
@@ -229,13 +291,14 @@ def mirrors_of(model, tsre, prefix):
                     f["part"], f["material"] = part, info[part]["material"]
                     candidates.append(f)
         verdict, chosen = glass_of(candidates)
+        faces = planar_faces([(tri, part) for part in parts for tri in by_part.get(part, [])])
         # The housing: the centre of the mirror's other parts (its glass's
         # reflecting face points away from it: glass_frame).
         for c in candidates:
             points = [q for part in parts if part != c["part"] for tri in by_part.get(part, []) for q in tri]
             c["housing"] = [round(sum(q[k] for q in points) / len(points), 3) for k in range(3)] if points else None
         out.append({"arm": arm, "parts": parts, "materials": sorted({info[p]["material"] for p in parts}),
-                    "candidates": candidates, "verdict": verdict, "glass": chosen, "animated": animated,
+                    "candidates": candidates, "verdict": verdict, "glass": chosen, "animated": animated, "faces": faces,
                     "matrices": {p: info[p].get("matrix") for p in parts}})
     return out
 
@@ -355,16 +418,51 @@ def local_square(frame, matrix, offset):
             [round(frame["size"][0] * sx, 4), round(frame["size"][1] * sy, 4)])
 
 
+MIRROR_FACE_NAME = re.compile(r"zwierciad|mirror_?glass", re.I)
+PANE_NAME = re.compile(r"szyb", re.I)
+
+
+def mirror_face(m, shift):
+    """A mirror's reflecting face among its arm's flat faces: one of a part named as a mirror's glass (zwierciad...)
+    first, else the largest that looks back along the car (at rest, or once a folding arm is out as TSRE turns it),
+    at least 8 cm a side and at most 45 cm (a mirror head's whole side is larger: the Impuls's 0.54 x 0.50 m), filling
+    60 % of its rectangle at least (not a frame's ring); None for none (the survey's glass then)."""
+    arm_matrix = m["matrices"].get(m["arm"]) if m.get("animated") else None
+    best = None
+    for f in sorted(m.get("faces", []), key=lambda f: -f["area"]):
+        if min(f["size"]) < 0.08 or max(f["size"]) > 0.45:
+            continue
+        sides = 2.0 if f["twoSided"] else 1.0
+        if f["area"] / sides < 0.6 * f["size"][0] * f["size"][1]:
+            continue
+        frame = glass_frame(f, arm_matrix, shift)
+        z = opened(frame["z"], arm_matrix, shift) if arm_matrix else frame["z"]
+        back = -math.copysign(1.0, f["centre"][2] or 1.0)
+        if z[2] * back < 0.5:
+            continue
+        if MIRROR_FACE_NAME.search(f["part"]):
+            return f
+        if best is None:
+            best = f
+    return best
+
+
 def views_blocks(model, mirrors, letter, shift=90.0):
     """The model's mirror blocks (and, `letter` given, its cameras: <letter>-left/right) as (kind, name, part,
     position, rotation, size) in the model's axes."""
     out, names = [], set()
     for m in mirrors:
-        if m["verdict"] not in ("named", "one", "by facing"):
+        arm_matrix = m["matrices"].get(m["arm"]) if m.get("animated") else None
+        face = mirror_face(m, shift)
+        if face is None and m["verdict"] not in ("named", "one", "by facing"):
             continue
-        for c in m["glass"]:
-            frame = glass_frame(c, m["matrices"].get(m["arm"]) if m.get("animated") else None, shift)
+        glasses = [face] if face is not None else m["glass"]
+        panes = [c for c in m["candidates"] if PANE_NAME.search(c["part"])]
+        for c in glasses:
+            frame = glass_frame(c, arm_matrix, shift)
             side = side_of(c["part"], frame["centre"])
+            if not re.search(r"(?i)(_l|_p|_r|lew|praw)[a-z]*$", c["part"]) and panes:
+                side = side_of(panes[0]["part"], frame["centre"])
             name = side
             while name in names:
                 name += "2"
@@ -373,8 +471,12 @@ def views_blocks(model, mirrors, letter, shift=90.0):
             pos, rot, size = local_square(frame, matrix, 0.002)
             out.append(("mirror", name, c["part"], pos, rot, size))
             if letter:
-                pos, rot, size = local_square(frame, matrix, 0.05)
-                out.append(("camera", "%s-%s" % (letter, name), c["part"], pos, rot, size))
+                # The camera behind its window (a pane on the arm: the
+                # Impuls's szybka_lusterko), else on the mirror.
+                pane = panes[0] if panes else c
+                pane_frame = glass_frame(pane, arm_matrix, shift) if pane is not c else frame
+                pos, rot, size = local_square(pane_frame, m["matrices"].get(pane["part"]), 0.05)
+                out.append(("camera", "%s-%s" % (letter, name), pane["part"], pos, rot, size))
     return out
 
 
