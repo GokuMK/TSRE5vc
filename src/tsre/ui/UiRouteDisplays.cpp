@@ -11,6 +11,7 @@
 #include <tsre/ui/UiRouteDisplays.h>
 #include <QFileInfo>
 #include <tsre/ui/UiShapeDisplays.h>
+#include <tsre/renderer/RenderQueue.h>
 #include <tsre/environment/WorldClock.h>
 #include <tsre/shape/ComplexShape.h>
 #include <tsre/sim/SimulationController.h>
@@ -148,8 +149,10 @@ void RouteDisplays::push(std::unique_ptr<PlacedDisplays> &placed, RenderQueue &q
         p.tile[1] = tileY;
         std::memcpy(p.matrix, matrix, sizeof(p.matrix));
     }
-    if (p.displays)
+    if (p.displays) {
         p.displays->push(queue, shape, stateId, selectionId, serial, distance);
+        gatherSquares(*p.displays, shape, stateId, queue.transform());
+    }
 }
 
 void RouteDisplays::overrideTextures(const std::unique_ptr<PlacedDisplays> &placed, ComplexShape &shape,
@@ -188,8 +191,42 @@ void RouteDisplays::pushCar(std::unique_ptr<PlacedDisplays> &placed, RenderQueue
         p.car = car;
         p.standing = standing;
     }
-    if (p.displays)
+    if (p.displays) {
         p.displays->push(queue, shape, stateId, selectionId, serial, distance);
+        gatherSquares(*p.displays, shape, stateId, queue.transform());
+    }
+}
+
+void RouteDisplays::gatherSquares(ShapeDisplays &displays, ComplexShape &shape, unsigned int stateId,
+                                  const float *transform) {
+    displays.eachSquare(shape, stateId, transform,
+                        [this](const std::shared_ptr<DisplayDocument> &document, QSize size, const QMatrix4x4 &m) {
+                            Square square;
+                            square.document = document;
+                            square.size = size;
+                            std::copy(m.constData(), m.constData() + 16, square.matrix);
+                            squaresGathered.push_back(square);
+                        });
+}
+
+RouteDisplays::Looked RouteDisplays::lookedAt(const float *origin, const float *direction, float reach) const {
+    Looked best;
+    for (const Square &square : squaresDrawn) {
+        const std::shared_ptr<DisplayDocument> document = square.document.lock();
+        if (document == nullptr || document->failed())
+            continue;
+        QMatrix4x4 m;
+        std::copy(square.matrix, square.matrix + 16, m.data());
+        float distance = 0.0f, x = 0.0f, y = 0.0f;
+        if (!ShapeDisplays::hitSquare(m, square.size, origin, direction, distance, x, y) || distance > reach)
+            continue;
+        if (best.document == nullptr || distance < best.distance) {
+            best.document = document;
+            best.distance = distance;
+            best.face = DisplayFocus::squareFace(square.matrix);
+        }
+    }
+    return best;
 }
 
 std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned int stateId, int tileX, int tileY,
@@ -279,6 +316,9 @@ std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned
 }
 
 void RouteDisplays::frame(Renderer &renderer) {
+    // The squares gathered while the last frame was: those drawn now.
+    squaresDrawn.swap(squaresGathered);
+    squaresGathered.clear();
     Sim::SimulationController *simulation = Sim::SimulationController::instance();
     const std::shared_ptr<const Sim::SimulationInput> in = simulation->input();
     const std::shared_ptr<const Sim::SimulationFrame> now = in ? simulation->viewFrame() : nullptr;
@@ -558,6 +598,8 @@ void RouteDisplays::release(Renderer &renderer) {
 void RouteDisplays::clear(Renderer &renderer) {
     release(renderer);
     documents.clear();
+    squaresDrawn.clear();
+    squaresGathered.clear();
     linesOf = nullptr;
     linesItems = -1;
     lines.clear();

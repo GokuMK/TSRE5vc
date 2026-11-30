@@ -77,6 +77,11 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   at the track's end); `platform_number` and `edge` read from platform
   names (the first number and the second); `row.stops`, a row's stops
   after this one.
+- [x] `10-display-focus.md` (the user's, 2026-11-30; built on
+  `feature/maszyna-screens`, not merged): E on a display (under the mouse in a cab, aimed
+  at while walking) takes the camera in front of it (60 % of the view's
+  width); E held moves out gradually, Esc back; the display looked at
+  gets the keys; E on a cab's clickable control uses it.
 
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's

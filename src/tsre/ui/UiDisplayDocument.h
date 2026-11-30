@@ -155,6 +155,23 @@ public:
     ::ShapeDisplays::Display::Input input() const { return takes; }
     // It did not load (RmlUi, the file): never drawn.
     bool failed() const { return broken; }
+    // The surface its body declares, surface="paper" or "glass" (task
+    // maszyna 08: a paper timetable book bound by a .mmd's pyscreen line,
+    // which binds screens as glass), else `fallback`; known once it has
+    // loaded. An .sd's own Surface comes first (shownSurface).
+    ::ShapeDisplays::Display::Surface surface(::ShapeDisplays::Display::Surface fallback) const {
+        return ownSurface == 1 ? ::ShapeDisplays::Display::Surface::Paper
+               : ownSurface == 0 ? ::ShapeDisplays::Display::Surface::Glass : fallback;
+    }
+    // A display's surface (the user, 2026-11-29: the .sd's author knows the
+    // part): its .sd's Surface where it states one, else what the document
+    // declares, else `fallback` (a replaced texture: its display's default,
+    // the part's own material for an .sd's, glass for a .mmd's screen; a
+    // square: glass).
+    ::ShapeDisplays::Display::Surface shownSurface(const ::ShapeDisplays::Display &display,
+                                                   ::ShapeDisplays::Display::Surface fallback) const {
+        return display.surfaceStated ? display.surface : surface(fallback);
+    }
     // To be drawn: never yet, its refresh time passed (wall time, the same
     // at any simulation speed), or its pictures were not all there; its
     // power changed since its last draw (powered), or its device is
@@ -187,6 +204,14 @@ public:
     // event (its Lua: `oncabkey`), `key` its name, `pressed` true or false;
     // drawn again first. False when it is not loaded yet or failed.
     bool key(const QString &name, bool pressed);
+    // A key of the keyboard while its display is looked at (task scripting
+    // 10, the user's: the display looked at gets the keys): to its context
+    // as RmlUi's key input, its document focused (so its `onkeydown` gets
+    // it) unless something in it has the focus; text typed to a focused
+    // text field; drawn again first. Whether the document took it: its
+    // handler stopped it, or a text field has the focus. False when it is
+    // not loaded yet or failed.
+    bool keyboard(bool pressed, int key, Qt::KeyboardModifiers modifiers, const QString &text);
     // Loaded on the first draw (its data model filled first), then its data
     // set to `now` and `data` and drawn into its texture.
     void draw(Renderer &renderer, const QDateTime &now, const Data &data);
@@ -218,6 +243,8 @@ private:
     float seconds = 0.0f;
     ::ShapeDisplays::Display::Input takes = ::ShapeDisplays::Display::Input::None;
     bool broken = false;
+    // Its body's surface: -1 none declared, 0 glass, 1 paper.
+    int ownSurface = -1;
     bool drawn = false;
     bool picturesPending = false;
     // Touched since its last draw.

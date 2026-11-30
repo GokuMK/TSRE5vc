@@ -47,7 +47,8 @@ class MaszynaCabControls : public CabControls {
     // the submodel is not in the model); its label checked.
     int controlOfPart(const QString &part, const QString &control) const override;
     // Its end's pyscreen lines with a TSRE document (DISPLAYS/<script>.rml
-    // in the .mmd's folder): Input Eng, the target's texture replaced at its
+    // in the .mmd's folder, else a shared one, ShapeDisplays::sharedDocument):
+    // Input Eng, the target's texture replaced at its
     // size, redrawn every updatetime (the line's, the end's
     // pyscreenupdatetime, else 200 ms), its parameters the document's
     // params.<key>.

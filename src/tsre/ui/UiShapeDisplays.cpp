@@ -71,7 +71,8 @@ ShapeDisplays::~ShapeDisplays() {
 
 QString ShapeDisplays::documentPath(const ComplexShape &shape, const ::ShapeDisplays::Display &display,
                                     QString *problem) {
-    // A cab description's (a MaSzyna screen's): the vehicle's own document.
+    // A cab description's (a MaSzyna screen's): the vehicle's own document
+    // or a shared one (::ShapeDisplays::sharedDocument).
     if (!display.part.isEmpty() && QDir::isAbsolutePath(display.document))
         return display.document;
     return ::ShapeDisplays::documentFile(shape.getPathId(), display.document, problem);
@@ -165,7 +166,7 @@ void ShapeDisplays::overrideTextures(ComplexShape &shape, unsigned int stateId) 
             continue;
         const unsigned int texture = document->texture();
         if (texture != shown[i].texture)
-            shape.setTextureOverride(stateId, d.image, texture, d.surface);
+            shape.setTextureOverride(stateId, d.image, texture, document->shownSurface(d, d.surface));
         shown[i].texture = texture;
     }
 }
@@ -196,9 +197,11 @@ void ShapeDisplays::push(RenderQueue &queue, ComplexShape &shape, unsigned int s
             r.mesh.count = 6;
             r.mesh.primitive = RenderItem::PRIMITIVE_TRIANGLES;
             r.setVertexAttributes(RenderItem::VNTA);
-            // Glass unless paper.
-            ::ShapeDisplays::applySurface(r, d.surface == ::ShapeDisplays::Display::Surface::Paper
-                                                     ? d.surface : ::ShapeDisplays::Display::Surface::Glass);
+            // Glass unless paper (its .sd's, else its document's).
+            const ::ShapeDisplays::Display::Surface surface =
+                    document->shownSurface(d, ::ShapeDisplays::Display::Surface::Glass);
+            ::ShapeDisplays::applySurface(r, surface == ::ShapeDisplays::Display::Surface::Paper
+                                                     ? surface : ::ShapeDisplays::Display::Surface::Glass);
             r.material.surface = RenderItem::SURFACE_OPAQUE;
             r.material.doubleSided = true;
             r.shared = true;
@@ -254,13 +257,33 @@ ShapeDisplays::Touched ShapeDisplays::pick(const ComplexShape &shape, unsigned i
         if (s.part == -2)
             s.part = squarePart(shape, d);
         float distance = 0.0f, x = 0.0f, y = 0.0f;
-        if (!hitSquare(placement * squareMatrix(shape, stateId, s.part, d), documentSize(shape, d), origin,
-                       direction, distance, x, y))
+        const QMatrix4x4 square = placement * squareMatrix(shape, stateId, s.part, d);
+        if (!hitSquare(square, documentSize(shape, d), origin, direction, distance, x, y))
             continue;
-        if (best.document == nullptr || distance < best.distance)
+        if (best.document == nullptr || distance < best.distance) {
             best = {document, distance, x, y};
+            std::copy(square.constData(), square.constData() + 16, best.square);
+        }
     }
     return best;
+}
+
+void ShapeDisplays::eachSquare(const ComplexShape &shape, unsigned int stateId, const float *transform,
+                               const std::function<void(const std::shared_ptr<DisplayDocument> &, QSize,
+                                                        const QMatrix4x4 &)> &take) {
+    QMatrix4x4 placed;
+    if (transform != nullptr)
+        std::copy(transform, transform + 16, placed.data());
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        const ::ShapeDisplays::Display &d = blocks[i];
+        const std::shared_ptr<DisplayDocument> &document = docs[i];
+        if (!d.square || document == nullptr || document->failed())
+            continue;
+        Shown &s = shown[i];
+        if (s.part == -2)
+            s.part = squarePart(shape, d);
+        take(document, documentSize(shape, d), placed * squareMatrix(shape, stateId, s.part, d));
+    }
 }
 
 void ShapeDisplays::release(ComplexShape &shape, unsigned int stateId) {

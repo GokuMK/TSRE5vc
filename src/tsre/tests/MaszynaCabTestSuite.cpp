@@ -142,7 +142,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
     mmd.write("cab1definition:\n"
               "-1.2 1.5 7.3 1.2 1.5 8.55\n"
               "pyscreen: { scripts/rozklad_ente target: ekran_ente parameters: tex=\"./a/b\"&tex2=c }\n"
-              "pyscreen: { scripts/koliber target: radio updatetime: 100 }\n"
+              "pyscreen: { scripts/no_such_screen target: radio updatetime: 100 }\n"
               "pyscreen: ekrany en76ks_renderer\n"
               "pyscreen: brak scripts/brak\n"
               "pyscreenupdatetime: 250\n"
@@ -193,7 +193,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
                        && displays[1].name == "en76ks_renderer" && displays[1].image == "ekrany.png"
                        && displays[1].resolution[0] == 128,
                "a cab's displays from its pyscreen lines: a document's (rozklad_ente, en76ks_renderer), none "
-               "without a document (koliber) or a target's image (brak): " + seen.join(" | "));
+               "without a document here, in the assets or TSRE's (no_such_screen) or a target's image (brak): " + seen.join(" | "));
 }
 
 }
@@ -942,6 +942,36 @@ int TsreTests::runMmdCabScriptSuite(bool verbose) {
         click();
         run(0.1);
         const double shownBack = shown(), activeBack = active();
+        // Its radio (task maszyna 08, the Koliber): the channel and volume
+        // buttons do nothing with the radio off; on, they step the channel
+        // (1 to 10) and the volume (eighths).
+        const auto at = [&](const char *label) {
+            for (int i = 0; i < elfEnd.controls.size(); ++i)
+                if (elfEnd.controls[i].label == QLatin1String(label))
+                    return i;
+            return -1;
+        };
+        const auto press = [&](const char *label) {
+            loco->command({QString("cab.%1").arg(at(label)), QString("press")});
+            loco->command({QString("cab.%1").arg(at(label)), QString("release")});
+            run(0.1);
+        };
+        const auto number = [&](const char *name) { return Sim::Message{QString(), elfOut.values.value(name, -1.0)}.number(); };
+        press("radiochannelnext_sw");
+        const double channelOff = number("radioChannel");
+        press("radio_sw");
+        press("radiochannelnext_sw");
+        press("radiochannelnext_sw");
+        press("radiovolumeprev_sw");
+        const double channelOn = number("radioChannel"), volume = number("radioVolume");
+        for (int i = 0; i < 12; ++i)
+            press("radiochannelnext_sw");
+        const double channelTop = number("radioChannel");
+        test.check(at("radiochannelnext_sw") >= 0 && channelOff == 1.0 && channelOn == 3.0
+                           && std::fabs(volume - 0.625) < 1e-9 && channelTop == 10.0,
+                   QString("the Elf's radio: its channel button with the radio off does nothing (%1); on, two "
+                           "presses to channel %2, volume down to %3, the channel at most 10 (%4)")
+                           .arg(channelOff).arg(channelOn).arg(volume).arg(channelTop));
         in.place = -1;
         test.check(toggle >= 0 && shownOn == 1.0 && activeOn == 1.0 && shownOff == 0.0 && activeOff == 0.0
                            && shownBack == 1.0 && activeBack == 1.0,

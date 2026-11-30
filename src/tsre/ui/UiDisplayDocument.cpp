@@ -9,6 +9,7 @@
  */
 
 #include <tsre/ui/UiDisplayDocument.h>
+#include <tsre/ui/UiKeys.h>
 #include <tsre/ui/UiDisplay.h>
 #include <tsre/ui/UiDeviceStart.h>
 #include <tsre/ui/UiDocumentFunctions.h>
@@ -314,6 +315,34 @@ bool DisplayDocument::key(const QString &name, bool pressed) {
     return true;
 }
 
+bool DisplayDocument::keyboard(bool pressed, int key, Qt::KeyboardModifiers modifiers, const QString &text) {
+    Rml::Context *context = !broken && display ? display->context() : nullptr;
+    Rml::ElementDocument *document = context != nullptr ? display->document() : nullptr;
+    if (document == nullptr)
+        return false;
+    const Runtime::Reporting reporting(file);
+    Script::State::Deadline deadline(Runtime::get()->lua());
+    Rml::Element *focus = context->GetFocusElement();
+    if (focus == nullptr || focus == context->GetRootElement()) {
+        document->Focus();
+        focus = context->GetFocusElement();
+    }
+    const Rml::String tag = focus != nullptr ? focus->GetTagName() : Rml::String();
+    const Rml::String type = focus != nullptr ? focus->GetAttribute<Rml::String>("type", "text") : Rml::String();
+    const bool field = tag == "textarea" || (tag == "input" && (type == "text" || type == "password"));
+    const Rml::Input::KeyIdentifier identifier = keyIdentifier(key);
+    const int state = keyModifiers(modifiers);
+    // RmlUi's: true when no handler stopped the event.
+    bool taken = false;
+    if (identifier != Rml::Input::KI_UNKNOWN)
+        taken = !(pressed ? context->ProcessKeyDown(identifier, state) : context->ProcessKeyUp(identifier, state));
+    if (pressed && field && !text.isEmpty() && text.at(0).isPrint()
+            && !(modifiers & (Qt::ControlModifier | Qt::MetaModifier)))
+        context->ProcessTextInput(text.toStdString());
+    touched = true;
+    return taken || field;
+}
+
 bool DisplayDocument::touch(Touch kind, float x, float y, float wheel) {
     Rml::Context *context = !broken && display ? display->context() : nullptr;
     if (context == nullptr)
@@ -503,6 +532,10 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         // Its device's start (task scripting 08).
         start = std::make_unique<DeviceStart>();
         start->read(display->document());
+        if (const Rml::ElementDocument *body = display->document()) {
+            const QString surface = QString::fromStdString(body->GetAttribute<Rml::String>("surface", "")).toLower();
+            ownSurface = surface == QLatin1String("paper") ? 1 : surface == QLatin1String("glass") ? 0 : -1;
+        }
     }
     const Runtime::Reporting reporting(file);
     fill(now, data);

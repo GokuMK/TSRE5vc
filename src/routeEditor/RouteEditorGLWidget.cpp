@@ -484,6 +484,7 @@ void RouteEditorGLWidget::timerEvent(QTimerEvent * event) {
     const double movedMs = std::min(250.0, double(frameTimeMs));
     cameraFrameMs = cameraFrameMs <= 0.0 ? movedMs : 0.5 * cameraFrameMs + 0.5 * movedMs;
     camera->update(float(1000.0 / cameraFrameMs));
+    stepDisplayFocus(movedMs / 1000.0);
 
     if(Game::soundEnabled && SoundSystem::running()) {
         updateSound(soundSeconds);
@@ -1612,7 +1613,7 @@ void RouteEditorGLWidget::loadWholeView(const char *reason, qint64 limitMs) {
     wholeViewShown.start();
     wholeViewReason = reason;
     // Terrain loads within the time too; it culls with the new camera.
-    Mat4::perspective(gluu->pMatrix, Game::cameraFov * M_PI / 180, float(this->width()) / this->height(), 0.2f, Game::objectLod);
+    Mat4::perspective(gluu->pMatrix, viewFov(), float(this->width()) / this->height(), 0.2f, Game::objectLod);
     Mat4::multiply(gluu->pMatrix, gluu->pMatrix, camera->getMatrix());
     const unsigned jobs = ShapeLoader::progress();
     int pass = 0;
@@ -1823,10 +1824,10 @@ void RouteEditorGLWidget::paintScene(){
     // from the same queue before the main passes sample them.
     const int gatherMode = selectionPass ? GLUU::RENDER_SELECTION : GLUU::RENDER_DEFAULT;
     Mat4::identity(renderer->transform());
-    Mat4::perspective(gluu->fMatrix, Game::cameraFov * M_PI / 180, float(this->width()) / this->height(), 0.2f, Game::objectLod);
+    Mat4::perspective(gluu->fMatrix, viewFov(), float(this->width()) / this->height(), 0.2f, Game::objectLod);
     Mat4::multiply(gluu->fMatrix, gluu->fMatrix, camera->getMatrix());
     // Terrain patch culling tests against the current projection.
-    Mat4::perspective(gluu->pMatrix, Game::cameraFov * M_PI / 180, float(this->width()) / this->height(), 0.2f, Game::objectLod);
+    Mat4::perspective(gluu->pMatrix, viewFov(), float(this->width()) / this->height(), 0.2f, Game::objectLod);
     Mat4::multiply(gluu->pMatrix, gluu->pMatrix, camera->getMatrix());
     RenderStats::setCategory(RenderStats::CategoryTerrain);
     // Terrain receives shadows but does not cast them.
@@ -1874,7 +1875,7 @@ void RouteEditorGLWidget::paintScene(){
     skySatellites.push(queue, skyState);
     Mat4::identity(renderer->transform());
     // Distant terrain patches are culled against the distant projection.
-    Mat4::perspective(gluu->pMatrix, Game::cameraFov * M_PI / 180, aspect, 600.0f, Game::distantLod);
+    Mat4::perspective(gluu->pMatrix, viewFov(), aspect, 600.0f, Game::distantLod);
     Mat4::multiply(gluu->pMatrix, gluu->pMatrix, camera->getMatrix());
     Mat4::translate(renderer->transform(), renderer->transform(), 0, route->getDistantTerrainYOffset(), 0);
     renderer->setLayer(RenderQueue::LAYER_DISTANT);
@@ -1968,7 +1969,7 @@ void RouteEditorGLWidget::paintScene(){
 
     // Sky, distant terrain, then terrain and world, each with its own
     // projection.
-    const float fov = Game::cameraFov * M_PI / 180;
+    const float fov = viewFov();
     Renderer::LayeredView mainView;
     mainView.view = camera->getMatrix();
     mainView.projection = [fov, aspect](float nearPlane, float farPlane, float *out) {
@@ -3307,6 +3308,7 @@ void RouteEditorGLWidget::diagnosticTick() {
     followTrain();
     stepCharacter(std::max(1.0, cameraFrameMs) / 1000.0);
     camera->update(float(1000.0 / std::max(1.0, cameraFrameMs)));
+    stepDisplayFocus(std::max(1.0, cameraFrameMs) / 1000.0);
 }
 
 void RouteEditorGLWidget::diagnosticCameraStep(const float move[3], float yaw, float pitch) {
@@ -3463,7 +3465,7 @@ void RouteEditorGLWidget::updateViewMotion() {
     std::copy(camera->getMatrix(), camera->getMatrix() + 16, view);
     const float aspect = float(this->width()) / std::max(1, this->height());
     float projection[16];
-    Mat4::perspective(projection, Game::cameraFov * M_PI / 180, aspect, 0.2f, Game::objectLod);
+    Mat4::perspective(projection, viewFov(), aspect, 0.2f, Game::objectLod);
     Mat4::multiply(motion.viewProjection, projection, view);
     motion.nearPlane = 0.2f;
     motion.farPlane = Game::objectLod;
@@ -3510,14 +3512,14 @@ void RouteEditorGLWidget::updateViewMotion() {
         const float moved[3] = {position[0] - (h.position[0] + dx), position[1] - h.position[1],
                                 position[2] - (h.position[2] + dz)};
         const float distance = std::sqrt(moved[0] * moved[0] + moved[1] * moved[1] + moved[2] * moved[2]);
-        motion.valid = distance < 200.0f && h.fov == Game::cameraFov;
+        motion.valid = distance < 200.0f && h.fov == viewFov();
     }
     renderer->setViewMotion(motion);
     h.valid = true;
     std::copy(view, view + 16, h.view);
     std::copy(tile, tile + 2, h.tile);
     std::copy(position, position + 3, h.position);
-    h.fov = Game::cameraFov;
+    h.fov = viewFov();
     h.riding = riding;
     if (riding)
         std::copy(placement, placement + 8, h.placement);
@@ -3778,7 +3780,7 @@ bool RouteEditorGLWidget::renderWaterReflection() {
         return false;
     // The plane of the water in view; no water, no reflection.
     const float aspect = float(this->width()) / this->height();
-    const float fov = Game::cameraFov * M_PI / 180;
+    const float fov = viewFov();
     float projection[16];
     float viewProjection[16];
     Mat4::perspective(projection, fov, aspect, 0.2f, Game::objectLod);
@@ -4544,18 +4546,25 @@ void RouteEditorGLWidget::cabHover() {
     if (!cabRay(eng, cabMouseAt, origin, direction))
         return;
     cabHoverAsked = true;
-    // Over a display: no control's name (its document has the mouse).
+    // Over a display: no control's name (its document has the mouse); E
+    // looks at it closer (task scripting 10), unless it is looked at now.
     std::shared_ptr<Ui::DisplayDocument> document;
     QPointF at;
-    if (cabDisplayAt(eng, cabMouseAt, document, at))
-        return;
-    const CabPicker::Hit hit = eng->pickCab(origin, direction);
-    // Nothing met: asked again next time while its parts are still read.
-    if (hit.control < 0) {
-        cabHoverAsked = !eng->cabControlCentres().empty();
-        return;
+    QString text;
+    if (cabDisplayAt(eng, cabMouseAt, document, at)) {
+        if (displayFocus.active() && document == focusedDocument.lock())
+            return;
+        //% "E: look closer"
+        text = qtTrId("displays.focus.hint");
+    } else {
+        const CabPicker::Hit hit = eng->pickCab(origin, direction);
+        // Nothing met: asked again next time while its parts are still read.
+        if (hit.control < 0) {
+            cabHoverAsked = !eng->cabControlCentres().empty();
+            return;
+        }
+        text = controls->name(hit.control);
     }
-    const QString text = controls->name(hit.control);
     if (!cabLabel)
         cabLabel = std::make_unique<OglObj>();
     // Below and right of the mouse, kept in the view.
@@ -4618,6 +4627,35 @@ void RouteEditorGLWidget::useHover() {
     }
     const Characters::Character::Usable *aimed = marked ? walking->aimed() : nullptr;
     QString text = aimed != nullptr ? aimed->label : QString();
+    // A display's square aimed at within LookReach, nearer than what the
+    // character aims at (task scripting 10): E looks at it closer (named
+    // while the mark is shown).
+    walkLookDocument.reset();
+    if (walking != nullptr && camera->getCameraObject() == walking && !displayFocus.active()) {
+        const float *p = camera->getPos();
+        const float eye[3] = {p[0], p[1], p[2]};
+        const float *t = camera->getTarget();
+        const float direction[3] = {t[0] - eye[0], t[1] - eye[1], t[2] - eye[2]};
+        const Characters::Character::Usable *own = walking->aimed();
+        const Ui::RouteDisplays::Looked looked = Ui::RouteDisplays::instance().lookedAt(
+                eye, direction, own != nullptr ? std::min(LookReach, walking->aimedDistance()) : LookReach);
+        if (cabLog() && (looked.document != nullptr) != walkLookLogged) {
+            walkLookLogged = looked.document != nullptr;
+            qInfo().noquote() << "display focus: aimed at" << (walkLookLogged ? "a display" : "none")
+                              << looked.distance << "m";
+        }
+        if (looked.document != nullptr) {
+            walkLookDocument = looked.document;
+            walkLookFace = looked.face;
+            //% "Look closer"
+            if (marked)
+                text = qtTrId("displays.focus.look");
+            else
+                text.clear();
+        }
+    }
+    if (displayFocus.active())
+        text.clear();
     // Standing in the driven cab: the control at the mark named.
     if (marked && text.isEmpty() && keptCab[0] >= 0) {
         Eng *eng = cabEng();
@@ -4648,6 +4686,233 @@ void RouteEditorGLWidget::cabHoverOff() {
         return;
     cabLabelShown = false;
     update();
+}
+
+float RouteEditorGLWidget::viewFov() const {
+    const double half = Game::cameraFov * M_PI / 360.0;
+    return float(2.0 * std::atan(std::tan(half) * double(viewZoom)));
+}
+
+DisplayFocus::View RouteEditorGLWidget::cameraView() {
+    const float *p = camera->getPos();
+    const float eye[3] = {p[0], p[1], p[2]};
+    const float *t = camera->getTarget();
+    const float target[3] = {t[0], t[1], t[2]};
+    const float *u = camera->getUp();
+    const float up[3] = {u[0], u[1], u[2]};
+    // As the main view's projection: Game::cameraFov up, the view's aspect.
+    const float aspect = this->height() > 0 ? float(this->width()) / float(this->height()) : 1.0f;
+    const float tanUp = std::tan(float(Game::cameraFov * M_PI / 180.0) / 2.0f);  // unzoomed
+    // The scene band's near plane (beginViewBand's 0.2 m).
+    return DisplayFocus::viewFrom(eye, target, up, tanUp * aspect, tanUp, 0.2f);
+}
+
+bool RouteEditorGLWidget::useKeyPress() {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    // Looking at a display: held past a tap it goes out (stepDisplayFocus),
+    // a tap looks again (useKeyRelease).
+    if (displayFocus.active()) {
+        useKeyDown = now;
+        return true;
+    }
+    // Walking: a display aimed at, nearer than what the character aims at
+    // (useHover); else E is the character's.
+    Characters::Character *walking = walker();
+    if (walking != nullptr && camera != NULL && camera->getCameraObject() == walking) {
+        const std::shared_ptr<Ui::DisplayDocument> document = walkLookDocument.lock();
+        if (document == nullptr)
+            return false;
+        float eye[3], forward[3], zoom = 1.0f;
+        return DisplayFocus::lookAt(walkLookFace, cameraView(), eye, forward, &zoom)
+               && focusOn(eye, forward, zoom, document, nullptr, true);
+    }
+    Eng *eng = cabEng();
+    const CabControls *controls = eng != nullptr ? eng->ridingCabControls() : nullptr;
+    if (controls != nullptr) {
+        // A clickable control under the mouse (not one moved: a lever, task
+        // scripting 10, the user's): pressed as the mouse's button presses
+        // it, while E is down.
+        std::shared_ptr<Ui::DisplayDocument> document;
+        QPointF at;
+        float origin[3], direction[3];
+        if (!cabDisplayAt(eng, cabMouseAt, document, at) && cabRay(eng, cabMouseAt, origin, direction)) {
+            const CabPicker::Hit hit = eng->pickCab(origin, direction);
+            if (hit.control >= 0 && !eng->cabDragged(hit.control)) {
+                QString key;
+                if (const std::shared_ptr<Ui::DisplayDocument> keyed = eng->cabDisplayKey(hit.control, key))
+                    keyed->key(key, true);
+                cabSend(controls, hit.control, QString("press"));
+                useKeyControl = hit.control;
+                useKeyEng = eng;
+                return true;
+            }
+        }
+    }
+    if (controls == nullptr && cabDriver() == nullptr)
+        return false;
+    // A tap looks at the display under the mouse (useKeyRelease); held at
+    // the driver's place, the character stands up.
+    useKeyDown = now;
+    if (cabDriver() != nullptr)
+        cabStandHeld = now;
+    return true;
+}
+
+bool RouteEditorGLWidget::useKeyRelease() {
+    cabStandHeld = 0;
+    if (useKeyControl >= 0) {
+        Eng *eng = cabEng();
+        if (eng != nullptr && eng == useKeyEng) {
+            QString key;
+            if (const std::shared_ptr<Ui::DisplayDocument> keyed = eng->cabDisplayKey(useKeyControl, key))
+                keyed->key(key, false);
+            cabSend(eng->ridingCabControls(), useKeyControl, QString("release"));
+        }
+        useKeyControl = -1;
+        useKeyEng = nullptr;
+        return true;
+    }
+    if (useKeyDown == 0)
+        return false;
+    const qint64 held = QDateTime::currentMSecsSinceEpoch() - useKeyDown;
+    useKeyDown = 0;
+    if (displayFocus.active()) {
+        displayFocus.out(false);
+        // A tap: in to the display under the mouse (another, or the same),
+        // else to the one looked at.
+        if (held < TapMs && (focusWalking || !focusCabDisplay(cabEng(), cabMouseAt))) {
+            DisplayFocus::Pose now;
+            cameraFree->ownPose(now.position, now.look);
+            now.zoom = viewZoom;
+            displayFocus.begin(displayFocus.head(), now, displayFocus.target());
+        }
+        return true;
+    }
+    // A tap (let go before the driver stands up): the display under the
+    // mouse looked at.
+    if (held < 500)
+        focusCabDisplay(cabEng(), cabMouseAt);
+    return true;
+}
+
+bool RouteEditorGLWidget::focusCabDisplay(Eng *eng, const QPointF &pixel) {
+    std::shared_ptr<Ui::DisplayDocument> document;
+    QPointF at;
+    float origin[3], direction[3];
+    QMatrix4x4 drawn;
+    DisplayFocus::View picker;
+    const auto refused = [&pixel](const char *why) {
+        if (cabLog())
+            qInfo().noquote() << "display focus: none at" << pixel << why;
+        return false;
+    };
+    if (eng == nullptr || !cabDisplayAt(eng, pixel, document, at))
+        return refused("(no display)");
+    if (!cabRay(eng, pixel, origin, direction) || !cabViewProjection(eng, drawn)
+            || !DisplayFocus::viewOf(drawn.constData(), picker))
+        return refused("(no view)");
+    const Eng::CabTouch touch = eng->pickCabDisplay(origin, direction);
+    if (touch.document != document || !touch.faced)
+        return refused("(no face)");
+    // Its field of view as set (drawn zoomed while looking at another).
+    picker.tanAcross /= viewZoom;
+    picker.tanUp /= viewZoom;
+    // Where to look from in the picker's space (the cab as drawn), then in
+    // the camera's: the same view seen in both.
+    DisplayFocus::Face from;
+    float zoom = 1.0f;
+    if (!DisplayFocus::lookAt(touch.face, picker, from.centre, from.across, &zoom))
+        return refused("(a face without area)");
+    if (cabLog()) {
+        const QVector3D across(touch.face.across[0], touch.face.across[1], touch.face.across[2]);
+        const QVector3D up(touch.face.up[0], touch.face.up[1], touch.face.up[2]);
+        const QVector3D centre(touch.face.centre[0], touch.face.centre[1], touch.face.centre[2]);
+        qInfo().noquote() << "display focus: face" << across.length() << "x" << up.length() << "m, from"
+                          << (centre - QVector3D(from.centre[0], from.centre[1], from.centre[2])).length()
+                          << "m; view tan" << picker.tanAcross << picker.tanUp << "near" << picker.nearPlane
+                          << "zoom" << zoom;
+    }
+    const DisplayFocus::Face own = DisplayFocus::moved(from, picker, cameraView());
+    return focusOn(own.centre, own.across, zoom, document, eng, false);
+}
+
+bool RouteEditorGLWidget::focusOn(const float *eye, const float *forward, float zoom,
+                                  const std::shared_ptr<Ui::DisplayDocument> &document, Eng *eng, bool walking) {
+    if (camera == NULL || camera != cameraFree || document == nullptr) {
+        if (cabLog())
+            qInfo().noquote() << "display focus: not with this camera";
+        return false;
+    }
+    DisplayFocus::Pose now, target;
+    cameraFree->ownPose(now.position, now.look);
+    now.zoom = viewZoom;
+    cameraFree->ownOf(eye, forward, target.position, target.look);
+    target.zoom = zoom;
+    DisplayFocus::Pose head = now;
+    head.zoom = 1.0f;
+    displayFocus.begin(head, now, target);
+    cameraFree->holdForFocus(true);
+    focusedDocument = document;
+    focusEng = eng;
+    focusWalking = walking;
+    cabHoverOff();
+    if (cabLog())
+        qInfo().noquote() << "display focus:" << (walking ? "walking" : "cab") << "from" << now.position[0]
+                          << now.position[1] << now.position[2] << "to" << target.position[0] << target.position[1]
+                          << target.position[2] << "look" << target.look[0] << target.look[1] << "zoom" << zoom;
+    update();
+    return true;
+}
+
+void RouteEditorGLWidget::stepDisplayFocus(double seconds) {
+    if (!displayFocus.active())
+        return;
+    // Over at once: another camera, the cab left or made again, walking
+    // over, the display gone.
+    Characters::Character *walking = walker();
+    if (camera == NULL || camera != cameraFree || focusedDocument.expired()
+            || (focusEng != nullptr && focusEng != cabEng())
+            || (focusWalking && (walking == nullptr || camera->getCameraObject() != walking))) {
+        // Back at the head while the camera rides what it rode (another one:
+        // its mount starts it again).
+        endDisplayFocus(cameraFree != nullptr && cameraFree->getCameraObject() != NULL);
+        return;
+    }
+    if (useKeyDown > 0 && QDateTime::currentMSecsSinceEpoch() - useKeyDown >= TapMs)
+        displayFocus.out(true);
+    DisplayFocus::Pose pose;
+    const bool going = displayFocus.step(float(seconds), pose);
+    cameraFree->setOwnPose(pose.position, pose.look);
+    viewZoom = pose.zoom;
+    if (!going)
+        endDisplayFocus(false);
+    update();
+}
+
+void RouteEditorGLWidget::endDisplayFocus(bool back) {
+    if (back && displayFocus.active() && cameraFree != nullptr) {
+        const DisplayFocus::Pose &head = displayFocus.head();
+        cameraFree->setOwnPose(head.position, head.look);
+    }
+    displayFocus.end();
+    viewZoom = 1.0f;
+    if (cameraFree != nullptr)
+        cameraFree->holdForFocus(false);
+    focusedDocument.reset();
+    focusEng = nullptr;
+    focusWalking = false;
+    useKeyDown = 0;
+}
+
+bool RouteEditorGLWidget::focusedKey(QKeyEvent *event, bool pressed) {
+    if (!displayFocus.active() || event->key() == Qt::Key_E || event->key() == Qt::Key_Escape)
+        return false;
+    const std::shared_ptr<Ui::DisplayDocument> document = focusedDocument.lock();
+    const bool taken = document != nullptr
+            && document->keyboard(pressed, event->key(), event->modifiers(), event->text());
+    // Walking, the character stands while it looks: no key press moves it
+    // (its releases still reach it).
+    return taken || (focusWalking && pressed);
 }
 
 void RouteEditorGLWidget::modifierKey(int key, bool down) {
@@ -4693,12 +4958,24 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
     // Between two routes nothing takes input (task editor 10).
     if (routeChanging)
         return;
-    // At the driver's place (task characters 03): E held stands the
-    // character up.
-    if (event->key() == Qt::Key_E && !event->isAutoRepeat() && cabDriver() != nullptr) {
-        cabStandHeld = QDateTime::currentMSecsSinceEpoch();
-        event->accept();
-        return;
+    // E (task scripting 10; at the driver's place, held, task characters
+    // 03), Esc while looking at a display and the keys its document takes;
+    // not while a menu has the keys.
+    if (!uiScreen || uiScreen->keys() == Ui::Screen::Keys::View) {
+        if (event->key() == Qt::Key_E && (event->isAutoRepeat() ? displayFocus.active() || useKeyControl >= 0
+                                                                : useKeyPress())) {
+            event->accept();
+            return;
+        }
+        if (event->key() == Qt::Key_Escape && displayFocus.active()) {
+            displayFocus.back();
+            event->accept();
+            return;
+        }
+        if (focusedKey(event, true)) {
+            event->accept();
+            return;
+        }
     }
     // Walking (task characters 02): Esc lets the pointer go; in explore
     // mode the game menu comes with the same press (task explore 04).
@@ -4891,9 +5168,12 @@ void RouteEditorGLWidget::keyReleaseEvent(QKeyEvent * event) {
     if (uiScreen && uiScreen->keyRelease(event))
         return;
     if (route == NULL || !route->loaded) return;
-    // E let go at the driver's place before it was held long enough.
-    if (event->key() == Qt::Key_E && !event->isAutoRepeat())
-        cabStandHeld = 0;
+    // E let go (at the driver's place before it was held long enough: no
+    // standing up).
+    if (event->key() == Qt::Key_E && !event->isAutoRepeat() && useKeyRelease())
+        return;
+    if (focusedKey(event, false))
+        return;
     // What took the keys gets their releases, but those of the keys the
     // camera flew on; the camera gets all, so it never keeps moving.
     if (KeyTaker *taker = keysTaker()) {

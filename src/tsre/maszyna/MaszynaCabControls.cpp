@@ -501,19 +501,28 @@ QVector<ShapeDisplays::Display> MaszynaCabControls::displays(const ComplexShape 
     const QDir folder = QFileInfo(vehicle->mmdPath).absoluteDir();
     for (const MaszynaCab::Screen &screen : cabEnd->screens) {
         // Its document: the vehicle's DISPLAYS/<script>.rml (the script's
-        // file name, "scripts/rozklad_ente" or "en76ks_renderer").
+        // file name, "scripts/rozklad_ente" or "en76ks_renderer"), else the
+        // shared one of that name (ShapeDisplays::sharedDocument: the
+        // user's assets, Koliber's "koliber", then TSRE's, the timetable
+        // book's "timetable").
         QString script = QFileInfo(screen.script).fileName();
         if (script.endsWith(QLatin1String(".py"), Qt::CaseInsensitive))
             script.chop(3);
-        const QString document = folder.filePath(QLatin1String("DISPLAYS/") + script + QLatin1String(".rml"));
+        const QString own = folder.filePath(QLatin1String("DISPLAYS/") + script + QLatin1String(".rml"));
+        QString document = own;
+        if (!script.isEmpty() && !RouteFiles::exists(own)) {
+            const QString shared = ShapeDisplays::sharedDocument(script);
+            if (!shared.isEmpty())
+                document = shared;
+        }
         if (script.isEmpty() || !RouteFiles::exists(document)) {
             // For a pack's author (a vehicle with a DISPLAYS folder): which
             // of its screens has no document yet, once, to the log only.
             static QSet<QString> told;
-            if (!script.isEmpty() && folder.exists(QLatin1String("DISPLAYS")) && !told.contains(document)) {
-                told.insert(document);
+            if (!script.isEmpty() && folder.exists(QLatin1String("DISPLAYS")) && !told.contains(own)) {
+                told.insert(own);
                 qInfo().noquote() << "[displays]" << QFileInfo(vehicle->mmdPath).fileName() << "pyscreen" << script
-                                  << "on" << screen.target << "has no TSRE document" << document;
+                                  << "on" << screen.target << "has no TSRE document" << own;
             }
             continue;
         }

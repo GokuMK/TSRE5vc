@@ -5,6 +5,8 @@
 #include <tsre/renderer/rhi/RhiContext.h>
 #include <tsre/renderer/rhi/RhiTextures.h>
 #include <tsre/renderer/rhi/RhiUiDrawer.h>
+#include <tsre/camera/CameraFree.h>
+#include <tsre/camera/DisplayFocus.h>
 #include <tsre/shape/SFileDocument.h>
 #include <tsre/shape/ShapeControls.h>
 #include <tsre/shape/ShapeDisplays.h>
@@ -131,6 +133,19 @@ div { position: absolute; }
 <body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; eng.pantograph1 &amp;&amp; eng.mode == 'drive' ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="eng.speed &gt; 10 &amp;&amp; eng.missing == 0 &amp;&amp; params.tex == './a/b' &amp;&amp; params.none == '' &amp;&amp; train.cars[1].eng.brakeCylinder == 150000 &amp;&amp; train.cars[1].eng.missing == 0 ? '#00ff00' : '#ff00ff'"></div></body>
 </rml>)";
 
+// A display looked at gets the keys (task scripting 10): X taken (its
+// handler stops it, the body turns blue), any other passed on; green till
+// then.
+const char *const KeysDocument = R"(<rml>
+<head>
+<style>
+body { display: block; margin: 0; width: 64px; height: 32px; background-color: #00ff00; }
+body.took { background-color: #0000ff; }
+</style>
+</head>
+<body data-model="display" onkeydown="if event.parameters.key_identifier == rmlui.key_identifier.X then document:SetClass('took', true); event:StopPropagation() end"></body>
+</rml>)";
+
 // A device starting (task scripting 08), on TSRE's template: its start's
 // steps blue from 0 s, green from 10 s (a red corner from 15 s), its app
 // magenta from 20 s (the real device's seconds, played at the template's
@@ -186,9 +201,11 @@ const char *const FunctionsDocument = R"(<rml>
 body, div { display: block; }
 body { margin: 0; width: 64px; height: 32px; background-color: #ff0000; }
 div { position: absolute; top: 0; width: 8px; height: 8px; }
+.seg.seg-a.seg-b.seg-c { background-color: #00ff00; }
+.seg.seg-a.seg-b.seg-c.seg-d { background-color: #ff00ff; }
 </style>
 </head>
-<body data-model="display">
+<body data-model="display" surface="paper">
 <div style="left: 0px;" data-style-background-color="(departures[0].time | format_time('h:mm AP')) == '2:25 PM' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 8px;" data-style-background-color="(date | format_date('dd.MM.yyyy')) == '01.11.2026' &amp;&amp; (date | format_date('dddd', 'pl')) == 'niedziela' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 16px;" data-style-background-color="(day | pad(2)) == '01' &amp;&amp; year == 2026 &amp;&amp; month == 11 &amp;&amp; clock == 50400 ? '#00ff00' : '#ff00ff'"></div>
@@ -200,6 +217,9 @@ div { position: absolute; top: 0; width: 8px; height: 8px; }
 <div style="left: 0px; top: 8px;" data-style-background-color="(departures[0].time | countdown(clock)) == '0:25:00' &amp;&amp; ('13:59' | countdown(clock)) == '' &amp;&amp; ('1:59:30' | countdown(clock)) == '11:59:30' ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 8px; top: 8px;" data-style-background-color="(21 | bit(4)) &amp;&amp; (21 | bit(16)) &amp;&amp; !(21 | bit(2)) &amp;&amp; (34 | bit(2)) ? '#00ff00' : '#ff00ff'"></div>
 <div style="left: 16px; top: 8px;" data-style-background-color="sun &lt; 0 &amp;&amp; sun &gt; -7 ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 24px; top: 8px;" data-style-background-color="(87 | seven_segment(0, 3)) == '' &amp;&amp; (87.9 | seven_segment(2, 3)) == 'seg-a seg-b seg-c' &amp;&amp; (87 | seven_segment(1, 3)) == 'seg-a seg-b seg-c seg-d seg-e seg-f seg-g' &amp;&amp; ((0 - 5.5) | seven_segment(1, 3)) == 'seg-g' &amp;&amp; (1234 | seven_segment(0, 3)) == 'seg-a seg-b seg-d seg-e seg-g' ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 32px; top: 8px;" data-style-background-color="('12.5' | seven_segment(1, 3)) == 'seg-a seg-b seg-d seg-e seg-g seg-dp' &amp;&amp; ('Err' | seven_segment(0, 3)) == 'seg-a seg-d seg-e seg-f seg-g' &amp;&amp; ('Err' | seven_segment(2, 3)) == 'seg-e seg-g' &amp;&amp; (87 | seven_segment(3, 3)) == '' &amp;&amp; (departures[0].platform | seven_segment(0, 1)) == '' ? '#00ff00' : '#ff00ff'"></div>
+<div style="left: 40px; top: 8px;" data-attr-class="'seg ' + (87 | seven_segment(2, 3)) + ''"></div>
 </body>
 </rml>)";
 
@@ -469,7 +489,7 @@ void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const Q
 
 void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &extraPath, const QString &trainPath,
                  const QString &functionsPath, const QString &picturePath, const QString &carPath,
-                 const QString &engPath, const QString &devicePath) {
+                 const QString &engPath, const QString &devicePath, const QString &keysPath) {
     QOpenGLContext context;
     QSurfaceFormat format;
     format.setVersion(3, 3);
@@ -645,6 +665,32 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         document.release(renderer);
     }
     {
+        // The keys while its display is looked at (task scripting 10): to
+        // its document first, taken only where its handler stops them.
+        OpenGL3Renderer renderer;
+        Ui::DisplayDocument document(keysPath, QSize(64, 32), 0.0f, ::ShapeDisplays::Display::Input::Eng);
+        const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
+        const bool unloaded = !document.keyboard(true, Qt::Key_X, Qt::NoModifier, "x");
+        document.draw(renderer, now, Ui::DisplayDocument::Data());
+        const auto middle = [&f, &document]() {
+            return document.texture() != 0 ? at(readGl(f, document.texture(), 0, 64, 32), 64, 32, 16) : Pixel{};
+        };
+        const Pixel before = middle();
+        const bool green = looks(before, 0, 255, 0);
+        const bool other = !document.keyboard(true, Qt::Key_W, Qt::NoModifier, "w")
+                && !document.keyboard(false, Qt::Key_W, Qt::NoModifier, "w");
+        const bool taken = document.keyboard(true, Qt::Key_X, Qt::NoModifier, "x");
+        document.keyboard(false, Qt::Key_X, Qt::NoModifier, "x");
+        document.draw(renderer, now, Ui::DisplayDocument::Data());
+        const Pixel after = middle();
+        const bool blue = looks(after, 0, 0, 255);
+        test.check(unloaded && green && other && taken && blue,
+                   QString("a display looked at: its document gets the keys, one its handler stops taken (X), "
+                           "others passed on (W), none before it loads: %1%2%3%4%5 %6 | %7")
+                           .arg(unloaded).arg(green).arg(other).arg(taken).arg(blue).arg(text(before), text(after)));
+        document.release(renderer);
+    }
+    {
         // A device starting (task scripting 08): its steps by its power's
         // time (the template's timescale), the app at the end, off black;
         // due again when its power changes, every StartRefresh while it
@@ -726,10 +772,32 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
             failed << "bit" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 12, 12)));
         if (rows.isEmpty() || !looks(at(rows, 64, 20, 12), 0, 255, 0))
             failed << "sun" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 20, 12)));
+        // seven_segment (the Koliber's speed indicators): its values, then
+        // its classes on an element (a 7 lit: green; an 8 would be magenta).
+        if (rows.isEmpty() || !looks(at(rows, 64, 28, 12), 0, 255, 0))
+            failed << "seven_segment numbers" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 28, 12)));
+        if (rows.isEmpty() || !looks(at(rows, 64, 36, 12), 0, 255, 0))
+            failed << "seven_segment text, wrong arguments" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 36, 12)));
+        if (rows.isEmpty() || !looks(at(rows, 64, 44, 12), 0, 255, 0))
+            failed << "seven_segment classes" + (rows.isEmpty() ? QString() : " " + text(at(rows, 64, 44, 12)));
         document.draw(renderer, QDateTime(QDate(2026, 11, 1), QTime(14, 0, 4)), data);
         const QByteArray later = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
         if (later.isEmpty() || !looks(at(later, 64, 6 * 8 + 4, 4), 255, 0, 255))
             failed << "cycle at 14:00:04" + (later.isEmpty() ? QString() : " " + text(at(later, 64, 6 * 8 + 4, 4)));
+        test.check(document.surface(::ShapeDisplays::Display::Surface::Glass) == ::ShapeDisplays::Display::Surface::Paper,
+                   "a document's body declaring its surface (surface=\"paper\") over its display's glass");
+        {
+            // An .sd's own Surface first (the user, 2026-11-29), the
+            // document's where the .sd states none.
+            ::ShapeDisplays::Display stated, unstated;
+            stated.surface = ::ShapeDisplays::Display::Surface::Glass;
+            stated.surfaceStated = true;
+            test.check(document.shownSurface(stated, stated.surface) == ::ShapeDisplays::Display::Surface::Glass
+                               && document.shownSurface(unstated, unstated.surface)
+                                          == ::ShapeDisplays::Display::Surface::Paper,
+                       "an .sd's Surface ( Glass ) over the document's surface=\"paper\"; the document's where the "
+                       ".sd states none");
+        }
         test.check(failed.isEmpty(), "OpenGL: TSRE's functions in a document's expressions (format_time, format_date, "
                                      "pad, default, add_minutes, minutes_until, cycle, countdown, bit, the sun, the next turn "
                                      "drawn again); "
@@ -839,6 +907,191 @@ void checkRhi(TokenTest::Suite &test, const QString &path) {
 // square, a block without a document left out, a surface only where given;
 // both MSTS headers; the same from the parsed .sd (the complex backend's);
 // the documents' folders.
+// A camera that rides something (its place and turn as an object gives
+// them), for CameraFree::ownOf.
+class RidingCamera : public CameraFree {
+public:
+    void ride(float x, float y, float z, float yaw, float pitch) {
+        relativePos[0] = x;
+        relativePos[1] = y;
+        relativePos[2] = z;
+        relativeRot[0] = yaw;
+        relativeRot[1] = pitch;
+        relativeRot[2] = 0.0f;
+    }
+};
+
+// A closer look at a display (task scripting 10): its face, where the camera
+// looks from, the view a matrix draws, one view in two spaces, the way in,
+// out and back, the camera's own place and look.
+void checkDisplayFocus(TokenTest::Suite &test) {
+    const auto near = [](const float *v, float x, float y, float z) {
+        return std::fabs(v[0] - x) < 1e-3f && std::fabs(v[1] - y) < 1e-3f && std::fabs(v[2] - z) < 1e-3f;
+    };
+    const auto length = [](const float *v) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); };
+    {
+        // A square: moved, turned a quarter about y, 0.4 by 0.3.
+        QMatrix4x4 m;
+        m.translate(1.0f, 2.0f, 3.0f);
+        m.rotate(90.0f, 0.0f, 1.0f, 0.0f);
+        m.scale(0.4f, 0.3f, 1.0f);
+        const DisplayFocus::Face square = DisplayFocus::squareFace(m.constData());
+        // A texture: 2 m across u, 1 m up v, the point's texture the second
+        // one along u (a texture repeated).
+        const float corners[9] = {0.0f, 0.0f, 0.0f, 2.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+        const float uvs[6] = {0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f};
+        const float first[2] = {0.3f, 0.4f}, second[2] = {1.3f, 0.4f};
+        const float flat[6] = {0.0f, 0.0f, 1.0f, 0.0f, 2.0f, 0.0f};
+        DisplayFocus::Face a, b, none;
+        const bool faces = DisplayFocus::textureFace(corners, uvs, first, a)
+                && DisplayFocus::textureFace(corners, uvs, second, b)
+                && !DisplayFocus::textureFace(corners, flat, first, none);
+        test.check(near(square.centre, 1.0f, 2.0f, 3.0f) && std::fabs(length(square.across) - 0.4f) < 1e-4f
+                           && std::fabs(length(square.up) - 0.3f) < 1e-4f && near(square.up, 0.0f, 0.3f, 0.0f)
+                           && faces && near(a.centre, 1.0f, 0.5f, 0.0f) && near(a.across, 2.0f, 0.0f, 0.0f)
+                           && near(a.up, 0.0f, 1.0f, 0.0f) && near(b.centre, 3.0f, 0.5f, 0.0f),
+                   "a display's face: a square's from its matrix, a replaced texture's from the triangle met (its "
+                   "texture's plane; the repeat holding the point); none for texture coordinates without area");
+    }
+    {
+        DisplayFocus::View view;
+        view.tanAcross = 1.0f;
+        view.tanUp = 0.75f;
+        DisplayFocus::Face wide;
+        wide.centre[2] = -2.0f;
+        wide.across[0] = 0.6f;
+        wide.up[1] = 0.3f;
+        DisplayFocus::Face tall = wide;
+        tall.across[0] = 0.3f;
+        tall.up[1] = 1.2f;
+        DisplayFocus::Face small = wide;
+        small.across[0] = 0.1f;
+        small.up[1] = 0.05f;
+        float eye[3], forward[3], tallEye[3], tallForward[3], smallEye[3], smallForward[3], backEye[3], backForward[3];
+        float wideZoom = 0.0f, smallZoom = 0.0f;
+        DisplayFocus::View behind = view;
+        behind.eye[2] = -5.0f;
+        const bool all = DisplayFocus::lookAt(wide, view, eye, forward, &wideZoom)
+                && DisplayFocus::lookAt(tall, view, tallEye, tallForward)
+                && DisplayFocus::lookAt(small, view, smallEye, smallForward, &smallZoom)
+                && DisplayFocus::lookAt(wide, behind, backEye, backForward);
+        // 0.1 m wide: 60 % from 0.083 m, so from 0.25 m zoomed to a third.
+        const float smallNeeded = 0.1f / (2.0f * DisplayFocus::WidthShare * 1.0f);
+        // 0.6 m wide: 0.5 m away for 60 % of the view's width (tan 1).
+        const float tallDistance = 1.2f / (2.0f * DisplayFocus::HeightShare * 0.75f);
+        test.check(all && near(eye, 0.0f, 0.0f, -1.5f) && near(forward, 0.0f, 0.0f, -1.0f)
+                           && near(tallEye, 0.0f, 0.0f, -2.0f + tallDistance)
+                           && near(smallEye, 0.0f, 0.0f, -2.0f + DisplayFocus::NearShare * view.nearPlane)
+                           && wideZoom == 1.0f
+                           && std::fabs(smallZoom - smallNeeded / (DisplayFocus::NearShare * view.nearPlane)) < 1e-4f
+                           && near(backEye, 0.0f, 0.0f, -2.5f) && near(backForward, 0.0f, 0.0f, 1.0f),
+                   QString("where to look at a display from: 60 %% of the view's width (0.5 m for 0.6 m), a tall "
+                           "one by 85 %% of its height (%1 m), never nearer than its view's near plane allows "
+                           "(%2 m: a smaller one zoomed, %3), from the side the view is on")
+                           .arg(tallDistance).arg(DisplayFocus::NearShare * 0.2f).arg(smallZoom));
+    }
+    {
+        // A display lying flat on a desk (a cab radio): its top towards -z,
+        // the eye above it. Looked at from 89 degrees, heading towards its
+        // top (not straight down: the camera has no roll); one on a ceiling
+        // from below, heading away from its top.
+        DisplayFocus::View view;
+        view.eye[1] = 1.0f;
+        DisplayFocus::Face desk;
+        desk.across[0] = 0.2f;
+        desk.up[2] = -0.1f;
+        DisplayFocus::Face ceiling = desk;
+        ceiling.centre[1] = 2.0f;
+        float eye[3], forward[3], ceilingEye[3], ceilingForward[3];
+        const bool both = DisplayFocus::lookAt(desk, view, eye, forward)
+                && DisplayFocus::lookAt(ceiling, view, ceilingEye, ceilingForward);
+        const float c = std::cos(DisplayFocus::MostSteep), s = std::sin(DisplayFocus::MostSteep);
+        test.check(both && eye[1] > 0.0f && near(forward, 0.0f, -s, -c) && ceilingEye[1] < 2.0f
+                           && near(ceilingForward, 0.0f, s, c),
+                   "a display lying flat looked at from 89 degrees, heading towards its top (from above) or away "
+                   "from it (from below): upright in a view without roll");
+    }
+    {
+        // A view-projection's view: from (1, 2, 3) towards -z, 60 degrees
+        // up, 1.5 wide.
+        QMatrix4x4 projection, look;
+        projection.perspective(60.0f, 1.5f, 0.2f, 1000.0f);
+        look.lookAt(QVector3D(1.0f, 2.0f, 3.0f), QVector3D(1.0f, 2.0f, 2.0f), QVector3D(0.0f, 1.0f, 0.0f));
+        const QMatrix4x4 vp = projection * look;
+        DisplayFocus::View view;
+        const bool made = DisplayFocus::viewOf(vp.constData(), view);
+        const float tanUp = std::tan(float(M_PI) / 6.0f);
+        // One view in two spaces: the second turned a quarter and moved
+        // 10 m along x: a point 2 m ahead is 2 m ahead in both.
+        const float eyeA[3] = {0.0f, 0.0f, 0.0f}, atA[3] = {0.0f, 0.0f, -1.0f}, upA[3] = {0.0f, 1.0f, 0.0f};
+        const float eyeB[3] = {10.0f, 0.0f, 0.0f}, atB[3] = {11.0f, 0.0f, 0.0f};
+        const DisplayFocus::View a = DisplayFocus::viewFrom(eyeA, atA, upA, 1.0f, 1.0f, 0.2f);
+        const DisplayFocus::View b = DisplayFocus::viewFrom(eyeB, atB, upA, 1.0f, 1.0f, 0.2f);
+        DisplayFocus::Face face;
+        face.centre[2] = -2.0f;
+        face.across[0] = 0.5f;
+        face.up[1] = 0.25f;
+        const DisplayFocus::Face moved = DisplayFocus::moved(face, a, b);
+        test.check(made && near(view.eye, 1.0f, 2.0f, 3.0f) && near(view.forward, 0.0f, 0.0f, -1.0f)
+                           && near(view.right, 1.0f, 0.0f, 0.0f) && std::fabs(view.tanUp - tanUp) < 1e-3f
+                           && std::fabs(view.tanAcross - 1.5f * tanUp) < 1e-3f && std::fabs(view.nearPlane - 0.2f) < 1e-3f
+                           && near(moved.centre, 12.0f, 0.0f, 0.0f)
+                           && near(moved.up, 0.0f, 0.25f, 0.0f) && std::fabs(length(moved.across) - 0.5f) < 1e-4f,
+                   QString("the view a view-projection draws (its eye, axes, field of view: tan %1 up, %2 across, "
+                           "near plane), a display seen in another space of the same view")
+                           .arg(view.tanUp).arg(view.tanAcross));
+    }
+    {
+        // The way: in (0.35 s), out with E held (half way in 0.75 s),
+        // stopped where let go, back on Esc; the yaw the short way round.
+        DisplayFocus focus;
+        DisplayFocus::Pose head, target, pose;
+        head.look[0] = 3.0f;
+        target.position[2] = -1.0f;
+        target.look[0] = -3.0f;
+        target.zoom = 0.5f;
+        focus.begin(head, head, target);
+        const bool going = focus.active() && !focus.on() && focus.step(0.2f, pose);
+        const bool in = focus.step(0.2f, pose) && focus.on() && std::fabs(pose.position[2] + 1.0f) < 1e-5f
+                && std::fabs(pose.look[0] - head.look[0] - std::remainder(-6.0f, float(2.0 * M_PI))) < 1e-4f;
+        focus.out(true);
+        const bool out = focus.goingOut() && focus.step(0.75f, pose) && std::fabs(pose.position[2] + 0.5f) < 1e-4f
+                && std::fabs(pose.zoom - 0.75f) < 1e-4f;
+        focus.out(false);
+        DisplayFocus::Pose stopped;
+        const bool rests = focus.step(1.0f, stopped) && std::fabs(stopped.position[2] + 0.5f) < 1e-4f && !focus.on();
+        focus.back();
+        const bool back = focus.step(0.1f, pose) && !focus.step(0.1f, pose) && !focus.active()
+                && pose.position[2] == 0.0f && pose.look[0] == head.look[0] && pose.zoom == 1.0f;
+        test.check(going && in && out && rests && back,
+                   QString("looking at a display: in, eased, the short way round; out while E is held, stopped "
+                           "where let go; back on Esc to the head's place and look: %1%2%3%4%5")
+                           .arg(going).arg(in).arg(out).arg(rests).arg(back));
+    }
+    {
+        // The camera's own place and look for a place and a direction in
+        // its view's space, riding something turned and moved.
+        RidingCamera camera;
+        camera.ride(100.0f, 5.0f, -20.0f, 0.7f, 0.05f);
+        const float place[3] = {101.0f, 6.5f, -22.0f};
+        const float forward[3] = {0.6f, 0.0f, -0.8f};
+        float position[3], look[2];
+        camera.ownOf(place, forward, position, look);
+        camera.setOwnPose(position, look);
+        camera.holdForFocus(true);
+        float back[3], backLook[2];
+        camera.ownPose(back, backLook);
+        const float *at = camera.getPos();
+        const float seen[3] = {at[0], at[1], at[2]};
+        const float *target = camera.getTarget();
+        const float way[3] = {target[0] - seen[0], target[1] - seen[1], target[2] - seen[2]};
+        test.check(near(seen, place[0], place[1], place[2]) && near(way, forward[0], forward[1], forward[2])
+                           && camera.heldForFocus() && near(back, position[0], position[1], position[2]),
+                   "the camera's own place and look for a place and a direction in its view's space, as what it "
+                   "rides lies (its getPos and getTarget give them back)");
+    }
+}
+
 void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     const QString shapes = root + "/ROUTES/R/SHAPES";
     QDir().mkpath(shapes);
@@ -866,12 +1119,12 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     const auto values = [](const QVector<ShapeDisplays::Display> &displays) {
         QStringList out;
         for (const ShapeDisplays::Display &d : displays)
-            out << QString("%1 %2 %3 %4,%5,%6 %7,%8,%9 %10,%11,%12 %13x%14 %15 %16 %17 %18 %19 %20")
+            out << QString("%1 %2 %3 %4,%5,%6 %7,%8,%9 %10,%11,%12 %13x%14 %15 %16 %17 %18 %19 %20 %21")
                            .arg(d.document, d.image, d.hierarchy).arg(d.position[0]).arg(d.position[1])
                            .arg(d.position[2]).arg(d.rotation[0]).arg(d.rotation[1]).arg(d.rotation[2])
                            .arg(d.size[0]).arg(d.size[1]).arg(d.size[2]).arg(d.resolution[0]).arg(d.resolution[1])
                            .arg(int(d.surface)).arg(double(d.refreshSeconds)).arg(int(d.input)).arg(d.square)
-                           .arg(d.name, d.power);
+                           .arg(d.name, d.power).arg(d.surfaceStated);
         return out.join(" | ");
     };
     bool read = true, parsed = true;
@@ -892,6 +1145,7 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
         const ShapeDisplays::Display &a = displays[0], &b = displays[1], &c = displays[2];
         read = read && a.document == "a.rml" && a.image == "Screen.ACE" && !a.square && a.refreshSeconds == 1.0f
                 && a.input == ShapeDisplays::Display::Input::Platform && a.surface == ShapeDisplays::Display::Surface::Shape
+                && !a.surfaceStated && b.surfaceStated && c.surfaceStated
                 && c.document == "c.rml" && c.surface == ShapeDisplays::Display::Surface::Glass
                 && c.input == ShapeDisplays::Display::Input::Train
                 && b.document == "b.rml" && b.square && b.hierarchy == "MAIN" && std::abs(b.position[0] + 0.2f) < 1e-5f
@@ -919,6 +1173,45 @@ void checkSdBlocks(TokenTest::Suite &test, const QString &root) {
     test.check(read, "the .sd's displays read, a texture and a square, the inputs Car and Eng (task scripting 03; "
                      "both headers):" + seen);
     test.check(parsed, "the parsed .sd's displays the same (the complex backend's)");
+    {
+        // Shared documents (the user, 2026-11-29, as the humans): the
+        // user's assets/displays first, then TSRE's appdata (the timetable
+        // book); by a plain name only, absolute.
+        QTemporaryDir shared;
+        const QString assets = shared.filePath("assets"), tsre = shared.filePath("tsre");
+        for (const QString &file : {assets + "/x.rml", assets + "/both.rml", tsre + "/both.rml", tsre + "/y.rml"}) {
+            QDir().mkpath(QFileInfo(file).path());
+            QFile made(file);
+            made.open(QIODevice::WriteOnly);
+        }
+        const QStringList folders = {assets, tsre};
+        const QStringList found = {ShapeDisplays::sharedDocument("x", folders),
+                                   ShapeDisplays::sharedDocument("both", folders),
+                                   ShapeDisplays::sharedDocument("y", folders)};
+        const bool none = ShapeDisplays::sharedDocument("z", folders).isEmpty()
+                && ShapeDisplays::sharedDocument("../tsre/y", folders).isEmpty()
+                && ShapeDisplays::sharedDocument("tsre/y", folders).isEmpty()
+                && ShapeDisplays::sharedDocument("", folders).isEmpty();
+        const bool linked = QFile::link(assets, shared.filePath("linked"));
+        const bool inside = ShapeDisplays::isShared(assets + "/x.rml", folders)
+                && linked && ShapeDisplays::isShared(shared.filePath("linked/x.rml"), folders)
+                && ShapeDisplays::isShared(assets + "/x.rml", {shared.filePath("linked"), tsre})
+                && ShapeDisplays::isShared(tsre + "/sub/q.rml", folders)
+                && ShapeDisplays::isShared(assets + "/", folders)
+                && !ShapeDisplays::isShared(shared.filePath("assets2/x.rml"), folders)
+                && !ShapeDisplays::isShared(shared.filePath("x.rml"), folders);
+        const QString book = ShapeDisplays::sharedDocument("timetable");
+        test.check(found == QStringList{assets + "/x.rml", assets + "/both.rml", tsre + "/y.rml"} && none && inside
+                           && ShapeDisplays::sharedFolders()
+                                      == QStringList{"assets/displays",
+                                                     QString("appdata/") + Game::AppDataVersion + "/ui/displays"}
+                           && QFileInfo(book).isAbsolute() && QFileInfo(book).isFile()
+                           && book.endsWith("/displays/timetable.rml") && ShapeDisplays::isShared(book)
+                           && !ShapeDisplays::isShared("/g/TRAINS/TRAINSET/T/DISPLAYS/t.rml"),
+                   "shared display documents by name: the assets' first, then TSRE's (appdata's ui/displays: the "
+                   "timetable book); none for a missing name or a path; which documents are shared: "
+                           + found.join(", ") + " " + book);
+    }
     test.check(ShapeDisplays::documentsFolder("/g/ROUTES/PRUDNIK/SHAPES/x.s") == "/g/ROUTES/PRUDNIK/DISPLAYS"
                        && ShapeDisplays::documentsFolder("/g/TRAINS/TRAINSET/CD130/CABVIEW3D/c.s")
                                == "/g/TRAINS/TRAINSET/CD130/DISPLAYS"
@@ -1275,6 +1568,30 @@ void checkPaths(TokenTest::Suite &test, const QString &root) {
                                   == route + "/secret.rcss",
                "[[Route]] in a document's path, told without a route; the includes keep `..`: " + noRoute);
 
+    // Shared documents (the user, 2026-11-29): an .sd's plain name its
+    // shape's folder lacks, or on a shape with no such folder (GLOBAL); the
+    // shape's own first; their roots the game being run's.
+    const QString book = ShapeDisplays::sharedDocument("timetable");
+    make(trainset + "/U/DISPLAYS/timetable.rml");
+    const QString globalShape = root + "/GLOBAL/SHAPES/g.s";
+    QString noFolder;
+    const QStringList sharedFiles = {ShapeDisplays::documentFile(carShape, "timetable.rml"),
+                                     ShapeDisplays::documentFile(routeShape, " timetable.rml"),
+                                     ShapeDisplays::documentFile(globalShape, "timetable.rml"),
+                                     ShapeDisplays::documentFile(trainset + "/U/u.s", "timetable.rml"),
+                                     ShapeDisplays::documentFile(carShape, "sub/timetable.rml"),
+                                     ShapeDisplays::documentFile(carShape, "[[Here]]/timetable.rml"),
+                                     ShapeDisplays::documentFile(globalShape, "none.rml", &noFolder)};
+    const SimisDocument::Roots bookRoots = ShapeDisplays::roots(book);
+    test.check(!book.isEmpty() && sharedFiles[0] == book && sharedFiles[1] == book && sharedFiles[2] == book
+                       && sharedFiles[3] == trainset + "/U/DISPLAYS/timetable.rml"
+                       && sharedFiles[4] == trainset + "/T/DISPLAYS/sub/timetable.rml"
+                       && sharedFiles[5] == trainset + "/T/DISPLAYS/timetable.rml" && sharedFiles[6].isEmpty()
+                       && noFolder.contains("no DISPLAYS folder") && bookRoots.game == Game::root
+                       && bookRoots.vehicle.isEmpty() && bookRoots.route == Game::routeFolder(),
+               "the .sd's Document by a plain name: the shape's own, else a shared one (a GLOBAL shape's too); a "
+               "path or a root never shared; a shared one's roots the game being run's: " + sharedFiles.join(", "));
+
     // RmlUi's paths, the files read.
     Ui::Runtime *runtime = Ui::Runtime::get();
     QTemporaryDir elsewhere;
@@ -1297,6 +1614,19 @@ void checkPaths(TokenTest::Suite &test, const QString &root) {
                                  joined(doc, elsewhere.filePath("x.rcss"))};
     test.check(std::all_of(outside.cbegin(), outside.cend(), [](const QString &path) { return path.isEmpty(); }),
                "a document's paths refused: `..`, a picture's `..`, an absolute path elsewhere: " + outside.join(", "));
+    // A shared document's: its own folder's, the game being run's roots.
+    const QString savedRoot = Game::root;
+    Game::root = root;
+    const QString bookFolder = QFileInfo(book).absolutePath();
+    const QStringList sharedJoins = {joined(book, "timetable.lua"), joined(book, "timetable-paper.png"),
+                                     joined(book, "[[Textures]]/k/p.png"), joined(book, "../displays/timetable.lua"),
+                                     joined(book, "[[Vehicle]]/p.png"), joined(bookFolder + "/", "[[Textures]]/k/p.png")};
+    Game::root = savedRoot;
+    test.check(sharedJoins[0] == bookFolder + "/timetable.lua" && sharedJoins[1] == bookFolder + "/timetable-paper.png"
+                       && sharedJoins[2] == root + "/TEXTURES/k/p.png" && sharedJoins[3].isEmpty()
+                       && sharedJoins[4].isEmpty() && sharedJoins[5] == root + "/TEXTURES/k/p.png",
+               "a shared document's paths: down from its folder (its pictures too), a root in the game being run "
+               "(from its folder too: RmlUi's base for pictures); no `..`, no [[Vehicle]]: " + sharedJoins.join(", "));
 
     QFile::copy(runtime->folder() + "/fonts/NotoSans-Regular.ttf", route + "/DISPLAYS/f.ttf");
     Rml::FileInterface *files = Rml::GetFileInterface();
@@ -1420,6 +1750,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
         return file;
     };
     const QString devicePath = write("device.rml", DeviceDocument);
+    const QString keysPath = write("keys.rml", KeysDocument);
     const QString presetPath = write("preset.rml", PresetDocument);
     write("impostor.rml", ImpostorTemplate);
     const QString impostorPath = write("own-template.rml", ImpostorDocument);
@@ -1443,7 +1774,8 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkEngValues(test);
     checkPowerValues(test);
     checkSquareHits(test);
-    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath);
+    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath, keysPath);
+    checkDisplayFocus(test);
     checkDeviceStart(test, presetPath, impostorPath);
     checkRhi(test, path);
 

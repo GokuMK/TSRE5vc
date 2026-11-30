@@ -671,3 +671,181 @@ the Impuls's review from it and the Elf's.
     live in the Impuls's cab (`captures/impuls-diagram.json`).
   - Found on the way: a document's load ran under the Lua call limit;
     loads now have their own (`../scripting/07-cab-displays.md`).
+- **Merged into main** (d03b773b, 2026-11-29, the user's order: "the small
+  things first, then merge, then koliber and timetable").
+- **The Koliber radio** (2026-11-29, after the merge; `spec-koliber.md` in
+  the Impuls's work folder): `DISPLAYS/koliber.rml` with its `.lua` in both
+  packs (the same day made one shared document: Shared documents, below) (the Impuls's `scripts/koliber`, the Elf's own `koliber`), bound by
+  the `.mmd`'s line on `ekran_wlaczony`:
+  - the panel's lit picture always; while the radio is on (the Impuls's
+    copy: and the cab has power): the train's number, the clock, the three
+    icons tinted with the text's colour, the channel with its name
+    (Pociagowy R1-R7, Ratunkowy, Manewrowy, Radiostop), the volume's bar
+    for 3 s after it changes (not at power-on, unlike MaSzyna), the five
+    soft keys (drawn: the radio's keys are cab controls); night below the
+    horizon (the dimmed picture, the colours swapped). Noto Sans for
+    MaSzyna's pixel fonts; its random fault left out.
+  - The cab radio's channel and volume, new in `tsre.controls`
+    (`radioChannel` 1-10, `radioVolume` 0-1 in eighths from 0.75, as
+    MaSzyna's TTrain; their buttons act only with the radio on), worked by
+    MaSzyna's `radiochannelnext_sw`, `radiochannelprev_sw`,
+    `radiovolumenext_sw`, `radiovolumeprev_sw` (maszyna.cab).
+  - Checked by mmd-cab-script (the Elf's radio buttons off and on, the
+    channel at most 10), display-render (`render/koliber.json`, since in
+    `shared/render/`) and live in
+    the Elf's cab (`captures/elf-koliber.json`: its power key pressed, the
+    panel lit with channel 1).
+  - Its variants (Hasler, Unicontrols Tramex) with their vehicles later.
+- **The timetable book** (2026-11-29; `~/maszyna-displays/et22/spec-timetable.md`):
+  the paper `timetable` of 96 `.mmd`: the title (number, name in capitals,
+  route), the page's number, a header row, the stations as the Aksel's
+  rows, pages split as MaSzyna splits them and the one holding the current
+  stop shown; blank where TSRE has no data (line number, km, line speeds,
+  tracks, traction).
+  - **Ships with TSRE** (the user, 2026-11-29: the Polish railways'
+    timetable design, not a MaSzyna layout):
+    `appdata/0.7/ui/displays/timetable.rml` with its `.lua` and TSRE's own
+    paper, `timetable-paper.png` (made by `extra/displays/paper.py`; no
+    MaSzyna picture). A `pyscreen:` screen whose vehicle has no
+    `DISPLAYS/<script>.rml` takes the shared document of that name
+    (below), so every cab with the book shows it; the ET22 pack's first
+    copy is gone.
+  - **Paper:** a document declares its own surface on its body
+    (`surface="paper"`; `DisplayDocument::surface`), over the glass the
+    `pyscreen:` binding gives screens; an `.sd` block's own `Surface`
+    comes first (`DisplayDocument::shownSurface`, the user: the shape's
+    author knows the part).
+  - Checked by displays (the declared surface, an `.sd`'s first), display-
+    render (`render/book.json`) and live in the ET22's cab
+    (`captures/et22-book.json`: the sheet on its clip, lit as the cab).
+- **Shared documents** (2026-11-29, the user: "route dir - assets humans -
+  appdata humans", the same for displays; MSTS and OR vehicles reach them
+  too):
+  - The order: the vehicle's or route's own `DISPLAYS`, then
+    `assets/displays` (TSRE's local folder: neither in git nor in
+    releases, a download, as the full humans set), then
+    `appdata/<version>/ui/displays` (TSRE's own)
+    (`ShapeDisplays::sharedDocument`). A `pyscreen:` screen by its
+    script's name; an `.sd`'s `Document` by a plain name (no folder, no
+    root) its folder lacks, a `GLOBAL` shape's too
+    (`ShapeDisplays::documentFile`).
+  - A shared document's paths go down from its own folder (pictures too);
+    its roots are the game being run's (`Game::root`: `[[Textures]]`,
+    `[[Game]]`), no `[[Vehicle]]` (`ShapeDisplays::roots`, `isShared`;
+    RmlUi gives a picture's base as the document's folder, so the folder
+    itself counts). The documents' rule no longer checks the game folder
+    (no `..`: a path stays below its folder or root); includes keep it.
+    Its own folder becomes readable when it loads (`Runtime::loadsFrom`).
+  - **The Koliber** is one shared document in the user's assets, not in
+    vehicle packs: `~/maszyna-displays/shared/pack/assets/displays/`
+    (`koliber.rml`, `koliber.lua`), installed into TSRE's
+    `assets/displays`; bound by every `.mmd` naming a `koliber` script
+    (`scripts/koliber` 81, the Elf's own `koliber` 20). It draws
+    MaSzyna's pictures from the game being run, so it stays out of
+    appdata (the user). The Impuls's and the Elf's copies are gone.
+  - Its rule (the user left it to me): the cab's power and the radio
+    (`device.on && eng.cabRadio`), MaSzyna's base copy; the Elf's own
+    reads no battery, but a radio needs power, and a vehicle publishing
+    no `cabPower` counts as powered.
+  - Found on the way: the volume's bar showed now and then when the
+    panel lit (live in the Elf, one run in two): a value not yet
+    published reads 0, so the first real value looked like a change.
+    The volume is now tracked only while the panel works (the radio's
+    buttons act only then).
+  - Checked by displays (the order with two folders, links, the roots,
+    the `.sd`'s fallback, a shared document's paths), display-render
+    (`shared/render/koliber.json`: 15, the values arriving late and the
+    radio on again without the bar) and live in the Elf's cab
+    (`elf-22we/captures/elf-koliber.json`, twice).
+- **TSRE's own Koliber** (2026-11-29, the user: a generic one in pure
+  HTML/CSS for appdata, working in TSRE alone and for Open Rails locos;
+  named `koliber` so MaSzyna cabs without the assets pack fall back to it):
+  `appdata/0.7/ui/displays/koliber.rml` with its `.lua` (globals
+  `koliberTsre...`: one Lua state with the assets copy's `koliber...`).
+  - The same layout and data as the MaSzyna copy, no pictures: the panel
+    a vertical gradient (backlit; dark blue at night), unlit grey while not
+    working (the MaSzyna copy keeps its lit picture as MaSzyna does), a
+    loudspeaker drawn with borders, a framed "GPS", signal bars, frames
+    for the soft keys. TSRE's renderer has no shaders or layers, so
+    `vertical-gradient` and rounded borders, no `linear-gradient` or
+    `box-shadow`. Noto Sans only (pixel fonts with the template later).
+  - Checked by display-render (`shared/render/koliber-tsre.json`, 15) and
+    live in the Elf (`shared/captures/elf-koliber-sd.json`, its root with
+    `shared/sd-overlay`: a test `.sd` square `Document ( "koliber.rml" )`
+    at the PESA screen's place): with the assets pack both the `pyscreen:` radio and
+    the `.sd` square show MaSzyna's look, without it TSRE's.
+  - An `.sd` naming `koliber.rml` takes the assets copy where installed,
+    whose pictures need MaSzyna's textures in the game folder (the user
+    chose the shared name knowing it).
+- **The Koliber's variants** (2026-11-30, the user: "ok, let's do those
+  koliber variants"; `~/maszyna-displays/impuls-31we/spec-koliber.md`
+  section 4, the work in `~/maszyna-displays/shared/variants`): MaSzyna's
+  three Koliber scripts with a speed indicator, each one shared document in
+  the user's assets beside `koliber.rml`, bound by its script's name:
+  `koliber_hasler_elektroniczny` (15 `.mmd`: eleven EP09s, two EP07s, an
+  EU07, the ST45), `koliber_unicontrols_tramex_ic` (9: EU07s and an EP07,
+  screen `ekran_wlaczony_dorsz`), `koliber_unicontrols_tramex` (1: the
+  ET22 201ek).
+  - Their texture is 512x256: the Koliber's panel on top, as the base
+    copy, an electronic speed indicator below it: an LCD (the Hasler: the
+    date, the time HH:MM, the odometer in km; the Tramex: "Czas:" and
+    HH:MM:SS) and the speed on three seven-segment digits with a point
+    after it. The Tramex IC differs by its picture and a darker red.
+  - The panel is one RmlUi template for the four documents,
+    `koliber-panel.rml` (`maszyna-koliber`); a document gives its own
+    picture (the template's content, drawn under the panel).
+  - The digits are lit over the ones printed in the picture, slanted as
+    they are (about 10 degrees; MaSzyna draws a slanted LCD font beside
+    them): blocks in CSS, each digit's lit segments its classes from TSRE's
+    new `seven_segment` function (the user, 2026-11-30: a TSRE function, so
+    documents without Lua draw digits without a font;
+    `../scripting/rml-functions.md`), whole km/h without leading zeros. The
+    LCD's pixel font is Noto Sans bold.
+  - Rules: the speed indicator while the cab has power (`device.on`); the
+    panel as the base copy (the power and the radio). MaSzyna's variants
+    draw both with the battery or the converter and read no radio switch;
+    the indicator is not the radio's.
+  - Night by the sun, as the base copy: MaSzyna's variants turn the
+    panel's night colours on with the cab control `universal3`, which only
+    the ET22 201ek has, as its right door.
+  - The odometer is TSRE's (`eng.odometer`); MaSzyna's script makes one up
+    (a random 1 to 499,000 km kept in a file per vehicle).
+  - Found: MaSzyna's DDS pictures are stored bottom row first (its
+    screens' `openimage` turns them over); TSRE draws a picture as its file
+    stores it, so the documents turn theirs over (`transform: scale(1,
+    -1)`, the template's `flipped`; the guide says so). The base copy's
+    plain panel picture was upside down until now, unseen.
+  - Checked by display-render (`shared/render/koliber-variants.json`: 27
+    frames; `koliber.json` again for the base copy: its 12 frames within
+    40 levels of a pixel of the last renders, the picture turned over)
+    against MaSzyna's scripts in the harness
+    (`extra/maszyna-screens/scenarios/koliber-variants.json`;
+    `shared/compare/koliber-variants-tsre-vs-maszyna.png`).
+  - The harness: a ramp no longer holds its key after a later `set`
+    (`screens.py`). The capture harness's key actions take modifiers
+    (`["key", "Alt+R"]`: the cab radio).
+  - No copies of the variants in appdata: an `.mmd` naming one without
+    the assets pack keeps its texture.
+  - Against MaSzyna itself (the user asked, 2026-11-30: the Tramex IC's
+    picture looked off): native MaSzyna on the EP07-1024
+    (`wrzosy_eie8310.scn`, `extra/maszyna-screens/maszyna.sh`): its in-game
+    Tramex IC screen (a `python.viewport` window) has the same pixels as
+    the harness's and TSRE's document at every point sampled
+    (`shared/variants/maszyna-live/`): the IC's dark green panel, striped
+    below, is MaSzyna's own picture. In that cab the IC script is a second
+    radio part (`ekran_wlaczony_dorsz`) beside the base Koliber
+    (`ekran_wlaczony`). MaSzyna's camera could not be turned onto it under
+    Xvfb (its scenario panel takes the keys; panning with the mouse
+    overshoots). TSRE's cab of the same vehicle
+    (`shared/variants/captures/tramex-ic-find.json`): the texture's lower
+    half lies on the Unicontrols speedometer left of the windscreen, the
+    LCD line ("Czas:" and the time) on the strip under its dial, the red
+    digits in the dial's small window; no part seen shows its upper half
+    (the radio panel's area), so that part's look is not seen in this cab.
+  - Found on the way: the Python 3 base class in the MaSzyna checkout
+    (`staticFiles/python/local/abstractscreenrenderer.py`) uses `time`,
+    which a screen's `from time import time` replaces in the namespace the
+    screens share (the EP07's `screen_tablet.py`): every later picture load
+    fails. Not fixed there (the run used a copy with `import time as
+    _maszyna_time`). `maszyna.sh` gives the variants a writable
+    `scripts/kilometry` (their odometer files; the content is read only).

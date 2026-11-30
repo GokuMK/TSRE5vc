@@ -20,8 +20,9 @@ namespace Ui {
 // TSRE's functions for documents' data expressions (task scripting 02,
 // step 10; the list: docs/tasks/scripting/rml-functions.md), registered on
 // a document's data model (its context's: each display has its own):
-// format_time, format_date, pad, default, add_minutes, minutes_until and
-// cycle. Called as `{{ value | name(arguments) }}` or `name(arguments)`; an
+// format_time, format_date, pad, default, add_minutes, minutes_until,
+// countdown, bit, cycle, has and seven_segment. Called as
+// `{{ value | name(arguments) }}` or `name(arguments)`; an
 // empty value gives empty text (default excepted), wrong arguments empty
 // text and an RmlUi warning (the document's message for its author). They
 // read nothing but their arguments: RmlUi evaluates an expression again

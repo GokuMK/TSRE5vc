@@ -230,7 +230,10 @@ QString SimisDocument::resolve(QStringView written, const QString &holder, const
     if (rule == Rule::Documents && path.split(u'/').contains(u".."))
         return fail(QString("%1: '..' is not allowed here (a path down from the folder, or a root)").arg(written));
     const QString result = QDir::cleanPath(base + u'/' + path);
-    if (!game.isEmpty() && result.compare(game, PathCase) != 0 && !result.startsWith(game + u'/', PathCase))
+    // A document's path, with no `..`, stays below its folder or root (a
+    // shared document's own paths are its folder's, outside the game).
+    if (rule == Rule::Includes && !game.isEmpty() && result.compare(game, PathCase) != 0
+            && !result.startsWith(game + u'/', PathCase))
         return fail(QString("%1: leaves the game folder").arg(written));
     return result;
 }

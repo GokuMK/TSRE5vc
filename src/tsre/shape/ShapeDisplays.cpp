@@ -14,6 +14,7 @@
 #include <tsre/fileFunctions/FileBuffer.h>
 #include <tsre/fileFunctions/ParserX.h>
 #include <tsre/fileFunctions/ReadFile.h>
+#include <tsre/fileFunctions/RouteFiles.h>
 #include <tsre/renderer/RenderItem.h>
 #include <tsre/shape/MstsMaterials.h>
 #include <tsre/shape/ShapeAxes.h>
@@ -74,6 +75,7 @@ void field(Display &display, const QString &name, Values &values) {
         display.surface = surface.compare("paper", Qt::CaseInsensitive) == 0 ? Display::Surface::Paper
                 : surface.compare("glass", Qt::CaseInsensitive) == 0 ? Display::Surface::Glass
                 : Display::Surface::Shape;
+        display.surfaceStated = true;
     } else if (name == "refreshrate") {
         display.refreshSeconds = values.number();
     } else if (name == "power") {
@@ -227,8 +229,50 @@ QString documentsFolder(const QString &shapePath) {
     return QString();
 }
 
+QStringList sharedFolders() {
+    return {QStringLiteral("assets/displays"), QString("appdata/") + Game::AppDataVersion + "/ui/displays"};
+}
+
+QString sharedDocument(const QString &name, const QStringList &folders) {
+    if (name.isEmpty() || name.startsWith(QLatin1Char('.')) || name.contains(QLatin1Char('/'))
+            || name.contains(QLatin1Char('\\')))
+        return QString();
+    for (const QString &folder : folders) {
+        const QFileInfo file(folder + "/" + name + ".rml");
+        if (file.isFile())
+            return file.absoluteFilePath();
+    }
+    return QString();
+}
+
+bool isShared(const QString &documentPath, const QStringList &folders) {
+#ifdef Q_OS_WIN
+    constexpr Qt::CaseSensitivity sensitivity = Qt::CaseInsensitive;
+#else
+    constexpr Qt::CaseSensitivity sensitivity = Qt::CaseSensitive;
+#endif
+    // The folder itself too (RmlUi's base for a document's pictures); as
+    // written, and with links followed (a linked assets folder).
+    const auto within = [sensitivity](const QString &path, const QString &folder) {
+        return !path.isEmpty() && !folder.isEmpty()
+                && (path.compare(folder, sensitivity) == 0 || path.startsWith(folder + "/", sensitivity));
+    };
+    const QString path = QDir::cleanPath(QFileInfo(documentPath).absoluteFilePath());
+    const QString real = QFileInfo(documentPath).canonicalFilePath();
+    for (const QString &folder : folders)
+        if (within(path, QDir::cleanPath(QFileInfo(folder).absoluteFilePath()))
+                || within(real, QFileInfo(folder).canonicalFilePath()))
+            return true;
+    return false;
+}
+
 SimisDocument::Roots roots(const QString &path) {
     SimisDocument::Roots found;
+    found.route = Game::routeFolder();
+    if (isShared(path)) {
+        found.game = Game::root;
+        return found;
+    }
     const QStringList parts = QString(path).replace(QLatin1Char('\\'), QLatin1Char('/')).split(QLatin1Char('/'));
     for (int i = 0; i + 1 < parts.size(); ++i) {
         if (parts[i].compare("ROUTES", Qt::CaseInsensitive) == 0) {
@@ -242,20 +286,26 @@ SimisDocument::Roots roots(const QString &path) {
             break;
         }
     }
-    found.route = Game::routeFolder();
     return found;
 }
 
 QString documentFile(const QString &shapePath, const QString &document, QString *problem) {
     const QString folder = documentsFolder(shapePath);
+    // A plain name: a shared one where the shape's folder has none.
+    const QString written = document.trimmed();
+    const QString shared = written.endsWith(QLatin1String(".rml"), Qt::CaseInsensitive)
+            ? sharedDocument(written.chopped(4)) : QString();
     if (folder.isEmpty()) {
+        if (!shared.isEmpty())
+            return shared;
         if (problem)
             *problem = "the shape is in no route's or trainset's folder, so it has no DISPLAYS folder";
         return QString();
     }
     // As written by a file in that folder: no root and [[Here]] mean it.
-    return SimisDocument::resolve(document, folder + "/.sd", roots(shapePath), problem,
-                                  SimisDocument::Rule::Documents);
+    const QString own = SimisDocument::resolve(document, folder + "/.sd", roots(shapePath), problem,
+                                               SimisDocument::Rule::Documents);
+    return !shared.isEmpty() && !own.isEmpty() && !RouteFiles::exists(own) ? shared : own;
 }
 
 QString picturesFolder(const QString &documentPath) {

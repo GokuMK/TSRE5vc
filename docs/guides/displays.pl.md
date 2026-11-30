@@ -136,7 +136,7 @@ nazwach nie ma znaczenia. Plik `.sd` musi być plikiem tekstowym (Unicode).
 
 | Wpis | Wartości | Znaczenie |
 | --- | --- | --- |
-| `Document` | `"plik.rml"` | Dokument, w folderze `DISPLAYS` trasy albo zestawu taboru; może leżeć w podfolderze (`"tablice/odjazdy.rml"`), a ścieżka może zaczynać się od korzenia (`"[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rml"`: jeden dokument dla wielu zestawów taboru; rozdział 5, Ścieżki). Wymagany. |
+| `Document` | `"plik.rml"` | Dokument, w folderze `DISPLAYS` trasy albo zestawu taboru; może leżeć w podfolderze (`"tablice/odjazdy.rml"`), a ścieżka może zaczynać się od korzenia (`"[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rml"`: jeden dokument dla wielu zestawów taboru; rozdział 5, Ścieżki). Sama nazwa, której nie ma w folderze, to dokument wspólny (rozdział 5, Dokumenty wspólne). Wymagany. |
 | `Image` | `"nazwa.ace"` | Podmiana tekstury: obraz tekstury, tak jak nazywa go lista `images` kształtu (bez folderu). |
 | `ShapeHierarchy` | `"MACIERZ"` | Prostokąt: macierz, na której wisi. Opcjonalny: domyślnie korzeń kształtu. |
 | `Position` | `x y z` | Prostokąt: jego środek, w metrach, w układzie tej macierzy. |
@@ -170,7 +170,9 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   trasy dla dokumentu trasy, z własnego folderu zestawu taboru dla dokumentu
   pociągu. Formaty: ACE, DDS, PNG, JPG, BMP, TGA. Obrazy wczytują się w tle;
   wyświetlacz narysowany, zanim dotrą, jest rysowany ponownie, gdy tylko
-  będą gotowe.
+  będą gotowe. Obraz jest rysowany tak, jak zapisuje go plik, od górnego
+  wiersza; obrazy DDS MaSzyny są zapisane od dolnego wiersza, więc dokument
+  je odwraca: `transform: scale(1, -1)`.
 - **Arkusze stylów i skrypty** (`.rcss`, `.lua`) są czytane z folderu
   dokumentu.
 - **Ścieżki:** ścieżka w dokumencie (arkusz stylów, skrypt, obraz) i
@@ -183,7 +185,35 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   korzenia). Na przykład
   `<link type="text/rcss" href="[[Trainset]]/PKP_COMMON/DISPLAYS/ic.rcss"/>`.
   Nie używaj `..` ani ścieżek bezwzględnych: `..` jest odrzucane, a
-  dokument nie czyta niczego poza folderem gry i folderem interfejsu TSRE.
+  dokument nie czyta niczego poza folderem gry, folderem interfejsu TSRE i
+  folderem wspólnym, w którym leży.
+- **Dokumenty wspólne:** samą nazwę w `Document` (`"timetable.rml"`: bez
+  folderu i korzenia), której nie ma w folderze `DISPLAYS` trasy albo
+  zestawu taboru, TSRE szuka w swoim folderze `assets/displays` (Twoim:
+  dokumenty pobrane albo napisane dla wszystkich folderów gry; TSRE go nie
+  dostarcza), a potem we własnym `appdata/<wersja>/ui/displays`: książka
+  rozkładu jazdy, `timetable.rml`, i panel radiotelefonu w kabinie,
+  `koliber.rml` (`Input ( Eng )`, 512 × 128: przełącznik radia `cabRadio`,
+  jego kanał i głośność; kwadrat 4:1 albo tekstura ekranu, na przykład
+  `Document ( "koliber.rml" ) Image ( "radio.ace" ) Resolution ( 512 128 )
+  Surface ( Glass ) Input ( Eng )`). Kształt spoza trasy i zestawu taboru
+  (`GLOBAL`) też z nich korzysta, a własny dokument w `DISPLAYS` zawsze ma
+  pierwszeństwo. W dokumencie wspólnym ścieżki prowadzą w dół od jego
+  folderu (obrazy też), korzenie wskazują uruchomioną grę (`[[Textures]]`,
+  `[[Game]]`, `[[Route]]`…), a `[[Vehicle]]` jest odrzucany: nie ma jednego
+  pojazdu.
+- **Z bliska:** gracz przygląda się wyświetlaczowi klawiszem E: w kabinie
+  temu pod myszą, w czasie chodzenia prostokątowi w odległości do 10 m, w
+  który celuje środek widoku. Kamera staje przed nim, wyświetlacz zajmuje
+  60 % szerokości widoku (85 % wysokości dla wysokiego); za mały na to z
+  0,25 m jest przybliżany. Przytrzymany E oddala kamerę, Esc ją cofa. Gdy
+  gracz mu się przygląda, dokument dostaje klawisze jako pierwszy:
+  zdarzenia RmlUi `keydown` i `keyup` na swoim body (`onkeydown`,
+  porównując `event.parameters.key_identifier` z
+  `rmlui.key_identifier.X`) oraz tekst wpisany w aktywne pole tekstowe.
+  Klawisz zatrzymany przez obsługę (`event:StopPropagation()`) nie idzie
+  dalej; każdy inny działa jak dotąd (klawisze jazdy). E i Esc nigdy nie
+  trafiają do dokumentu.
 - **Współdzielenie:** wyświetlacze, które pokazują ten sam dokument z tymi
   samymi danymi wejściowymi (ten sam peron, stacja albo pociąg) w tej samej
   rozdzielczości, dzielą jedną teksturę: tablice jednej stacji, wagony
@@ -224,6 +254,7 @@ pociąg nie ma) daje pusty tekst, z wyjątkiem `default`.
 | `countdown(clock)` | Czas pozostały od zegara do danego czasu jako `H:MM:SS`, pusty, gdy minął. | `{{ train.departs \| countdown(clock) }}` → `0:07:20` |
 | `cycle(sekundy, a, b, …)` | Po kolei jedna z wartości według zegara, każda przez tyle sekund. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}`; `data-if="clock \| cycle(4, true, false)"` |
 | `has(słowo)` | Słowa rozdzielone spacjami zawierają to słowo: znaczniki wagonu. | `data-if="car.tags \| has('bike')"` |
+| `seven_segment(miejsce, miejsca)` | Zapalone segmenty jednego miejsca wyświetlacza siedmiosegmentowego jako nazwy klas `seg-a` do `seg-g` (`seg-dp`: kropka): wartość wyrównana do prawej na `miejsca` miejscach, `miejsce` od 0 z lewej; liczba bez części ułamkowej i bez zer na początku, tekst tak, jak jest (cyfry, `-`, litery takie jak `E`, `r`). Cyfry rysowane w CSS bez czcionki: każde miejsce to element z siedmioma segmentami, jedna reguła na segment go pokazuje (`.seg-a .a { display: block; }`). | `data-attr-class="'digit ' + (speed \| seven_segment(0, 3))"` |
 
 Zegar trafia do `cycle` i `minutes_until` jako `clock`: RmlUi oblicza
 wyrażenie ponownie tylko wtedy, gdy zmienią się dane w nim użyte. Są też
@@ -464,6 +495,11 @@ każdy pojazd i zapisuje wiersz rozkładu dla wszystkich.
   ciemny, chyba że dosięga go lampa. Drukowana tablica.
 - Bez `Surface` części podmienionej tekstury zachowują własny materiał
   kształtu, łącznie z PBR.
+- Dokument może to określić sam na swoim body, `<body surface="paper">`
+  (albo `"glass"`): liczy się to tam, gdzie jego blok nie podaje `Surface`
+  (prostokąt, podmieniona tekstura, papierowy rozkład jazdy tam, gdzie
+  powiązanie robi z ekranów szkło). Własne `Surface` bloku ma pierwszeństwo:
+  autor kształtu zna tę część.
 
 Tablica odjazdów z rozdziału 1 jest pokazana na oba sposoby, w dzień pod
 dachem peronu.
@@ -480,7 +516,6 @@ Problemy pojawiają się w **Okno > Błędy i komunikaty**, każdy jeden raz:
 - `ShapeHierarchy`, której kształt nie ma (prostokąt wisi na korzeniu
   kształtu);
 - nie znaleziono obrazu;
-- `Input ( Eng )` wyświetlacza, jeszcze nieobsługiwany;
 - dokument się nie wczytał, a także błędy i ostrzeżenia RmlUi w dokumencie
   (szczegóły są w dzienniku).
 

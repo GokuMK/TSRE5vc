@@ -24,6 +24,7 @@
 struct SoundListener;
 #include <vector>
 #include <tsre/camera/CameraMount.h>
+#include <tsre/camera/DisplayFocus.h>
 #include <tsre/trains/VehicleDefinition.h>
 #include <tsre/sound/CarSoundInput.h>
 #include <tsre/trains/CarExhaust.h>
@@ -245,6 +246,11 @@ public:
         std::shared_ptr<Ui::DisplayDocument> document;
         float distance = 0.0f;
         float x = 0.0f, y = 0.0f;
+        // The display's face in the ray's space (task scripting 10: a
+        // square's from its matrix, a replaced texture's from the triangle
+        // met); `faced` false where it has none.
+        bool faced = false;
+        DisplayFocus::Face face;
     };
     CabTouch pickCabDisplay(const float *origin, const float *direction);
     // A control's display key (task scripting 07): the document of the

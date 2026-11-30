@@ -230,6 +230,9 @@ void CameraFree::update(float fps) {
         }
     }
     
+        // Looking at a display: held where the look puts it.
+        if (focusHeld)
+            return;
         if(moveF){
             if (jestcontrol == 1) {
                 moveUp();
@@ -270,6 +273,32 @@ void CameraFree::keepInMount() {
     }
     if (mount.turnLimit[1] > 0.0f)
         playerRot[1] = std::clamp(playerRot[1], mount.look[1] - mount.turnLimit[1], mount.look[1] + mount.turnLimit[1]);
+}
+
+void CameraFree::ownPose(float position[3], float look[2]) const {
+    std::copy(playerPos, playerPos + 3, position);
+    look[0] = playerRot[0];
+    look[1] = playerRot[1];
+}
+
+void CameraFree::setOwnPose(const float position[3], const float look[2]) {
+    std::copy(position, position + 3, playerPos);
+    playerRot[0] = look[0];
+    playerRot[1] = look[1];
+}
+
+// getPos's and getTarget's the other way: the place less what it rides,
+// turned back by its yaw; the look less its yaw and pitch.
+void CameraFree::ownOf(const float *place, const float *forward, float position[3], float look[2]) const {
+    const float d[3] = {place[0] - relativePos[0], place[1] - relativePos[1], place[2] - relativePos[2]};
+    const float c = std::cos(-relativeRot[0]), s = std::sin(-relativeRot[0]);
+    position[0] = c * d[0] + s * d[2];
+    position[1] = d[1];
+    position[2] = -s * d[0] + c * d[2];
+    look[0] = std::atan2(forward[0], forward[2]) - relativeRot[0];
+    // Its pitch within the camera's own limit (patrzY's: straight down or
+    // up has no view).
+    look[1] = std::clamp(std::asin(std::clamp(forward[1], -1.0f, 1.0f)) - relativeRot[1], -1.57f, 1.57f);
 }
 
 void CameraFree::stepBy(const float move[3]) {
@@ -327,10 +356,14 @@ void CameraFree::moveDown() {
 }
 
 void CameraFree::patrzX(float f) {
+    if (focusHeld)
+        return;
     playerRot[0] = (float) (playerRot[0] + f);
 }
 
 void CameraFree::patrzY(float f) {
+    if (focusHeld)
+        return;
     playerRot[1] = (float) (playerRot[1] + f);
     if (playerRot[1] > 1.57) {
         playerRot[1] = (float) 1.57;
@@ -368,7 +401,7 @@ void CameraFree::check_coords() {
 }
 
 void CameraFree::MouseMove(QMouseEvent* e) {
-    if (lpm != 0 || rpm != 0) {
+    if ((lpm != 0 || rpm != 0) && !focusHeld) {
         patrzX(Game::mouseSpeed*(float)(starex - e->position().x())/30.0*(fov/45.0));
         patrzY(Game::mouseSpeed*(float)(starey - e->position().y())/30.0*(fov/45.0));
     }

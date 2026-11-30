@@ -66,7 +66,8 @@ public:
     // TRAINS/TRAINSET, its textures/ as TEXTURES).
     bool reads(const QString &path) const;
     // A display's document TSRE loads: its game folder becomes readable
-    // (::ShapeDisplays::roots), its own folder for one outside a game's.
+    // (::ShapeDisplays::roots), its own folder for one outside a game's (a
+    // shared one's: assets/displays).
     void loadsFrom(const QString &document);
     // Where the pointer shape RmlUi asks for ("pointer", "text", "move" or
     // empty) goes: the view showing the documents.

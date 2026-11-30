@@ -1494,6 +1494,10 @@ Eng::CabTouch Eng::pickCabDisplay(const float *origin, const float *direction) {
     touch.distance = met.distance;
     touch.x = met.x;
     touch.y = met.y;
+    if (met.document != nullptr) {
+        touch.faced = true;
+        touch.face = DisplayFocus::squareFace(met.square);
+    }
     // A replaced texture's (a display the cab's description gives): the
     // nearest of the picker's screen parts (no control's: the controls lying
     // on a screen, MaSzyna's touch zones, passed over; the widget lets a
@@ -1520,6 +1524,7 @@ Eng::CabTouch Eng::pickCabDisplay(const float *origin, const float *direction) {
         touch.distance = hit.distance;
         touch.x = u * float(size.width());
         touch.y = (1.0f - v) * float(size.height());
+        touch.faced = DisplayFocus::textureFace(hit.corners, hit.cornerUvs, hit.uv, touch.face);
         break;
     }
     return touch;

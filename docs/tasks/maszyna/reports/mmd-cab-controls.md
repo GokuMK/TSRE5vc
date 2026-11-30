@@ -148,6 +148,8 @@ expanded.
 | cablight_sw | cabLight | |
 | wipers_sw | wipers | multi-position vs on/off |
 | radio_sw | cabRadio | |
+| radiochannelnext_sw, radiochannelprev_sw | radioChannel | 1 to 10, with the radio on (task 08, 2026-11-29) |
+| radiovolumenext_sw, radiovolumeprev_sw | radioVolume | 0 to 1 in eighths, with the radio on |
 | mirrors_sw | mirrors | |
 | door_*_sw | doorsLeft, doorsRight | |
 
