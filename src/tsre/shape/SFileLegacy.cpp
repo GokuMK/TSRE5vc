@@ -631,10 +631,12 @@ void SFileLegacy::loadSd() {
                     ParserX::SkipToken(data);
                     continue;
                 }
-                // Displays (task scripting 02).
-                if (sh == ("esd_tsredisplay")) {
+                // Displays (task scripting 02); cameras and mirrors (task
+                // scripting 11).
+                ShapeDisplays::Display::Kind displayKind;
+                if (ShapeDisplays::blockKind(sh, displayKind)) {
                     ShapeDisplays::Display display;
-                    if (ShapeDisplays::readBlock(data, display))
+                    if (ShapeDisplays::readBlock(data, display, displayKind))
                         sdDisplays.push_back(display);
                     else
                         sdDisplayProblems << ShapeDisplays::leftOut(display);

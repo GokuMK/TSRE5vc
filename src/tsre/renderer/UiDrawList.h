@@ -59,6 +59,11 @@ struct UiDrawList {
     // TexLib ids: straight alpha, premultiplied when drawn; draws of one
     // TexLib has not loaded yet are left out.
     std::unordered_map<quint64, int> libraryTextures;
+    // A renderer's own texture objects (task scripting 11: a camera's view
+    // or its placeholder in a document's picture, view:<name>), as
+    // RenderItem::Material::textureObject takes them; premultiplied as they
+    // are (a view is opaque). A draw of 0 is left out.
+    std::unordered_map<quint64, unsigned int> objectTextures;
     // Released since a renderer last drew the list.
     std::vector<quint64> releasedGeometries;
     std::vector<quint64> releasedTextures;

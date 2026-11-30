@@ -298,7 +298,23 @@ bool DisplayDocument::due() const {
     const bool starting = !drawnReady;
     return (seconds > 0.0f && last.elapsed() >= qint64(1000.0f * seconds))
             || (starting && last.elapsed() >= StartRefresh)
-            || (picturesPending && last.elapsed() >= PicturesRetry);
+            || (picturesPending && last.elapsed() >= PicturesRetry) || viewsChanged();
+}
+
+void DisplayDocument::showViews(unsigned int frame) {
+    for (const QString &name : views)
+        if (std::shared_ptr<ViewSurface> s = viewSurfaces().find(viewOwner, name))
+            s->shownFrame = frame;
+}
+
+bool DisplayDocument::viewsChanged() const {
+    for (int i = 0; i < views.size(); ++i) {
+        const std::shared_ptr<ViewSurface> s = viewSurfaces().find(viewOwner, views[i]);
+        const quint64 version = s ? s->version : 0;
+        if (size_t(i) >= viewVersions.size() || viewVersions[size_t(i)] != version)
+            return true;
+    }
+    return false;
 }
 
 bool DisplayDocument::key(const QString &name, bool pressed) {
@@ -374,6 +390,9 @@ qint64 DisplayDocument::waiting() const {
     qint64 interval = seconds > 0.0f ? qint64(1000.0f * seconds) : PicturesRetry;
     if (!drawnReady)
         interval = std::min(interval, StartRefresh);
+    // A camera's new picture (task scripting 11): due since its last draw.
+    if (viewsChanged())
+        interval = 0;
     return last.elapsed() - (picturesPending ? std::min(interval, PicturesRetry) : interval);
 }
 
@@ -529,6 +548,12 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             displayMessage(true, qtTrId("displays.document.load").arg(file));
             return;
         }
+        // Its pictures of cameras' views (task scripting 11): the texture
+        // of the camera of that name, its car's or its train's.
+        display->setViews([this](const QString &name) {
+            const std::shared_ptr<ViewSurface> s = viewSurfaces().find(viewOwner, name);
+            return s ? s->texture : 0u;
+        });
         // Its device's start (task scripting 08).
         start = std::make_unique<DeviceStart>();
         start->read(display->document());
@@ -556,6 +581,12 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
     display->update();
     display->draw(renderer);
     picturesPending = display->picturesPending();
+    views = display->viewNames();
+    viewVersions.clear();
+    for (const QString &name : views) {
+        const std::shared_ptr<ViewSurface> s = viewSurfaces().find(viewOwner, name);
+        viewVersions.push_back(s ? s->version : 0);
+    }
     drawn = true;
     touched = false;
     drawnOn = model->device.on;

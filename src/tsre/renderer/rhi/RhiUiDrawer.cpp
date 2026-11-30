@@ -13,6 +13,7 @@
 #include <tsre/renderer/UiProjection.h>
 #include <tsre/renderer/MemoryLog.h>
 #include <tsre/renderer/rhi/RhiProgram.h>
+#include <tsre/renderer/rhi/RhiTextures.h>
 
 #include <QDebug>
 #include <QDateTime>
@@ -232,6 +233,13 @@ QRhiShaderResourceBindings *RhiUiDrawer::bindingsFor(UiDrawList &list, quint64 t
         bool mipmapped = false;
         QRhiTexture *sampled = library ? library(fromLibrary->second, mipmapped) : nullptr;
         return sampled != nullptr ? makeBindings(texture, sampled, mipmapped) : nullptr;
+    }
+    // A renderer's texture object (task scripting 11: a view's), mipmapped
+    // as drawUiTexture's and the views' are; null leaves the draw out.
+    const auto object = list.objectTextures.find(texture);
+    if (object != list.objectTextures.end()) {
+        QRhiTexture *sampled = object->second != 0 ? RhiTextures::texture(object->second) : nullptr;
+        return sampled != nullptr ? makeBindings(texture, sampled, true) : nullptr;
     }
     auto made = textures.find(texture);
     if (made == textures.end()) {

@@ -54,6 +54,12 @@ template <class Values>
 void field(Display &display, const QString &name, Values &values) {
     if (name == "document") {
         display.document = values.string().trimmed();
+    } else if (name == "view") {
+        display.view = values.string().trimmed();
+    } else if (name == "fov") {
+        display.fov = values.number();
+    } else if (name == "far") {
+        display.farthest = values.number();
     } else if (name == "name") {
         display.name = values.string().trimmed();
     } else if (name == "image") {
@@ -92,22 +98,49 @@ void field(Display &display, const QString &name, Values &values) {
 }
 
 // A square needs its size; a texture its image. Whether it is a display.
-bool finish(Display &display) {
+// A display block with a View and no Document shows a camera's picture
+// (task scripting 11). A camera needs its name and its place (a Position:
+// its square, sized one metre, is its place and look); a mirror its name
+// and its glass (a square).
+bool finish(Display &display, Display::Kind kind) {
+    if (kind == Display::Kind::Camera) {
+        display.kind = kind;
+        if (display.square)
+            for (float &s : display.size)
+                s = 1.0f;
+        display.image.clear();
+        return !display.name.isEmpty() && display.square;
+    }
+    display.kind = kind == Display::Kind::Mirror ? kind
+            : display.document.isEmpty() && !display.view.isEmpty() ? Display::Kind::View : Display::Kind::Document;
     display.square = display.square && display.image.isEmpty() && display.size[0] > 0.0f && display.size[1] > 0.0f;
+    if (display.kind == Display::Kind::Mirror)
+        return !display.name.isEmpty() && display.square;
+    if (display.kind == Display::Kind::View)
+        return display.square || !display.image.isEmpty();
     return !display.document.isEmpty() && (display.square || !display.image.isEmpty());
 }
 
 }
 
 QString leftOut(const Display &display) {
-    if (display.document.isEmpty())
+    if ((display.kind == Display::Kind::Camera || display.kind == Display::Kind::Mirror) && display.name.isEmpty())
+        //% "no Name"
+        return qtTrId("displays.block.no.name");
+    if (display.kind == Display::Kind::Camera)
+        //% "no Position"
+        return qtTrId("displays.block.no.position");
+    if (display.kind == Display::Kind::Mirror)
+        //% "no Position and Size"
+        return qtTrId("displays.block.no.square");
+    if (display.document.isEmpty() && display.kind != Display::Kind::View)
         //% "no Document"
         return qtTrId("displays.block.no.document");
     //% "neither an Image nor a Position and a Size"
     return qtTrId("displays.block.no.place");
 }
 
-bool readBlock(FileBuffer *data, Display &display) {
+bool readBlock(FileBuffer *data, Display &display, Display::Kind kind) {
     display = Display();
     Tokens tokens{data};
     QString sh;
@@ -115,7 +148,19 @@ bool readBlock(FileBuffer *data, Display &display) {
         field(display, sh, tokens);
         ParserX::SkipToken(data);
     }
-    return finish(display);
+    return finish(display, kind);
+}
+
+bool blockKind(const QString &name, Display::Kind &kind) {
+    if (name == QLatin1String("esd_tsredisplay"))
+        kind = Display::Kind::Document;
+    else if (name == QLatin1String("esd_tsrecamera"))
+        kind = Display::Kind::Camera;
+    else if (name == QLatin1String("esd_tsremirror"))
+        kind = Display::Kind::Mirror;
+    else
+        return false;
+    return true;
 }
 
 void mirror(Display &display) {
@@ -125,13 +170,17 @@ void mirror(Display &display) {
 
 QVector<Display> read(const SFileDetail::Node &shape, QStringList *problems) {
     QVector<Display> displays;
-    for (const SFileDetail::Node block : shape.children("esd_tsredisplay")) {
+    // In the file's order (task scripting 11: cameras and mirrors besides).
+    for (const SFileDetail::Node block : shape.children()) {
+        Display::Kind kind;
+        if (!blockKind(block.name().toLower(), kind))
+            continue;
         Display display;
         for (const SFileDetail::Node value : block.children()) {
             Scalars scalars{value};
             field(display, value.name().toLower(), scalars);
         }
-        if (finish(display))
+        if (finish(display, kind))
             displays.push_back(display);
         else if (problems != nullptr)
             *problems << leftOut(display);
@@ -182,9 +231,11 @@ QVector<Display> read(const QString &shapePath) {
         ParserX::GetString(data);
         while (!((sh = ParserX::NextTokenInside(data).toLower()) == "")) {
             Display display;
-            if (sh == "esd_tsredisplay" && readBlock(data, display))
-                displays.push_back(display);
-            else if (sh == "esd_tsreaxes")
+            Display::Kind kind;
+            if (blockKind(sh, kind)) {
+                if (readBlock(data, display, kind))
+                    displays.push_back(display);
+            } else if (sh == "esd_tsreaxes")
                 axes = ParserX::GetString(data);
             ParserX::SkipToken(data);
         }

@@ -546,3 +546,75 @@ for its texture or its square, and keep the rest.
   still drawn again (the same picture).
 - Not yet: displays in cabs (the cab's screens, CVF) and clicking on a
   display; both come later.
+
+## 12. Cameras and mirrors
+
+A vehicle can carry cameras and mirrors, blocks in its model's `.sd`
+beside its displays:
+
+- **A camera** (`ESD_TSRECamera`): a place and a look on the vehicle.
+  Monitors show its picture: a display block with `View` instead of
+  `Document`, or a picture in a document.
+- **A mirror** (`ESD_TSREMirror`): a glass, a square on the vehicle. It
+  shows the scene reflected in it as the eye sees it from where it is.
+
+```
+ESD_TSRECamera (
+    Name ( "rear-left" )
+    ShapeHierarchy ( "LUSTERKO_L" )
+    Position ( -1.62 2.9 0.4 )
+    Rotation ( 0 180 0 )
+    Fov ( 60 )
+    Resolution ( 512 384 )
+    RefreshRate ( 0.066 )
+    Far ( 300 )
+)
+ESD_TSREMirror (
+    Name ( "left" )
+    ShapeHierarchy ( "szybka_lusterko_l" )
+    Position ( 0 0 0.002 )
+    Size ( 0.22 0.33 0 )
+)
+ESD_TSREDisplay (
+    View ( "rear-left" )
+    Image ( "monitor.ace" )
+)
+```
+
+| Entry | Camera | Mirror | Meaning |
+| --- | --- | --- | --- |
+| `Name` | Required | Required | Its name: `View` and `view:` pictures find a camera by it. |
+| `ShapeHierarchy`, `Position`, `Rotation` | `Position` required | `Position` required | As a square's (section 4). A camera looks the way a square faces (+z after its turn), its up +y. A mirror's glass is the square, reflecting on the side it faces. Both move with their matrix: a folding arm takes them along. |
+| `Size` | | Required | The glass's width and height in metres (the third value 0). |
+| `Fov` | Optional, 60 | | The camera's vertical field of view in degrees. |
+| `Resolution` | Optional, 512 × 384 | Optional, 256 pixels along the glass's longer side | Its picture in pixels. |
+| `RefreshRate` | Optional | | Seconds between a camera's pictures (`0.066`: 15 a second); none: as often as the frame's budget lets. |
+| `Far` | Optional | Optional | How far it sees, metres; none: 500. |
+
+Showing a camera:
+
+- `View ( "name" )` in a display block, with an `Image` or a square
+  (section 4) and no `Document`: the camera's picture fills it.
+- In a document: `<img src="view:name"/>`, its size as the style gives
+  it. A monitor's own layout (two cameras side by side with their labels)
+  is a document with such pictures, redrawn when a camera has a new
+  picture.
+- A name finds the vehicle's own camera first, then the nearest car's in
+  its train: a cab's monitor shows the cameras on the unit's other cars.
+
+Mirrors follow Settings → Rendering → Reflections: with reflections off,
+a mirror shows the model's own glass.
+
+Each frame draws at most one mirror (one in front of the eye, within
+40 m) and one camera (one shown in that frame, due by its
+`RefreshRate`), the longest waiting first.
+
+Until TSRE's renderers draw the views (a renderer task), each camera and
+mirror shows a placeholder: colour bars, its name, `camera` or `mirror`.
+That is enough to place them and to lay out monitors. For tests,
+`TSRE_VIEW_SURFACES=placeholder` keeps the placeholders and
+`TSRE_VIEW_SURFACES=off` leaves cameras and mirrors out.
+
+Not yet: route cameras (platform monitors), a closer look (E) at a
+monitor and touch on it, mirrors found in a model without an `.sd`
+(MaSzyna's).

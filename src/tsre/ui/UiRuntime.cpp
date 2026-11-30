@@ -9,6 +9,7 @@
  */
 
 #include <tsre/ui/UiRuntime.h>
+#include <tsre/ui/UiRenderInterface.h>
 #include <tsre/Game.h>
 #include <tsre/ui/UiDisplayDocument.h>
 #include <tsre/ui/UiDeviceStart.h>
@@ -131,6 +132,11 @@ public:
         translated.clear();
         if (file.isEmpty())
             return;
+        // A camera's view (task scripting 11), no file: RenderInterface.
+        if (RenderInterface::viewName(file)) {
+            translated = path;
+            return;
+        }
         if (QDir::isAbsolutePath(file)) {
             if (running != nullptr && running->reads(file))
                 translated = path;

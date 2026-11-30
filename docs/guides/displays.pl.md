@@ -553,3 +553,75 @@ jego prostokąta, a resztę zostaw.
   wyświetlacz zegara wciąż jest rysowany ponownie (ten sam obraz).
 - Jeszcze nie: wyświetlacze w kabinie (ekrany kabiny, CVF) i klikanie w
   wyświetlacz; oba przyjdą później.
+
+## 12. Kamery i lusterka
+
+Pojazd może mieć kamery i lusterka, bloki w `.sd` jego modelu obok
+wyświetlaczy:
+
+- **Kamera** (`ESD_TSRECamera`): miejsce i kierunek patrzenia na
+  pojeździe. Monitory pokazują jej obraz: blok wyświetlacza z `View`
+  zamiast `Document` albo obraz w dokumencie.
+- **Lusterko** (`ESD_TSREMirror`): szyba, kwadrat na pojeździe. Pokazuje
+  scenę odbitą w nim tak, jak oko widzi ją z miejsca, w którym jest.
+
+```
+ESD_TSRECamera (
+    Name ( "rear-left" )
+    ShapeHierarchy ( "LUSTERKO_L" )
+    Position ( -1.62 2.9 0.4 )
+    Rotation ( 0 180 0 )
+    Fov ( 60 )
+    Resolution ( 512 384 )
+    RefreshRate ( 0.066 )
+    Far ( 300 )
+)
+ESD_TSREMirror (
+    Name ( "left" )
+    ShapeHierarchy ( "szybka_lusterko_l" )
+    Position ( 0 0 0.002 )
+    Size ( 0.22 0.33 0 )
+)
+ESD_TSREDisplay (
+    View ( "rear-left" )
+    Image ( "monitor.ace" )
+)
+```
+
+| Pole | Kamera | Lusterko | Znaczenie |
+| --- | --- | --- | --- |
+| `Name` | Wymagane | Wymagane | Nazwa: po niej `View` i obrazy `view:` znajdują kamerę. |
+| `ShapeHierarchy`, `Position`, `Rotation` | `Position` wymagane | `Position` wymagane | Jak w kwadracie (rozdział 4). Kamera patrzy tam, gdzie zwrócony jest kwadrat (+z po obrocie), jej góra to +y. Szyba lusterka to kwadrat, odbijający po stronie, w którą jest zwrócony. Oba poruszają się ze swoją macierzą: składane ramię zabiera je ze sobą. |
+| `Size` | | Wymagane | Szerokość i wysokość szyby w metrach (trzecia wartość 0). |
+| `Fov` | Opcjonalne, 60 | | Pionowy kąt widzenia kamery w stopniach. |
+| `Resolution` | Opcjonalne, 512 × 384 | Opcjonalne, 256 pikseli wzdłuż dłuższego boku szyby | Obraz w pikselach. |
+| `RefreshRate` | Opcjonalne | | Sekundy między obrazami kamery (`0.066`: 15 na sekundę); bez niego: tak często, jak pozwala budżet klatki. |
+| `Far` | Opcjonalne | Opcjonalne | Jak daleko widzi, w metrach; bez niego: 500. |
+
+Pokazywanie kamery:
+
+- `View ( "nazwa" )` w bloku wyświetlacza, z `Image` albo kwadratem
+  (rozdział 4) i bez `Document`: obraz kamery go wypełnia.
+- W dokumencie: `<img src="view:nazwa"/>`, o rozmiarze ze stylu. Własny
+  układ monitora (dwie kamery obok siebie z podpisami) to dokument z
+  takimi obrazami, rysowany ponownie, gdy kamera ma nowy obraz.
+- Nazwa znajduje najpierw kamerę tego samego pojazdu, potem najbliższego
+  wagonu w jego pociągu: monitor w kabinie pokazuje kamery na innych
+  członach jednostki.
+
+Lusterka idą za Ustawienia → Renderowanie → Odbicia: przy wyłączonych
+odbiciach lusterko pokazuje własną szybę modelu.
+
+Każda klatka rysuje najwyżej jedno lusterko (przed okiem, w promieniu
+40 m) i jedną kamerę (pokazaną w tej klatce, gdy minie jej
+`RefreshRate`), najdłużej czekające najpierw.
+
+Dopóki renderery TSRE nie rysują widoków (zadanie renderera), każda
+kamera i lusterko pokazuje obraz zastępczy: paski kolorów, nazwę,
+`camera` albo `mirror`. To wystarczy, by je ustawić i rozplanować
+monitory. Do testów `TSRE_VIEW_SURFACES=placeholder` zostawia obrazy
+zastępcze, a `TSRE_VIEW_SURFACES=off` pomija kamery i lusterka.
+
+Jeszcze nie: kamery na trasie (monitory na peronach), bliższe spojrzenie
+(E) na monitor i dotyk, lusterka znalezione w modelu bez `.sd`
+(MaSzyny).

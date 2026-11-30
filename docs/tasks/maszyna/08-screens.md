@@ -321,7 +321,11 @@ composed of still photographs per unit number and backgrounds chosen by
 season, tracks and platform; the Elf's camera box shows icons only. MaSzyna
 renders no camera into a texture (its "mirror" is a camera jump to the
 mirror's place). The user: **skip the fake mirrors**; TSRE goes the real
-render route (a view rendered into a texture), a later task.
+render route (a view rendered into a texture), a later task: task scripting
+11 (2026-11-30, cameras and mirrors as view surfaces: `ESD_TSRECamera`,
+`ESD_TSREMirror`, `View` displays, `view:` pictures; placeholders until
+renderer task 53 draws the views). The Impuls's and the Elf's monitors as
+documents with `view:` pictures are its content step.
 
 ## Makers' names and logos (the user, 2026-11-28)
 

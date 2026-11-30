@@ -24,7 +24,9 @@
 #include <tsre/map/OsmMapLayer.h>
 #include <tsre/ui/UiRouteDisplays.h>
 #include <tsre/ui/UiShapeDisplays.h>
+#include <tsre/ui/UiRenderInterface.h>
 #include <tsre/ui/UiRuntime.h>
+#include <tsre/ui/UiViewSurfaces.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/Game.h>
 
@@ -226,6 +228,19 @@ div { position: absolute; top: 0; width: 8px; height: 8px; }
 // The same layout: the corner a picture from the route's TEXTURES (blue),
 // the bound colour set by Lua on `displayupdate` (green before noon,
 // magenta after).
+// A camera's view in a picture (task scripting 11): the left half the
+// view, the right half black.
+const char *const ViewDocument = R"(<rml>
+<head>
+<style>
+body, img { display: block; }
+body { margin: 0; width: 64px; height: 32px; background-color: #000000; }
+img { position: absolute; left: 0; top: 0; width: 32px; height: 32px; }
+</style>
+</head>
+<body><img src="view:rear"/></body>
+</rml>)";
+
 const char *const PictureDocument = R"(<rml>
 <head>
 <style>
@@ -487,9 +502,103 @@ void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const Q
                "a document's own template named tsre-device refused: TSRE's used");
 }
 
+// A view surface's pictures with OpenGL (task scripting 11): a renderer's
+// texture in a document's picture (view:rear), a document showing its car's
+// camera (shown when seen, due again on a new picture), a mirror's
+// placeholder drawn and freed.
+void checkViewsOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QString &viewPath) {
+    OpenGL3Renderer renderer;
+    // A renderer's texture: 4 x 4, red.
+    GLuint red = 0;
+    f->glGenTextures(1, &red);
+    f->glBindTexture(GL_TEXTURE_2D, red);
+    const std::vector<unsigned char> pixels(4 * 4 * 4, 0);
+    std::vector<unsigned char> filled = pixels;
+    for (size_t i = 0; i < filled.size(); i += 4) {
+        filled[i] = 255;
+        filled[i + 3] = 255;
+    }
+    f->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, filled.data());
+    f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    f->glBindTexture(GL_TEXTURE_2D, 0);
+    {
+        Ui::Display display(64, 32);
+        display.setViews([red](const QString &name) { return name == "rear" ? unsigned(red) : 0u; });
+        const bool loaded = display.load(viewPath);
+        display.update();
+        const unsigned int texture = display.draw(renderer);
+        const QByteArray rows = texture != 0 ? readGl(f, texture, 0, 64, 32) : QByteArray();
+        test.check(loaded && texture != 0 && looks(at(rows, 64, 8, 16), 255, 0, 0)
+                           && looks(at(rows, 64, 48, 16), 0, 0, 0) && display.viewNames() == QStringList{"rear"},
+                   "OpenGL: a picture of a camera's view (view:rear) drawn with the renderer's texture: "
+                           + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 8, 16)) + " "
+                                                                         + text(at(rows, 64, 48, 16))));
+        display.release(renderer);
+    }
+    {
+        // A car's document showing its car's camera: found by its owner in
+        // the registry, marked shown when the document is seen, drawn again
+        // when the camera has a new picture.
+        Ui::ViewSurfaces surfaces;
+        ShapeDisplays::Display block;
+        block.kind = ShapeDisplays::Display::Kind::Camera;
+        block.name = "rear";
+        std::shared_ptr<Ui::ViewSurface> camera = surfaces.make(block, {4, 1, -1, nullptr});
+        camera->texture = red;
+        Ui::DisplayDocument document(viewPath, QSize(64, 32), 0.0f, ShapeDisplays::Display::Input::Car);
+        document.setViewOwner({4, 1, -1, nullptr});
+        document.setViewSurfaces(&surfaces);
+        document.draw(renderer, QDateTime(QDate(2026, 11, 30), QTime(12, 0)), Ui::DisplayDocument::Data());
+        const QByteArray rows = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
+        document.see(7, 2.0f);
+        const bool shown = camera->shownFrame == 7;
+        const bool quiet = !document.due();
+        ++camera->version;
+        const bool again = document.due() && document.waiting() >= 0;
+        test.check(!rows.isEmpty() && looks(at(rows, 64, 8, 16), 255, 0, 0) && shown && quiet && again,
+                   QString("OpenGL: a car's document shows its car's camera (its owner's), marks it shown when seen "
+                           "(%1), is not due until the camera's next picture (%2, %3)")
+                           .arg(shown).arg(quiet).arg(again));
+        document.release(renderer);
+    }
+    {
+        // A mirror's placeholder: drawn once at its size (256 pixels along
+        // the glass's longer side), its colour bars at the top left, its
+        // grey ramp's white at the bottom right; freed when no one holds it.
+        Ui::ViewSurfaces surfaces;
+        ShapeDisplays::Display block;
+        block.kind = ShapeDisplays::Display::Kind::Mirror;
+        block.name = "left";
+        block.size[0] = 0.2f;
+        block.size[1] = 0.3f;
+        std::shared_ptr<Ui::ViewSurface> mirror = surfaces.make(block, {});
+        surfaces.prepare(renderer);
+        const unsigned int texture = mirror->texture;
+        const QSize size = mirror->size;
+        const QByteArray rows = texture != 0 ? readGl(f, texture, 0, size.width(), size.height()) : QByteArray();
+        const bool drawn = !rows.isEmpty() && mirror->placeholder && mirror->version == 1
+                && looks(at(rows, size.width(), 2, 2), 192, 192, 192)
+                && looks(at(rows, size.width(), size.width() - 3, size.height() - 3), 255, 255, 255);
+        surfaces.prepare(renderer);
+        const bool once = mirror->version == 1;
+        mirror.reset();
+        surfaces.prepare(renderer);
+        test.check(size == QSize(171, 256) && drawn && once && surfaces.count() == 0 && !f->glIsTexture(texture),
+                   QString("OpenGL: a mirror's placeholder drawn once at its size (%1x%2), freed with its surface: "
+                           "%3 %4")
+                           .arg(size.width()).arg(size.height())
+                           .arg(rows.isEmpty() ? QString("none") : text(at(rows, size.width(), 2, 2)))
+                           .arg(rows.isEmpty() ? QString() : text(at(rows, size.width(), size.width() - 3,
+                                                                    size.height() - 3))));
+    }
+    f->glDeleteTextures(1, &red);
+}
+
 void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &extraPath, const QString &trainPath,
                  const QString &functionsPath, const QString &picturePath, const QString &carPath,
-                 const QString &engPath, const QString &devicePath, const QString &keysPath) {
+                 const QString &engPath, const QString &devicePath, const QString &keysPath,
+                 const QString &viewPath) {
     QOpenGLContext context;
     QSurfaceFormat format;
     format.setVersion(3, 3);
@@ -507,6 +616,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         return;
     }
     QOpenGLExtraFunctions *f = context.extraFunctions();
+    checkViewsOpenGl(test, f, viewPath);
     {
         OpenGL3Renderer renderer;
         Ui::Display display(64, 32);
@@ -834,7 +944,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
     context.doneCurrent();
 }
 
-void checkRhi(TokenTest::Suite &test, const QString &path) {
+void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPath) {
     // On OpenGL (core.rendering.rhiApi=opengl) QRhi takes GLSL 330 shaders,
     // TSRE's, only from a core profile context; the default format the app
     // sets asks for none.
@@ -897,10 +1007,236 @@ void checkRhi(TokenTest::Suite &test, const QString &path) {
             && looks(at(rows, 64, 60, 3), 255, 255, 0);
     test.check(flipped, "QRhi " + backend + ": drawn bottom row first: " + text(at(rows, 64, 4, 27)) + " "
                                 + text(at(rows, 64, 4, 4)) + " " + text(at(rows, 64, 60, 3)));
+    // A picture of a camera's view (task scripting 11): a renderer's
+    // texture, red (a target cleared so).
+    const unsigned int viewHandle = RhiTextures::createTarget(4, 4);
+    QRhiTexture *viewTexture = RhiTextures::texture(viewHandle);
+    std::unique_ptr<QRhiTextureRenderTarget> viewTarget(
+            viewTexture != nullptr ? rhi->newTextureRenderTarget({QRhiColorAttachment(viewTexture)}) : nullptr);
+    std::unique_ptr<QRhiRenderPassDescriptor> viewPass(viewTarget ? viewTarget->newCompatibleRenderPassDescriptor()
+                                                                   : nullptr);
+    bool cleared = false;
+    if (viewTarget) {
+        viewTarget->setRenderPassDescriptor(viewPass.get());
+        viewTarget->create();
+        QRhiCommandBuffer *cb = nullptr;
+        if (rhi->beginOffscreenFrame(&cb) == QRhi::FrameOpSuccess) {
+            cb->beginPass(viewTarget.get(), QColor::fromRgbF(1.0f, 0.0f, 0.0f, 1.0f), {1.0f, 0});
+            cb->endPass();
+            QRhiResourceUpdateBatch *mipmaps = rhi->nextResourceUpdateBatch();
+            mipmaps->generateMips(viewTexture);
+            cb->resourceUpdate(mipmaps);
+            rhi->endOffscreenFrame();
+            cleared = true;
+        }
+    }
+    {
+        Ui::Display viewDisplay(64, 32);
+        viewDisplay.setViews([viewHandle](const QString &name) { return name == "rear" ? viewHandle : 0u; });
+        const bool viewLoaded = viewDisplay.load(viewPath);
+        viewDisplay.update();
+        UiDrawList &list = viewDisplay.render();
+        QRhiCommandBuffer *cb = nullptr;
+        bool drawnView = false;
+        if (cleared && target && rhi->beginOffscreenFrame(&cb) == QRhi::FrameOpSuccess) {
+            QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+            auto viewDrawer = std::make_unique<RhiUiDrawer>(rhi);
+            viewDrawer->prepare(list, batch, pass.get(), QSize(64, 32), [](int, bool &) { return nullptr; }, true);
+            cb->beginPass(target.get(), QColor::fromRgbF(0.0f, 0.0f, 0.0f, 0.0f), {1.0f, 0}, batch);
+            viewDrawer->record(cb);
+            cb->endPass();
+            rhi->endOffscreenFrame();
+            drawnView = RhiTextures::readBack(handle, rows) == RhiTextures::Contents::Rgba8;
+        }
+        test.check(viewLoaded && drawnView && looks(at(rows, 64, 8, 16), 255, 0, 0)
+                           && looks(at(rows, 64, 48, 16), 0, 0, 0),
+                   "QRhi " + backend + ": a picture of a camera's view (view:rear) drawn with the renderer's "
+                                       "texture: " + text(at(rows, 64, 8, 16)) + " " + text(at(rows, 64, 48, 16)));
+    }
+    viewTarget.reset();
+    viewPass.reset();
+    RhiTextures::release(viewHandle);
     drawer.reset();
     target.reset();
     pass.reset();
     RhiTextures::release(handle);
+}
+
+// Cameras and mirrors (task scripting 11): their .sd blocks (both readers),
+// a View display; a camera's and a mirror's matrices, by what they show;
+// the registry's names and owners; the frame's budget; view: sources.
+void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
+    using Kind = ShapeDisplays::Display::Kind;
+    const QString shapes = root + "/ROUTES/R/SHAPES";
+    QDir().mkpath(shapes);
+    QFile file(shapes + "/v.sd");
+    file.open(QIODevice::WriteOnly);
+    const QString text = "SIMISA@@@@@@@@@@JINX0t1t______\r\n\r\nShape ( v.s\r\n\tESD_Detail_Level ( 0 )\r\n"
+            "\tESD_TSRECamera ( Name ( \"rear-left\" ) ShapeHierarchy ( \"LUSTERKO_L\" ) Position ( -1.6 2.9 0.4 )\r\n"
+            "\t\tRotation ( 0 180 0 ) Fov ( 50 ) Resolution ( 320 240 ) RefreshRate ( 0.1 ) Far ( 300 ) )\r\n"
+            "\tESD_TSREMirror ( Name ( left ) ShapeHierarchy ( szybka ) Position ( 0 0 0.002 ) Size ( 0.22 0.33 0 ) Far ( 200 ) )\r\n"
+            "\tESD_TSREDisplay ( View ( \"rear-left\" ) Image ( \"monitor.ace\" ) )\r\n"
+            "\tESD_TSREDisplay ( View ( rear-left ) Position ( 0 1 0 ) Size ( 0.3 0.2 0 ) )\r\n"
+            "\tESD_TSRECamera ( Position ( 0 0 0 ) )\r\n"
+            "\tESD_TSRECamera ( Name ( lost ) )\r\n"
+            "\tESD_TSREMirror ( Name ( flat ) Position ( 0 0 0 ) )\r\n"
+            "\tESD_TSREDisplay ( View ( nowhere ) )\r\n)\r\n";
+    QByteArray bytes("\xff\xfe", 2);
+    bytes += QByteArray(reinterpret_cast<const char *>(text.utf16()), text.size() * 2);
+    file.write(bytes);
+    file.close();
+    const QVector<ShapeDisplays::Display> read = ShapeDisplays::read(shapes + "/v.s");
+    SFileDetail::Document document;
+    QStringList problems;
+    const QVector<ShapeDisplays::Display> parsed = document.read(shapes + "/v.sd")
+            ? ShapeDisplays::read(document.root, &problems) : QVector<ShapeDisplays::Display>();
+    const auto describe = [](const QVector<ShapeDisplays::Display> &list) {
+        QStringList out;
+        for (const ShapeDisplays::Display &d : list)
+            out << QString("%1 %2 %3 %4 %5 %6x%7 %8 %9 %10 %11")
+                           .arg(int(d.kind)).arg(d.name, d.view, d.hierarchy, d.image).arg(d.resolution[0])
+                           .arg(d.resolution[1]).arg(double(d.fov)).arg(double(d.farthest))
+                           .arg(double(d.refreshSeconds)).arg(d.square);
+        return out.join(" | ");
+    };
+    bool fields = read.size() == 4;
+    if (fields) {
+        const ShapeDisplays::Display &camera = read[0], &mirror = read[1], &onImage = read[2], &onSquare = read[3];
+        fields = camera.kind == Kind::Camera && camera.name == "rear-left" && camera.hierarchy == "LUSTERKO_L"
+                && camera.square && camera.size[0] == 1.0f && camera.size[1] == 1.0f && camera.fov == 50.0f
+                && camera.farthest == 300.0f && std::abs(camera.refreshSeconds - 0.1f) < 1e-6f
+                && camera.resolution[0] == 320 && std::abs(camera.rotation[1] - 180.0f) < 1e-5f
+                && mirror.kind == Kind::Mirror && mirror.name == "left" && mirror.square
+                && std::abs(mirror.size[0] - 0.22f) < 1e-6f && mirror.farthest == 200.0f
+                && onImage.kind == Kind::View && onImage.view == "rear-left" && onImage.image == "monitor.ace"
+                && !onImage.square && onSquare.kind == Kind::View && onSquare.square
+                && !ShapeDisplays::showsPicture(camera) && !ShapeDisplays::showsPicture(mirror)
+                && ShapeDisplays::showsPicture(onImage);
+    }
+    test.check(fields && describe(read) == describe(parsed) && problems.size() == 4,
+               QString("cameras, mirrors and View displays read from the .sd (both readers; a camera without a Name "
+                       "or a Position, a mirror without a Size, a View without a place left out and told: %1): ")
+                       .arg(problems.join("; ")) + describe(read));
+
+    // A camera at (0, 1, 0) looking along +x (turned about y), up +y: a
+    // point ahead in the middle, one above higher up, one to its right
+    // (its look x its up) to the right.
+    const auto project = [](const ViewRequest &r, const QVector3D &p) {
+        QMatrix4x4 view, projection;
+        std::copy(r.view, r.view + 16, view.data());
+        std::copy(r.projection, r.projection + 16, projection.data());
+        const QVector4D clip = projection * view * QVector4D(p, 1.0f);
+        return QVector3D(clip.x() / clip.w(), clip.y() / clip.w(), clip.w());
+    };
+    QMatrix4x4 pose;
+    pose.translate(0.0f, 1.0f, 0.0f);
+    pose.rotate(90.0f, 0.0f, 1.0f, 0.0f);
+    ViewRequest camera;
+    Ui::ViewSurfaces::cameraMatrices(pose, 60.0f, 4.0f / 3.0f, 300.0f, camera);
+    const QVector3D ahead = project(camera, QVector3D(10.0f, 1.0f, 0.0f));
+    const QVector3D above = project(camera, QVector3D(10.0f, 3.0f, 0.0f));
+    const QVector3D look(1.0f, 0.0f, 0.0f), up(0.0f, 1.0f, 0.0f);
+    const QVector3D right = project(camera, QVector3D(0.0f, 1.0f, 0.0f) + 10.0f * look + 2.0f * QVector3D::crossProduct(look, up));
+    test.check(std::abs(ahead.x()) < 1e-4f && std::abs(ahead.y()) < 1e-4f && ahead.z() > 0.0f && above.y() > 0.1f
+                       && right.x() > 0.1f && !camera.flipped && camera.farthest == 300.0f
+                       && std::abs(camera.eye[1] - 1.0f) < 1e-5f,
+               QString("a camera's view: ahead in the middle (%1 %2), above up (%3), its right right (%4)")
+                       .arg(ahead.x()).arg(ahead.y()).arg(above.y()).arg(right.x()));
+
+    // A mirror: its glass 2 m wide and 1 m high at (0, 1, 0), facing +z,
+    // its texture's left at -x (as an S file's root makes a square: x
+    // mirrored), the eye 3 m in front. What a texel shows: the point a ray
+    // from the eye reflected in the glass meets through the texel's place
+    // on the glass. A point the eye sees in the glass lands where the line
+    // from the reflected eye to it crosses the glass, read through the
+    // square's texture coordinates.
+    QMatrix4x4 glass;
+    glass.translate(0.0f, 1.0f, 0.0f);
+    glass.scale(-2.0f, 1.0f, 1.0f);
+    const float eye[3] = {0.3f, 1.2f, 3.0f};
+    ViewRequest mirror;
+    const bool made = Ui::ViewSurfaces::mirrorMatrices(glass, eye, 200.0f, mirror);
+    const QVector3D reflected(0.3f, 1.2f, -3.0f);
+    bool lands = made;
+    QString where;
+    for (const QVector3D &p : {QVector3D(1.5f, 0.5f, 6.0f), QVector3D(-2.0f, 2.0f, 1.0f), QVector3D(0.0f, 1.0f, 20.0f)}) {
+        const QVector3D ndc = project(mirror, p);
+        // Its texel: u from the left, v from the top; on the square (its
+        // texture's left at +x, its top at +y: squareMesh).
+        const float u = (ndc.x() + 1.0f) * 0.5f, v = (1.0f - ndc.y()) * 0.5f;
+        const QVector3D onGlass = glass.map(QVector3D(0.5f - u, 0.5f - v, 0.0f));
+        const float t = -reflected.z() / (p.z() - reflected.z());
+        const QVector3D crossing = reflected + t * (p - reflected);
+        lands = lands && (onGlass - crossing).length() < 1e-3f && ndc.z() > 0.0f;
+        where += QString(" (%1 %2 %3 / %4 %5 %6)").arg(onGlass.x()).arg(onGlass.y()).arg(onGlass.z())
+                         .arg(crossing.x()).arg(crossing.y()).arg(crossing.z());
+    }
+    // A corner of the glass: the texture's top left; the near plane the
+    // glass's (3 m from the reflected eye).
+    const QVector3D corner = project(mirror, glass.map(QVector3D(0.5f, 0.5f, 0.0f)));
+    const float behind[3] = {0.0f, 1.0f, -2.0f};
+    ViewRequest none;
+    // The same projection from its frustum at distance 1 (a band's); its
+    // plane keeps the side the eye is on.
+    const auto rebuilt = [](const ViewRequest &r) {
+        QMatrix4x4 m;
+        m.frustum(r.frustum[0] * r.nearest, r.frustum[1] * r.nearest, r.frustum[2] * r.nearest,
+                  r.frustum[3] * r.nearest, r.nearest, r.farthest);
+        bool same = true;
+        for (int i = 0; i < 16; ++i)
+            same = same && std::abs(m.constData()[i] - r.projection[i]) < 1e-4f;
+        return same;
+    };
+    const bool bands = rebuilt(mirror) && rebuilt(camera) && mirror.clips && !camera.clips
+            && mirror.plane[0] * eye[0] + mirror.plane[1] * eye[1] + mirror.plane[2] * eye[2] + mirror.plane[3] > 0.0f
+            && std::abs(mirror.plane[2] - 1.0f) < 1e-5f && std::abs(mirror.plane[3]) < 1e-5f;
+    test.check(bands, "a camera's and a mirror's frustum at distance 1 make their projections again (a band's); a "
+                      "mirror's glass plane keeps the eye's side");
+    test.check(lands && std::abs(corner.x() + 1.0f) < 1e-4f && std::abs(corner.y() - 1.0f) < 1e-4f
+                       && std::abs(mirror.nearest - 3.0f) < 1e-4f && std::abs(mirror.eye[2] + 3.0f) < 1e-4f
+                       && mirror.flipped && !Ui::ViewSurfaces::mirrorMatrices(glass, behind, 200.0f, none),
+               QString("a mirror's view: each texel shows what the eye sees through its place on the glass, a "
+                       "corner the texture's corner (%1 %2), the near plane the glass's, the picture flipped; none "
+                       "from behind:").arg(corner.x()).arg(corner.y()) + where);
+
+    // The registry: a camera by name, its owner's first, then its train's
+    // nearest car's; a Train display's (car -1) its first car's; a placed
+    // object's only its own; mirrors not; gone when no one holds them.
+    Ui::ViewSurfaces surfaces;
+    ShapeDisplays::Display block;
+    block.kind = Kind::Camera;
+    block.name = "Rear";
+    const int marker = 0;
+    auto first = surfaces.make(block, {1, 0, -1, nullptr});
+    auto fourth = surfaces.make(block, {1, 3, -1, nullptr});
+    auto placed = surfaces.make(block, {-1, -1, -1, &marker});
+    block.kind = Kind::Mirror;
+    block.name = "glass";
+    auto glassSurface = surfaces.make(block, {1, 0, -1, nullptr});
+    const bool found = surfaces.find({1, 0, -1, nullptr}, "rear") == first
+            && surfaces.find({1, 2, -1, nullptr}, "rear") == fourth
+            && surfaces.find({1, -1, -1, nullptr}, "rear") == first
+            && surfaces.find({-1, -1, -1, &marker}, "rear") == placed
+            && surfaces.find({2, 0, -1, nullptr}, "rear") == nullptr
+            && surfaces.find({1, 0, -1, nullptr}, "glass") == nullptr
+            && surfaces.find({1, 3, 2, nullptr}, "rear") == nullptr;
+    const QSize sizes[] = {first->size, glassSurface->size};
+    fourth.reset();
+    test.check(found && surfaces.count() == 3 && sizes[0] == QSize(512, 384) && sizes[1] == QSize(512, 384)
+                       && Ui::ViewSurfaces::mode() == Ui::ViewSurfaces::Mode::Views,
+               "cameras found by name for an owner (its own, its train's nearest car, a Train display's first, "
+               "a placed object's own; not a mirror); a camera's size 512 x 384 by default; held ones only");
+
+    // The frame's views: the longest overdue first, within the budget; not
+    // due ones left out.
+    test.check(Ui::ViewSurfaces::pick({5, -1, 40, 40, 7}, 2) == std::vector<int>({2, 3})
+                       && Ui::ViewSurfaces::pick({-1, -2}, 1).empty() && Ui::ViewSurfaces::pick({3}, 0).empty(),
+               "the views a frame draws: the longest overdue first, at most the budget, none not due");
+    QString name;
+    test.check(Ui::RenderInterface::viewName("view:rear-left", &name) && name == "rear-left"
+                       && Ui::RenderInterface::viewName("VIEW: x", &name) && name == "x"
+                       && !Ui::RenderInterface::viewName("views/a.png") && !Ui::RenderInterface::viewName("a.png"),
+               "a picture's source naming a view: view:<name>");
 }
 
 // A shape's .sd blocks (ShapeDisplays::read): a texture replaced and a
@@ -1751,6 +2087,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     };
     const QString devicePath = write("device.rml", DeviceDocument);
     const QString keysPath = write("keys.rml", KeysDocument);
+    const QString viewPath = write("view.rml", ViewDocument);
     const QString presetPath = write("preset.rml", PresetDocument);
     write("impostor.rml", ImpostorTemplate);
     const QString impostorPath = write("own-template.rml", ImpostorDocument);
@@ -1768,16 +2105,18 @@ int TsreTests::runDisplaysSuite(bool verbose) {
 
     checkPlatformNumbers(test);
     checkSdBlocks(test, temporary.path());
+    checkViewSurfaces(test, temporary.path());
     checkPaths(test, temporary.path());
     checkRouteData(test);
     checkRedraws(test);
     checkEngValues(test);
     checkPowerValues(test);
     checkSquareHits(test);
-    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath, keysPath);
+    checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath, keysPath,
+                viewPath);
     checkDisplayFocus(test);
     checkDeviceStart(test, presetPath, impostorPath);
-    checkRhi(test, path);
+    checkRhi(test, path, viewPath);
 
     Ui::Runtime::stop();
     RhiContext::shutdown();

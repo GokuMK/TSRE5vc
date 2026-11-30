@@ -230,8 +230,14 @@ void GlUiDrawer::draw(UiDrawList &list, const LibraryTexture &library, bool topR
         // A TexLib texture: drawn once loaded, its alpha straight.
         unsigned int texture = 0;
         const auto fromLibrary = list.libraryTextures.find(draw.texture);
+        // A renderer's texture object (a view's): the OpenGL texture itself.
+        const auto object = list.objectTextures.find(draw.texture);
         if (fromLibrary != list.libraryTextures.end()) {
             if (!library || !library(fromLibrary->second, texture))
+                continue;
+        } else if (object != list.objectTextures.end()) {
+            texture = object->second;
+            if (texture == 0)
                 continue;
         } else {
             texture = textureFor(list, draw.texture);

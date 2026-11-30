@@ -22,6 +22,7 @@
 #include <tsre/shape/ShapeDisplays.h>
 #include <tsre/tdb/StationPlatforms.h>
 #include <tsre/ui/UiDisplayDocument.h>
+#include <tsre/renderer/ViewRequest.h>
 
 class ComplexShape;
 class RenderQueue;
@@ -89,6 +90,11 @@ public:
     // (core.rendering.displayKeepUnseen, seconds), their documents kept
     // loaded and drawn again first when seen.
     void frame(Renderer &renderer);
+    // The views of the cameras and mirrors (task scripting 11) due after
+    // this frame's scene is gathered, from `eye` (submission space): for
+    // the renderer (Renderer::drawViews), then given back (viewsDrawn).
+    std::vector<ViewRequest> views(const Renderer &renderer, const float *eye);
+    void viewsDrawn(const std::vector<ViewRequest> &requests);
     // A document due: how long it is overdue (ms; DisplayDocument::waiting),
     // how far its nearest display is (m) and whether its draw loads it.
     struct Due {

@@ -18918,6 +18918,21 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <source>neither an Image nor a Position and a Size</source>
         <translation>ani Image, ani Position i Size</translation>
     </message>
+    <message id="displays.block.no.name">
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="129"/>
+        <source>no Name</source>
+        <translation>brak Name</translation>
+    </message>
+    <message id="displays.block.no.position">
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="132"/>
+        <source>no Position</source>
+        <translation>brak Position</translation>
+    </message>
+    <message id="displays.block.no.square">
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="135"/>
+        <source>no Position and Size</source>
+        <translation>brak Position i Size</translation>
+    </message>
     <message id="shapelights.problem.color.hex">
         <location filename="../src/tsre/shape/ShapeLights.cpp" line="215"/>
         <source>ColorRGBA %1 is not hex RRGGBBAA; white is used</source>
@@ -19172,6 +19187,11 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="107"/>
         <source>Shape %1: its display&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; the square hangs on its root.</source>
         <translation>Kształt %1: ShapeHierarchy %2 jego wyświetlacza nie jest żadną z macierzy kształtu; prostokąt wisi na jego korzeniu.</translation>
+    </message>
+    <message id="displays.shape.view.hierarchy">
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="122"/>
+        <source>Shape %1: its camera&apos;s or mirror&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; it hangs on its root.</source>
+        <translation>Kształt %1: ShapeHierarchy %2 jego kamery lub lusterka nie jest żadną z macierzy kształtu; wisi na jego korzeniu.</translation>
     </message>
     <message id="shapelod.extension.unknown">
         <location filename="../src/tsre/shape/ShapeLod.cpp" line="106"/>

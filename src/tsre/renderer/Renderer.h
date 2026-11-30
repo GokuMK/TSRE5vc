@@ -13,6 +13,7 @@
 
 #include <tsre/renderer/EnvironmentMap.h>
 #include <tsre/renderer/PlanarReflection.h>
+#include <tsre/renderer/ViewRequest.h>
 #include <tsre/renderer/RenderQueue.h>
 #include <functional>
 #include <memory>
@@ -589,6 +590,16 @@ public:
     }
     // Frees a texture drawUiTexture made.
     virtual void releaseUiTexture(unsigned int texture) { (void)texture; }
+    // View surfaces (task scripting 11): whether this renderer draws views
+    // into textures (drawViews); without it a surface shows a placeholder
+    // (its name over a test pattern, drawn with drawUiTexture).
+    virtual bool drawsViews() const { return false; }
+    // The frame's cameras' and mirrors' views (Ui::ViewSurfaces::due), each
+    // drawn into its texture from the gathered scene, as the water's
+    // reflection is (renderLayeredView), after the gather and before the
+    // frame's own view; `drawn` set for those drawn, `texture` for those
+    // it made. Textures it made are freed with releaseUiTexture.
+    virtual void drawViews(std::vector<ViewRequest> &requests) { (void)requests; }
     // Starts a frame: drops queued work and rebalances the transform stack.
     virtual void resetFrame();
     // Increments at every resetFrame() of any renderer.

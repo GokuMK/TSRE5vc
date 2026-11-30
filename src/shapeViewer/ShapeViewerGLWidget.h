@@ -253,6 +253,9 @@ private:
     Renderer *renderer = nullptr;
     // The shown shape's displays (task scripting 02), with sample data.
     std::unique_ptr<Ui::ShapeDisplays> displays;
+    // Its cameras' and mirrors' surfaces (task scripting 11): its own, its
+    // renderer's textures.
+    Ui::ViewSurfaces viewSurfaces;
     ComplexShape *displaysShape = nullptr;
     void updateDisplays();
     void releaseDisplays();

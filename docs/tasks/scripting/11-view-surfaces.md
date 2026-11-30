@@ -1,7 +1,10 @@
 # Task 11 - View surfaces: camera monitors and mirrors
 
-Status: proposal (2026-11-30); the user's answers 1 to 5 in; nothing
-built, no go.
+Status: the go (2026-11-30, "After review, proceed with 11"); steps 1
+(the survey) and 2 (the surface) built on `feature/maszyna-screens`; step 3
+is renderer task 53 (`docs/tasks/renderer/53-view-surfaces.md`); step 4
+(content) left. Until the renderer draws the views, cameras and mirrors
+show placeholders.
 
 The user (2026-11-30): "Regarding mirrors, it would be nice to prepare a
 surface for renderer agent. Propose a solution. Like we should prepare
@@ -151,9 +154,71 @@ counted cab controls), with TSRE's own readers, over the user's game roots:
 4. Route cameras: later.
 5. No setting of their own: mirrors follow the reflections setting
    (`core.rendering.environmentMap.enabled`, Rendering, Reflections).
-- No go for the build yet.
+- The go (2026-11-30): "After review, proceed with 11."
 
-## Questions for the user
+## Built (2026-11-30)
+
+What changed against the proposal above:
+
+- **The blocks' entries** as the other `.sd` blocks have them: `Name ( )`
+  (as lights and emitters), `ShapeHierarchy` (as displays) for the matrix,
+  `Resolution` for pixels and `RefreshRate` for seconds between pictures
+  (as displays), `Fov`, `Far`. A camera is a square's place and turn (its
+  look the way a square faces, +z; its up +y), a mirror a square (its
+  glass). The guide's section 12 (en, pl) has them.
+- **Mirrors are cameras.** The eye reflected in the glass's plane looks out
+  through the glass, its frustum through the glass's corners, its near
+  plane the glass's (`Ui::ViewSurfaces::mirrorMatrices`). The texture lies
+  on the glass square by the square's own texture coordinates and is right
+  for the eye where it is now: no sampling at screen positions, nothing in
+  the water's shader. So the renderer gets one kind of request for both
+  (`ViewRequest`: view, projection, its frustum at a distance of 1 for the
+  bands, a mirror's glass plane to clip, `flipped`), drawn as the water's
+  reflection is (`renderLayeredView`).
+- **A mirror's glass is a square for now**, not a model part: finding a
+  part's plane at load needs its triangles, which a drawn shape does not
+  keep; reading the model again is what shapes task 19 (extras made at
+  load, parked) is to end. With task 19's hook, defaults at load for
+  MaSzyna's mirrors (the survey's `named` glass). Until then content gets
+  `.sd` squares (step 4, written by the survey's findings).
+- **The surfaces** (`Ui::ViewSurfaces`, `src/tsre/ui/UiViewSurfaces.*`):
+  made by a shape's displays for its camera and mirror blocks, placed each
+  frame (the queue's transform and the square: `ViewSurface::pose`), owned
+  by a car (its train and place, set by `RouteDisplays`), else by a placed
+  object or the Shape Viewer (its own registry: its renderer's textures).
+  A camera by name: its car's own, then its train's nearest car's (a Train
+  display's: its first). Each frame (after the gather) at most one mirror
+  (placed, the eye in front within 40 m, reflections on) and one camera
+  (placed and shown: a View display or a document showing it was drawn),
+  the longest waiting first.
+- **Shown:** a `View` display (a square, or a replaced texture: glass
+  unless its `Surface` says) and `<img src="view:name"/>` in documents (a
+  texture object in the UI draw list, `UiDrawList::objectTextures`, both UI
+  drawers; the document drawn again when a camera it shows has a new
+  picture, and its cameras marked shown when it is seen). A mirror's square
+  only while reflections are on.
+- **Placeholders** (`appdata/0.7/ui/view-placeholder.rml`: colour bars, the
+  name, camera or mirror) drawn once per surface while the renderer draws
+  no views; `TSRE_VIEW_SURFACES=placeholder|off` for tests.
+- **The survey** (`extra/view-surfaces/survey.py`, step 1): on OR_PSK_NEW's
+  trainset (MaSzyna's pkp linked in), MaSzyna 124 mirrors in 72 models
+  (glass named 66: `szybka_lusterko_*`, `zwierciadlo*`; the only flat piece
+  8; by facing 25; several 10; none 15), MSTS and OR 246 `MIRROR` matrices
+  in 87 shapes (194 with one flat piece, a candidate only: an MSTS glass is
+  mostly a texture's region on its housing), 19 Impuls monitors
+  (`newag_lusterka`). Report: `~/view-surfaces/survey-or_psk_new`.
+- **Checked:** the displays suite (84): the blocks by both readers, a
+  camera's and a mirror's matrices by what they show (each texel what the
+  eye sees through its place on the glass), the frustum per band, the
+  registry's names and owners, the budget's order, `view:` sources; with
+  OpenGL a picture of a view, a document showing its car's camera (shown
+  when seen, due on a new picture), a mirror's placeholder drawn once and
+  freed; with QRhi (Vulkan) a picture of a view. The Shape Viewer: the
+  ED78 with a View square showing a camera's placeholder.
+- **Not yet:** a closer look (E) at a View display and touch on it; route
+  cameras (task 4: later); MaSzyna's mirrors without an `.sd`.
+
+## Questions for the user (answered above)
 
 1. Mirrors: real reflections (from the eye; a scene pass a visible mirror,
    reduced in size) or fixed cameras (cheaper, no parallax)? Proposed:

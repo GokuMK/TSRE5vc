@@ -16,11 +16,13 @@
 #include <QMap>
 #include <QSize>
 #include <QString>
+#include <QStringList>
 #include <QVariantHash>
 #include <QVector>
 #include <algorithm>
 #include <memory>
 
+#include <tsre/ui/UiViewSurfaces.h>
 #include <tsre/shape/ShapeDisplays.h>
 #include <tsre/trains/TrainFields.h>
 
@@ -227,17 +229,36 @@ public:
     // its nearest display then (m from the camera).
     unsigned int seen = 0;
     float distance = 0.0f;
-    // Seen in `frame` by a display `metres` from the camera.
+    // Seen in `frame` by a display `metres` from the camera; the cameras its
+    // pictures show (view:<name>) shown in that frame (task scripting 11).
     void see(unsigned int frame, float metres) {
         distance = seen == frame ? std::min(distance, metres) : metres;
         seen = frame;
         sighted.start();
+        if (!views.isEmpty())
+            showViews(frame);
     }
+    // Whose cameras its view:<name> pictures show (task scripting 11): a
+    // car's (its train's), the cameras found by ViewSurfaces::find.
+    void setViewOwner(const ViewSurface::Owner &owner) { viewOwner = owner; }
+    // The registry they are found in (ViewSurfaces::instance() by default;
+    // the Shape Viewer's own).
+    void setViewSurfaces(ViewSurfaces *surfaces) { viewRegistry = surfaces; }
     // Not seen for `ms` or longer (wall time); false before it is seen.
     bool unseenFor(qint64 ms) const { return sighted.isValid() && sighted.elapsed() >= ms; }
 
 private:
     struct Model;
+    void showViews(unsigned int frame);
+    // A camera it shows has a picture newer than its last draw.
+    bool viewsChanged() const;
+    ViewSurface::Owner viewOwner;
+    ViewSurfaces *viewRegistry = nullptr;
+    ViewSurfaces &viewSurfaces() const { return viewRegistry != nullptr ? *viewRegistry : ViewSurfaces::instance(); }
+    // The cameras its pictures show, and their pictures' versions at its
+    // last draw.
+    QStringList views;
+    std::vector<quint64> viewVersions;
     QString file;
     QSize pixels;
     float seconds = 0.0f;

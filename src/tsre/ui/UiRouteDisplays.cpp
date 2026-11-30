@@ -143,6 +143,12 @@ void RouteDisplays::push(std::unique_ptr<PlacedDisplays> &placed, RenderQueue &q
                 p.displays->release(shape, p.state);
             p.displays = std::move(bound);
         }
+        // Its cameras' and mirrors' owner: the object (task scripting 11).
+        if (p.displays) {
+            ViewSurface::Owner owner;
+            owner.object = &p;
+            p.displays->setOwner(owner);
+        }
         p.shape = &shape;
         p.state = stateId;
         p.tile[0] = tileX;
@@ -185,6 +191,9 @@ void RouteDisplays::pushCar(std::unique_ptr<PlacedDisplays> &placed, RenderQueue
                 p.displays->release(shape, p.state);
             p.displays = std::move(bound);
         }
+        // Its cameras' and mirrors' owner: the car (task scripting 11).
+        if (p.displays)
+            p.displays->setOwner({train, car, standing, nullptr});
         p.shape = &shape;
         p.state = stateId;
         p.train = train;
@@ -250,7 +259,10 @@ std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned
         std::copy(matrix, matrix + 16, object.data());
     std::vector<std::shared_ptr<DisplayDocument>> bound;
     for (const ::ShapeDisplays::Display &d : list) {
-        const QString path = Ui::ShapeDisplays::documentPath(shape, d);
+        // Cameras, mirrors and View displays (task scripting 11) show no
+        // document.
+        const QString path = d.kind == ::ShapeDisplays::Display::Kind::Document
+                ? Ui::ShapeDisplays::documentPath(shape, d) : QString();
         if (path.isEmpty()) {
             bound.push_back(nullptr);
             continue;
@@ -307,6 +319,8 @@ std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned
             entry.standing = ownCar ? standing : -1;
             entry.power = eng ? power : QString();
             entry.params = d.params;
+            // Its pictures of cameras: its car's, its train's.
+            entry.document->setViewOwner({entry.train, entry.car, entry.standing, nullptr});
             qDebug() << "Display" << d.document << size << "at" << platform.station << platform.name
                      << platform.start << "for" << shape.getPathId().section('/', -1);
         }
@@ -412,7 +426,17 @@ void RouteDisplays::frame(Renderer &renderer) {
             e.document->draw(renderer, time, found.value());
         }
     }
+    // The cameras' and mirrors' placeholders; the surfaces gone freed.
+    ViewSurfaces::instance().prepare(renderer);
     ++serial;
+}
+
+std::vector<ViewRequest> RouteDisplays::views(const Renderer &renderer, const float *eye) {
+    return ViewSurfaces::instance().due(renderer, eye, serial);
+}
+
+void RouteDisplays::viewsDrawn(const std::vector<ViewRequest> &requests) {
+    ViewSurfaces::instance().drawn(requests);
 }
 
 namespace {
@@ -593,6 +617,7 @@ std::vector<int> RouteDisplays::redraws(const std::vector<Due> &due, int budget)
 void RouteDisplays::release(Renderer &renderer) {
     for (Entry &e : documents)
         e.document->release(renderer);
+    ViewSurfaces::instance().release(renderer);
 }
 
 void RouteDisplays::clear(Renderer &renderer) {
