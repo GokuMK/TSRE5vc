@@ -932,8 +932,19 @@ the Impuls's review from it and the Elf's.
     dark (real views: task scripting 11). Its renders the Ente's.
   - **The new Ente with the mirror monitor** (`rozklad_nowe_ente_lusterka`,
     4 `.mmd`, Impulses): another look (a blue header, tabs along the
-    bottom, buttons on the right, its own table's columns); its Ente part
-    built apart.
+    bottom, buttons on the right, its own table's columns): its Ente part
+    a shared document `rozklad_nowe_ente_lusterka.rml` with its Lua (built
+    by a subagent, checked against the harness: text within 1 px of
+    MaSzyna's draw log): the old Ente's start (the same in both scripts),
+    the timetable page (the date, clock, train and destination, "W punkcie"
+    or "Do punktu", the delay, red when late; the table by `akselRows` on
+    its columns, the stop at green, red when late), "Trasa nie wybrana"
+    without a timetable; the tabs and keys drawn only (pages later); the
+    monitor dark. Its rows stay 48 px where MaSzyna's grow at a line speed
+    change (TSRE has none).
+  - Found building it: the old Ente's console showed every line white (the
+    white of `.console-lines line` won over a colour class alone); fixed
+    with `line.<colour>` rules, the console's colours now MaSzyna's.
   - **The SA134 and 218M family reviewed** (2026-11-30, specification
     only; `~/maszyna-displays/sa134-218m/`: `review.md` and `spec-atm.md`,
     `spec-218md.md`, `spec-218mc.md`, `spec-pixel_xc4.md`, scenarios and
