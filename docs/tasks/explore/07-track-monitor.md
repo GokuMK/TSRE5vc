@@ -709,6 +709,12 @@ Built on `feature/explore` the same day, after the user's go.
   `driving` 83, `settings` 306, `server-simulation` 59 (EUROPE1
   lclsrvce), `simulation-route` EUROPE1 9, `explore-start` EUROPE1 73 (on
   Xvfb; offscreen has no GL context for it).
+- **Full run** (after c33400bd): all built, ctest 11/11, 131 of 161 app
+  suites exit 0; the 30 others need content, arguments or a GPU, the same
+  as task 06's run, plus two suites main brought in since
+  (`display-render`, `texture-load-benchmark`: they need `--test-cases`).
+  The explore content suites on Xvfb: `explore-lists`, `explore-start`,
+  `explore-wait` EUROPE1 29, 73, 14; PRUDNIK 29, 40, 61.
 - **Open Rails side by side** (EUROPE1 `lowwater`, all 15 of the player's
   stops; the user: an MSTS route, not PRUDNIK). Open Rails: the trace
   build `../openrails-wz-trace` (local branch, never pushed) with
