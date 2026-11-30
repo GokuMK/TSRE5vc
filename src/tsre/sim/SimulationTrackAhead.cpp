@@ -131,6 +131,17 @@ bool TrackAhead::operator==(const TrackAhead &o) const {
     return true;
 }
 
+namespace {
+// A way's items from the first at or past `from` (they are in route
+// distance order).
+template <typename Item, typename At>
+auto firstFrom(const std::vector<Item> &items, double from, At at) {
+    return std::lower_bound(items.begin(), items.end(), from,
+                            [&at](const Item &item, double d) { return at(item) < d; });
+}
+const auto itemAt = [](const ProjectedItem &item) { return item.at; };
+}
+
 bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
     out = TrackAhead();
     if (train < 0 || size_t(train) >= states.size() || in->network == nullptr)
@@ -186,9 +197,8 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
             break;
     }
     // Heads of SPEED signals, with a speed for the aspect they show.
-    for (const ProjectedItem &on : way.heads) {
-        if (on.at < front || on.at > reach)
-            continue;
+    for (auto it = firstFrom(way.heads, front, itemAt); it != way.heads.end() && it->at <= reach; ++it) {
+        const ProjectedItem &on = *it;
         const SignalHead &head = network.heads()[size_t(on.index)];
         if (head.kind < 0 || network.kinds()[size_t(head.kind)].function != SignalFunction::Speed)
             continue;
@@ -208,9 +218,8 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
     }
     // Speed posts for its kind of train; a resume post gives the route's
     // limit (Open Rails' 999 in activities).
-    for (const ProjectedItem &on : way.speedPosts) {
-        if (on.at < front || on.at > reach)
-            continue;
+    for (auto it = firstFrom(way.speedPosts, front, itemAt); it != way.speedPosts.end() && it->at <= reach; ++it) {
+        const ProjectedItem &on = *it;
         const SpeedPost &post = network.speedPosts()[size_t(on.index)];
         if (!(rt.passenger ? post.passenger : post.freight) && post.kind != SpeedPost::Resume)
             continue;
@@ -258,8 +267,9 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
     {
         double lastAt = -1e9;
         float lastValue = -1e9f;
-        for (const ProjectedItem &on : way.mileposts) {
-            if (on.at <= front || on.at > reach)
+        for (auto it = firstFrom(way.mileposts, front, itemAt); it != way.mileposts.end() && it->at <= reach; ++it) {
+            const ProjectedItem &on = *it;
+            if (on.at <= front)
                 continue;
             const Milepost &post = network.mileposts()[size_t(on.index)];
             if (on.at - lastAt < MilepostSameReach && post.value == lastValue)
@@ -275,12 +285,13 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
             items.push_back(item);
         }
     }
-    // The next station stop on this part, by its platform.
+    // The next station stop on this part, by its platform, at any distance
+    // (Open Rails' StationStops[0]; the monitor draws it within its reach).
     if (s.nextStop >= 0 && size_t(s.nextStop) < rt.stops.size()) {
         const StopPlan &stop = rt.stops[size_t(s.nextStop)];
         const double farEnd = std::max(stop.platformEnd, stop.platformStart);
         const double nearEnd = std::min(stop.platformEnd, stop.platformStart);
-        if (stop.part == s.part && farEnd > front && farEnd <= reach) {
+        if (stop.part == s.part && farEnd > front) {
             AheadItem item;
             item.kind = AheadItem::Station;
             item.distance = farEnd - front;
@@ -289,11 +300,12 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
             items.push_back(item);
         }
     }
-    // The reversal at the part's end, when another part follows.
+    // The reversal at the part's end, when another part follows, at any
+    // distance (Open Rails' AddTrainReversalInfo).
     if (size_t(s.part) + 1 < rt.parts.size()) {
         const double at = size_t(s.part) < rt.reversalAt.size() && rt.reversalAt[size_t(s.part)] >= 0.0
                 ? rt.reversalAt[size_t(s.part)] : partLength;
-        if (at >= front - 1.0 && at <= reach) {
+        if (at >= front - 1.0) {
             AheadItem item;
             item.kind = AheadItem::Reversal;
             item.distance = std::max(0.0, at - front);
@@ -303,9 +315,9 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
     }
     // Facing switches whose route diverges (it goes out by the pin of its
     // other route), Open Rails' FACING_SWITCH.
-    for (const ProjectedSection &pass : way.sections) {
-        if (pass.enter < front || pass.enter > reach)
-            continue;
+    for (auto it = firstFrom(way.sections, front, [](const ProjectedSection &p) { return p.enter; });
+         it != way.sections.end() && it->enter <= reach; ++it) {
+        const ProjectedSection &pass = *it;
         const TrackSection &section = network.sections()[size_t(pass.section)];
         if (section.kind != TrackSection::Junction || pass.pinIn != 0 || pass.pinOut == section.mainPin)
             continue;
@@ -317,8 +329,16 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
         items.push_back(item);
     }
     // Its authority: a stop signal not cleared for it ends it (Auto
-    // Signal), else why it ends where it does (Auto Node).
+    // Signal: the core says so, or a stop signal stands where it ends, as
+    // at a station whose exit signal is held), else why it ends where it
+    // does (Auto Node).
     out.signalMode = rt.endsAtSignal;
+    for (size_t k = std::min(rt.passed, way.stopSignals.size()); !out.signalMode && k < way.stopSignals.size(); ++k) {
+        const double at = way.stopSignals[k].at;
+        if (at > s.authority + 1.0)
+            break;
+        out.signalMode = at >= front && std::fabs(at - s.authority) <= 1.0;
+    }
     if (!out.signalMode) {
         if (s.authority < front - 1.0)
             out.why = AuthorityEnd::EndOfAuthority;

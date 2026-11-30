@@ -640,3 +640,76 @@ row's milepost, track picture, speed, signal and distance.
 
 ## Questions
 All answered (2026-11-30, above). None open.
+
+## As built (2026-11-30)
+Built on `feature/explore` the same day, after the user's go.
+
+### The simulation
+- **Mileposts** (`TrackNetwork::mileposts()`, `Projection::mileposts`,
+  `MilepostReading`): a `speedpostitem` of the milepost kind, its value the
+  number before its angle (`TRitem::getSpeedpostNumber`), whole unless flag
+  bit 9 (Open Rails' `SpeedInd`); both ways on a way, once each.
+- **A junction's side** (`TrackSection::divergesRight`): Open Rails'
+  `GetAngle`, the first curve of the switch shape's other paths in
+  tsection.dat; a negative angle turns left, none found is right.
+- **`SimulationCore::trackAhead(train)`** (`SimulationTrackAhead.cpp`,
+  `TrackAhead.h`) for any train on its route; a driven train's projected
+  speed (its acceleration smoothed over 3 s in `Driven`) and reverser
+  (`drivenAhead`). Two rules settled by the comparison with Open Rails'
+  data (below): **Auto Signal** also when a stop signal stands where the
+  authority ends (a station's held exit signal; the core's `endsAtSignal`
+  alone said Node there); **the next station and the reversal at any
+  distance** on the part, as Open Rails lists them (the monitor draws them
+  within 5000 m).
+- **Published** in `DrivenFrame::ahead` when the host publishes a frame,
+  shared with the frame before while equal; **sent to the crew** after the
+  cab's stops in `putDriven` (none, as before, whole; wire `Version` 3).
+- **Loco scripts**: a global `trackAhead()` beside `send()` and `line()`
+  (not `tsre.trackAhead()`: the scripts' globals are plain functions, and
+  `tsre` names modules), made on the first call in a step through
+  `VehicleInputs::trackAhead` (a pointer to the step's provider; nil for a
+  vehicle not in a driven train). Its fields in `LocoScript.h`.
+- **Displays**: `train.ahead` for a driven train's documents
+  (`DisplayDocument::Train::ahead`, `RouteDisplays::trainData`); the
+  displays guide, section 6, English and Polish, Markdown and HTML.
+- **Route units**: `SimulationInput::metricRoute` from the TRK's milepost
+  units; `AheadDistanceText`, `AheadSpeedText` and `AheadControlText`
+  shared by the monitor and the displays.
+
+### The monitor
+- `Explore::Monitor` (`src/explore/ExploreMonitor.*`): the data model
+  `monitor`, `MonitorLayout::make` (Open Rails' `drawAutoInfo` and
+  `drawItems` on its grid, 150 by 240 units, 1.5 dp a unit), the modes
+  (`Monitor::modes()`, one now: `orts`), `explore.json`'s `"monitor"`
+  (mode, static). `ExploreRun` loads `explore-monitor-<mode>.rml` hidden,
+  calls `frame(driving())` each frame; F4 and Shift+F4 reach it through
+  `RouteEditorGLWidget::setExploreMonitorKey`.
+- `explore.json` is now written keeping the keys a writer does not own:
+  the Explore window kept the whole file in memory and wrote it back
+  whole, which would have undone the monitor's key.
+- **The panel style**: `.panel`, `.panel-title`, `.panel-label`,
+  `.panel-separator` and panel buttons in `base.rcss`, `#0b0d10c8`; the
+  HUD, the loco controls, the wait dialog and the monitor use it; their
+  own blue-black backgrounds, round corners and blue buttons are gone.
+- **Panel places** (`Ui::Screen::setPlacesFile`; the app names the
+  profile's `ui-places.json`, the checks none): saved on a handle's
+  `dragend` by the document's file name and the panel's id, placed again
+  when the document loads.
+- **Found on the way**: RmlUi finds a handle's `move_target` by a plain
+  id (only `#parent`, `#self` and `#document` are special). The loco
+  controls named `"#panel"`, which RmlUi never finds: their panel could
+  not be dragged. Now `panel`; the monitor's title uses `#parent`.
+
+### Checks
+- `track-monitor` 45 (new): the core's items on hand-made track, Open
+  Rails' layout rules, the document and its modes, `explore.json`, the
+  displays' `train.ahead`, the panel places.
+- `rmlui` 43, `displays` 73, `explore-window` 70, `simulation-core` 106,
+  `simulation-wire` 16, `simulation-host` 20, `simulation-ui` 82,
+  `driving` 83, `settings` 306, `server-simulation` 59 (EUROPE1
+  lclsrvce), `simulation-route` EUROPE1 9, `explore-start` EUROPE1 73 (on
+  Xvfb; offscreen has no GL context for it).
+- **Live** (Xvfb, EUROPE1 Local Service driven): F4, the ORTS mode beside
+  the loco controls, mileposts in miles (EUROPE1's units), lamps, switch
+  arrows, the station's bars, the eye, the train and its arrow; Shift+F4
+  Static only; F4 off and on. Screens in `~/track-monitor/live`.
