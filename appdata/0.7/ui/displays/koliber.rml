@@ -1,0 +1,79 @@
+<rml>
+<head>
+<title>Cab radio (Koliber)</title>
+<!-- TSRE's own cab radio panel (the user, 2026-11-29: a generic one in pure RCSS, no pictures, for TSRE alone and
+     for Open Rails locos; ~/maszyna-displays/impuls-31we/spec-koliber.md): a shared document, taken where a
+     vehicle has no DISPLAYS/koliber.rml and the user's assets/displays none either (there: the MaSzyna-picture
+     copy). Bound by a MaSzyna .mmd's pyscreen line naming a koliber script, or by an .sd's
+     Document ( "koliber.rml" ) with Input ( Eng ). 512x128 (4:1); the radio's values from tsre.controls:
+     eng.cabRadio, eng.radioChannel (1-10), eng.radioVolume (0-1).
+     Unlit while the cab has no power (device.on) or the radio is off; on: the backlit panel, the train's number
+     (with a timetable), the clock, three status icons (open listening, GPS, signal), the channel with its name,
+     the volume for 3 s after it changes (koliber.lua), the five soft keys (drawn only: the radio's keys are cab
+     controls). Night (the sun below the horizon): a dark panel, light text. TSRE's one font for now (Noto Sans). -->
+<script src="koliber.lua"></script>
+<style>
+body { margin: 0; width: 512px; height: 128px; font-family: "Noto Sans"; color: #0b1013; }
+body.night { color: #dfd8df; }
+div { display: block; position: absolute; }
+.panel { left: 0; top: 0; width: 512px; height: 128px; }
+#unlit { decorator: vertical-gradient(#3a4346 #252b2e); }
+#lit { decorator: vertical-gradient(#eef6f8 #cde0e7); }
+body.night #lit { decorator: vertical-gradient(#1f2b55 #10183a); }
+.t { white-space: nowrap; }
+.big { font-size: 40px; line-height: 48px; font-weight: bold; }
+.mid { font-size: 20px; line-height: 26px; font-weight: bold; }
+.key { font-size: 15px; line-height: 20px; font-weight: bold; text-align: center; }
+.small { font-size: 13px; line-height: 16px; }
+.pixel { font-size: 17px; line-height: 24px; }
+.ink { background-color: #0b1013; }
+body.night .ink { background-color: #dfd8df; }
+.frame { border: 2px #0b1013; border-radius: 3px; }
+body.night .frame { border-color: #dfd8df; }
+.cone { width: 0; height: 6px; border-width: 6px 8px 6px 0; border-color: transparent #0b1013 transparent transparent; }
+body.night .cone { border-color: transparent #dfd8df transparent transparent; }
+.wave { border-width: 0 2px 0 0; border-color: #0b1013; }
+body.night .wave { border-color: #dfd8df; }
+.gps { font-size: 10px; line-height: 12px; font-weight: bold; text-align: center; }
+#volume { display: none; }
+body.volume #volume { display: block; }
+body.volume #name { display: none; }
+.gap { background-color: #d9e8ee; }
+body.night .gap { background-color: #16204a; }
+</style>
+</head>
+<body data-model="display" data-class-night="sun &lt; 0" ondisplayupdate="koliberTsreUpdate(event, document)">
+<div id="unlit" class="panel"></div>
+<div data-if="device.on &amp;&amp; eng.cabRadio">
+<div id="lit" class="panel"></div>
+<div class="t pixel" style="left: 3px; top: 0px; width: 200px; overflow: hidden;" data-if="train.stops.size &gt; 0">ID:{{ train.number | default(train.id) }}</div>
+<div class="t pixel" style="left: 400px; top: 0px; width: 108px; text-align: right;">{{ hours | pad(2) }}:{{ minutes | pad(2) }}:{{ seconds | pad(2) }}</div>
+<!-- Open listening: a loudspeaker. -->
+<div class="ink" style="left: 209px; top: 9px; width: 5px; height: 6px;"></div>
+<div class="cone" style="left: 214px; top: 3px;"></div>
+<div class="wave" style="left: 219px; top: 7px; width: 6px; height: 10px; border-radius: 6px;"></div>
+<div class="wave" style="left: 220px; top: 3px; width: 10px; height: 18px; border-radius: 10px;"></div>
+<!-- GPS reception. -->
+<div class="frame gps" style="left: 287px; top: 4px; width: 24px; height: 12px;">GPS</div>
+<!-- The long-wave signal: its bars. -->
+<div class="ink" style="left: 322px; top: 15px; width: 3px; height: 5px;"></div>
+<div class="ink" style="left: 327px; top: 11px; width: 3px; height: 9px;"></div>
+<div class="ink" style="left: 332px; top: 7px; width: 3px; height: 13px;"></div>
+<div class="ink" style="left: 337px; top: 3px; width: 3px; height: 17px;"></div>
+<div class="t small" style="left: 3px; top: 29px;">KANAL</div>
+<div class="t big" style="left: 58px; top: 22px;">{{ eng.radioChannel | pad(3) }}</div>
+<div id="name" class="t mid" style="left: 150px; top: 44px;">{{ eng.radioChannel &lt; 8 ? 'Pociagowy R' + eng.radioChannel : (eng.radioChannel == 8 ? 'Ratunkowy' : (eng.radioChannel == 9 ? 'Manewrowy' : 'Radiostop')) }}</div>
+<div id="volume">
+<div class="t mid" style="left: 3px; top: 70px;">GŁOŚNOŚĆ</div>
+<div class="ink" style="left: 135px; top: 76px; width: 374px; height: 17px;"></div>
+<div class="gap" style="left: 138px; top: 79px; width: 368px; height: 11px;"></div>
+<div class="ink" style="left: 135px; top: 76px; height: 17px;" data-style-width="(373 * eng.radioVolume + 1) + 'px'"></div>
+</div>
+<div class="frame key" style="left: 3px; top: 100px; width: 94px; height: 20px;">ZEW 1</div>
+<div class="frame key" style="left: 105px; top: 100px; width: 94px; height: 20px;">ZEW 3</div>
+<div class="frame key" style="left: 207px; top: 100px; width: 95px; height: 20px;">NASLUCH</div>
+<div class="frame key" style="left: 310px; top: 100px; width: 94px; height: 20px;">SZUM</div>
+<div class="frame key" style="left: 412px; top: 100px; width: 94px; height: 20px;">MENU</div>
+</div>
+</body>
+</rml>

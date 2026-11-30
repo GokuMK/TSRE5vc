@@ -627,6 +627,10 @@ square&rsquo;s readers stand 3 m in front of it), a platform&rsquo;s screen:</p>
 <td> <code>train.cars</code> </td>
 <td> Its cars from its front, as they are now (cars coupled or cut off), a list: <code>index</code> (from 0), <code>number</code>, <code>tags</code> (section 7), <code>kind</code> (<code>engine</code>, <code>carriage</code>, <code>freight</code>, <code>tender</code>), <code>name</code> (the vehicle&rsquo;s file name). </td>
 </tr>
+<tr>
+<td> <code>train.ahead</code> </td>
+<td> A driven train&rsquo;s track ahead, as explore mode&rsquo;s track monitor shows it; <code>train.ahead.known</code> is false for any other train. <code>speed</code>, <code>projected</code>, <code>limit</code> (m/s) and <code>speed_text</code>, <code>projected_text</code>, <code>limit_text</code> (the user&rsquo;s units); <code>control</code> (<code>Auto Signal</code>, <code>Node : End Path</code>) and <code>why</code>; <code>gradient</code> (%, + uphill); <code>direction</code> (1 forward, 0, -1 back); <code>milepost</code> and <code>has_milepost</code> (the reading at its front); <code>metric_route</code>; <code>items</code> by distance, a list: <code>kind</code> (<code>signal</code>, <code>speed_signal</code>, <code>speed_post</code>, <code>milepost</code>, <code>station</code>, <code>reversal</code>, <code>switch</code>, <code>authority</code>), <code>distance</code> (m) and <code>distance_text</code>, <code>speed</code> (m/s, -1 none) and <code>speed_text</code> (both texts in the route&rsquo;s units, as on its signs), <code>speed_kind</code> (<code>standard</code>, <code>warning</code>, <code>zone_start</code>, <code>zone_end</code>), <code>aspect</code> (<code>clear_2</code> to <code>stop</code>, <code>permission</code>, <code>none</code>), <code>side</code> (a switch&rsquo;s <code>left</code> or <code>right</code>), <code>text</code> (a milepost&rsquo;s value), <code>length</code> (a station&rsquo;s platform), <code>enabled</code> (a reversal within reach), <code>authority</code>. </td>
+</tr>
 </tbody>
 </table></div>
 

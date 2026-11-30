@@ -103,6 +103,9 @@ struct Driven {
     // order.
     std::vector<int> lines;
     std::vector<char> controlled;
+    // Each vehicle's place in the control group from the cab's end of it
+    // (VehicleInputs::place), consist order; -1 outside.
+    std::vector<int> place;
     std::vector<char> offline;
     // The locos the cab's engine brake reaches (consist order): with an ENG
     // cab, Open Rails' loco group, the locos next to it in a row along
@@ -129,6 +132,9 @@ struct Driven {
     std::vector<char> heaterPower;
     // Each heated car too cold (told), consist order.
     std::vector<char> heatingCold;
+    // Its acceleration smoothed over 3 s (Open Rails' SmoothedData, task
+    // explore 07: the track monitor's projected speed), m/s².
+    double smoothedAcceleration = 0.0;
 };
 
 // A heard AI train's shadow (task sound 02): its vehicles as a driven
@@ -208,6 +214,7 @@ void SimulationCore::setUpControl(int train, Driven &d) const {
     d.controlled.assign(n, 0);
     d.offline.assign(n, 0);
     d.engineGroup.assign(n, 0);
+    d.place.assign(n, -1);
     if (d.cab < 0 || size_t(d.cab) >= n)
         return;
     // The cab's family (task driving 10): a .fiz vehicle's or an ENG's; the
@@ -233,6 +240,17 @@ void SimulationCore::setUpControl(int train, Driven &d) const {
         d.controlled[v] = own || (reached[v] && !rt.vehicles[v].controlOff && fiz(v) == cabFiz);
         d.offline[v] = !d.controlled[v] && rt.vehicles[v].type() >= 4;
     }
+    // The places: along the group from its end nearer the cab, as MaSzyna
+    // walks a unit from its occupied cab's end (its inverters' numbers).
+    size_t low = size_t(d.cab), high = size_t(d.cab);
+    while (low > 0 && reached[low - 1])
+        --low;
+    while (high + 1 < n && reached[high + 1])
+        ++high;
+    const bool fromLow = size_t(d.cab) - low <= high - size_t(d.cab);
+    for (size_t v = low; v <= high; ++v)
+        if (d.controlled[v])
+            d.place[v] = int(fromLow ? v - low : high - v);
     if (cabFiz)
         return;
     const auto engineLoco = [&](size_t v) { return !fiz(v) && rt.vehicles[v].type() >= 4; };
@@ -781,6 +799,19 @@ void SimulationCore::stepVehicles(int train, Driven &d, double dt) {
         const int heating = v < d.outputs.size() ? d.outputs[v].heating : -1;
         d.heaterPower[v] = heating >= 0 ? heating == 1 : std::max(voltages[v].highVoltage, voltages[v].heating) > 0.1;
     }
+    // Its track ahead for its scripts (task explore 07): made on the first
+    // ask in this step.
+    std::shared_ptr<TrackAhead> aheadMade;
+    bool aheadTried = false;
+    const std::function<const TrackAhead *()> trainAhead = [this, train, &aheadMade, &aheadTried]() -> const TrackAhead * {
+        if (!aheadTried) {
+            aheadTried = true;
+            auto made = std::make_shared<TrackAhead>();
+            if (trackAhead(train, *made))
+                aheadMade = std::move(made);
+        }
+        return aheadMade.get();
+    };
     // Its vehicles' models, with the brake pipe at each.
     for (size_t r = 0; r < n; ++r) {
         const size_t v = s.reversed ? n - 1 - r : r;
@@ -815,12 +846,14 @@ void SimulationCore::stepVehicles(int train, Driven &d, double dt) {
         input.brakeCylinder = d.brakes[v]->cylinder();
         input.cab = int(v) == d.cab;
         input.cabFacing = face;
+        input.place = v < d.place.size() ? d.place[v] : -1;
         input.offline = d.offline[v] != 0;
         input.edBrakePressure = d.brakes[v]->edPressure();
         input.trainHighVoltage = voltages[v].highVoltage;
         input.trainHeatingVoltage = voltages[v].heating;
         input.train110V = voltages[v].v110;
         input.train24V = voltages[v].v24;
+        input.trackAhead = &trainAhead;
         VehicleOutputs &out = d.outputs[v];
         out.events.clear();
         out.line.clear();
@@ -897,6 +930,12 @@ void SimulationCore::stepVehicles(int train, Driven &d, double dt) {
         if (d.brakes[v]->twinPipe())
             d.outputs[v].values.insert("mainPipe", d.mainPipe.pressure[r]);
         d.outputs[v].values.insert("brakeCylinder", d.brakes[v]->cylinder());
+        // The EP wire's demand, the train's (-1 without an EP cab).
+        d.outputs[v].values.insert("epBrake", ep);
+        // Its odometer (m): OdometerStart at the run's start, then the
+        // train's distance on (the user, 2026-11-29: nothing kept between
+        // runs).
+        d.outputs[v].values.insert("odometer", OdometerStart + s.travelled);
         QHash<QString, MessageValue> &values = d.outputs[v].values;
         d.brakes[v]->values([&values](const char *name, double value) { values.insert(QLatin1String(name), value); });
     }
@@ -1033,6 +1072,7 @@ void SimulationCore::advanceDriven(int train, double from, double to) {
     s.front = cars.front().front;
     s.speed = float(cars.front().speed);
     s.acceleration = float((s.speed - speedBefore) / dt);
+    d.smoothedAcceleration += (double(s.acceleration) - d.smoothedAcceleration) * std::min(1.0, dt / 3.0);
     if (s.front > before)
         sweep(train, before, s.front);
     s.travelled += std::fabs(s.front - before);
@@ -1130,6 +1170,29 @@ void SimulationCore::drivenReversal(int train, double t) {
     turnRound(d);
     d.physics.placeFrom(s.front);
     d.endReported = false;
+}
+
+void SimulationCore::drivenAhead(int train, TrackAhead &out) const {
+    const Runtime &rt = runtime[size_t(train)];
+    const TrainState &s = states[size_t(train)];
+    const Driven *d = rt.drivenState.get();
+    if (d == nullptr)
+        return;
+    // Open Rails: its speed in 60 s at its smoothed acceleration, never
+    // through 0.
+    const double projected = double(s.speed) + 60.0 * d->smoothedAcceleration;
+    out.projected = float(s.speed > 1e-4f ? std::max(0.0, projected) : s.speed < -1e-4f ? std::min(0.0, projected) : 0.0);
+    // Its reverser along its way (as drivenReversal reads it).
+    if (d->cab >= 0 && size_t(d->cab) < d->outputs.size() && size_t(d->cab) < rt.vehicles.size()) {
+        const auto direction = d->outputs[size_t(d->cab)].values.constFind("direction");
+        if (direction != d->outputs[size_t(d->cab)].values.cend()) {
+            const double along = numberOf(*direction) * facing(rt.vehicles[size_t(d->cab)], s.reversed);
+            out.direction = along > 0.5 ? 1 : along < -0.5 ? -1 : 0;
+        }
+    }
+    // Its driven cab is the end facing the way it runs (cabValues): the
+    // driver looks along its way.
+    out.cabForward = true;
 }
 
 void SimulationCore::drivenContact(int train, double t) {

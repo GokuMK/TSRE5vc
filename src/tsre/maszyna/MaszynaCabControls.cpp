@@ -13,9 +13,13 @@
 #include <tsre/maszyna/MaszynaVehicle.h>
 #include <tsre/math3d/GLMatrix.h>
 #include <tsre/shape/ComplexShape.h>
+#include <tsre/fileFunctions/RouteFiles.h>
+#include <tsre/texture/TexLib.h>
+#include <QDir>
 #include <QDebug>
 #include <QFileInfo>
 #include <QHash>
+#include <QSet>
 #include <QRegularExpression>
 #include <algorithm>
 #include <cmath>
@@ -83,6 +87,13 @@ class MaszynaCabPose : public CabPose {
                 for (int part : {b.part, b.on})
                     if (part >= 0)
                         pickable.push_back({part, k});
+        }
+        // Its screens' parts, no control's (task scripting 07: a touch on a
+        // display's replaced texture, by the point's texture coordinates).
+        for (const MaszynaCab::Screen &screen : end.screens) {
+            const int part = byName.value(screen.target.toLower(), -1);
+            if (part >= 0)
+                pickable.push_back({part, -1});
         }
     }
 
@@ -192,7 +203,7 @@ class MaszynaCabPose : public CabPose {
 
     bool interactive(int control) const override {
         for (const auto &[part, k] : pickable)
-            if (k == control)
+            if (k == control && control >= 0)
                 return true;
         return false;
     }
@@ -481,6 +492,117 @@ std::vector<CabOpening> MaszynaCabControls::findOpenings(const MaszynaCab::End &
             largest->main = true;
     }
     return out;
+}
+
+QVector<ShapeDisplays::Display> MaszynaCabControls::displays(const ComplexShape &cab) const {
+    QVector<ShapeDisplays::Display> out;
+    if (cabEnd == nullptr || vehicle == nullptr || vehicle->mmdPath.isEmpty())
+        return out;
+    const QDir folder = QFileInfo(vehicle->mmdPath).absoluteDir();
+    for (const MaszynaCab::Screen &screen : cabEnd->screens) {
+        // Its document, found from the .mmd's place as a display block's
+        // (ShapeDisplays::documentFile): a script in a vehicle's folder
+        // (dynamic/pkp/21xm_v1/sa134_atm; dynamic/ is [[Trainset]], task
+        // maszyna 02; the user's, 2026-11-30) in that folder's DISPLAYS
+        // first; then by the script's file name ("scripts/rozklad_ente",
+        // "en76ks_renderer"): the vehicle's own DISPLAYS, else the shared
+        // one of that name (the user's assets, Koliber's "koliber", then
+        // TSRE's, the timetable book's "timetable").
+        QString written = screen.script.trimmed();
+        while (written.startsWith(QLatin1String("./")) || written.startsWith(QLatin1Char('/')))
+            written = written.mid(written.startsWith(QLatin1Char('/')) ? 1 : 2);
+        if (written.endsWith(QLatin1String(".py"), Qt::CaseInsensitive))
+            written.chop(3);
+        const QString script = QFileInfo(written).fileName();
+        const QString own = folder.filePath(QLatin1String("DISPLAYS/") + script + QLatin1String(".rml"));
+        QString document;
+        if (!script.isEmpty() && written.startsWith(QLatin1String("dynamic/"), Qt::CaseInsensitive)
+                && written.count(QLatin1Char('/')) >= 2) {
+            const QString named = ShapeDisplays::documentFile(
+                    vehicle->mmdPath, QLatin1String("[[Trainset]]/") + written.mid(8).section(QLatin1Char('/'), 0, -2)
+                                              + QLatin1String("/DISPLAYS/") + script + QLatin1String(".rml"));
+            if (!named.isEmpty() && RouteFiles::exists(named))
+                document = named;
+        }
+        if (document.isEmpty() && !script.isEmpty())
+            document = ShapeDisplays::documentFile(vehicle->mmdPath, script + QLatin1String(".rml"));
+        if (script.isEmpty() || document.isEmpty() || !RouteFiles::exists(document)) {
+            // For a pack's author (a vehicle with a DISPLAYS folder): which
+            // of its screens has no document yet, once, to the log only.
+            static QSet<QString> told;
+            if (!script.isEmpty() && folder.exists(QLatin1String("DISPLAYS")) && !told.contains(own)) {
+                told.insert(own);
+                qInfo().noquote() << "[displays]" << QFileInfo(vehicle->mmdPath).fileName() << "pyscreen" << script
+                                  << "on" << screen.target << "has no TSRE document" << own;
+            }
+            continue;
+        }
+        QString file;
+        const QString image = cab.partImage(screen.target, &file);
+        if (image.isEmpty()) {
+            qDebug().noquote() << "[displays] pyscreen" << script << "target" << screen.target
+                               << "has no texture in" << modelPath;
+            continue;
+        }
+        ShapeDisplays::Display d;
+        d.document = document;
+        d.name = script;
+        d.image = image;
+        d.part = screen.target;
+        d.input = ShapeDisplays::Display::Input::Eng;
+        // A screen: it shines (as the squares do).
+        d.surface = ShapeDisplays::Display::Surface::Glass;
+        const QSize size = TexLib::imageSize(file);
+        if (size.isValid() && !size.isEmpty()) {
+            d.resolution[0] = size.width();
+            d.resolution[1] = size.height();
+        }
+        int ms = cabEnd->screenUpdateMs > 0 ? cabEnd->screenUpdateMs : 200;
+        for (const auto &[key, value] : screen.keys) {
+            if (key == QLatin1String("updatetime") && value.toInt() > 0) {
+                ms = value.toInt();
+            } else if (key == QLatin1String("parameters")) {
+                // tex="./dynamic/..."&tex2="...": its params.<key>.
+                for (const QString &pair : value.split(QLatin1Char('&'), Qt::SkipEmptyParts)) {
+                    const int equals = pair.indexOf(QLatin1Char('='));
+                    QString v = equals >= 0 ? pair.mid(equals + 1).trimmed() : QString();
+                    if (v.size() >= 2 && v.startsWith(QLatin1Char('"')) && v.endsWith(QLatin1Char('"')))
+                        v = v.mid(1, v.size() - 2);
+                    d.params.insert((equals >= 0 ? pair.left(equals) : pair).trimmed(), v);
+                }
+            }
+        }
+        d.refreshSeconds = float(ms) / 1000.0f;
+        out.push_back(d);
+    }
+    return out;
+}
+
+int MaszynaCabControls::controlOfPart(const QString &part, const QString &control) const {
+    int found = -1;
+    // The model's part as the pose binds it: the submodel, or its _off and
+    // _on parts (a model with only those).
+    const auto ofControl = [&part](const QString &submodel) {
+        return submodel.compare(part, Qt::CaseInsensitive) == 0
+               || (submodel + QLatin1String("_off")).compare(part, Qt::CaseInsensitive) == 0
+               || (submodel + QLatin1String("_on")).compare(part, Qt::CaseInsensitive) == 0;
+    };
+    for (int k = 0; k < count(); ++k) {
+        const MaszynaCab::Control &c = cabEnd->controls[k];
+        if (c.lamp || !worked(c.label) || !ofControl(c.submodel))
+            continue;
+        if (!control.isEmpty() && c.label.compare(control, Qt::CaseInsensitive) != 0)
+            continue;
+        if (found >= 0 && cabEnd->controls[found].label != c.label)
+            return -2;
+        if (found < 0)
+            found = k;
+    }
+    return found;
+}
+
+QString MaszynaCabControls::label(int control) const {
+    return control >= 0 && control < count() ? cabEnd->controls[control].label : QString();
 }
 
 int MaszynaCabControls::count() const {

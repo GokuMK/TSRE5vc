@@ -288,7 +288,9 @@ A loco script (`appdata/0.7/scripts/loco/*.lua`; the full contract is in
   after the run's first midnight, the simulation's clock), `brakePipe`,
   `brakePipeVolume`, `brakeCylinder`, `mainPipe`, `heatingPipe` (Pa, the
   steam heating pipe at it), `heatingSteam` (kg/s the pipe takes from it
-  where it feeds it), `cab`, `cabFacing`, `offline` (a loco no unit
+  where it feeds it), `cab`, `cabFacing`, `place` (its place in the
+  cab's control group from the cab's end of it, 0 the first there, as
+  MaSzyna walks a unit; -1 outside the group), `offline` (a loco no unit
   works: outside the control group, started powered off),
   `edBrakePressure` (Pa its MaSzyna brake asks of an ED brake; nil
   without), `trainHighVoltage`, `trainHeatingVoltage`, `train110V`,

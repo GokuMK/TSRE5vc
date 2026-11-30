@@ -158,6 +158,29 @@ class CvfCabPose : public CabPose {
 CvfCabControls::CvfCabControls(std::shared_ptr<const CabView> view, float combinedSplit)
     : cabView(std::move(view)), split(combinedSplit) {}
 
+int CvfCabControls::controlOfPart(const QString &part, const QString &control) const {
+    // TYPE:order, then its parameters (:p1:p2) and a sub-part (-2).
+    const QStringList pieces = part.section(QLatin1Char('-'), 0, 0).split(QLatin1Char(':'));
+    bool number = false;
+    const int order = pieces.size() >= 2 ? pieces[1].toInt(&number) : 0;
+    if (!number)
+        return -1;
+    const QString key = pieces[0].toUpper() + QLatin1Char(':') + QString::number(order);
+    if (!control.isEmpty() && control.compare(key, Qt::CaseInsensitive) != 0)
+        return -1;
+    for (int k = 0; k < count(); ++k)
+        if (label(k) == key)
+            return k;
+    return -1;
+}
+
+QString CvfCabControls::label(int control) const {
+    if (control < 0 || control >= count())
+        return QString();
+    const CabView::Control &c = cabView->controls()[size_t(control)];
+    return c.type.toUpper() + QLatin1Char(':') + QString::number(c.order);
+}
+
 int CvfCabControls::count() const {
     return int(cabView->controls().size());
 }

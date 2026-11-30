@@ -2929,143 +2929,153 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
         <translation>Teren proceduralny</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.undo">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8170"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8566"/>
         <source>&amp;Undo</source>
         <translation>&amp;Cofnij</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5298"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5694"/>
         <source>OSM Data</source>
         <translation>Dane OSM</translation>
     </message>
     <message id="route.editor.glwidget.walk.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1058"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1060"/>
         <source>Walk</source>
         <translation>Idź</translation>
     </message>
     <message id="route.editor.glwidget.walk.no.place">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1060"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1062"/>
         <source>No place to stand near the camera: within the route&apos;s reach of a track, on a floor where a person fits. Fly nearer to a track.</source>
         <translation>Brak miejsca, w którym można stanąć przy kamerze: w zasięgu toru wyznaczonym przez trasę, na podłożu, na którym zmieści się człowiek. Podleć bliżej toru.</translation>
     </message>
+    <message id="displays.focus.hint">
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4558"/>
+        <source>E: look closer</source>
+        <translation>E: przyjrzyj się</translation>
+    </message>
+    <message id="displays.focus.look">
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4652"/>
+        <source>Look closer</source>
+        <translation>Przyjrzyj się</translation>
+    </message>
     <message id="route.editor.route.editor.glwidget.osm.no.directory">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5303"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5699"/>
         <source>Set the OpenStreetMap data directory first, in Settings &gt; Maps and geodata &gt; Geodata. It holds the .osm.pbf files downloaded for your area, for example from Geofabrik.</source>
         <translation>Najpierw ustaw katalog danych OpenStreetMap w Ustawienia &gt; Mapy i geodane &gt; Geodane. Znajdują się w nim pliki .osm.pbf pobrane dla twojego obszaru, na przykład z Geofabrik.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.no.reference">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5309"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5705"/>
         <source>This route has no geographic reference, so OSM data cannot be placed on it.</source>
         <translation>Ta trasa nie ma odniesienia geograficznego, więc nie można na niej umieścić danych OSM.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5806"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6202"/>
         <source>Imagery</source>
         <translation>Zobrazowanie</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.no.reference">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5809"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6205"/>
         <source>This route has no geographic reference, so imagery cannot be placed on it.</source>
         <translation>Ta trasa nie ma odniesienia geograficznego, więc nie można na niej umieścić zobrazowania.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.no.source">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5811"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6207"/>
         <source>No imagery source can be shown: %1</source>
         <translation>Nie można wyświetlić żadnego źródła zobrazowania: %1</translation>
     </message>
     <message id="route.editor.map.measure.distance">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5863"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6259"/>
         <source>Measure Distance</source>
         <translation>Zmierz odległość</translation>
     </message>
     <message id="route.editor.map.shunting.to.here">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5887"/>
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5913"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6283"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6309"/>
         <source>Shunting Path to Here</source>
         <translation>Droga manewrowa tutaj</translation>
     </message>
     <message id="route.editor.map.shunting.end">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5892"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6288"/>
         <source>End Shunting</source>
         <translation>Zakończ manewry</translation>
     </message>
     <message id="route.editor.map.shunting.no.track">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5915"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6311"/>
         <source>No track at the pointer: right-click on a track.</source>
         <translation>Brak toru pod wskaźnikiem: kliknij prawym przyciskiem na torze.</translation>
     </message>
     <message id="route.editor.glwidget.undo.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8099"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8495"/>
         <source>Undo</source>
         <translation>Cofnij</translation>
     </message>
     <message id="route.editor.glwidget.undo.activity.locked">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8101"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8497"/>
         <source>The last change is to the activity: it can be undone when the simulation stops.</source>
         <translation>Ostatnia zmiana dotyczy scenariusza: można ją cofnąć po zatrzymaniu symulacji.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.copy">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8176"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8572"/>
         <source>&amp;Copy</source>
         <translation>&amp;Kopiuj</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.paste">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8182"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8578"/>
         <source>&amp;Paste</source>
         <translation>&amp;Wklej</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.similar.1x1">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8188"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8584"/>
         <source>&amp;Select Similar 1x1</source>
         <translation>&amp;Zaznacz podobne 1×1</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.similar.3x3">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8194"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8590"/>
         <source>&amp;Select Similar 3x3</source>
         <translation>&amp;Zaznacz podobne 3×3</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.tool">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8200"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8596"/>
         <source>&amp;Select Tool</source>
         <translation>Narzędzie &amp;zaznaczania</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.terrain.object">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8206"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8602"/>
         <source>&amp;Set Terrain to Object</source>
         <translation>&amp;Dopasuj teren do obiektu</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.position.terrain">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8212"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8608"/>
         <source>&amp;Set position to Terrain</source>
         <translation>&amp;Dopasuj położenie do terenu</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.rotation.terrain">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8218"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8614"/>
         <source>&amp;Set rotation to Terrain</source>
         <translation>&amp;Dopasuj obrót do terenu</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8224"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8620"/>
         <source>&amp;Pick for placement</source>
         <translation>&amp;Pobierz do umieszczenia</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.rotation.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8230"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8626"/>
         <source>&amp;Pick rotation for placement</source>
         <translation>&amp;Pobierz obrót do umieszczenia</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.elevation.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8236"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8632"/>
         <source>&amp;Pick elevation for placement</source>
         <translation>&amp;Pobierz wysokość do umieszczenia</translation>
     </message>
     <message id="route.editor.context.object">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8248"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8644"/>
         <source>Object: %1</source>
         <translation>Obiekt: %1</translation>
     </message>
     <message id="route.editor.context.no.tool">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8266"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8662"/>
         <source>No Tool</source>
         <translation>Brak narzędzia</translation>
     </message>
@@ -3243,7 +3253,7 @@ Wybierz Nie, aby zamiast tego wypełnić cały kafel wybranym materiałem.</tran
         <translation>&amp;Najbliższy wektor TDB/RDB</translation>
     </message>
     <message id="route.editor.context.edit">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8284"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8680"/>
         <source>Edit</source>
         <translation>Edytuj</translation>
     </message>
@@ -13249,37 +13259,37 @@ Profil użyty przy uruchomieniu aplikacji: %1</translation>
         <translation>Obrazy (*.png *.bmp *.tga)</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.flip">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1160"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1170"/>
         <source>&amp;Flip</source>
         <translation>&amp;Odwróć</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.move.left">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1164"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1174"/>
         <source>&amp;Move Left</source>
         <translation>Przesuń w &amp;lewo</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.move.right">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1168"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1178"/>
         <source>&amp;Move right</source>
         <translation>Przesuń w &amp;prawo</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.delete">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1172"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1182"/>
         <source>&amp;Delete</source>
         <translation>&amp;Usuń</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.copy">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1176"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1186"/>
         <source>&amp;Copy</source>
         <translation>&amp;Kopiuj</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.paste.right">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1180"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1190"/>
         <source>&amp;Paste Right</source>
         <translation>Wklej z &amp;prawej</translation>
     </message>
     <message id="shape.viewer.context.selected.unit">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1194"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1204"/>
         <source>Selected Unit</source>
         <translation>Wybrany pojazd</translation>
     </message>
@@ -13623,12 +13633,12 @@ Profil użyty przy uruchomieniu aplikacji: %1</translation>
         <translation>Zapisano %1</translation>
     </message>
     <message id="tsre.game.title.tsre">
-        <location filename="../src/tsre/Game.cpp" line="612"/>
+        <location filename="../src/tsre/Game.cpp" line="613"/>
         <source>TSRE</source>
         <translation>TSRE</translation>
     </message>
     <message id="tsre.game.text.welcome.in.tsre.this.is.experimental.version">
-        <location filename="../src/tsre/Game.cpp" line="615"/>
+        <location filename="../src/tsre/Game.cpp" line="616"/>
         <source>Welcome in TSRE!
 
 This is experimental version.
@@ -15627,7 +15637,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Najpierw wybierz scenariusz.</translation>
     </message>
     <message id="simulation.error.no.trains">
-        <location filename="../src/tsre/sim/SimulationSession.cpp" line="131"/>
+        <location filename="../src/tsre/sim/SimulationSession.cpp" line="133"/>
         <source>The activity has no train the simulation can run.</source>
         <translation>Scenariusz nie ma pociągu, który symulacja może uruchomić.</translation>
     </message>
@@ -15915,12 +15925,12 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>stojący skład</translation>
     </message>
     <message id="simulation.error.drive.timetable">
-        <location filename="../src/tsre/sim/SimulationSession.cpp" line="159"/>
+        <location filename="../src/tsre/sim/SimulationSession.cpp" line="161"/>
         <source>Choose the player&apos;s train first: a train with an engine.</source>
         <translation>Najpierw wybierz pociąg gracza: pociąg z lokomotywą.</translation>
     </message>
     <message id="simulation.error.drive.player">
-        <location filename="../src/tsre/sim/SimulationSession.cpp" line="162"/>
+        <location filename="../src/tsre/sim/SimulationSession.cpp" line="164"/>
         <source>The activity has no player&apos;s train with an engine to drive.</source>
         <translation>Scenariusz nie ma pociągu gracza z lokomotywą, który można prowadzić.</translation>
     </message>
@@ -17690,7 +17700,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>P</translation>
     </message>
     <message id="ui.loco.throttle">
-        <location filename="../src/tsre/tests/CabViewTestSuite.cpp" line="599"/>
+        <location filename="../src/tsre/tests/CabViewTestSuite.cpp" line="614"/>
         <location filename="../src/tsre/ui/UiTexts.cpp" line="63"/>
         <source>Throttle</source>
         <translation>Nastawnik</translation>
@@ -18179,6 +18189,41 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <location filename="../src/tsre/ui/UiTexts.cpp" line="294"/>
         <source>Skip</source>
         <translation>Pomiń</translation>
+    </message>
+    <message id="ui.explore.monitor.title">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="297"/>
+        <source>Track Monitor</source>
+        <translation>Monitor toru</translation>
+    </message>
+    <message id="ui.explore.monitor.speed">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="299"/>
+        <source>Speed:</source>
+        <translation>Prędkość:</translation>
+    </message>
+    <message id="ui.explore.monitor.projected">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="301"/>
+        <source>Projected:</source>
+        <translation>Przewidywana:</translation>
+    </message>
+    <message id="ui.explore.monitor.limit">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="303"/>
+        <source>Limit:</source>
+        <translation>Limit:</translation>
+    </message>
+    <message id="ui.explore.monitor.milepost">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="305"/>
+        <source>Milepost</source>
+        <translation>Kilometr</translation>
+    </message>
+    <message id="ui.explore.monitor.column.limit">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="307"/>
+        <source>Limit</source>
+        <translation>Limit</translation>
+    </message>
+    <message id="ui.explore.monitor.distance">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="309"/>
+        <source>Dist</source>
+        <translation>Odl.</translation>
     </message>
     <message id="ui.loco.shunt.field">
         <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="693"/>
@@ -18728,7 +18773,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Nie można utworzyć pliku .sd modelu.</translation>
     </message>
     <message id="ui.cab.master.key">
-        <location filename="../src/tsre/tests/CabViewTestSuite.cpp" line="600"/>
+        <location filename="../src/tsre/tests/CabViewTestSuite.cpp" line="615"/>
         <location filename="../src/tsre/trains/CabView.cpp" line="454"/>
         <source>Master key</source>
         <translation>Klucz nastawnika</translation>
@@ -18899,14 +18944,29 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Znaczniki:</translation>
     </message>
     <message id="displays.block.no.document">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="99"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="105"/>
         <source>no Document</source>
         <translation>brak Document</translation>
     </message>
     <message id="displays.block.no.place">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="101"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="107"/>
         <source>neither an Image nor a Position and a Size</source>
         <translation>ani Image, ani Position i Size</translation>
+    </message>
+    <message id="displays.block.no.name">
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="129"/>
+        <source>no Name</source>
+        <translation>brak Name</translation>
+    </message>
+    <message id="displays.block.no.position">
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="132"/>
+        <source>no Position</source>
+        <translation>brak Position</translation>
+    </message>
+    <message id="displays.block.no.square">
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="135"/>
+        <source>no Position and Size</source>
+        <translation>brak Position i Size</translation>
     </message>
     <message id="shapelights.problem.color.hex">
         <location filename="../src/tsre/shape/ShapeLights.cpp" line="215"/>
@@ -19088,8 +19148,38 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <source>%1, %2 m³/s</source>
         <translation>%1, %2 m³/s</translation>
     </message>
+    <message id="shapecontrols.alias.incomplete">
+        <location filename="../src/tsre/shape/ShapeControls.cpp" line="28"/>
+        <source>ESD_TSREControlAlias ( %1 ) left out: it needs a name and a part</source>
+        <translation>ESD_TSREControlAlias ( %1 ) pominięty: potrzebuje nazwy i części</translation>
+    </message>
+    <message id="shapecontrols.alias.several">
+        <location filename="../src/tsre/trains/Eng.cpp" line="1543"/>
+        <source>%1: ESD_TSREControlAlias ( %2 %3 ): the part serves several controls; name the control too</source>
+        <translation>%1: ESD_TSREControlAlias ( %2 %3 ): część obsługuje kilka elementów sterowania; podaj też element</translation>
+    </message>
+    <message id="shapecontrols.alias.none">
+        <location filename="../src/tsre/trains/Eng.cpp" line="1546"/>
+        <source>%1: ESD_TSREControlAlias ( %2 %3 %4 ): no control of the cab uses that part</source>
+        <translation>%1: ESD_TSREControlAlias ( %2 %3 %4 ): żaden element sterowania kabiny nie używa tej części</translation>
+    </message>
+    <message id="devicestart.preset.none">
+        <location filename="../src/tsre/ui/UiDeviceStart.cpp" line="64"/>
+        <source>A display&apos;s start names the preset %1, which the template has not (step left as it is).</source>
+        <translation>Start wyświetlacza wskazuje wzorzec %1, którego szablon nie ma (krok bez zmian).</translation>
+    </message>
+    <message id="devicestart.end.none">
+        <location filename="../src/tsre/ui/UiDeviceStart.cpp" line="212"/>
+        <source>A display&apos;s &lt;start&gt; has no end: its app shows at %1 s (its last step&apos;s).</source>
+        <translation>&lt;start&gt; wyświetlacza nie ma końca (end): aplikacja pojawia się po %1 s (po ostatnim kroku).</translation>
+    </message>
+    <message id="displays.power.none">
+        <location filename="../src/tsre/ui/UiRouteDisplays.cpp" line="461"/>
+        <source>A cab display&apos;s Power names %1, which its vehicle does not publish: the display counts as on.</source>
+        <translation>Power wyświetlacza w kabinie wskazuje %1, czego pojazd nie publikuje: wyświetlacz uznany za włączony.</translation>
+    </message>
     <message id="displays.document.load">
-        <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="326"/>
+        <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="529"/>
         <source>The display document %1 did not load (its errors are in the log).</source>
         <translation>Dokument wyświetlacza %1 nie wczytał się (błędy są w dzienniku).</translation>
     </message>
@@ -19099,44 +19189,44 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Nie znaleziono lub nie dało się odczytać obrazu w dokumencie interfejsu: %1</translation>
     </message>
     <message id="displays.document.path">
-        <location filename="../src/tsre/ui/UiRuntime.cpp" line="93"/>
+        <location filename="../src/tsre/ui/UiRuntime.cpp" line="94"/>
         <source>The display document %1: a path refused: %2.</source>
         <translation>Dokument wyświetlacza %1: odrzucona ścieżka: %2.</translation>
     </message>
     <message id="displays.document.message">
-        <location filename="../src/tsre/ui/UiRuntime.cpp" line="164"/>
+        <location filename="../src/tsre/ui/UiRuntime.cpp" line="165"/>
         <source>The display document %1: %2</source>
         <translation>Dokument wyświetlacza %1: %2</translation>
     </message>
     <message id="displays.shape.left.out">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="78"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="88"/>
         <source>Shape %1: a display (ESD_TSREDisplay) left out: %2.</source>
         <translation>Kształt %1: wyświetlacz (ESD_TSREDisplay) pominięty: %2.</translation>
     </message>
     <message id="displays.shape.document.path">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="85"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="95"/>
         <source>Shape %1: the display document %2 cannot be used: %3.</source>
         <translation>Kształt %1: nie można użyć dokumentu wyświetlacza %2: %3.</translation>
     </message>
     <message id="displays.shape.document.missing">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="88"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="98"/>
         <source>Shape %1: the display document %2 was not found.</source>
         <translation>Kształt %1: nie znaleziono dokumentu wyświetlacza %2.</translation>
     </message>
     <message id="displays.shape.image">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="94"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="104"/>
         <source>Shape %1: its display&apos;s Image %2 is not one of the shape&apos;s images; nothing shows it.</source>
         <translation>Kształt %1: Image %2 jego wyświetlacza nie jest żadnym z obrazów kształtu; nic go nie pokazuje.</translation>
     </message>
-    <message id="displays.shape.input.eng">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="97"/>
-        <source>Shape %1: its display&apos;s Input ( Eng ) is not supported yet; it shows the clock only.</source>
-        <translation>Kształt %1: Input ( Eng ) jego wyświetlacza nie jest jeszcze obsługiwane; pokazuje tylko zegar.</translation>
-    </message>
     <message id="displays.shape.hierarchy">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="100"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="107"/>
         <source>Shape %1: its display&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; the square hangs on its root.</source>
         <translation>Kształt %1: ShapeHierarchy %2 jego wyświetlacza nie jest żadną z macierzy kształtu; prostokąt wisi na jego korzeniu.</translation>
+    </message>
+    <message id="displays.shape.view.hierarchy">
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="122"/>
+        <source>Shape %1: its camera&apos;s or mirror&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; it hangs on its root.</source>
+        <translation>Kształt %1: ShapeHierarchy %2 jego kamery lub lusterka nie jest żadną z macierzy kształtu; wisi na jego korzeniu.</translation>
     </message>
     <message id="shapelod.extension.unknown">
         <location filename="../src/tsre/shape/ShapeLod.cpp" line="106"/>
@@ -19437,78 +19527,78 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Prędkość maks. %1 mph</translation>
     </message>
     <message id="ui.explore.passes">
-        <location filename="../src/explore/ExplorePanel.cpp" line="425"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="434"/>
         <source>passes %1</source>
         <translation>przejeżdża %1</translation>
     </message>
     <message id="ui.explore.timetable">
-        <location filename="../src/explore/ExplorePanel.cpp" line="842"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="851"/>
         <source>Timetable</source>
         <translation>Rozkład jazdy</translation>
     </message>
     <message id="ui.explore.count.activities">
-        <location filename="../src/explore/ExplorePanel.cpp" line="976"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="985"/>
         <location filename="../src/tsre/tests/ExploreListsTestSuite.cpp" line="212"/>
         <source>Activities: %1</source>
         <translation>Scenariusze: %1</translation>
     </message>
     <message id="ui.explore.count.timetables">
-        <location filename="../src/explore/ExplorePanel.cpp" line="978"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="987"/>
         <source>Timetables: %1</source>
         <translation>Rozkłady: %1</translation>
     </message>
     <message id="ui.explore.count.paths">
-        <location filename="../src/explore/ExplorePanel.cpp" line="980"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="989"/>
         <source>Player paths: %1</source>
         <translation>Ścieżki gracza: %1</translation>
     </message>
     <message id="ui.explore.count.stations">
-        <location filename="../src/explore/ExplorePanel.cpp" line="983"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="992"/>
         <location filename="../src/tsre/tests/ExploreListsTestSuite.cpp" line="214"/>
         <source>Stations: %1</source>
         <translation>Stacje: %1</translation>
     </message>
     <message id="ui.explore.explore.route">
-        <location filename="../src/explore/ExplorePanel.cpp" line="993"/>
-        <location filename="../src/explore/ExplorePanel.cpp" line="1583"/>
-        <location filename="../src/explore/ExplorePanel.cpp" line="1603"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="465"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="498"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1002"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1592"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1612"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="496"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="529"/>
         <source>Explore the route</source>
         <translation>Eksploruj trasę</translation>
     </message>
     <message id="ui.explore.activities">
-        <location filename="../src/explore/ExplorePanel.cpp" line="997"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1006"/>
         <source>Activities</source>
         <translation>Scenariusze</translation>
     </message>
     <message id="ui.explore.timetables">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1001"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1010"/>
         <source>Timetables</source>
         <translation>Rozkłady jazdy</translation>
     </message>
     <message id="ui.explore.other.trains">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1027"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1036"/>
         <source>Other trains: %1</source>
         <translation>Inne pociągi: %1</translation>
     </message>
     <message id="ui.explore.count.trains">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1049"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1058"/>
         <source>Trains: %1</source>
         <translation>Pociągi: %1</translation>
     </message>
     <message id="ui.explore.consist.is">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1075"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1084"/>
         <source>Consist: %1</source>
         <translation>Skład: %1</translation>
     </message>
     <message id="ui.explore.path.is">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1078"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1087"/>
         <source>Path: %1</source>
         <translation>Ścieżka: %1</translation>
     </message>
     <message id="ui.explore.cars">
-        <location filename="../src/explore/ExplorePanel.cpp" line="1116"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="1125"/>
         <location filename="../src/tsre/tests/ExploreListsTestSuite.cpp" line="250"/>
         <source>Cars: %1</source>
         <translation>Pojazdy: %1</translation>
@@ -19524,7 +19614,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Bez pociągu</translation>
     </message>
     <message id="ui.explore.station">
-        <location filename="../src/explore/ExplorePanel.cpp" line="833"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="842"/>
         <source>Station</source>
         <translation>Stacja</translation>
     </message>
@@ -19539,67 +19629,67 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Skład</translation>
     </message>
     <message id="ui.explore.time">
-        <location filename="../src/explore/ExplorePanel.cpp" line="851"/>
-        <location filename="../src/explore/ExplorePanel.cpp" line="859"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="860"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="868"/>
         <source>Time</source>
         <translation>Godzina</translation>
     </message>
     <message id="ui.explore.day">
-        <location filename="../src/explore/ExplorePanel.cpp" line="868"/>
-        <location filename="../src/explore/ExplorePanel.cpp" line="876"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="877"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="885"/>
         <source>Day</source>
         <translation>Dzień</translation>
     </message>
     <message id="ui.explore.weather">
-        <location filename="../src/explore/ExplorePanel.cpp" line="885"/>
+        <location filename="../src/explore/ExplorePanel.cpp" line="894"/>
         <source>Weather</source>
         <translation>Pogoda</translation>
     </message>
     <message id="ui.explore.preparing">
-        <location filename="../src/explore/ExploreRun.cpp" line="318"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="349"/>
         <source>Preparing the run: %1 s</source>
         <translation>Przygotowanie przejazdu: %1 s</translation>
     </message>
     <message id="ui.explore.error.no.route">
-        <location filename="../src/explore/ExploreRun.cpp" line="349"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="380"/>
         <source>The route %1 is not in the game root.</source>
         <translation>Trasy %1 nie ma w katalogu gry.</translation>
     </message>
     <message id="ui.explore.error.route.load">
-        <location filename="../src/explore/ExploreRun.cpp" line="357"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="388"/>
         <source>The route %1 did not load.</source>
         <translation>Trasa %1 nie wczytała się.</translation>
     </message>
     <message id="ui.explore.error.activity">
-        <location filename="../src/explore/ExploreRun.cpp" line="430"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="461"/>
         <source>The activity %1 did not load.</source>
         <translation>Scenariusz %1 nie wczytał się.</translation>
     </message>
     <message id="ui.explore.error.timetable">
-        <location filename="../src/explore/ExploreRun.cpp" line="438"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="469"/>
         <source>The timetable %1 did not load.</source>
         <translation>Rozkład jazdy %1 nie wczytał się.</translation>
     </message>
     <message id="ui.explore.error.explore">
-        <location filename="../src/explore/ExploreRun.cpp" line="461"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="486"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="535"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="573"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="492"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="517"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="566"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="604"/>
         <source>The run could not be made.</source>
         <translation>Nie udało się przygotować przejazdu.</translation>
     </message>
     <message id="ui.explore.error.walk.path">
-        <location filename="../src/explore/ExploreRun.cpp" line="526"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="557"/>
         <source>The train does not call at %1 on this path.</source>
         <translation>Pociąg nie zatrzymuje się na stacji %1 na tej ścieżce.</translation>
     </message>
     <message id="ui.explore.error.walk.platform">
-        <location filename="../src/explore/ExploreRun.cpp" line="544"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="575"/>
         <source>%1 has no platform in the route&apos;s track database.</source>
         <translation>%1 nie ma peronu w bazie torów trasy.</translation>
     </message>
     <message id="ui.explore.error.walk.place">
-        <location filename="../src/explore/ExploreRun.cpp" line="597"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="628"/>
         <source>No place to stand at %1.</source>
         <translation>Brak miejsca do stania na stacji %1.</translation>
     </message>
@@ -19664,6 +19754,36 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <location filename="../src/explore/ExploreWait.cpp" line="479"/>
         <source>%1 left</source>
         <translation>zostało %1</translation>
+    </message>
+    <message id="ui.explore.monitor.auto.signal">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="87"/>
+        <source>Auto Signal</source>
+        <translation>Auto Sygnał</translation>
+    </message>
+    <message id="ui.explore.monitor.end.path">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="92"/>
+        <source>End Path</source>
+        <translation>Koniec trasy</translation>
+    </message>
+    <message id="ui.explore.monitor.train.ahead">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="96"/>
+        <source>TrainAhd</source>
+        <translation>Pociąg przed</translation>
+    </message>
+    <message id="ui.explore.monitor.max.distance">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="100"/>
+        <source>Max Dist</source>
+        <translation>Maks. odl.</translation>
+    </message>
+    <message id="ui.explore.monitor.end.authority">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="104"/>
+        <source>End Auth</source>
+        <translation>Koniec zezw.</translation>
+    </message>
+    <message id="ui.explore.monitor.node">
+        <location filename="../src/explore/ExploreMonitor.cpp" line="110"/>
+        <source>Node</source>
+        <translation>Węzeł</translation>
     </message>
 </context>
 </TS>

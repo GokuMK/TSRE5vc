@@ -277,6 +277,12 @@ M.labels = {
     },
     cablight_sw = switch("cabLight"),
     radio_sw = switch("cabRadio"),
+    -- The radio's channel and volume buttons (MaSzyna's radiochannelnext,
+    -- radiochannelprevious, radiovolumenext, radiovolumeprevious).
+    radiochannelnext_sw = button(function() return { { "radioChannel", "next" } } end),
+    radiochannelprev_sw = button(function() return { { "radioChannel", "previous" } } end),
+    radiovolumenext_sw = button(function() return { { "radioVolume", "up" } } end),
+    radiovolumeprev_sw = button(function() return { { "radioVolume", "down" } } end),
     -- Gauges.
     clock_seconds = clockHand("seconds"),
     clock_minutes = clockHand("minutes"),

@@ -266,6 +266,8 @@ public:
                             ShapeDisplays::Display::Surface surface) override;
     const QVector<ShapeDisplays::Display> &displays() const override { return sdDisplays; }
     const QStringList &displayProblems() const override { return sdDisplayProblems; }
+    const QVector<ShapeControls::Alias> &controlAliases() const override { return sdControlAliases; }
+    const QStringList &controlAliasProblems() const override { return sdControlAliasProblems; }
     const QVector<ShapeLights::Light> &lights() const override { return sdLights; }
     const QVector<ShapeEmitters::Emitter> &emitters() const override { return sdEmitters; }
     const QStringList &emitterProblems() const override { return sdEmitterProblems; }
@@ -357,6 +359,9 @@ private:
     // Its displays (task scripting 02), from the .sd; the blocks left out.
     QVector<ShapeDisplays::Display> sdDisplays;
     QStringList sdDisplayProblems;
+    // Its cab's names for its controls (task scripting 07).
+    QVector<ShapeControls::Alias> sdControlAliases;
+    QStringList sdControlAliasProblems;
     // Its lights (task shapes 14), from the .sd; the problems; drawn.
     QVector<ShapeLights::Light> sdLights;
     QStringList sdLightProblems;

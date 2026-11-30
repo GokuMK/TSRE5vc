@@ -10,7 +10,9 @@ mode) built 2026-11-21 on `feature/explore`, merged into main 2026-11-22
 with main brought in first. Task 05 (the Explore window in pages) built
 2026-11-24 on `feature/explore`, merged into main the same day (the
 user: "Captures look good. Let's merge."). Task 06 (waiting) built
-2026-11-27 on `feature/explore`, merged into main the same day. The
+2026-11-27 on `feature/explore`, merged into main the same day. Task 07
+(the track monitor) designed and built 2026-11-30 on `feature/explore`,
+merged into main the same day. The
 questions at the end
 answered the same day; two left for later (6, pausing; 10, how the intro
 ships).
@@ -190,6 +192,14 @@ places outside the view; its setting goes (question 2: yes).
   it in time-lapse, Skip dims the view; Next train on a platform and Next
   stop in a car end 30 s before the train arrives; a server's run waits
   at 1x with the dialog open.
+- [x] 07 [Track monitor](07-track-monitor.md) (design 2026-11-30, built
+  the same day on `feature/explore`, merged into main 2026-11-30): F4 while driving steps through the monitor's
+  modes and off; the first, Open Rails' track monitor in HTML and CSS
+  only, in our dialogs' palette; the driven train's track ahead made once
+  in the core and published with its frame, for the driven train's
+  displays and loco scripts too; mileposts in the simulation; one
+  see-through panel style for the HUD, loco controls, wait and monitor,
+  their places saved.
 
 Later, not designed yet:
 - **Options** in RmlUi: pages made from the settings registry (names,

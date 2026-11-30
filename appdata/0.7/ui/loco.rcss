@@ -5,8 +5,6 @@
     top: 16dp;
     width: 430dp;
     padding: 6dp 12dp 10dp 12dp;
-    background-color: #10141ceb;
-    border-radius: 8dp;
     font-size: 16dp;
     pointer-events: auto;
 }
@@ -61,7 +59,7 @@
     margin-left: 5dp;
     font-size: 18dp;
     font-weight: normal;
-    color: #c8d0dc;
+    color: #c8c8c8;
 }
 
 #distance
@@ -86,7 +84,7 @@
 
 .label
 {
-    color: #a8b4c8;
+    color: #c8c8c8;
     margin-right: 6dp;
 }
 
@@ -112,15 +110,15 @@ button
     padding: 0 7dp;
     margin-right: 4dp;
     text-align: center;
-    background-color: #3a4a63;
-    border: 1dp #6a7d99;
-    border-radius: 4dp;
+    background-color: #ffffff14;
+    border: 1dp #ffffff26;
     color: #ffffff;
     cursor: pointer;
 }
 
-button:hover { background-color: #4b5f7e; }
-button:active { background-color: #62789c; }
+/* The panel's own (base.rcss .panel), switches on or lit their own. */
+button:hover { background-color: #ffffff1e; border-color: #c4a480; }
+button:active { background-color: #c4a48040; }
 button.on { background-color: #b23a3a; }
 button.lit { background-color: #3d7a52; }
 
@@ -167,5 +165,5 @@ button.lit { background-color: #3d7a52; }
 {
     margin-top: 6dp;
     font-size: 14dp;
-    color: #c8d0dc;
+    color: #c8c8c8;
 }

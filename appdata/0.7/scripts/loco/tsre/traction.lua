@@ -153,7 +153,9 @@ end
 -- The loco's motive force this step (N, + toward its front): traction with
 -- `powered` (its supply gives main power), at most `powerCap` (W, the
 -- engines' power for traction; nil for none); the dynamic brake without
--- power, or with it where it needs it.
+-- power, or with it where it needs it. A model may set s.motorShare (0 to
+-- 1, the share of its motors working: MaSzyna's inverters, task maszyna 08)
+-- and s.dynamicBlocked (no dynamic brake).
 function M.step(s, dt, inputs, powered, powerCap)
     local c = s.config
     local v = math.abs(inputs.speed)
@@ -169,9 +171,10 @@ function M.step(s, dt, inputs, powered, powerCap)
         or (c.brakeCutPipePressure and inputs.brakePipe < c.brakeCutPipePressure)) then
         allowed = 0
     end
-    if allowed > 0 and s.direction ~= 0 and powered then
-        local target = force(c, s, math.min(t, allowed), v)
-        local full = force(c, s, allowed, v)
+    local share = s.motorShare or 1
+    if allowed > 0 and s.direction ~= 0 and powered and share > 0 then
+        local target = force(c, s, math.min(t, allowed), v) * share
+        local full = force(c, s, allowed, v) * share
         local limit = full >= target and full or math.huge
         if powerCap and limit * v > powerCap then limit = powerCap / v end
         s.tractionForce = ramp(s.tractionForce, target, limit, v, s.previousSpeed, dt, c.rampUp, c.rampDown,
@@ -184,7 +187,7 @@ function M.step(s, dt, inputs, powered, powerCap)
 
     -- The dynamic brake: engaged after its delay with the throttle off.
     if s.dynamicBrake then
-        local available = powered or not c.dynamicNeedsPower
+        local available = (powered or not c.dynamicNeedsPower) and not s.dynamicBlocked
         if (demand or s.throttle.value) <= 0 and s.tractionForce == 0 and available and s.direction ~= 0
             and dynamicLever > 0 then
             if s.dynamicStart == nil then s.dynamicStart = s.time end

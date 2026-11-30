@@ -9,16 +9,23 @@
  */
 
 #include <tsre/ui/UiDisplayDocument.h>
+#include <tsre/ui/UiKeys.h>
 #include <tsre/ui/UiDisplay.h>
+#include <tsre/ui/UiDeviceStart.h>
 #include <tsre/ui/UiDocumentFunctions.h>
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/tdb/StationPlatforms.h>
+#include <tsre/sim/TrackAhead.h>
+#include <tsre/units/Units.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/ErrorMessage.h>
 #include <tsre/ErrorMessagesLib.h>
 
 #include <QSet>
 #include <RmlUi/Core.h>
+#include <lauxlib.h>
+#include <lua.h>
+#include <cmath>
 #include <limits>
 #include <map>
 #include <vector>
@@ -64,16 +71,74 @@ private:
     Rml::String none;
 };
 
+// A vehicle's values (`eng`, task scripting 07): each a number, a flag or
+// text.
+struct ModelValue {
+    enum class Kind { Number, Flag, Text };
+    Kind kind = Kind::Number;
+    double number = 0.0;
+    bool flag = false;
+    Rml::String text;
+};
+struct ModelEng {
+    std::map<Rml::String, ModelValue> values;
+};
+
+// `eng.<name>`: its value as its kind, 0 for a name it has not (an
+// expression comparing it stays false, none fails).
+class EngDefinition final : public Rml::VariableDefinition {
+public:
+    EngDefinition(Rml::VariableDefinition *number, Rml::VariableDefinition *flag, Rml::VariableDefinition *text)
+        : Rml::VariableDefinition(Rml::DataVariableType::Struct), number(number), flag(flag), text(text) {}
+    Rml::DataVariable Child(void *ptr, const Rml::DataAddressEntry &address) override {
+        std::map<Rml::String, ModelValue> &values = static_cast<ModelEng *>(ptr)->values;
+        const auto found = values.find(address.name);
+        if (found == values.end()) {
+            none = 0.0;
+            return Rml::DataVariable(number, &none);
+        }
+        ModelValue &v = found->second;
+        switch (v.kind) {
+        case ModelValue::Kind::Flag: return Rml::DataVariable(flag, &v.flag);
+        case ModelValue::Kind::Text: return Rml::DataVariable(text, &v.text);
+        default: return Rml::DataVariable(number, &v.number);
+        }
+    }
+
+private:
+    Rml::VariableDefinition *number, *flag, *text;
+    double none = 0.0;
+};
+
+ModelEng modelEng(const QVariantHash &eng) {
+    ModelEng out;
+    for (auto it = eng.cbegin(); it != eng.cend(); ++it) {
+        ModelValue v;
+        if (it.value().typeId() == QMetaType::Bool) {
+            v.kind = ModelValue::Kind::Flag;
+            v.flag = it.value().toBool();
+        } else if (it.value().typeId() == QMetaType::QString) {
+            v.kind = ModelValue::Kind::Text;
+            v.text = it.value().toString().toStdString();
+        } else {
+            v.number = it.value().toDouble();
+        }
+        out.values[it.key().toStdString()] = v;
+    }
+    return out;
+}
+
 // A train's fields (TrainFields), as rows and trains have them.
 struct ModelFields {
     Rml::String category, number, name, operatorName, line, origin, destination;
 };
 
 // A car of the data model's train or row, and the data model's car (task
-// scripting 03).
+// scripting 03); an Eng display's train's cars' values.
 struct ModelCar {
     int index = 0;
     Rml::String number, tags, kind, name;
+    ModelEng eng;
 };
 
 // A stop of the data model's train or row.
@@ -91,12 +156,86 @@ struct ModelRow : ModelFields {
 };
 
 // The data model's train (a car's display).
+// A driven train's track ahead (task explore 07): Open Rails' track
+// monitor's data, speeds in m/s and as texts, distances in metres and as
+// the route's texts.
+struct ModelAheadItem {
+    Rml::String kind, distanceText, speedText, speedKind, aspect, side, text, authority;
+    double distance = 0.0, speed = -1.0, length = 0.0;
+    bool enabled = false;
+};
+
+struct ModelAhead {
+    bool known = false;
+    double speed = 0.0, projected = 0.0, limit = 0.0, gradient = 0.0, milepost = 0.0;
+    Rml::String speedText, projectedText, limitText, control, why;
+    int direction = 0;
+    bool signalMode = true, hasMilepost = false, metricRoute = true, rearFree = true;
+    std::vector<ModelAheadItem> items;
+};
+
 struct ModelTrain : ModelFields {
     Rml::String id, state, at, next, previous, platform, platformNumber, edge, departs, arrives, distance, delay;
     std::vector<ModelStop> stops;
     ModelExtra extra;
     std::vector<ModelCar> cars;
+    ModelAhead ahead;
 };
+
+const char *aheadKindName(Sim::AheadItem::Kind kind) {
+    switch (kind) {
+    case Sim::AheadItem::Signal: return "signal";
+    case Sim::AheadItem::SpeedSignal: return "speed_signal";
+    case Sim::AheadItem::SpeedPost: return "speed_post";
+    case Sim::AheadItem::Milepost: return "milepost";
+    case Sim::AheadItem::Station: return "station";
+    case Sim::AheadItem::Reversal: return "reversal";
+    case Sim::AheadItem::Switch: return "switch";
+    case Sim::AheadItem::Authority: return "authority";
+    }
+    return "";
+}
+
+ModelAhead modelAhead(const Sim::TrackAhead *ahead) {
+    ModelAhead out;
+    if (ahead == nullptr)
+        return out;
+    out.known = true;
+    out.speed = ahead->speed;
+    out.projected = ahead->projected;
+    out.limit = ahead->allowed;
+    out.gradient = ahead->gradient;
+    out.milepost = ahead->milepost;
+    out.speedText = Units::format(std::fabs(ahead->speed), Units::Quantity::Speed, 1).toStdString();
+    out.projectedText = Units::format(std::fabs(ahead->projected), Units::Quantity::Speed, 1).toStdString();
+    out.limitText = Units::format(ahead->allowed, Units::Quantity::Speed, 0).toStdString();
+    out.control = Sim::AheadControlText(*ahead).toStdString();
+    out.why = Sim::AuthorityEndName(ahead->why);
+    out.direction = ahead->direction;
+    out.signalMode = ahead->signalMode;
+    out.hasMilepost = ahead->hasMilepost;
+    out.metricRoute = ahead->metricRoute;
+    out.rearFree = ahead->rearFree;
+    static const char *speedKinds[] = {"standard", "warning", "zone_start", "zone_end"};
+    for (const Sim::AheadItem &item : ahead->items) {
+        ModelAheadItem row;
+        row.kind = aheadKindName(item.kind);
+        row.distance = item.distance;
+        row.distanceText = Sim::AheadDistanceText(item.distance, ahead->metricRoute).toStdString();
+        row.speed = item.speed;
+        row.speedText = item.speed > 0.0f ? Sim::AheadSpeedText(item.speed, ahead->metricRoute).toStdString() : "";
+        row.speedKind = speedKinds[std::min<int>(item.speedKind, 3)];
+        row.aspect = item.kind == Sim::AheadItem::Signal || item.kind == Sim::AheadItem::SpeedSignal
+                ? Sim::MonitorAspectName(item.aspect) : "";
+        row.side = item.kind == Sim::AheadItem::Switch ? (item.right ? "right" : "left") : "";
+        row.text = item.text.toStdString();
+        row.authority = item.kind == Sim::AheadItem::Authority ? Sim::AuthorityEndName(item.authority) : "";
+        row.length = item.length;
+        row.enabled = item.enabled;
+        out.items.push_back(std::move(row));
+    }
+    return out;
+}
 
 // A platform's name, and its number and its edge read from it
 // (StationPlatforms::numbers: "Zawiercie p3t7" 3 and 7).
@@ -141,7 +280,7 @@ void registerFields(Rml::StructHandle<T> &handle) {
 
 ModelCar modelCar(const DisplayDocument::Car &car) {
     return {car.index, car.number.toStdString(), car.tags.toStdString(), car.kind.toStdString(),
-            car.name.toStdString()};
+            car.name.toStdString(), modelEng(car.eng)};
 }
 
 ModelStop modelStop(const DisplayDocument::Stop &stop) {
@@ -189,7 +328,126 @@ ModelTrain modelTrain(const DisplayDocument::Train &train) {
     out.extra = modelExtra(train.extra);
     for (const DisplayDocument::Car &car : train.cars)
         out.cars.push_back(modelCar(car));
+    out.ahead = modelAhead(train.ahead.get());
     return out;
+}
+
+// The data model's device (task scripting 08).
+struct ModelDevice {
+    bool on = true;
+    double onFor = 0.0;
+    bool ready = true;
+    // Its own seconds since power on: onFor at the template's timescale.
+    double time = 0.0;
+};
+
+// The data model as Lua tables (the review of task maszyna 08: documents'
+// Lua read it as `display`, no hidden elements): the same names, lists
+// from 1.
+void pushText(lua_State *L, const char *key, const Rml::String &value) {
+    lua_pushlstring(L, value.data(), value.size());
+    lua_setfield(L, -2, key);
+}
+
+void pushExtraTable(lua_State *L, const ModelExtra &extra) {
+    lua_createtable(L, 0, int(extra.values.size()));
+    for (const auto &[key, value] : extra.values)
+        pushText(L, key.c_str(), value);
+}
+
+void pushEngTable(lua_State *L, const ModelEng &eng) {
+    lua_createtable(L, 0, int(eng.values.size()));
+    for (const auto &[key, value] : eng.values) {
+        if (value.kind == ModelValue::Kind::Flag)
+            lua_pushboolean(L, value.flag);
+        else if (value.kind == ModelValue::Kind::Text)
+            lua_pushlstring(L, value.text.data(), value.text.size());
+        else
+            lua_pushnumber(L, value.number);
+        lua_setfield(L, -2, key.c_str());
+    }
+}
+
+void pushFieldsInto(lua_State *L, const ModelFields &f) {
+    pushText(L, "category", f.category);
+    pushText(L, "number", f.number);
+    pushText(L, "name", f.name);
+    pushText(L, "operator", f.operatorName);
+    pushText(L, "line", f.line);
+    pushText(L, "origin", f.origin);
+    pushText(L, "destination", f.destination);
+}
+
+void pushStopTable(lua_State *L, const ModelStop &s) {
+    lua_createtable(L, 0, 7);
+    pushText(L, "station", s.station);
+    pushText(L, "platform", s.platform);
+    pushText(L, "platform_number", s.platformNumber);
+    pushText(L, "edge", s.edge);
+    pushText(L, "arrives", s.arrives);
+    pushText(L, "departs", s.departs);
+    lua_pushboolean(L, s.passed);
+    lua_setfield(L, -2, "passed");
+}
+
+void pushCarTable(lua_State *L, const ModelCar &c) {
+    lua_createtable(L, 0, 6);
+    lua_pushinteger(L, c.index);
+    lua_setfield(L, -2, "index");
+    pushText(L, "number", c.number);
+    pushText(L, "tags", c.tags);
+    pushText(L, "kind", c.kind);
+    pushText(L, "name", c.name);
+    pushEngTable(L, c.eng);
+    lua_setfield(L, -2, "eng");
+}
+
+template <typename T, typename Push>
+void pushList(lua_State *L, const char *key, const std::vector<T> &list, Push push) {
+    lua_createtable(L, int(list.size()), 0);
+    for (size_t i = 0; i < list.size(); ++i) {
+        push(L, list[i]);
+        lua_rawseti(L, -2, lua_Integer(i + 1));
+    }
+    lua_setfield(L, -2, key);
+}
+
+void pushRowTable(lua_State *L, const ModelRow &r) {
+    lua_createtable(L, 0, 20);
+    pushFieldsInto(L, r);
+    pushText(L, "time", r.time);
+    pushText(L, "id", r.id);
+    pushText(L, "platform", r.platform);
+    pushText(L, "platform_number", r.platformNumber);
+    pushText(L, "edge", r.edge);
+    pushText(L, "delay", r.delay);
+    pushText(L, "arrives", r.arrives);
+    pushText(L, "departs", r.departs);
+    pushExtraTable(L, r.extra);
+    lua_setfield(L, -2, "extra");
+    pushList(L, "stops", r.stops, pushStopTable);
+    pushList(L, "cars", r.cars, pushCarTable);
+}
+
+void pushTrainTable(lua_State *L, const ModelTrain &t) {
+    lua_createtable(L, 0, 24);
+    pushFieldsInto(L, t);
+    pushText(L, "id", t.id);
+    pushText(L, "state", t.state);
+    pushText(L, "at", t.at);
+    pushText(L, "next", t.next);
+    pushText(L, "previous", t.previous);
+    pushText(L, "platform", t.platform);
+    pushText(L, "platform_number", t.platformNumber);
+    pushText(L, "edge", t.edge);
+    pushText(L, "departs", t.departs);
+    pushText(L, "arrives", t.arrives);
+    pushText(L, "distance", t.distance);
+    pushText(L, "delay", t.delay);
+    pushList(L, "stops", t.stops, pushStopTable);
+    pushExtraTable(L, t.extra);
+    lua_setfield(L, -2, "extra");
+    pushList(L, "cars", t.cars, pushCarTable);
 }
 
 }
@@ -200,10 +458,14 @@ struct DisplayDocument::Model {
     Rml::String time, date, station, platform, platformNumber, edge;
     // Seconds after midnight (the functions' clock: cycle, minutes_until).
     double clock = 0.0;
+    double sun = 45.0;
     int hours = 0, minutes = 0, seconds = 0, year = 0, month = 0, day = 0;
     std::vector<ModelRow> departures, arrivals, trains;
     ModelTrain train;
     ModelCar car;
+    ModelEng eng, cab;
+    ModelDevice device;
+    ModelExtra params;
 };
 
 DisplayDocument::DisplayDocument(const QString &path, QSize size, float refreshSeconds,
@@ -211,13 +473,159 @@ DisplayDocument::DisplayDocument(const QString &path, QSize size, float refreshS
     : file(path), pixels(size), seconds(refreshSeconds), takes(input) {
 }
 
-DisplayDocument::~DisplayDocument() = default;
+DisplayDocument::~DisplayDocument() {
+    if (luaData != LUA_NOREF && Runtime::get() != nullptr)
+        luaL_unref(Runtime::get()->lua().lua(), LUA_REGISTRYINDEX, luaData);
+}
+
+void DisplayDocument::storeLuaData() {
+    if (!model || Runtime::get() == nullptr)
+        return;
+    lua_State *L = Runtime::get()->lua().lua();
+    const Model &m = *model;
+    lua_createtable(L, 0, 28);
+    pushText(L, "time", m.time);
+    pushText(L, "date", m.date);
+    lua_pushnumber(L, m.clock);
+    lua_setfield(L, -2, "clock");
+    lua_pushnumber(L, m.sun);
+    lua_setfield(L, -2, "sun");
+    const std::pair<const char *, int> numbers[] = {{"hours", m.hours},   {"minutes", m.minutes}, {"seconds", m.seconds},
+                                                    {"year", m.year},     {"month", m.month},     {"day", m.day}};
+    for (const auto &[key, value] : numbers) {
+        lua_pushinteger(L, value);
+        lua_setfield(L, -2, key);
+    }
+    pushText(L, "station", m.station);
+    pushText(L, "platform", m.platform);
+    pushText(L, "platform_number", m.platformNumber);
+    pushText(L, "edge", m.edge);
+    pushList(L, "departures", m.departures, pushRowTable);
+    pushList(L, "arrivals", m.arrivals, pushRowTable);
+    pushList(L, "trains", m.trains, pushRowTable);
+    pushTrainTable(L, m.train);
+    lua_setfield(L, -2, "train");
+    pushCarTable(L, m.car);
+    lua_setfield(L, -2, "car");
+    pushEngTable(L, m.eng);
+    lua_setfield(L, -2, "eng");
+    pushEngTable(L, m.cab);
+    lua_setfield(L, -2, "cab");
+    lua_createtable(L, 0, 4);
+    lua_pushboolean(L, m.device.on);
+    lua_setfield(L, -2, "on");
+    lua_pushnumber(L, m.device.onFor);
+    lua_setfield(L, -2, "on_for");
+    lua_pushboolean(L, m.device.ready);
+    lua_setfield(L, -2, "ready");
+    lua_pushnumber(L, m.device.time);
+    lua_setfield(L, -2, "time");
+    lua_setfield(L, -2, "device");
+    pushExtraTable(L, m.params);
+    lua_setfield(L, -2, "params");
+    if (luaData != LUA_NOREF)
+        luaL_unref(L, LUA_REGISTRYINDEX, luaData);
+    luaData = luaL_ref(L, LUA_REGISTRYINDEX);
+}
+
+void DisplayDocument::useLuaData() const {
+    if (luaData == LUA_NOREF || Runtime::get() == nullptr)
+        return;
+    lua_State *L = Runtime::get()->lua().lua();
+    lua_rawgeti(L, LUA_REGISTRYINDEX, luaData);
+    lua_setglobal(L, "display");
+}
 
 bool DisplayDocument::due() const {
     if (broken)
         return false;
-    return !drawn || (seconds > 0.0f && last.elapsed() >= qint64(1000.0f * seconds))
-            || (picturesPending && last.elapsed() >= PicturesRetry);
+    if (!drawn || touched || poweredNow != drawnOn)
+        return true;
+    // Off and drawn so: dark until its power comes back.
+    if (!poweredNow)
+        return picturesPending && last.elapsed() >= PicturesRetry;
+    const bool starting = !drawnReady;
+    return (seconds > 0.0f && last.elapsed() >= qint64(1000.0f * seconds))
+            || (starting && last.elapsed() >= StartRefresh)
+            || (picturesPending && last.elapsed() >= PicturesRetry) || viewsChanged();
+}
+
+void DisplayDocument::showViews(unsigned int frame) {
+    for (const QString &name : views)
+        if (std::shared_ptr<ViewSurface> s = viewSurfaces().find(viewOwner, name))
+            s->shownFrame = frame;
+}
+
+bool DisplayDocument::viewsChanged() const {
+    for (int i = 0; i < views.size(); ++i) {
+        const std::shared_ptr<ViewSurface> s = viewSurfaces().find(viewOwner, views[i]);
+        const quint64 version = s ? s->version : 0;
+        if (size_t(i) >= viewVersions.size() || viewVersions[size_t(i)] != version)
+            return true;
+    }
+    return false;
+}
+
+bool DisplayDocument::key(const QString &name, bool pressed) {
+    Rml::ElementDocument *document = !broken && display ? display->document() : nullptr;
+    if (document == nullptr)
+        return false;
+    const Runtime::Reporting reporting(file);
+    Script::State::Deadline deadline(Runtime::get()->lua());
+    Rml::Dictionary parameters;
+    parameters["key"] = name.toStdString();
+    parameters["pressed"] = pressed;
+    useLuaData();
+    document->DispatchEvent("cabkey", parameters);
+    touched = true;
+    return true;
+}
+
+bool DisplayDocument::keyboard(bool pressed, int key, Qt::KeyboardModifiers modifiers, const QString &text) {
+    Rml::Context *context = !broken && display ? display->context() : nullptr;
+    Rml::ElementDocument *document = context != nullptr ? display->document() : nullptr;
+    if (document == nullptr)
+        return false;
+    const Runtime::Reporting reporting(file);
+    Script::State::Deadline deadline(Runtime::get()->lua());
+    useLuaData();
+    Rml::Element *focus = context->GetFocusElement();
+    if (focus == nullptr || focus == context->GetRootElement()) {
+        document->Focus();
+        focus = context->GetFocusElement();
+    }
+    const bool field = isTextField(focus);
+    const Rml::Input::KeyIdentifier identifier = keyIdentifier(key);
+    const int state = keyModifiers(modifiers);
+    // RmlUi's: true when no handler stopped the event.
+    bool taken = false;
+    if (identifier != Rml::Input::KI_UNKNOWN)
+        taken = !(pressed ? context->ProcessKeyDown(identifier, state) : context->ProcessKeyUp(identifier, state));
+    if (pressed && field && typesText(text, modifiers))
+        context->ProcessTextInput(text.toStdString());
+    touched = true;
+    return taken || field;
+}
+
+bool DisplayDocument::touch(Touch kind, float x, float y, float wheel) {
+    Rml::Context *context = !broken && display ? display->context() : nullptr;
+    if (context == nullptr)
+        return false;
+    const Runtime::Reporting reporting(file);
+    Script::State::Deadline deadline(Runtime::get()->lua());
+    useLuaData();
+    const int px = int(std::floor(x)), py = int(std::floor(y));
+    if (kind != Touch::Leave)
+        context->ProcessMouseMove(px, py, 0);
+    switch (kind) {
+    case Touch::Press: context->ProcessMouseButtonDown(0, 0); break;
+    case Touch::Release: context->ProcessMouseButtonUp(0, 0); break;
+    case Touch::Wheel: context->ProcessMouseWheel(Rml::Vector2f(0.0f, wheel), 0); break;
+    case Touch::Leave: context->ProcessMouseLeave(); break;
+    case Touch::Move: break;
+    }
+    touched = true;
+    return true;
 }
 
 qint64 DisplayDocument::waiting() const {
@@ -225,7 +633,15 @@ qint64 DisplayDocument::waiting() const {
         return 0;
     if (!drawn)
         return std::numeric_limits<qint64>::max() / 2;
-    const qint64 interval = seconds > 0.0f ? qint64(1000.0f * seconds) : PicturesRetry;
+    // Touched, its power changed: before every other but one never drawn.
+    if (touched || poweredNow != drawnOn)
+        return std::numeric_limits<qint64>::max() / 4;
+    qint64 interval = seconds > 0.0f ? qint64(1000.0f * seconds) : PicturesRetry;
+    if (!drawnReady)
+        interval = std::min(interval, StartRefresh);
+    // A camera's new picture (task scripting 11): due since its last draw.
+    if (viewsChanged())
+        interval = 0;
     return last.elapsed() - (picturesPending ? std::min(interval, PicturesRetry) : interval);
 }
 
@@ -243,6 +659,7 @@ void DisplayDocument::fill(const QDateTime &now, const Data &data) {
     m.month = now.date().month();
     m.day = now.date().day();
     m.clock = now.time().msecsSinceStartOfDay() / 1000.0;
+    m.sun = data.sun;
     m.station = data.station.toStdString();
     modelPlatform(m, data.platform);
     m.departures.clear();
@@ -257,9 +674,15 @@ void DisplayDocument::fill(const QDateTime &now, const Data &data) {
         for (const Row &row : data.trains)
             m.trains.push_back(modelRow(row));
     }
-    const bool car = takes == ::ShapeDisplays::Display::Input::Car;
+    const bool eng = takes == ::ShapeDisplays::Display::Input::Eng;
+    const bool car = takes == ::ShapeDisplays::Display::Input::Car || eng;
     m.train = takes == ::ShapeDisplays::Display::Input::Train || car ? modelTrain(data.train) : ModelTrain();
     m.car = car ? modelCar(data.car) : ModelCar();
+    m.eng = eng ? modelEng(data.eng) : ModelEng();
+    m.cab = eng ? modelEng(data.cab) : ModelEng();
+    m.params = modelExtra(data.params);
+    m.device.on = data.device.on;
+    m.device.onFor = data.device.on ? std::max(0.0, data.device.onFor) : 0.0;
 }
 
 void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data &data) {
@@ -267,6 +690,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         return;
     if (!display) {
         display = std::make_unique<Display>(pixels.width(), pixels.height());
+        display->setBottomRowFirst(bottomRows);
         model = std::make_unique<Model>();
         Rml::Context *context = display->context();
         Rml::DataModelConstructor constructor = context != nullptr ? context->CreateDataModel("display")
@@ -277,12 +701,16 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         }
         Rml::VariableDefinition *text = constructor.GetDataTypeRegister()->GetDefinition<Rml::String>();
         constructor.RegisterCustomDataVariableDefinition<ModelExtra>(Rml::MakeUnique<ExtraDefinition>(text));
+        constructor.RegisterCustomDataVariableDefinition<ModelEng>(Rml::MakeUnique<EngDefinition>(
+                constructor.GetDataTypeRegister()->GetDefinition<double>(),
+                constructor.GetDataTypeRegister()->GetDefinition<bool>(), text));
         if (auto car = constructor.RegisterStruct<ModelCar>()) {
             car.RegisterMember("index", &ModelCar::index);
             car.RegisterMember("number", &ModelCar::number);
             car.RegisterMember("tags", &ModelCar::tags);
             car.RegisterMember("kind", &ModelCar::kind);
             car.RegisterMember("name", &ModelCar::name);
+            car.RegisterMember("eng", &ModelCar::eng);
         }
         constructor.RegisterArray<std::vector<ModelCar>>();
         if (auto stop = constructor.RegisterStruct<ModelStop>()) {
@@ -295,6 +723,12 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             stop.RegisterMember("passed", &ModelStop::passed);
         }
         constructor.RegisterArray<std::vector<ModelStop>>();
+        if (auto device = constructor.RegisterStruct<ModelDevice>()) {
+            device.RegisterMember("on", &ModelDevice::on);
+            device.RegisterMember("on_for", &ModelDevice::onFor);
+            device.RegisterMember("ready", &ModelDevice::ready);
+            device.RegisterMember("time", &ModelDevice::time);
+        }
         if (auto row = constructor.RegisterStruct<ModelRow>()) {
             row.RegisterMember("time", &ModelRow::time);
             row.RegisterMember("id", &ModelRow::id);
@@ -310,6 +744,40 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             row.RegisterMember("cars", &ModelRow::cars);
         }
         constructor.RegisterArray<std::vector<ModelRow>>();
+        if (auto item = constructor.RegisterStruct<ModelAheadItem>()) {
+            item.RegisterMember("kind", &ModelAheadItem::kind);
+            item.RegisterMember("distance", &ModelAheadItem::distance);
+            item.RegisterMember("distance_text", &ModelAheadItem::distanceText);
+            item.RegisterMember("speed", &ModelAheadItem::speed);
+            item.RegisterMember("speed_text", &ModelAheadItem::speedText);
+            item.RegisterMember("speed_kind", &ModelAheadItem::speedKind);
+            item.RegisterMember("aspect", &ModelAheadItem::aspect);
+            item.RegisterMember("side", &ModelAheadItem::side);
+            item.RegisterMember("text", &ModelAheadItem::text);
+            item.RegisterMember("authority", &ModelAheadItem::authority);
+            item.RegisterMember("length", &ModelAheadItem::length);
+            item.RegisterMember("enabled", &ModelAheadItem::enabled);
+        }
+        constructor.RegisterArray<std::vector<ModelAheadItem>>();
+        if (auto ahead = constructor.RegisterStruct<ModelAhead>()) {
+            ahead.RegisterMember("known", &ModelAhead::known);
+            ahead.RegisterMember("speed", &ModelAhead::speed);
+            ahead.RegisterMember("projected", &ModelAhead::projected);
+            ahead.RegisterMember("limit", &ModelAhead::limit);
+            ahead.RegisterMember("gradient", &ModelAhead::gradient);
+            ahead.RegisterMember("milepost", &ModelAhead::milepost);
+            ahead.RegisterMember("has_milepost", &ModelAhead::hasMilepost);
+            ahead.RegisterMember("speed_text", &ModelAhead::speedText);
+            ahead.RegisterMember("projected_text", &ModelAhead::projectedText);
+            ahead.RegisterMember("limit_text", &ModelAhead::limitText);
+            ahead.RegisterMember("control", &ModelAhead::control);
+            ahead.RegisterMember("why", &ModelAhead::why);
+            ahead.RegisterMember("direction", &ModelAhead::direction);
+            ahead.RegisterMember("signal_mode", &ModelAhead::signalMode);
+            ahead.RegisterMember("metric_route", &ModelAhead::metricRoute);
+            ahead.RegisterMember("rear_free", &ModelAhead::rearFree);
+            ahead.RegisterMember("items", &ModelAhead::items);
+        }
         if (auto train = constructor.RegisterStruct<ModelTrain>()) {
             train.RegisterMember("id", &ModelTrain::id);
             registerFields(train);
@@ -327,11 +795,13 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             train.RegisterMember("stops", &ModelTrain::stops);
             train.RegisterMember("extra", &ModelTrain::extra);
             train.RegisterMember("cars", &ModelTrain::cars);
+            train.RegisterMember("ahead", &ModelTrain::ahead);
         }
         Model &m = *model;
         registerDocumentFunctions(constructor);
         constructor.Bind("time", &m.time);
         constructor.Bind("clock", &m.clock);
+        constructor.Bind("sun", &m.sun);
         constructor.Bind("date", &m.date);
         constructor.Bind("hours", &m.hours);
         constructor.Bind("minutes", &m.minutes);
@@ -348,9 +818,16 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         constructor.Bind("trains", &m.trains);
         constructor.Bind("train", &m.train);
         constructor.Bind("car", &m.car);
+        constructor.Bind("eng", &m.eng);
+        constructor.Bind("cab", &m.cab);
+        constructor.Bind("device", &m.device);
+        constructor.Bind("params", &m.params);
         m.handle = constructor.GetModelHandle();
-        // Its lists filled before it loads: its loops find their rows.
+        // Its lists filled before it loads: its loops find their rows; its
+        // Lua's `display` too (its onload).
         fill(now, data);
+        storeLuaData();
+        useLuaData();
         const Runtime::Reporting reporting(file);
         if (!display->load(file)) {
             broken = true;
@@ -358,10 +835,34 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             displayMessage(true, qtTrId("displays.document.load").arg(file));
             return;
         }
+        // Its pictures of cameras' views (task scripting 11): the texture
+        // of the camera of that name, its car's or its train's.
+        display->setViews([this](const QString &name) {
+            const std::shared_ptr<ViewSurface> s = viewSurfaces().find(viewOwner, name);
+            return s ? s->texture : 0u;
+        });
+        // Its device's start (task scripting 08).
+        start = std::make_unique<DeviceStart>();
+        start->read(display->document());
+        if (const Rml::ElementDocument *body = display->document()) {
+            const QString surface = QString::fromStdString(body->GetAttribute<Rml::String>("surface", "")).toLower();
+            ownSurface = surface == QLatin1String("paper") ? 1 : surface == QLatin1String("glass") ? 0 : -1;
+        }
     }
     const Runtime::Reporting reporting(file);
     fill(now, data);
+    {
+        // Its start's state change runs its Lua (devicestate): its own
+        // `display` (its last draw's) in place.
+        useLuaData();
+        Script::State::Deadline deadline(Runtime::get()->lua());
+        model->device.ready = start->apply(model->device.on, model->device.onFor);
+        model->device.time = model->device.on ? model->device.onFor / start->scale() : 0.0;
+    }
     model->handle.DirtyAllVariables();
+    // Its Lua's `display`: the data model's values as tables.
+    storeLuaData();
+    useLuaData();
     if (Rml::ElementDocument *document = display->document()) {
         // Its Lua, under a deadline of its own.
         Script::State::Deadline deadline(Runtime::get()->lua());
@@ -372,7 +873,16 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
     display->update();
     display->draw(renderer);
     picturesPending = display->picturesPending();
+    views = display->viewNames();
+    viewVersions.clear();
+    for (const QString &name : views) {
+        const std::shared_ptr<ViewSurface> s = viewSurfaces().find(viewOwner, name);
+        viewVersions.push_back(s ? s->version : 0);
+    }
     drawn = true;
+    touched = false;
+    drawnOn = model->device.on;
+    drawnReady = !model->device.on || model->device.ready;
     last.start();
 }
 

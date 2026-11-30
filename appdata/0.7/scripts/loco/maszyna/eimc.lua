@@ -90,6 +90,22 @@ function M.init(s, vehicle)
         doorsSent = false,
     }
     local m = s.maszynaEimc
+    -- Its inverters (task maszyna 08, MaSzyna's Inverters): InvNo of them,
+    -- one where it gives none but has power; each allowed (the driver's
+    -- enable, disable, toggle buttons) and active while allowed (no
+    -- failures in TSRE). Numbered along the unit as MaSzyna numbers them,
+    -- from the driven cab's end: each vehicle tells the others its count on
+    -- the control line by its place (inputs.place), its first number the
+    -- counts of those before it plus one.
+    if m.induction then
+        local count = math.floor(tonumber(engine.InvNo) or 0)
+        if count == 0 and (tonumber(engine.Pmax) or 0) > 0 then count = 1 end
+        if count > 0 then
+            m.inverters = { count = count, allow = {}, counts = {}, heard = {}, place = nil, first = 1, announced = -1,
+                            time = 0 }
+            for i = 1, count do m.inverters.allow[i] = true end
+        end
+    end
     for i, row in ipairs((f.UCList or {}).rows or {}) do
         m.uc[i - 1] = { mode = row[2] or 0, min = row[3] or 0, max = row[4] or 0, set = row[5] or 0,
                         up = row[6] or 0, down = row[7] or 0 }
@@ -307,21 +323,164 @@ function M.update(s, dt, inputs, command)
     trainBrakeED(m, s, inputs)
 end
 
--- The train's doors from the cab's loco, the speed control's commands;
--- whether a command was these.
+-- An inverter by its number along the unit, where it is this vehicle's:
+-- on, off or toggled.
+local function setInverter(m, number, action)
+    local v = m and m.inverters
+    if not v or not number then return end
+    local i = number - v.first + 1
+    if i < 1 or i > v.count then return end
+    if action == "on" then
+        v.allow[i] = true
+    elseif action == "off" then
+        v.allow[i] = false
+    else
+        v.allow[i] = not v.allow[i]
+    end
+end
+
+-- Its first inverter's number: the counts of the vehicles placed before it.
+local function numberInverters(v)
+    local first = 1
+    for place, count in pairs(v.counts) do
+        if v.place and v.place >= 0 and place < v.place then first = first + count end
+    end
+    v.first = first
+end
+
+-- Before the loco's step: its place told the others (again each second),
+-- the share of its motors working, the ED off with any inverter off
+-- (MaSzyna's Mover: Ft scaled by InvertersRatio; the PN takes over when
+-- ActiveInverters < InvertersNo).
+function M.inverters(s, dt, inputs)
+    local m = s.maszynaEimc
+    local v = m and m.inverters
+    if not v then return end
+    local place = inputs.place or -1
+    if place ~= v.place then
+        -- The group changed: its old counts forgotten (not at the first
+        -- step: counts heard before it are this group's).
+        if v.place ~= nil then
+            v.counts, v.heard = {}, {}
+        end
+        v.place = place
+        v.announced = -1
+    end
+    -- Counts not heard again for 3 s (each vehicle tells its own every
+    -- second): their vehicles left the group.
+    v.time = v.time + dt
+    for p, at in pairs(v.heard) do
+        if v.time - at > 3 then
+            v.counts[p], v.heard[p] = nil, nil
+        end
+    end
+    if place >= 0 then
+        v.counts[place] = v.count
+        v.clock = (v.clock or 0) + dt
+        if v.announced < 0 or v.clock >= 1 then
+            if line then line("maszynaInverterCount", place .. ":" .. v.count) end
+            v.announced, v.clock = place, 0
+        end
+    end
+    numberInverters(v)
+    local active = 0
+    for i = 1, v.count do
+        if v.allow[i] then active = active + 1 end
+    end
+    v.active = active
+    s.motorShare = active / v.count
+    s.dynamicBlocked = active < v.count
+end
+
+-- The train's doors from the cab's loco, the inverters, the speed
+-- control's commands; whether a command was these.
 function M.command(name, value, s, from)
     local m = s.maszynaEimc
     if m and name == "maszynaDoors" and from == "line" then
         m.unitDoorsOpen = util.flag(value)
         return true
     end
+    -- MaSzyna's inverter buttons, by their number along the unit: this
+    -- vehicle's own, and the rest of the unit's on the control line. A
+    -- cab's enable and disable act at any click (a push button's press, a
+    -- switch's turn: the .mmd sets no push type on most); a toggle switch's
+    -- position is the inverter's (on allowed: maszyna.cab sends it, shown
+    -- at invertertoggle<N>_bt), a press toggles (MaSzyna's
+    -- invertertoggle: Activate = !Activate).
+    local kind, number = tostring(name):match("^inverter(%a+)(%d+)_bt$")
+    if kind == "enable" or kind == "disable" or kind == "toggle" then
+        if value == "release" then return true end
+        local action
+        if kind == "toggle" then
+            action = value == true and "on" or (value == false and "off" or "toggle")
+        else
+            action = kind == "enable" and "on" or "off"
+        end
+        setInverter(m, tonumber(number), action)
+        if from ~= "line" and line then line("maszynaInverter", number .. ":" .. action) end
+        return true
+    end
+    if name == "maszynaInverter" and from == "line" then
+        local number, action = tostring(value):match("^(%d+):(%a+)$")
+        setInverter(m, tonumber(number), action)
+        return true
+    end
+    if name == "maszynaInverterCount" and from == "line" then
+        local v = m and m.inverters
+        local place, count = tostring(value):match("^(%d+):(%d+)$")
+        if v and place then
+            v.counts[tonumber(place)] = tonumber(count)
+            v.heard[tonumber(place)] = v.time
+            numberInverters(v)
+        end
+        return true
+    end
     return speed.command(name, value, s, from)
 end
 
--- The controller's position (0 to MCPN) and the demand.
+-- The traction motors' temperature (task maszyna 08: the Impuls TFT's
+-- "Silniki: temperatura"). MaSzyna's script makes it up on the screen (a
+-- random start, a steady 10 + 0.92·Tout + 0.0097·I² °C: hundreds of degrees
+-- at a held 210 A). Here one thermal mass over the air: the rise it heads for
+-- grows with the copper losses, the current squared, TEMP_RISE at Imax held
+-- (120 K at Imax / 1.5, a continuous rating's), and it follows that over
+-- MaSzyna's time constant (70.6 min); without current it cools to the air.
+-- Cold at the start: the air's temperature. Its current: the ammeter's (the
+-- motors' share of Imax), none without an Imax.
+local TEMP_TAU = 4237
+local TEMP_RISE = 270
+
+function M.temperature(s, dt, inputs, o)
+    local m = s.maszynaEimc
+    local imax = s.config and s.config.maxCurrent or 0
+    if not m or imax <= 0 then return end
+    local air = inputs.airTemperature or 15
+    local share = math.min(math.abs(o.ammeter or 0) / imax, 1.5)
+    local target = air + TEMP_RISE * share * share
+    m.motorTemperature = m.motorTemperature or air
+    m.motorTemperature = m.motorTemperature + (target - m.motorTemperature) * math.min(1, dt / TEMP_TAU)
+    o.motorTemperature = m.motorTemperature
+end
+
+-- The controller's position (0 to MCPN) and the demand; the inverters:
+-- inverters (its count), inverterFirst (its first's number along the unit),
+-- inverter<i>Active, inverter<i>Allowed, invertertoggle<N>_bt (its N-th
+-- along the unit allowed: the cab's switch's position).
 function M.values(s, o)
     local m = s.maszynaEimc
     if not m then return end
+    local v = m.inverters
+    if v then
+        o.inverters = v.count
+        o.inverterFirst = v.first
+        for i = 1, v.count do
+            o["inverter" .. i .. "Active"] = v.allow[i]
+            o["inverter" .. i .. "Allowed"] = v.allow[i]
+            -- The cab's toggle switch for it shows it (maszyna.cab: a
+            -- switch at the loco's value of its label).
+            o["invertertoggle" .. (v.first + i - 1) .. "_bt"] = v.allow[i]
+        end
+    end
     o.controllerPosition = math.max((s.throttle and s.throttle.notch or 1) - 1, 0)
     o.controllerDemand = m.eimic
     if m.induction then o.edShare = m.edShare end

@@ -1,0 +1,41 @@
+<rml>
+<head>
+<title>View placeholder</title>
+<!-- A view surface's placeholder (task scripting 11): what a camera's or a mirror's texture shows until the renderer
+     draws its view (always with TSRE_VIEW_SURFACES=placeholder): colour bars, a grey ramp, its name (#name, set by
+     Ui::ViewSurfaces) and its kind (the body's class: camera or mirror). Drawn once, at the surface's size. -->
+<style>
+body { margin: 0; width: 100%; height: 100%; background-color: #101010; font-family: "Noto Sans"; color: #ffffff; }
+div { display: block; }
+.bar { position: absolute; top: 0; width: 14.3%; height: 66%; }
+.ramp { position: absolute; top: 66%; width: 12.5%; height: 34%; }
+#box { position: absolute; left: 8%; top: 36%; width: 84%; height: 28%; background-color: #000000; }
+#name { position: absolute; left: 0; top: 8%; width: 100%; text-align: center; font-size: 9vh; font-weight: bold;
+        white-space: nowrap; }
+.kind { position: absolute; left: 0; top: 58%; width: 100%; text-align: center; font-size: 6vh; display: none; }
+body.camera #camera, body.mirror #mirror { display: block; }
+</style>
+</head>
+<body>
+<div class="bar" style="left: 0; background-color: #c0c0c0;"></div>
+<div class="bar" style="left: 14.3%; background-color: #c0c000;"></div>
+<div class="bar" style="left: 28.6%; background-color: #00c0c0;"></div>
+<div class="bar" style="left: 42.9%; background-color: #00c000;"></div>
+<div class="bar" style="left: 57.2%; background-color: #c000c0;"></div>
+<div class="bar" style="left: 71.5%; background-color: #c00000;"></div>
+<div class="bar" style="left: 85.8%; width: 14.2%; background-color: #0000c0;"></div>
+<div class="ramp" style="left: 0; background-color: #000000;"></div>
+<div class="ramp" style="left: 12.5%; background-color: #242424;"></div>
+<div class="ramp" style="left: 25%; background-color: #494949;"></div>
+<div class="ramp" style="left: 37.5%; background-color: #6d6d6d;"></div>
+<div class="ramp" style="left: 50%; background-color: #929292;"></div>
+<div class="ramp" style="left: 62.5%; background-color: #b6b6b6;"></div>
+<div class="ramp" style="left: 75%; background-color: #dbdbdb;"></div>
+<div class="ramp" style="left: 87.5%; background-color: #ffffff;"></div>
+<div id="box">
+<div id="name"></div>
+<div class="kind" id="camera">camera</div>
+<div class="kind" id="mirror">mirror</div>
+</div>
+</body>
+</rml>

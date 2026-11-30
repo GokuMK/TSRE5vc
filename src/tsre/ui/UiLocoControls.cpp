@@ -161,7 +161,7 @@ bool LocoControls::load() {
     lua_setfield(L, -2, "keys");
     lua_setglobal(L, "train");
     const QString path = Runtime::get()->folder() + "/loco.rml";
-    Script::State::Deadline deadline(Runtime::get()->lua());
+    Script::State::Deadline deadline(Runtime::get()->lua(), Runtime::LoadMs);
     doc->document = context->LoadDocument(path.toStdString());
     if (doc->document == nullptr) {
         qWarning().noquote() << "[ui] the loco controls did not load:" << path;

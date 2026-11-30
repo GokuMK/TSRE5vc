@@ -71,7 +71,8 @@ CabPicker::Loaded CabPicker::load(const QString &shapePath, const CabView &view,
 }
 
 CabPicker::Hit CabPicker::pick(const float *origin, const float *direction,
-                               const std::function<bool(int part, float *matrix)> &place) const {
+                               const std::function<bool(int part, float *matrix)> &place,
+                               const std::function<bool(const Part &part)> &accept) const {
     Hit best;
     float bestDistance = std::numeric_limits<float>::max();
     const QVector3D from(origin[0], origin[1], origin[2]), way(direction[0], direction[1], direction[2]);
@@ -79,6 +80,10 @@ CabPicker::Hit CabPicker::pick(const float *origin, const float *direction,
     if (wayLength <= 0.0f)
         return best;
     for (const Part &part : list) {
+        // A screen's part (no control) only where asked for: a control
+        // behind its glass stays the press's, the wheel's and the hover's.
+        if (accept ? !accept(part) : part.control < 0)
+            continue;
         QMatrix4x4 m;
         if (!place(part.part, m.data()))
             continue;
@@ -109,11 +114,18 @@ CabPicker::Hit CabPicker::pick(const float *origin, const float *direction,
             best.point[0] = at.x();
             best.point[1] = at.y();
             best.point[2] = at.z();
+            for (int c = 0; c < 3; ++c) {
+                const QVector3D corner = m.map(QVector3D(p[i + 3 * c], p[i + 3 * c + 1], p[i + 3 * c + 2]));
+                best.corners[3 * c] = corner.x();
+                best.corners[3 * c + 1] = corner.y();
+                best.corners[3 * c + 2] = corner.z();
+            }
             const size_t triangle = i / 9 * 6;
             if (triangle + 5 < part.uvs.size()) {
                 const float *uv = &part.uvs[triangle];
                 best.uv[0] = uv[0] + u * (uv[2] - uv[0]) + v * (uv[4] - uv[0]);
                 best.uv[1] = uv[1] + u * (uv[3] - uv[1]) + v * (uv[5] - uv[1]);
+                std::copy(uv, uv + 6, best.cornerUvs);
             }
         }
     }

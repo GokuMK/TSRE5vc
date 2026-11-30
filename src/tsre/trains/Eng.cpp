@@ -55,6 +55,9 @@
 #include <QElapsedTimer>
 #include <tsre/trains/CarPlacement.h>
 #include <tsre/ui/UiRouteDisplays.h>
+#include <tsre/ui/UiShapeDisplays.h>
+#include <tsre/ui/UiDisplayDocument.h>
+#include <tsre/shape/ShapeControls.h>
 #include <QFileInfo>
 #include <QMutex>
 #include <QThreadPool>
@@ -138,6 +141,7 @@ Eng::~Eng() {
         cabPickerLoad.get();
     releaseFreightStates();
     dropDisplays();
+    dropCabDisplays();
     if (posedShape != nullptr)
         posedShape->releaseState(posedState);
     if (posedCab != nullptr)
@@ -1378,6 +1382,7 @@ unsigned int Eng::poseCab(ComplexShape *cab) {
     if (cab == nullptr || !cab->isLoaded() || controls == nullptr)
         return 0;
     if (posedCab != cab || posedCabControls != controls) {
+        dropCabDisplays();
         if (posedCab != nullptr)
             posedCab->releaseState(posedCabState);
         posedCab = cab;
@@ -1387,6 +1392,8 @@ unsigned int Eng::poseCab(ComplexShape *cab) {
             cab->setRepaint(posedCabState, definition->skin);
         posedCabControls = controls;
         cabPose = controls->bind(*cab, cab3DShapePath());
+        nameCabControls(*controls, *cab);
+        cabScreens = controls->displays(*cab);
         cabPose->setStops(cabStops);
         cabClock = -1;
         // Its interactive parts' triangles for the mouse, on a worker: a
@@ -1453,7 +1460,8 @@ unsigned int Eng::poseCab(ComplexShape *cab) {
     return posedCabState;
 }
 
-CabPicker::Hit Eng::pickCab(const float *origin, const float *direction) {
+CabPicker::Hit Eng::pickCab(const float *origin, const float *direction,
+                             const std::function<bool(const CabPicker::Part &)> &accept) {
     if (!cabPlaced || posedCab == nullptr || cabPose == nullptr)
         return {};
     if (cabPicker == nullptr && cabPickerLoad.valid()
@@ -1470,7 +1478,94 @@ CabPicker::Hit Eng::pickCab(const float *origin, const float *direction) {
         const QMatrix4x4 placed = placement * posed;
         std::copy(placed.constData(), placed.constData() + 16, matrix);
         return true;
-    });
+    }, accept);
+}
+
+Eng::CabTouch Eng::pickCabDisplay(const float *origin, const float *direction) {
+    CabTouch touch;
+    if (!cabPlaced || posedCab == nullptr || posedCabState == 0 || !cabDisplays || !cabDisplays->displays
+            || cabDisplays->shape != posedCab || cabDisplays->state != posedCabState)
+        return touch;
+    QMatrix4x4 placement;
+    std::copy(cabPlacement, cabPlacement + 16, placement.data());
+    const Ui::ShapeDisplays::Touched met = cabDisplays->displays->pick(*posedCab, posedCabState, placement, origin,
+                                                                       direction);
+    touch.document = met.document;
+    touch.distance = met.distance;
+    touch.x = met.x;
+    touch.y = met.y;
+    if (met.document != nullptr) {
+        touch.faced = true;
+        touch.face = DisplayFocus::squareFace(met.square);
+    }
+    // A replaced texture's (a display the cab's description gives): the
+    // nearest of the picker's screen parts (no control's: the controls lying
+    // on a screen, MaSzyna's touch zones, passed over; the widget lets a
+    // control well in front win), the point's texture coordinates in its
+    // document's pixels (the texture's top row first).
+    const CabPicker::Hit hit = pickCab(origin, direction, [](const CabPicker::Part &p) { return p.control < 0; });
+    static const bool logged = qEnvironmentVariableIsSet("TSRE_CAB_LOG");
+    if (logged)
+        qInfo().noquote() << "[cab] display pick: part" << (hit.part >= 0 ? posedCab->partName(hit.part) : QString("-"))
+                          << "control" << hit.control << "uv" << hit.uv[0] << hit.uv[1] << "distance" << hit.distance
+                          << "square" << (touch.document != nullptr) << touch.distance;
+    if (hit.part < 0 || hit.control >= 0 || (touch.document != nullptr && touch.distance <= hit.distance))
+        return touch;
+    const QString part = posedCab->partName(hit.part);
+    const auto &definitions = cabDisplays->displays->definitions();
+    const auto &documents = cabDisplays->displays->documents();
+    for (size_t i = 0; i < definitions.size() && i < documents.size(); ++i) {
+        const ShapeDisplays::Display &d = definitions[i];
+        if (d.part.isEmpty() || d.part.compare(part, Qt::CaseInsensitive) != 0 || documents[i] == nullptr)
+            continue;
+        const QSize size = Ui::ShapeDisplays::documentSize(*posedCab, d);
+        const float u = hit.uv[0] - std::floor(hit.uv[0]), v = hit.uv[1] - std::floor(hit.uv[1]);
+        touch.document = documents[i];
+        touch.distance = hit.distance;
+        touch.x = u * float(size.width());
+        touch.y = (1.0f - v) * float(size.height());
+        touch.faced = DisplayFocus::textureFace(hit.corners, hit.cornerUvs, hit.uv, touch.face);
+        break;
+    }
+    return touch;
+}
+
+void Eng::nameCabControls(const CabControls &controls, const ComplexShape &cab) {
+    cabControlNames.assign(size_t(std::max(0, controls.count())), QString());
+    const QString path = cab3DShapePath();
+    // Its .sd's lines, read with the cab shape (ComplexShape::controlAliases).
+    QStringList problems = cab.controlAliasProblems();
+    for (const ShapeControls::Alias &alias : cab.controlAliases()) {
+        const int control = controls.controlOfPart(alias.part, alias.control);
+        if (control >= 0) {
+            cabControlNames[size_t(control)] = alias.name;
+        } else if (control == -2) {
+            //% "%1: ESD_TSREControlAlias ( %2 %3 ): the part serves several controls; name the control too"
+            problems << qtTrId("shapecontrols.alias.several").arg(QFileInfo(path).fileName(), alias.name, alias.part);
+        } else {
+            //% "%1: ESD_TSREControlAlias ( %2 %3 %4 ): no control of the cab uses that part"
+            problems << qtTrId("shapecontrols.alias.none").arg(QFileInfo(path).fileName(), alias.name, alias.part,
+                                                               alias.control);
+        }
+    }
+    for (const QString &problem : problems)
+        Ui::displayMessage(false, problem);
+}
+
+std::shared_ptr<Ui::DisplayDocument> Eng::cabDisplayKey(int control, QString &key) const {
+    key.clear();
+    if (control < 0 || size_t(control) >= cabControlNames.size() || !cabDisplays || !cabDisplays->displays)
+        return nullptr;
+    QString display;
+    if (!ShapeControls::displayKey(cabControlNames[size_t(control)], display, key))
+        return nullptr;
+    const auto &definitions = cabDisplays->displays->definitions();
+    const auto &documents = cabDisplays->displays->documents();
+    for (size_t i = 0; i < definitions.size() && i < documents.size(); ++i)
+        if (documents[i] != nullptr && ::ShapeDisplays::displayName(definitions[i]).compare(display, Qt::CaseInsensitive) == 0)
+            return documents[i];
+    key.clear();
+    return nullptr;
 }
 
 bool Eng::cabPartPaths(int control, int part, const float *point, int samples,
@@ -1531,7 +1626,7 @@ std::vector<std::pair<int, QVector3D>> Eng::cabControlCentres() {
     std::copy(cabPlacement, cabPlacement + 16, placement.data());
     for (const CabPicker::Part &p : cabPicker->parts()) {
         QMatrix4x4 posed;
-        if (posedCab->partMatrix(posedCabState, p.part, posed.data()))
+        if (p.control >= 0 && posedCab->partMatrix(posedCabState, p.part, posed.data()))
             centres.push_back({p.control, (placement * posed).map(QVector3D(p.center[0], p.center[1], p.center[2]))});
     }
     return centres;
@@ -1540,6 +1635,11 @@ std::vector<std::pair<int, QVector3D>> Eng::cabControlCentres() {
 void Eng::dropDisplays() {
     if (displays)
         displays->release();
+}
+
+void Eng::dropCabDisplays() {
+    if (cabDisplays)
+        cabDisplays->release();
 }
 
 unsigned int Eng::poseShape(ComplexShape *carShape, const std::vector<float> *bogieTurns) {
@@ -1853,8 +1953,16 @@ void Eng::pushRenderItemBetween(RenderQueue &queue, const float *playerT, quint3
         if (state != 0)
             cab->setClassLight(state, QString(), cabLightLevel);
         if (ShapeLod::apply(*cab, state, place)) {
+            // Its displays (task scripting 07) as its body's: the state's
+            // textures as their documents' are now, then its squares on its
+            // parts as posed; in its own state only (0 is every car's).
+            if (state != 0)
+                Ui::RouteDisplays::instance().overrideTextures(cabDisplays, *cab, state);
             cab->pushRenderItem(queue, selectionId, state);
             pushLampStandIn(cab, state);
+            if (state != 0)
+                Ui::RouteDisplays::instance().pushCar(cabDisplays, queue, *cab, state, displayTrain, displayCar,
+                                                      displayStanding, selectionId, place.distance, &cabScreens);
         }
         // Its shape's lights its ENG lights switch (task shapes 14), its
         // headlights lighting the track ahead of the cab.

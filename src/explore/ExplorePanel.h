@@ -134,6 +134,9 @@ public:
     // Where the choices are remembered: the profile's explore.json, unless
     // the checks name another file (empty: the profile's again).
     static void setRememberedFile(const QString &file);
+    // That file's path now (task explore 07: the monitor keeps its own key
+    // in it; every writer keeps the keys it does not own).
+    static QString rememberedFile();
 
 private:
     struct Data;

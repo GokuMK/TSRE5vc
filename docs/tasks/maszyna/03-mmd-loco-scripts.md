@@ -405,6 +405,61 @@ Each step ends with `build all`, `ctest` and the app suites.
   ET22's interlock done 2026-11-13 (`maszyna.dcmotors`: its main controller
   does not turn while the shunt lever is off 0, MaSzyna's `IncMainCtrl` and
   `DecMainCtrl`).
+- **Induction motors' inverters**: ported 2026-11-29 (below, task 08), the
+  note kept for the record. Found in task 08 (not ported by
+  `maszyna.eimc` then):
+  - MaSzyna gives each induction vehicle `InvNo` inverters (`.fiz`; 56
+    vehicles have 2, 8 have 1; the Impuls and the Elf 2 per motor car).
+  - Each has `Activate` (the driver's choice: `inverterenableN_bt`,
+    `inverterdisableN_bt`, `invertertoggleN_bt`), `Error` (failures) and
+    `IsActive` = Activate and no error.
+  - The active share (`InvertersRatio`) scales the force, the current and
+    the power (Mover.cpp's `Ft = Fw · NPoweredAxles · InvertersRatio`). With
+    any inverter off, the ED brake is off.
+  - The screens read each one's states (`eimp_c<n>_inv<i>_act`, `_allow`,
+    `_error`).
+  - In TSRE a car pulls with its full force always, and has no state per
+    inverter.
+  - The vehicle's part was contained: the count, the states, the share,
+    the ED rule, the values. The buttons needed each vehicle's place: N
+    counts inverters along the train from the active cab (MaSzyna walks
+    the vehicles), and a script did not know its place.
+  - **Built 2026-11-29** (the user: an EMU should know its own vehicles;
+    the control group and the control line of task driving 10 were
+    already there):
+    - The core gives each script `inputs.place`: its place in the cab's
+      control group from the cab's end of it (`SimulationCore`'s
+      `setUpControl`; -1 outside).
+    - `maszyna.eimc` keeps `InvNo` inverters (one where a powered vehicle
+      gives none), each allowed by the driver and active while allowed
+      (no failures in TSRE).
+    - Each vehicle tells the group its count by its place
+      (`maszynaInverterCount`, again every second) and works out its first
+      number from the counts placed before it.
+    - `inverterenableN_bt`, `inverterdisableN_bt` and `invertertoggleN_bt`
+      reach the inverter numbered N: the cab's own, and the others' through
+      `maszynaInverter` on the control line. Enable and disable act at any
+      click. A toggle switch stands at its inverter's state
+      (`invertertoggleN_bt`, a value of the vehicle with inverter N); a
+      click turns both (MaSzyna's `Activate = !Activate`).
+    - The cabs' buttons (54 `.mmd`): the Elf's `invertertoggle1_bt` and
+      `invertertoggle2_bt` switches (`sw-wylaczenie_m1`, `_m2`: its own
+      car's two inverters); the Impuls's `inverterenableN_bt` and
+      `inverterdisableN_bt` are touch zones on its TFT, which TSRE's
+      display works with its own FT keys.
+    - The active share scales the traction force (`s.motorShare` in
+      `tsre.traction`); with any inverter off the ED brake is blocked
+      (`s.dynamicBlocked`).
+    - Values: `inverters`, `inverterFirst`, `inverter<i>Active`,
+      `inverter<i>Allowed`.
+    - Checked by maszyna-scripts: an Impuls 31WE a+b+c+d numbers a's 1-2
+      and d's 3-4; inverter 3 disabled from the cab halves d's force
+      (50 000 against a's 100 000 N), enabled again even; a toggle's
+      position turns it.
+    - Checked by mmd-cab-script: the Elf's switch through its cab
+      (`cab.<control>`) turns its inverter off and back on. Live (the
+      capture `elf-inverters.json` in the task's work folder): a click on
+      `sw-wylaczenie_m1` leaves `inverter1Active` 0.
 - **Couplers' stiffness** from `kB`, `kC` (TSRE's default now).
 - **Gearboxes** (DieselEngine: 27 types), with Open Rails' ENGs.
 - **The cab task:** [04](04-cabs.md).

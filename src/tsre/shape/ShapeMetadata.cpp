@@ -34,6 +34,7 @@ ShapeMetadata ShapeMetadata::from(const SFileDetail::Node &root, ShapeAxes::Axes
     for (auto b : root.child("esd_complex").children("esd_complex_box"))
         box(*b, 6);
     out.displays = ShapeDisplays::read(root, &out.displayProblems);
+    out.controlAliases = ShapeControls::read(root, &out.controlAliasProblems);
     out.lights = ShapeLights::read(root, &out.lightProblems);
     out.emitters = ShapeEmitters::read(root, &out.emitterProblems);
     out.extension = ShapeLod::extensionFrom(root.child("esd_tsredistancelevelextension").scalar(0));

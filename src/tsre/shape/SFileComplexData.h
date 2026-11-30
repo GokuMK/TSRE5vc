@@ -156,6 +156,8 @@ struct SFileComplex::Data {
     // the blocks left out, why.
     QVector<ShapeDisplays::Display> displays;
     QStringList displayProblems;
+    QVector<ShapeControls::Alias> controlAliases;
+    QStringList controlAliasProblems;
     // Its lights: the .sd's ESD_TSRELight blocks (task shapes 14); the
     // problems.
     QVector<ShapeLights::Light> lights;

@@ -487,6 +487,36 @@ int TsreTests::runMaszynaScriptsSuite(bool verbose) {
                    QString("EU44 on electric-induction-mmd.lua: %1 kN at a start (F0 %2), %3 kN at 200 km/h (Pmax/v %4) %5")
                            .arg(start / 1000.0, 0, 'f', 1).arg(f0 / 1000.0, 0, 'f', 1).arg(fast / 1000.0, 0, 'f', 1)
                            .arg(pmax / (200.0 / 3.6) / 1000.0, 0, 'f', 1).arg(run.problem));
+        // Its motors' temperature (task maszyna 08): from the air's, heading
+        // for air + 270 K · (I / Imax)² over 70.6 min; at full current an
+        // hour on it has risen 1 - e^(-3600/4237) of that; without current
+        // it falls back toward the air.
+        LocoRun hot(scripts, eu44);
+        hot.in.airTemperature = 10.0;
+        hot.step();
+        const double cold = hot.number("motorTemperature");
+        hot.until([&] { return hot.flag("mainPower"); }, 10.0);
+        hot.command("direction", 1.0);
+        hot.command("throttle", 1.0);
+        hot.step(50);
+        const double imax = fiz.number(u"Engine", u"Imax");
+        // An hour in 0.1 s steps (standing: the force steady once it has
+        // ramped up, in seconds).
+        hot.in.dt = 0.1;
+        for (int i = 0; i < 360; ++i)
+            hot.step(100);
+        const double share = std::min(std::abs(hot.number("ammeter")) / imax, 1.5);
+        const double hour = hot.number("motorTemperature");
+        const double expected = 10.0 + 270.0 * share * share * (1.0 - std::exp(-3600.0 / 4237.0));
+        hot.command("throttle", 0.0);
+        for (int i = 0; i < 360; ++i)
+            hot.step(100);
+        const double rested = hot.number("motorTemperature");
+        test.check(hot.has("motorTemperature") && std::abs(cold - 10.0) < 0.01 && share > 0.9
+                           && std::abs(hour - expected) < 0.05 * (expected - 10.0) && rested < hour && rested > 10.0,
+                   QString("EU44's motors: %1 °C cold in 10 °C air, %2 °C after an hour at %3 of Imax (%4 expected), "
+                           "%5 °C an hour after").arg(cold, 0, 'f', 1).arg(hour, 0, 'f', 1).arg(share, 0, 'f', 2)
+                           .arg(expected, 0, 'f', 1).arg(rested, 0, 'f', 1));
     }
 
     // An EN57 unit's motor car (6bs): on notch 2 (of 3) its relay steps
@@ -1688,6 +1718,67 @@ int TsreTests::runMaszynaScriptsSuite(bool verbose) {
                        QString("ET22 + 111A ×2: the coaches' heating voltage %1 V with the ET22's heating off (its "
                                "own %2 V), %3 V switched on (heating %4), %5 V off again")
                                .arg(off).arg(own, 0, 'f', 0).arg(on, 0, 'f', 0).arg(heating).arg(offAgain));
+        }
+        // An Impuls 31WE (a b c d, task maszyna 08): its places from the
+        // cab's end, its motor cars' inverters numbered along the unit (a
+        // 1-2, d 3-4), the trailers none; inverter 3 disabled from the cab
+        // reaches d's first, d's force half a's at full throttle and its ED
+        // brake blocked; enabled again, the forces even.
+        if (QFileInfo::exists(pack + "/impuls_v1/31we-a_zachpom.fiz")) {
+            Sim::Vehicle a, b, c, d;
+            a.definition = MaszynaVehicles::definition(pack + "/impuls_v1", "31we-a_zachpom.mmd");
+            b.definition = MaszynaVehicles::definition(pack + "/impuls_v1", "31we-b_zachpom.mmd");
+            c.definition = MaszynaVehicles::definition(pack + "/impuls_v1", "31we-c_zachpom.mmd");
+            d.definition = MaszynaVehicles::definition(pack + "/impuls_v1", "31we-d_zachpom.mmd");
+            Sim::SimulationCore core(consist({a, b, c, d}));
+            core.step(0.01);
+            core.step(20.0);
+            const auto has = [&](int vehicle, const char *name) {
+                const Sim::VehicleOutputs *out = core.outputsOf(0, vehicle);
+                return out != nullptr && out->values.contains(QLatin1String(name));
+            };
+            const bool numbered = value(core, 0, "inverters") == 2 && value(core, 0, "inverterFirst") == 1
+                    && value(core, 3, "inverters") == 2 && value(core, 3, "inverterFirst") == 3
+                    && !has(1, "inverters") && !has(2, "inverters") && flagOf(core, 3, "inverter1Active");
+            core.command(0, -1, {"direction", 1.0});
+            core.command(0, -1, {"trainBrake", 0.0});
+            core.command(0, -1, {"inverterdisable3_bt", QString("press")});
+            core.step(0.5);
+            const bool disabled = !flagOf(core, 3, "inverter1Active") && flagOf(core, 3, "inverter2Active")
+                    && flagOf(core, 0, "inverter1Active") && flagOf(core, 0, "inverter2Active");
+            core.command(0, -1, {"throttle", 1.0});
+            core.step(3.0);
+            const double fa = std::fabs(value(core, 0, "force")), fd = std::fabs(value(core, 3, "force"));
+            core.command(0, -1, {"throttle", 0.0});
+            core.command(0, -1, {"inverterenable3_bt", QString("press")});
+            core.command(0, -1, {"throttle", 1.0});
+            core.step(3.0);
+            const double fa2 = std::fabs(value(core, 0, "force")), fd2 = std::fabs(value(core, 3, "force"));
+            // A cab's toggle switch (the Elf's invertertoggle1_bt: maszyna.cab
+            // sends a switch's position): false the inverter off, true on, a
+            // press toggles; its switch shown at the loco's value of its label.
+            core.command(0, -1, {"invertertoggle1_bt", false});
+            core.step(0.5);
+            const bool toggledOff = !flagOf(core, 0, "inverter1Active") && !flagOf(core, 0, "invertertoggle1_bt");
+            core.command(0, -1, {"invertertoggle1_bt", true});
+            core.step(0.5);
+            const bool toggledOn = flagOf(core, 0, "inverter1Active") && flagOf(core, 0, "invertertoggle1_bt");
+            core.command(0, -1, {"invertertoggle4_bt", QString("press")});
+            core.step(0.5);
+            const bool pressed = !flagOf(core, 3, "inverter2Active") && flagOf(core, 3, "inverter1Active");
+            core.command(0, -1, {"inverterenable4_bt", false});
+            core.step(0.5);
+            const bool anyClick = flagOf(core, 3, "inverter2Active");
+            test.check(numbered && disabled && fa > 0.0 && std::fabs(fd / fa - 0.5) < 0.05 && fd2 > 0.0
+                               && std::fabs(fd2 / fa2 - 1.0) < 0.05 && toggledOff && toggledOn && pressed && anyClick,
+                       QString("Impuls 31WE a+b+c+d: inverters a %1 from %2, d %3 from %4; inverter 3 off from the cab: "
+                               "d's force %5 of a's (%6 / %7 N), on again %8; toggle switch 1 off %9, on %10, "
+                               "toggle 4 pressed %11, enable 4 at a switch's turn %12")
+                               .arg(value(core, 0, "inverters")).arg(value(core, 0, "inverterFirst"))
+                               .arg(value(core, 3, "inverters")).arg(value(core, 3, "inverterFirst"))
+                               .arg(fa > 0.0 ? fd / fa : -1.0, 0, 'f', 2).arg(fd, 0, 'f', 0).arg(fa, 0, 'f', 0)
+                               .arg(fa2 > 0.0 ? fd2 / fa2 : -1.0, 0, 'f', 2).arg(toggledOff).arg(toggledOn).arg(pressed)
+                               .arg(anyClick));
         }
         // An offline loco: a second ET22 coupled without the control line
         // (AllowedFlag 99) is no unit of the cab's, so starts powered off:

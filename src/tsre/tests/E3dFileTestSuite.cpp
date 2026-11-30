@@ -757,6 +757,44 @@ int TsreTests::runE3dShapeSuite(bool verbose) {
     shape.setRepaint(a1, QString());
     test.check(drawn(shape, a1) == level0, "no repaint: the shape's own again");
 
+    // A display's document in a texture's place (task scripting 07): a
+    // repaint slot's texture and a material's, by file name in any case,
+    // with or without its extension; drawn by the state's copies, its glow
+    // map left out; other states untouched; the shared packets again once
+    // cleared; state 0 (every user's) never.
+    {
+        using Surface = ShapeDisplays::Display::Surface;
+        const unsigned screen = shape.newState();
+        shape.setRepaint(screen, "skin_a");
+        const QVector<RenderItem *> own = drawn(shape, screen);
+        shape.setTextureOverride(screen, "SKIN_A_T.dds", 77, Surface::Glass);
+        const QVector<RenderItem *> slot = drawn(shape, screen);
+        test.check(own.size() == 2 && slot.size() == 2 && slot[0] != own[0] && slot[0]->material.textured
+                           && slot[0]->material.textureObject == 77 && slot[0]->material.textureId == -1
+                           && slot[0]->pbr.unlit && slot[1] == own[1],
+                   "a document in a repaint slot's texture's place (Glass: unlit), the other part shared");
+        shape.setTextureOverride(screen, "fixed_t", 78, Surface::Shape);
+        const QVector<RenderItem *> both = drawn(shape, screen);
+        test.check(both.size() == 2 && both[0] == slot[0] && both[1] != own[1]
+                           && both[1]->material.textureObject == 78 && both[1]->material.textureId == -1
+                           && !both[1]->pbr.unlit && both[1]->pbr.textures[RenderItem::Pbr::MAP_EMISSIVE] < 0,
+                   "and in a material's texture's place (Shape: its own lighting, no glow map)");
+        test.check(drawn(shape, a2) == first, "other states of the repaint keep the shared packets");
+        shape.setTextureOverride(screen, "skin_a_t", 0, Surface::Glass);
+        const QVector<RenderItem *> one = drawn(shape, screen);
+        test.check(one.size() == 2 && one[0] == own[0] && one[1] == both[1], "one cleared: its part shared again");
+        shape.setTextureOverride(screen, "FIXED_T.DDS", 0, Surface::Shape);
+        test.check(drawn(shape, screen) == own, "both cleared: the shared packets");
+        shape.setTextureOverride(screen, "fixed_t", 79, Surface::Shape);
+        const QVector<RenderItem *> again = drawn(shape, screen);
+        test.check(again.size() == 2 && again[1] == both[1] && again[1]->material.textureObject == 79
+                           && again[1]->material.textureId == -1,
+                   "set again: its copy reused with the new texture");
+        shape.setTextureOverride(0, "fixed_t", 80, Surface::Glass);
+        test.check(drawn(shape, 0) == level0, "never in state 0");
+        shape.releaseState(screen);
+    }
+
     shape.releaseState(b);
     test.check(shape.newState() == b, "a released state is given again");
     test.check(drawn(shape, b) == level0, "without its repaint");

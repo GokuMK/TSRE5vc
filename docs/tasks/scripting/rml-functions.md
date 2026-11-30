@@ -62,9 +62,12 @@ Already possible without a function: a list's first rows
 | `pad(width, fill)` | Text or a number | Filled on the left to `width` (`fill` `'0'` by default). | `{{ day \| pad(2) }}` → `02` | done (step 10) |
 | `default(text)` | Text | `text` when the input is empty. | `{{ row.platform \| default('—') }}` | done (step 10) |
 | `add_minutes(n)` | A time | The time `n` minutes later (empty `n`: 0), past midnight too. | `{{ row.time \| add_minutes(row.delay) }}` → the expected time | done (step 10) |
-| `minutes_until(clock)` | A time | Minutes from the clock to it (negative when passed). | `{{ row.time \| minutes_until(clock) }} min` → `3 min` | done (step 10) |
+| `minutes_until(clock)`, `minutes_until(clock, 'up')` | A time | Minutes from the clock to it (negative when passed), rounded down, or up with `'up'` (task maszyna 08's review: MaSzyna's terminals). | `{{ row.time \| minutes_until(clock) }} min` → `3 min` | done (step 10; 'up' 2026-11-30) |
+| `countdown(clock)` | A time | The time left from the clock to it as `H:MM:SS`; empty once passed. A terminal's countdown to its train's departure (task 08, the Ente). | `{{ train.departs \| countdown(clock) }}` → `0:07:20` | done (task 08) |
+| `bit(mask)` | A number | Whether it has any of the mask's bits: a lamps value's lamps (task maszyna 08). | `data-if="eng.lamps1 \| bit(4)"` | done (task maszyna 08) |
 | `cycle(period, a, b, …)` | The clock (a number) | One of the values in turn, each `period` seconds. The Lua example's PL/EN line without Lua; also `data-if="clock \| cycle(4, true, false)"`. The display must redraw often enough. | `{{ clock \| cycle(4, 'Odjazdy', 'Departures') }}` | done (step 10) |
 | `has(word)` | Words separated by spaces | True when they hold the word: a car's tags (task 03, `car.tags`). | `data-if="car.tags \| has('bike')"` | done (task 03) |
+| `seven_segment(place, places)` | A number or text | The lit segments of one place of a seven-segment display as class names, `seg-a` to `seg-g` (`seg-dp`: a point after it): the value right-aligned on `places` places, `place` from 0 on the left; a number's whole part without leading zeros, `-` before a negative one; text as given (digits, `-`, `_`, the letters seven segments show), a `.` or `,` lighting the point of the character before it; more characters than places, the rightmost. Digits drawn in CSS without a font (the user, 2026-11-30: the Koliber's speed indicators, task maszyna 08). | `data-attr-class="'digit ' + (speed \| seven_segment(0, 3))"` → `digit seg-a seg-b seg-c` for 7xx | done (task maszyna 08) |
 | `truncate(length, end)` | Text | Cut to `length` characters, `end` added when cut. A fixed-width LED line. | `{{ row.id \| truncate(16, '…') }}` | proposed |
 | `replace(from, to)` | Text | Every `from` replaced. | `{{ row.id \| replace('_', ' ') }}` | proposed |
 | `part(separator, index)` | Text | The text's `index`-th part (from 0). For names that follow one pattern; data rows are better. | `{{ row.id \| part('_', 0) }}` → `0846` | proposed |
@@ -80,3 +83,8 @@ checked by the `displays` suite); the others when a document needs them.
   more than `data-if` can say): a function returns one value. A new
   `Input` or Lua.
 - **State across redraws** (a ticker's position, a count): Lua.
+
+The same functions in documents' Lua (2026-11-30, task maszyna 08's
+review): the UI's native module `tsre.document`,
+`local f = require "tsre.document"`, `f.minutes_until(time, clock, "up")`;
+one list in `UiDocumentFunctions.cpp` for both.

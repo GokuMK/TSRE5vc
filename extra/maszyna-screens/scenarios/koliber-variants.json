@@ -1,0 +1,48 @@
+{
+ "about": "The Koliber radio's variants with a speed indicator (koliber_hasler_elektroniczny: the EP09's 104e_9_best.mmd; koliber_unicontrols_tramex_ic: the EU07's 303e-ep-zez-376.mmd; koliber_unicontrols_tramex: the ET22's 201ek.mmd), run with --only koliber: battery on, the radio on, driving to 87 km/h, the volume changed, the instrument lights (universal3), channel 10, 5 km/h, on the converter alone, off",
+ "date": "2026-06-15",
+ "clock": "10:30:00",
+ "step": 0.1,
+ "end": 60,
+ "seed": 0,
+ "timetable": {
+  "number": "55324",
+  "category": "R",
+  "name": "",
+  "stations": [
+   {"name": "Krakow Glowny", "fclt": "", "km": 0.0, "vmax": 60, "depart": "10:35", "tracks": 2},
+   {"name": "Katowice", "fclt": "po", "km": 78.2, "vmax": 120, "arrive": "11:44", "tracks": 2}
+  ]
+ },
+ "state": {
+  "name": "ep09-012",
+  "cab": 1,
+  "cabactive": 1,
+  "radio_channel": 3,
+  "radio_volume": 1.0,
+  "light_level": 1.0,
+  "velocity": 0.0
+ },
+ "events": [
+  {"at": 0, "shot": "00-off"},
+  {"at": 1, "set": {"battery": true, "radio": true, "radio_fuse": true}, "note": "battery and radio on"},
+  {"at": 3, "shot": "01-on"},
+  {"at": 4, "ramp": {"velocity": [0, 87, 20]}},
+  {"at": 26, "shot": "02-driving"},
+  {"at": 27, "set": {"radio_volume": 0.5}},
+  {"at": 28, "shot": "03-volume"},
+  {"at": 33, "shot": "04-volume-gone"},
+  {"at": 34, "set": {"universal3": 1}, "note": "the instrument lights"},
+  {"at": 35, "shot": "05-instrument-lights"},
+  {"at": 36, "set": {"universal3": 0, "radio_channel": 10}},
+  {"at": 37, "shot": "06-radiostop"},
+  {"at": 38, "set": {"velocity": 5.0}},
+  {"at": 39, "shot": "07-slow"},
+  {"at": 40, "set": {"battery": false, "converter": true}, "note": "the converter alone"},
+  {"at": 41, "shot": "08-converter"},
+  {"at": 42, "set": {"converter": false, "radio": false}},
+  {"at": 43, "shot": "09-off"},
+  {"at": 44, "set": {"battery": true, "velocity": 0.0}, "note": "battery on, the radio off"},
+  {"at": 45, "shot": "10-radio-off"}
+ ]
+}

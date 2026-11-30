@@ -13,9 +13,9 @@
      message the train's models send. Texts that are translation ids show
      translated. -->
 <body ontrainupdate="locoUpdate(document)" ontrainmessage="locoMessage(event, document)">
-    <div id="panel">
+    <div id="panel" class="panel">
         <div id="title">
-            <handle id="drag" move_target="#panel"></handle>
+            <handle id="drag" move_target="panel"></handle>
             <span class="name">ui.loco.title</span>
             <button id="leave" onclick="train.leave()">ui.loco.leave</button>
         </div>
