@@ -270,6 +270,31 @@ this machine (the user, 2026-11-11). On a machine with it, `--game-root
    as content, the user, 2026-11-11): how many models have them, and the
    area. Decides whether a load-time filter is worth it.
 
+4. Fake shadow planes (`cien`; the user, 2026-12-01; see "Fake shadow
+   planes" below). Run `scripts/maszyna_shadow_planes.py <pack> --csv
+   parts.csv` over the pack's whole trainset (every `.e3d`: models,
+   low-poly interiors, cabs, components) and report:
+   - every part whose lower-cased name is exactly `cien` (also `cień` in
+     CP-1250, and `cien` with digits or spaces, `cien1`, `cien `): how many,
+     their flags and materials, and any that are not a flat (at most 5 cm
+     thick), upward (mean normal y at least 0.9) mesh at rail level (top
+     below 0.6 m) or a zero-size placeholder (the Impuls components'), with
+     its file;
+   - any `cien` part with children (hiding it would hide them) or under a
+     moving part (a bogie's, a door's);
+   - shadow planes under another name: the script's `plane` sign without
+     `name`, but with no vertex limit (the E6ACT's has 22 vertices): flat,
+     upward, at rail level, at least 2 m^2; and any part not named `cien`
+     whose own texture's name holds `cien` or `shadow`;
+   - the names that hold `cien` but are not it (`pierscien_lamp01`, a
+     lamp's ring), so the rule stays the exact name;
+   - models only in text form (`.t3d` without `.e3d`): how many, and their
+     `cien` submodels by name if the text is easy to read.
+   - If MaSzyna's source is at hand (eu07): does it treat `cien` specially
+     (hidden with shadow maps on, a material of its own)?
+   The rule wanted: hide by name, no false positive in the pack. Decides
+   the rule in `E3dShape` (below).
+
 The check used for ET22 and the EP09 (a temporary dump, not committed):
 `E3dFile::read`, each model's level-0 parts, their triangles in model space
 through `Part::world`, bucketed by plane (normal to 0.05, distance to 3 mm,
@@ -320,6 +345,46 @@ the `lowpolyinterior:` model, and `Eng` pushes it with
 `RenderQueue::setBlendedBehind` at the car's length while the viewer is not
 inside the car (its cab, walking in it). Every part's pivot lies within half
 a length of the middle, so a length always sorts it behind.
+
+#### Fake shadow planes (the user, 2026-12-01)
+
+MaSzyna cars carry a baked shadow: a part `cien` ("shadow"), one flat quad
+under the body at rail level, black with alpha. TSRE draws real shadows (the
+sun's maps, the lamps', the sky enclosure), so it doubles them, and on bbb's
+activity 1 (`et22-mmd-os1`: the 14xa coaches, `174a.e3d`) it shone: a light
+sheet on the ballast under each coach, where the shade is darkest.
+
+Why it shines: the coach's `cien` has no texture of its own; its flags
+(`0x10000201`) put it in skin slot 1, the livery (`b10nouz_2078793-0,1.mat`:
+`texture1` and `texture2`, no shader, opacity 0.94). Two textures without a
+shader are MaSzyna's reflective family here (`MaszynaMaterial::family`):
+reflection 1, roughness 0.15, the bodywork polished. The shadow's texels are
+black, alpha 86 to 167, so it is a polished black half-transparent sheet,
+seen at a grazing angle: the sky's Fresnel reflection, which nothing under
+the train occludes (screen-space AO is the only specular occlusion, off in
+the user's profile, and the sky enclosure leaves animated objects out).
+Checked: with the environment map off still shining (the physical sky
+reflected instead); with the environment reflection zeroed on blended
+non-glass packets (a temporary shader), gone. The Impuls's `cien` has its
+own texture (`tabor/cien`, one texture: no reflection).
+
+On this machine (318 `.e3d` files, `scripts/maszyna_shadow_planes.py`): 87
+parts named exactly `cien`, all of them shadow planes (85 with their own
+texture: `tabor/cien` 82, `cien`, `cien104e`, `cien6d`; 2 in a livery slot:
+the 14xa coach, `0x10000201`, and one `0x8201`) or zero-size placeholders
+(21 in the Impuls's `components/pudlo_*`); no texture named so is used by
+another part; no flat upward plane at rail level of 2 m^2 or more under
+another name. None has children, none hangs under a moving part (their
+parents: the model's root or frame, `banan` 81 times, `main`, `ostoja`).
+Names holding `cien` but not it: `pierscien_lamp01` and five like it (a
+lamp's ring), so the rule is the exact name, case-insensitive.
+
+Proposed (waiting for the pack, item 4 above): `E3dShape` leaves out parts
+named `cien` (no packet, no shadow caster). Until then, and for the gap it
+shows: anything glossy under a train reflects open sky; to occlude the
+environment light under cars (their boxes as covers in the sky enclosure's
+`under` term, or a car's footprint in the shader) is a renderer task of its
+own.
 
 #### Lit sections (the user, 2026-11-10)
 
