@@ -1139,6 +1139,24 @@ the Impuls's review from it and the Elf's.
       drawn yet). Its made-up values (order number, braking %, engine
       series and load) are left out, as the other Entes'. TSRE has no
       italic face: Liberation Sans Italic is Noto Sans slanted.
+    - `st45_renderer` (the ST45's display, `st45_v2/DISPLAYS`): the
+      Medcom start, then the engine's RPM, current, power and water
+      temperature bars, the demand's dial and digits, the speed, the
+      direction, Start or Stop and the marks; field shunting, wheel slip
+      and the spring brake have no value yet (dark).
+    - `et22_2000_renderer` (the ET22-2000's screen, `et22-2000_v2`): the
+      login picture with the main switch open, else the JAZDA page (dial
+      with set speed, bars, NJ and NB, messages). Its NJ follows what
+      MaSzyna's script means (Python's `&` makes it position - 3
+      throughout); "Kabina A/B" is blank: TSRE gives documents no cab
+      end. Speeds from m/s get a hair before truncating (80 km/h set
+      showed 79).
+    - `dragon_renderer` (the E6ACT Dragon, `e6act_v1`): its three areas
+      in one texture (the driver's screen, the Koliber radio strip, the
+      measurements page). Blank where TSRE has no value: the realised
+      force's share (MR), the cab end, the auxiliary compressor, spring
+      brake and resistors' cooling, MaSzyna's made-up bearing, inverter
+      and chopper temperatures, the motors' moment and current.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,
