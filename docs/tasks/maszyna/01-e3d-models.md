@@ -165,7 +165,8 @@ the same every load. A packet is then filled by the same
 | Colour (no texture, material 0) | `Factors::tint` |
 | Opaque pass | `Shader::Pbr`, alpha test if the texture has alpha |
 | `.mat` `opacity` | `pbr.alphaCutoff`, set after `fill` |
-| Blended pass | `Shader::PbrBlended`; `glass` off after `fill` for parts that are not glass (`cien`); glass is `darkGlass` (below) |
+| Blended pass | `Shader::PbrBlended`; glass is `darkGlass` (below) |
+| A baked shadow (`cien`, `cie`, `shadow`) | Not drawn: in no level (below, "Fake shadow planes") |
 | `SelfIllum` 2.0, or at or above 1 | `emissive`, its base texture as the emissive map |
 | The same in a lit section (below) | None while the state's section light is 0, its start; lit: `emissive` = the light, base texture as the emissive map |
 | `SelfIllum` -1 | None |
@@ -429,6 +430,9 @@ this machine (the user, 2026-11-11). On a machine with it, `--game-root
    (1,310 in the pack), never their subtree. `shadow`, `cie` and the
    prefix `cien` (35 more) were shadows every time too, if wanted.
 
+   Taken (the user, 2026-12-01: "our idea is accepted"), with those 35:
+   see "Fake shadow planes" below.
+
 The check used for ET22 and the EP09 (a temporary dump, not committed):
 `E3dFile::read`, each model's level-0 parts, their triangles in model space
 through `Part::world`, bucketed by plane (normal to 0.05, distance to 3 mm,
@@ -513,12 +517,28 @@ parents: the model's root or frame, `banan` 81 times, `main`, `ostoja`).
 Names holding `cien` but not it: `pierscien_lamp01` and five like it (a
 lamp's ring), so the rule is the exact name, case-insensitive.
 
-Proposed (waiting for the pack, item 4 above): `E3dShape` leaves out parts
-named `cien` (no packet, no shadow caster). Until then, and for the gap it
-shows: anything glossy under a train reflects open sky; to occlude the
-environment light under cars (their boxes as covers in the sky enclosure's
-`under` term, or a car's footprint in the shader) is a renderer task of its
-own.
+Done (2026-12-01, the pack checked: item 4 above). `E3dFile` marks a mesh
+part a baked shadow (`Part::fakeShadow`) by its name, in any case: `cien`
+alone or with a digit or a dash after it (`cien001`, `cien-s`), `cie`,
+`shadow`; never a word holding it (`pierscien_lamp01`, `napiecienast_on`,
+`cienki`). `computeLevels` puts it in no level, so nothing draws it: no
+packet, no shadow caster, not in `cpuTriangleParts`. Its matrix and children
+stay: the Rosomak's load hangs under its `cien` (`rs_v2`, `res_v1`). Its
+bounds still count in the model's. The blended `cien`'s exception from
+glass in `E3dShape::addPacket` went with it. Not by texture (EM120's
+`line09`, a cable, is textured `cien`) nor by shape (roads, platforms and
+bridge decks in `models/`): the 50 planes known only by their texture
+(EN57's `Plane109`/`Plane110`, the `plane01`s) are still drawn. bbb activity
+1, the user's view: the sheet under the 14xa coaches is gone, the ballast in
+the coach's real shadow. e3d-file: a load under its shadow, the pack's
+shadow names, and words holding `cien` (75 checks).
+
+Left, the gap it showed: anything glossy under a train reflects open sky.
+To occlude the environment light under cars (their boxes as covers in the
+sky enclosure's `under` term, a car's footprint in the shader, or the sun's
+shadow map at high sun: it shows where the sun is hidden, not the sky, so
+only a stand-in) is a renderer task of its own; a moving train is not in
+the sky enclosure.
 
 #### Lit sections (the user, 2026-11-10)
 
