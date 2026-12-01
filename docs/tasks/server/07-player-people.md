@@ -1,7 +1,7 @@
 # Task 07: The Players' Characters over the Network
 
-Status 2026-12-01: design (the user: "Ok, proceed with 7"), not a go to
-build. On `feature/server` (worktree `../TSRE5vc-server`) after
+Status 2026-12-01: design (the user: "Ok, proceed with 7"), its
+questions answered the same day (below); not a go to build. On `feature/server` (worktree `../TSRE5vc-server`) after
 [characters task 04](../characters/04-in-the-simulation.md) (0da17eac).
 After this task: Explore mode's Multiplayer (the user, 2026-12-01).
 
@@ -45,8 +45,16 @@ the trains with them.
 - **The server** takes it from a client ready for the current run (as
   Command), checks the permission (as driving: every player may, until
   permissions), and gives it to the session as the command of that
-  client's name: **the owner is the server's name for the client, never
+  client's user: **the owner is the user the client logged in as, never
   the client's say**. A client names only its slot.
+- **One connection a user** (the user, 2026-12-01): a user's name is its
+  characters' owner, so a user is never logged in twice. Today a second
+  connection of "jan" is let in as "jan2" (`RouteEditorServer`, the name
+  made unique); that goes. The second connection takes the user's place
+  and the first is told and closed (proposed: a player whose network
+  dropped comes back before the server notices the old connection is
+  dead; refusing would keep the player out until then), or it is refused
+  (question 5).
 - **The remote link** sends it (`RemoteSimulationLink::character()`);
   its `player()` is the welcome's name, so the view finds its own
   character in the frames and heeds its refusals as it does alone.
@@ -68,13 +76,13 @@ the trains with them.
   the server lets its characters go (LetGo for its name): they stay where
   they are, standing, sitting or riding, as the user answered for task
   04, seen by the others.
-- **Back** (the same name, the old connection gone: logging in again
-  gets "jan" back, not "jan2"): Walk takes the character where it was.
-  The view finds its own in the frames and none in its Cast: the
-  character is made at the keeper's place (on the ground, or in its car
-  by its id) instead of at the camera.
-- A second connection of a user while the first is there is another
-  player ("jan2", its own character).
+- **Back** (the same user logged in again): Walk takes the character
+  where it was. The view finds its own in the frames and none in its
+  Cast: the character is made at the keeper's place (on the ground, or in
+  its car by its id) instead of at the camera.
+- **Later, with the activity's characters** (the user, 2026-12-01): a user
+  gone loses its right to a character after some time, and another user
+  may take it. Not in this task (one character a player, its own).
 
 ### Others' characters drawn
 Each client draws the characters of other owners from its frames.
@@ -87,11 +95,23 @@ Each client draws the characters of other owners from its frames.
   id in the view's frame) and its feet in the car's frame, so it rides
   with the train as smoothly as the train.
 - **Its body** from its state's human (the humans set's file), else the
-  route's, as the player's own; **its clips** from its velocity and what
-  it does: standing, walking, running, crouching, falling (the jump's
-  loop), sitting (the sitting clip at its place, facing its way), at the
-  driver's place sitting. Going through a door it walks up or down (its
-  places from the poses); the steps' clip for others later.
+  route's, as the player's own.
+- **Its animation as its owner plays it** (the user, 2026-12-01: "pass
+  the character's animation used now with its position"): each pose
+  carries the clips its owner's view plays (`Locomotion`'s plays: each
+  clip by its name in the shared clips file, its time and weight); the
+  keeper keeps them with the state, unchecked, and the frames carry them.
+  Others play the same clips, their times run on between poses and set
+  again by each: walking, running, sitting down, the steps through a
+  door, a jump, all as the owner sees them. By name, so clients whose
+  clips file orders them otherwise agree. A pose goes when the clips or
+  their weights change (not their times alone), so a character standing
+  still still sends once a second.
+- **Its name over its head** (the user, 2026-12-01: now, not with
+  Explore's menus): its owner's user name, as the editor draws other
+  users' names (`ClientInfo`'s `TextObj`, turned to the camera), within
+  30 m; **greyed while nobody moves it** (its player gone). The player's
+  own has none.
 - **Left far away** (past the own character's rest distance from the
   camera): not drawn, as a left character now.
 - **The station's people** walk round other characters on the ground (as
@@ -113,17 +133,20 @@ The frame's layout and a new record: the wire's version 4,
    part (none, same, whole, changed); the versions. `simulation-wire`:
    both coded and read back the same; a frame after a change carries only
    the changed character; a client without the frame before gets all.
-2. **The server:** the record taken (run, ready, permission), the owner
-   its name; LetGo on a disconnect and on Ready(false). `server` suite,
+2. **The server:** one connection a user (question 5); the record taken
+   (run, ready, permission), the owner its user; LetGo on a disconnect
+   and on Ready(false). `server` suite,
    scripted clients: one places its character, the other sees it in its
    frames, owned by the first's name; a client naming another's slot only
    moves its own; a pose refused comes back in its owner's frames; a
    disconnect leaves it not controlled; the same name back takes it again.
 3. **The client:** the remote link's `character()` and `player()`; Walk
    after logging in again takes the keeper's character.
-4. **Others drawn:** the Cast's shown characters from the frames,
-   interpolated 0.1 s behind, riding by car id, their clips; the station
-   people round them and their seats taken.
+4. **Others drawn:** the clips in the pose, the keeper's state and the
+   frames; the Cast's shown characters from the frames, interpolated 0.1 s
+   behind, riding by car id, playing their owners' clips; their names
+   (greyed when left); the station people round them and their seats
+   taken.
 5. **Live** (PRUDNIK, the server paused at a station and run on, two
    capture clients as task 06's): A walks on the platform, boards and
    sits; B's views show A's character walking, boarding, sitting and
@@ -133,16 +156,19 @@ The frame's layout and a new record: the wire's version 4,
    roadmap.
 
 ## Questions
-1. **Owner by the name the others see** (a second connection of "jan" is
-   "jan2", with a character of its own; "jan" back after a disconnect
-   takes its character again): proposed. Or by the account (both
-   connections of "jan" one player: then which moves the character?).
-2. **A player gone: its character stays** where it is, idle, seen by the
-   others (task 04's answer). For others, a sign that nobody moves it (a
-   name greyed, later with names) or nothing for now: proposed nothing
-   for now.
-3. **Names over other players' characters** (as the map's train labels):
-   later, with Explore's Multiplayer (proposed), or now.
-4. **Others going through a door:** they walk up or down where the poses
-   put them, without the steps' clip, in this task (proposed); the clip
-   needs the door in the state (a later touch).
+Answered by the user (2026-12-01); answers, not a go:
+1. **The owner:** the user name. No two connections of one user (the
+   server's "jan2" goes); later, with the activity's characters, a user
+   gone loses its right to a character after some time and another may
+   take it.
+2. **A player gone:** its name shown greyed.
+3. **Names over others' characters:** now (Explore's task is the menus).
+4. **Others through a door:** "Can't we just pass the character's
+   animation used now with its position?" Yes: the clips its owner plays
+   go with each pose (above).
+
+New:
+5. **A second connection of a logged-in user:** it takes the user's
+   place, the first told and closed (proposed: a player back after a
+   dropped network is not kept out until the server notices), or it is
+   refused while the first is there.
