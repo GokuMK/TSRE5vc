@@ -150,6 +150,71 @@ The user's points first, then what the code showed.
   (`prepareLampShadows`, once a frame, under the cube's first face), so
   they come after it.
 
+## Built (2026-12-01, `feature/view-surfaces`)
+
+- **The squares' motion blur:** a display square's matrix in the display's
+  own storage (`Ui::ShapeDisplays::Shown::matrix`), the same pointer each
+  frame. The Impuls's mirror squares at 100 km/h with motion blur on:
+  smeared before, sharp now, the world through the window still blurred.
+- **One budget:** `Ui::ViewSurfaces::due` picks from one list, the most
+  overdue first (a mirror's lateness since it was drawn, a camera's past
+  its rate); `ViewBudget` 1, `TSRE_VIEW_BUDGET=n` to try more.
+- **`drawViews`, both renderers** (`RhiRenderer`, in `RhiReflections.cpp`;
+  `OpenGL3Renderer`): a target per request, kept while the request names
+  it (QRhi: a `RhiTextures` half-float texture and a depth, all sharing a
+  1 x 1 template's pass so their pipelines are one set; OpenGL: a
+  framebuffer, half floats); drawn with `renderLayeredView`, then
+  mipmapped. `LayeredView` gained `clipPlane` and `flipped` (the water's
+  `mirrorPlane` ties the two): a glass clips at 1 cm in front of it (not
+  its own square, 2 mm out, nor its housing), its flip turns the triangles.
+  A view leaves out the draws using its own texture (QRhi: sampled where
+  drawn is not allowed). OpenGL's rows are flipped in the projection for
+  the top row first. The views share the cube's cheap shadow lookups and
+  its draws within its limits (`cubeLikeTarget`), not its band-uniform
+  shortcut (the water's reflection changes the frame's uniforms between).
+- **Colours (step 3 corrected):** the texture holds the scene at the main
+  view's exposure before its tone mapping, as the water's reflection does;
+  the glass shows it as painted (its exposure undone) and the main view
+  tone-maps it once with the rest. A tone-mapped picture there would be
+  tone-mapped twice.
+- **The cube's values for now** (review): the cube's face size along a
+  view's longer side (the `.sd`'s aspect kept), its limits
+  (`RouteEditorGLWidget::environmentLimits`). **The gather all round:**
+  `WorldObj::gatherDirectionDistance`, the cube's object distance while the
+  cube is on (`TSRE_GATHER_ALL_ROUND=0`: 150 m, as before), for `WorldObj`,
+  `StaticObj`, `TrackObj`.
+- **The frame log:** `views_ms` (the water's reflection and the views, out
+  of `scene_ms`).
+
+Measured:
+- The gather all round, task 52's Prudnik cab ride (no view surfaces), 180 s
+  rides back to back: CPU paint +1.1 and +0.4 ms (the cube's faces +0.9 and
+  +0.1), the GPU the same: within the runs' spread.
+- A view at bbb (the Impuls driven, one view a frame, the user's profile's
+  cube face): 0.64 ms of the CPU (`views_ms`, paint +0.8 ms), 1.06 ms of the
+  GPU (`TSRE_GPU_PASS_TIMES`); the frame cap hides it in the GPU's total.
+  A heavy scene costs more (about a cube face's): later, with the cube's.
+- Tests: the displays suite's camera and mirror drawn and read back on
+  OpenGL (each marker where the request's matrices put it: top row first,
+  left left, the mirror's flip); 87 passed, 2 failed (`QFile::link` makes
+  a `.lnk` on Windows, not a link: unrelated).
+
+Seen and open:
+- **QRhi's orientation** rests on the convention (a render target without
+  OpenGL's row order holds the view's top first, as the documents' QRhi
+  test checks); no scene readback test exists for QRhi. The Impuls's
+  mirrors show the cab too closely to tell; to confirm with a camera on a
+  monitor (its horizon).
+- **The Impuls's mirrors show the cab:** its window frame and desk. A glass
+  facing the driver squarely shows the room behind him; a real mirror is
+  angled to show the train's side. The set's glass angle (content), not
+  the renderer: to check with the set's writer.
+- **The Impuls's monitor** stayed dark in the captures (its document not
+  started): its cameras' pictures not yet seen.
+- Not yet: clouds in the views (only the cube and the water's reflection
+  draw secondary clouds), the lamps' glow splats, a level-of-detail bias,
+  the own train's exterior from the cab (step 5), QRhi readback test.
+
 ## Trying it
 
 **On bbb (the user, 2026-12-01):** activity 3 (`file3.act`, "New
