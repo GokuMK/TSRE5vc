@@ -516,9 +516,10 @@ The user's point 6, a set of its own after task 07:
   to several a player and to the activity's characters. Built 2026-12-01
   on `feature/server`, not merged: the keeper beside the core, every car
   a unique id.
-- [ ] `07-player-people.md`: the person over the network (its pose and
-  wishes to the server, the server's refusals put right, other players'
-  people in the frames and drawn), after characters task 04.
+- [ ] [`07-player-people.md`](07-player-people.md): the person over the
+  network (its pose and wishes to the server, the server's refusals put
+  right, other players' people in the frames and drawn), after characters
+  task 04. Design 2026-12-01 (the user: "Ok, proceed with 7"), not a go.
 - [ ] After task 07 works: the interface, Explore mode's Multiplayer (a
   server's address and login, the server's route and run, Drive, Join,
   Walk; the user, 2026-12-01). Runs still start from the server's
