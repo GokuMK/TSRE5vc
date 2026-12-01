@@ -552,7 +552,14 @@ QVector<ShapeDisplays::Display> MaszynaCabControls::displays(const ComplexShape 
         d.input = ShapeDisplays::Display::Input::Eng;
         // A screen: it shines (as the squares do).
         d.surface = ShapeDisplays::Display::Surface::Glass;
-        const QSize size = TexLib::imageSize(file);
+        // Its texture's size; its file not found (the Pixel XC4's, in
+        // MaSzyna's scripts/: the user's choice 2026-11-30, its document
+        // drawn without MaSzyna's pictures) 512 x 512, MaSzyna's screens'
+        // usual square (the part's texture coordinates are fractions of it).
+        const QSize size = file.isEmpty() ? QSize(512, 512) : TexLib::imageSize(file);
+        if (file.isEmpty())
+            qDebug().noquote() << "[displays] pyscreen" << script << "target" << screen.target << "texture" << image
+                               << "not found: a 512 x 512 canvas";
         if (size.isValid() && !size.isEmpty()) {
             d.resolution[0] = size.width();
             d.resolution[1] = size.height();

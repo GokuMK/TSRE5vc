@@ -75,6 +75,8 @@ class ScreensShape : public ComplexShape {
 public:
     QString path = "mmd-cab-screens";
     QMap<QString, QString> images;
+    // Parts whose texture's file was not found: its written name only.
+    QMap<QString, QString> written;
     float bounds[6] = {0, 0, 0, 0, 0, 0};
     const QString &getPathId() const override { return path; }
     bool isLoaded() const override { return true; }
@@ -93,7 +95,7 @@ public:
         const QString found = images.value(part.toLower());
         if (file != nullptr)
             *file = found;
-        return found.isEmpty() ? QString() : QFileInfo(found).fileName();
+        return found.isEmpty() ? written.value(part.toLower()) : QFileInfo(found).fileName();
     }
 };
 
@@ -152,11 +154,13 @@ void checkScreenDisplays(TokenTest::Suite &test) {
               "pyscreen: brak scripts/brak\n"
               "pyscreen: { dynamic/pkp/other/atm target: radio }\n"
               "pyscreen: { dynamic/pkp/other/en76ks_renderer target: ekran_ente }\n"
+              "pyscreen: { scripts/pixel target: pixel }\n"
               "pyscreenupdatetime: 250\n"
               "universal3: tft_up rot -30 0 0\n");
     mmd.close();
     for (const QString &name : {folder.filePath("DISPLAYS/rozklad_ente.rml"), folder.filePath("DISPLAYS/en76ks_renderer.rml"),
-                                folder.filePath("DISPLAYS/brak.rml"), root.filePath("TRAINS/TRAINSET/pkp/other/DISPLAYS/atm.rml")}) {
+                                folder.filePath("DISPLAYS/brak.rml"), root.filePath("TRAINS/TRAINSET/pkp/other/DISPLAYS/atm.rml"),
+                                folder.filePath("DISPLAYS/pixel.rml")}) {
         QFile document(name);
         document.open(QIODevice::WriteOnly);
         document.write("<rml><body/></rml>");
@@ -172,6 +176,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
     cab.images.insert("ekran_ente", folder.filePath("ente.png"));
     cab.images.insert("ekrany", folder.filePath("ekrany.png"));
     cab.images.insert("radio", folder.filePath("ekrany.png"));
+    cab.written.insert("pixel", "pixel_tlo");
     const MaszynaCabControls controls(vehicle, 1);
     // A frame key's alias by the model's part: the control's submodel, or
     // its _off or _on part (a model with only those).
@@ -194,7 +199,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
                         .arg(double(d.refreshSeconds)).arg(params(d));
     // A dynamic/ line: the named folder's document (atm), else by its
     // file name the vehicle's own (en76ks_renderer).
-    test.check(displays.size() == 4 && displays[2].name == "atm"
+    test.check(displays.size() == 5 && displays[2].name == "atm"
                        && QFileInfo(displays[2].document)
                                   == QFileInfo(root.filePath("TRAINS/TRAINSET/pkp/other/DISPLAYS/atm.rml"))
                        && displays[3].name == "en76ks_renderer"
@@ -211,6 +216,11 @@ void checkScreenDisplays(TokenTest::Suite &test) {
                        && displays[1].resolution[0] == 128,
                "a cab's displays from its pyscreen lines: a document's (rozklad_ente, en76ks_renderer), none "
                "without a document here, in the assets or TSRE's (no_such_screen) or a target's image (brak): " + seen.join(" | "));
+    // A target whose texture's file was not found (the Pixel XC4's, in
+    // MaSzyna's scripts/): its written name, a 512 x 512 canvas.
+    test.check(displays.size() == 5 && displays[4].name == "pixel" && displays[4].image == "pixel_tlo"
+                       && displays[4].resolution[0] == 512 && displays[4].resolution[1] == 512,
+               "a target whose texture's file was not found: its written name, 512 x 512: " + seen.join(" | "));
 }
 
 }

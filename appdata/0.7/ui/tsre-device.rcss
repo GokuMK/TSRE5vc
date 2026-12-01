@@ -141,3 +141,57 @@ start
 /* A cursor alone, top left; a .tsre-cursor-mark anywhere blinks. */
 .tsre-cursor { background-color: #000000; color: #c0c0c0; font-size: 4vh; padding: 1.5vh 1.5vh; }
 .tsre-blink .tsre-cursor-mark { visibility: hidden; }
+
+/* tsre-device.lua's game over the device's screen: shown while open, never while off. Its boxes are placed by its
+   Lua (pixels of the device's screen); here only their looks. */
+#tsre-game { display: none; position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 10; }
+#tsre-game.open { display: block; }
+body.tsre-off #tsre-game { display: none; }
+.tsre-game-window
+{
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #262c33;
+    color: #e9edf1;
+    font-family: "Noto Sans";
+    font-weight: normal;
+    font-style: normal;
+    text-align: center;
+}
+.tsre-game-window div { display: block; position: absolute; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
+.tsre-game-title { background-color: #12161a; }
+.tsre-game-window.won .tsre-game-title { background-color: #1f6b3a; }
+.tsre-game-window.lost .tsre-game-title { background-color: #8a2420; }
+.tsre-game-name { text-align: left; font-weight: bold; }
+.tsre-game-close { background-color: #3a434d; }
+.tsre-game-button { background-color: #3a434d; border-width: 1px; border-color: #56616d; }
+.tsre-game-button.on { background-color: #c98a2b; border-color: #e0a64c; color: #15181c; }
+.tsre-game-count { background-color: #0f1316; color: #9fd3ff; font-family: "Noto Sans Mono"; font-weight: bold; }
+.tsre-game-grid { background-color: #59636e; }
+.tsre-game-cell
+{
+    background-color: #a3afbb;
+    border-width: 1px;
+    border-color: #c9d1d9 #6d7884 #6d7884 #c9d1d9;
+    font-weight: bold;
+}
+.tsre-game-cell.pressed { background-color: #8b98a5; border-color: #6d7884; }
+.tsre-game-cell.open { background-color: #dde2e7; border-color: #c3cad1; }
+.tsre-game-cell.boom { background-color: #e2574c; }
+.tsre-game-cell.n1 { color: #2456c4; }
+.tsre-game-cell.n2 { color: #23863a; }
+.tsre-game-cell.n3 { color: #c62e2e; }
+.tsre-game-cell.n4 { color: #4b2c91; }
+.tsre-game-cell.n5 { color: #8a3d12; }
+.tsre-game-cell.n6 { color: #0e7c86; }
+.tsre-game-cell.n7 { color: #222222; }
+.tsre-game-cell.n8 { color: #6b6b6b; }
+.tsre-game-mine { left: 25%; top: 25%; width: 50%; height: 50%; background-color: #1b1e22; }
+.tsre-game-cloth { left: 22%; top: 18%; width: 30%; height: 30%; background-color: #e0402e; }
+.tsre-game-pole { left: 50%; top: 18%; width: 8%; height: 62%; background-color: #1b1e22; }
+.tsre-game-base { left: 28%; top: 76%; width: 46%; height: 8%; background-color: #1b1e22; }
+.tsre-game-cross { left: 0; top: 0; width: 100%; height: 100%; color: #d0281c; }
