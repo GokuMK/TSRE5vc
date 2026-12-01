@@ -127,6 +127,7 @@ void RenderQueue::resetQueueState() {
     lampOnlySignatureSum = 0;
     currentLampStatic = false;
     currentLampOwner = nullptr;
+    currentLampMoving = false;
     carBoxList.clear();
     shadowObjects.clear();
     standingCars.clear();

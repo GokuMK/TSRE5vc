@@ -1424,6 +1424,9 @@ private:
     void assignLampShadows(std::vector<LightGrid::Light> &lights) const;
     // The moving cars' casters this frame (planned per lamp drawn in detail).
     std::vector<const DrawInstance *> carCasters;
+    // The casters moving without a car this frame (people, task 54): in the
+    // tiles of the lamps reaching them and in the moving lamps' maps.
+    std::vector<const DrawInstance *> movingCasters;
     bool lampTileDrawing = false;
     RenderItem *lampBoxItem = nullptr;
     // The unit cube the boxes are drawn with (made once).

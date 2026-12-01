@@ -4973,31 +4973,39 @@ void RhiRenderer::prepareLampTiles(const std::vector<quint64> &keys, const std::
     for (int set = 0; set < LampShadowSets; ++set)
         capacity[set] = lampShadowSets[set].array != nullptr ? int(lampShadowSets[set].tileTargets.size()) : 0;
     const std::vector<CarBox> &boxes = carBoxes();
-    // No cars: no tiles (those held go back when cars come; until then their
-    // lamps read their maps, the tiles no longer drawn).
-    if (boxes.empty() && !test)
+    // No cars and no people (task 54): no tiles (those held go back when
+    // they come; until then their lamps read their maps, the tiles no longer
+    // drawn).
+    if (boxes.empty() && movingCasters.empty() && !test)
         return;
-    // The cars by 64 m squares (their boxes around them all).
+    // The cars by 64 m squares (their boxes around them all), the people's
+    // casters alike.
     constexpr float Square = 64.0f;
     auto squareKey = [](int x, int z) { return (quint64(quint32(x)) << 32) | quint32(z); };
-    QHash<quint64, std::vector<int>> squares;
-    for (int i = 0; i < int(boxes.size()); i += 1 + boxes[size_t(i)].inner) {
-        const float *s = boxes[size_t(i)].sphere;
+    QHash<quint64, std::vector<int>> squares, peopleSquares;
+    auto addSquares = [&](QHash<quint64, std::vector<int>> &grid, const float *s, int i) {
         for (int x = int(std::floor((s[0] - s[3]) / Square)); x <= int(std::floor((s[0] + s[3]) / Square)); ++x)
             for (int z = int(std::floor((s[2] - s[3]) / Square)); z <= int(std::floor((s[2] + s[3]) / Square)); ++z)
-                squares[squareKey(x, z)].push_back(i);
-    }
-    // The lamps reaching a car their map does not hold, the nearest first.
+                grid[squareKey(x, z)].push_back(i);
+    };
+    for (int i = 0; i < int(boxes.size()); i += 1 + boxes[size_t(i)].inner)
+        addSquares(squares, boxes[size_t(i)].sphere, i);
+    for (int i = 0; i < int(movingCasters.size()); ++i)
+        addSquares(peopleSquares, movingCasters[size_t(i)]->sphere, i);
+    // The lamps reaching a car their map does not hold or people, the
+    // nearest first.
     struct Tiled {
         size_t lamp;
         LampShadow *entry;
         int set;
         std::vector<int> cars;
+        std::vector<const DrawInstance *> people;
         int rank = 0;
     };
     std::vector<Tiled> tiled;
     int used[LampShadowSets] = {0, 0};
     std::vector<int> seen(boxes.size(), -1);
+    std::vector<int> seenPeople(movingCasters.size(), -1);
     for (size_t k = 0; k < keys.size(); ++k) {
         auto found = lampShadows.find(keys[k]);
         if (found == lampShadows.end())
@@ -5038,7 +5046,30 @@ void RhiRenderer::prepareLampTiles(const std::vector<quint64> &keys, const std::
                 }
             }
         }
-        if (lamp.cars.empty() && !test)
+        // The people in its reach and view (each caster of a person: its
+        // parts have their own spheres).
+        for (int x = int(std::floor((p[0] - range) / Square)); x <= int(std::floor((p[0] + range) / Square)); ++x) {
+            for (int z = int(std::floor((p[2] - range) / Square)); z <= int(std::floor((p[2] + range) / Square)); ++z) {
+                const auto square = peopleSquares.constFind(squareKey(x, z));
+                if (square == peopleSquares.cend())
+                    continue;
+                for (const int i : *square) {
+                    if (seenPeople[size_t(i)] == int(k))
+                        continue;
+                    seenPeople[size_t(i)] = int(k);
+                    const DrawInstance *person = movingCasters[size_t(i)];
+                    float d = 0.0f;
+                    for (int c = 0; c < 3; ++c)
+                        d += (person->sphere[c] - p[c]) * (person->sphere[c] - p[c]);
+                    const float reach = range + person->sphere[3];
+                    if (d > reach * reach
+                            || (frustum.enabled && !intersects(frustum, person->sphere, person->sphere[3])))
+                        continue;
+                    lamp.people.push_back(person);
+                }
+            }
+        }
+        if (lamp.cars.empty() && lamp.people.empty() && !test)
             continue;
         tiled.push_back(std::move(lamp));
         ++used[set];
@@ -5090,7 +5121,7 @@ void RhiRenderer::prepareLampTiles(const std::vector<quint64> &keys, const std::
     float *shadowMatrix = gluu->pShadowMatrix;
     float matrix[16];
     RenderItem *box = lampBox();
-    int boxCount = 0, realCount = 0;
+    int boxCount = 0, realCount = 0, peopleCount = 0;
     bool anyDetail = realLamps > 0;
     for (const CarBox &car : boxes)
         anyDetail = anyDetail || car.detail;
@@ -5163,6 +5194,12 @@ void RhiRenderer::prepareLampTiles(const std::vector<quint64> &keys, const std::
             if (!matrices.empty())
                 recordDraw(box, matrices.data(), int(matrices.size()), 0, RenderStats::FrameStats::PassSlots - 1, 0);
             boxCount += int(matrices.size());
+            // Its people with their own shapes (task 54).
+            if (!lamp->people.empty()) {
+                planGivenCasters(lamp->people);
+                recordCasters(RenderStats::FrameStats::PassSlots - 1);
+                peopleCount += int(lamp->people.size());
+            }
         }
         flushTarget();
         lampTileDrawing = false;
@@ -5180,8 +5217,9 @@ void RhiRenderer::prepareLampTiles(const std::vector<quint64> &keys, const std::
     if ((traceDraws || lampLog) && !tiled.empty() && (!logged.isValid() || logged.elapsed() > 1000)) {
         logged.start();
         qInfo() << "rhi-trace lamp tiles:" << used[0] << "fine," << used[1] << "coarse;" << due[0].size() + due[1].size()
-                << "drawn," << boxCount << "boxes," << realCount << "car parts, in" << clock.nsecsElapsed() / 1e6
-                << "ms;" << boxes.size() << "car boxes";
+                << "drawn," << boxCount << "boxes," << realCount << "car parts," << peopleCount << "people's parts, in"
+                << clock.nsecsElapsed() / 1e6 << "ms;" << boxes.size() << "car boxes," << movingCasters.size()
+                << "people's parts in all";
     }
 }
 
@@ -5212,10 +5250,12 @@ void RhiRenderer::drawLampShadow(int set, int layer, const LightGrid::Light &lig
     currentVariant = variant(lampShadowProgram);
     gluu->pShadowMatrix = matrix;
     applyFrameUniforms();
+    // A moving lamp's map, drawn each frame, takes the people in its reach
+    // too (task 54); a cached one cannot (the tiles draw them over it).
     if (own != nullptr)
         planOwnCasters(own, light.position, light.range, matrix);
     else
-        planLampCasters(light.position, light.range, matrix);
+        planLampCasters(light.position, light.range, matrix, cars && !movingCasters.empty() ? &movingCasters : nullptr);
     recordCasters(RenderStats::FrameStats::PassSlots - 1);
     // A moving lamp's: the moving cars in its reach and view as boxes,
     // against the depth (their far faces, as in the tiles), but its own car
@@ -5343,6 +5383,13 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
     }
     ++lampShadowFrame;
     lampShadowsSerial = frameSerial;
+    // People (task 54): drawn by the lamps reaching them each frame;
+    // TSRE_LAMP_PEOPLE=0: none, as before.
+    static const bool lampPeople = qEnvironmentVariable("TSRE_LAMP_PEOPLE") != "0";
+    if (lampPeople)
+        gatherMovingCasters(movingCasters);
+    else
+        movingCasters.clear();
     // The lamps, moved from last frame's tile into this one's.
     const float shift[2] = {float(lightsTile[0] - viewTile[0]) * 2048.0f, float(lightsTile[1] - viewTile[1]) * 2048.0f};
     std::vector<LightGrid::Light> lamps;
