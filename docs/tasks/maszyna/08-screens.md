@@ -1112,6 +1112,12 @@ the Impuls's review from it and the Elf's.
       the drive working or not), the 24 V, 3x400 V and 110 V lines, the
       choppers' charge, the force, line voltage and current bars with
       MaSzyna's fixed-width numbers, ALARM! on an overload.
+    - `radiotelefon_gsmr` (the GSM-R radio of the EU47 and the BR285,
+      `e186_v2` and `br285_v1/DISPLAYS`): MaSzyna's `2011plus` variant,
+      the only one any `.mmd` uses, drawn in CSS (its lines, icons and
+      the volume's triangle); always lit, as MaSzyna's; night colours by
+      the cab's knob `universal3` (`cab.universal3`); the first car's name
+      its skin (`car.name` after "|"), as MaSzyna's `car_name1`.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,
