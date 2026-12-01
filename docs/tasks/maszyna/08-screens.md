@@ -1157,6 +1157,15 @@ the Impuls's review from it and the Elf's.
       force's share (MR), the cab end, the auxiliary compressor, spring
       brake and resistors' cooling, MaSzyna's made-up bearing, inverter
       and chopper temperatures, the motors' moment and current.
+    - `traxx_renderer` (the TRAXX's screens on the BR285 and the EU47,
+      both packs): the 80 s start on the device template, then the
+      diagnostics screen (date, train, fuel, analog clock, bars, status)
+      and the TDD driver's screen (speedometer, set speed, RPM,
+      temperature, force, demand arrow, fuel, main reservoir, status,
+      marks); its CCD page is switched off in the script. MaSzyna's
+      fixed fuel (2169 l) is TSRE's `eng.fuel`, its fixed range (853 km)
+      left out; the vehicle's three digits are the skin's (MaSzyna's
+      name parsing gives "285" twice).
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,
