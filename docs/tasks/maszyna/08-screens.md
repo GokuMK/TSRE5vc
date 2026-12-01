@@ -1061,6 +1061,17 @@ the Impuls's review from it and the Elf's.
       script fails on that page (`journeyTimeSecs` is not defined: it
       never shows there); its random "RJ pobrany" date is the run's day
       before at 21:00 here.
+    - `polgard` (the EN71KM's CCTV recorder, shared): a recorder that
+      never finishes starting, as MaSzyna's: its start's steps, the
+      timeout's message from 60 s.
+    - `sod_en71` (the EN71KM's door control panel, shared): its lamps
+      drawn over the plate as MaSzyna's (each unit of 3 or 4 cars, the
+      orange lamp for a 3-car unit, each car's door lamps; dimmer at
+      night). MaSzyna draws on the 256 x 256 `sod_blaszka.png`, TSRE's
+      part has the 1024 x 1024 DDS: the places 4 times.
+    - `srg3000p` (the EN57KM's SRG-3000P radio, shared): its green LCD,
+      the greeting for 20 s, then the train's line and destination or
+      "R&G" with the date.
     - **MaSzyna's table generator's title row** is now one function,
       `displays.maszyna_table`'s `header(X, y)`, for the KM tablet and the
       EP07's (the KM tablet's own copy gone). Checked against the
