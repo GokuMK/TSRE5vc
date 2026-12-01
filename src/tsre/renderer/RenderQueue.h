@@ -242,6 +242,12 @@ public:
     // fills light only then (task renderer 46 C). A new frame turns it off.
     void setViewerInside(bool inside) { currentViewerInside = inside; }
     bool viewerInside() const { return currentViewerInside; }
+    // Blended packets submitted after it sorted this much farther (metres,
+    // back to front): a MaSzyna car's low-poly interior seen from outside,
+    // its glass behind the car's own whatever their pivots (the user,
+    // 2026-12-01: the Impuls's cab door over its windscreen). A new frame
+    // sets 0.
+    void setBlendedBehind(float metres) { currentBlendedBehind = metres; }
     // A shape asked for here is still loading: with shadow casting on, its
     // place (the transform's) is kept for the frame, so a cached shadow map
     // reaching it knows it misses a caster (task renderer 37). A new frame
@@ -274,6 +280,7 @@ protected:
     bool currentLightsShown = true;
     bool currentLightsOn = true;
     bool currentViewerInside = false;
+    float currentBlendedBehind = 0.0f;
     std::vector<std::array<float, 3>> waitingShapes;
 
 private:

@@ -1448,7 +1448,12 @@ bool Texture::uploadRhiParts(qint64 maxBytes) {
             partsRow = 0;
         } else {
             const qint64 room = maxBytes - sent;
-            const int rows = std::min(rowCount - partsRow, int(std::max<qint64>(1, room / rowBytes)));
+            // In 64 bits: an unlimited budget (the largest qint64) cut to an
+            // int gave -1 rows for any power-of-two row, and the parts went
+            // back and forth a row for ever, each a copy of the level's rest
+            // queued: the memory grew until the process died (the user's
+            // freezes at camera jumps and ride changes, 2026-12-01).
+            const int rows = int(std::min<qint64>(rowCount - partsRow, std::max<qint64>(1, room / rowBytes)));
             if (sent > 0 && room < rowBytes)
                 break;
             RhiTextures::uploadPart(partsHandle, partsLevel, partsRow, rows,

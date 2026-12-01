@@ -334,6 +334,11 @@ void QueueRenderer::queueInstance(RenderItem *packet, const float *matrix,
         float distance = 0.0f;
         for(int i = 0; i < 3; ++i)
             distance += (origin[i] - viewPosition[i]) * (origin[i] - viewPosition[i]);
+        // Sorted farther (RenderQueue::setBlendedBehind).
+        if(currentBlendedBehind > 0.0f){
+            const float behind = std::sqrt(distance) + currentBlendedBehind;
+            distance = behind * behind;
+        }
         instance.distance = distance;
     }
     if(order == SUBMIT_ORDERED)

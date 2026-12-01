@@ -4,6 +4,7 @@
 #include <QDebug>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <tsre/Game.h>
 #include <tsre/ogl/GLUU.h>
 #include <tsre/renderer/rhi/RhiContext.h>
@@ -154,6 +155,19 @@ int TsreTests::runTextureReadbackSuite(bool verbose) {
               "loaded again after a release: in parts under its handle, its sampling and mipmaps kept");
         read.clear();
         check(parted.readPixels(read) && read == partedPixels, "its pixels again");
+        // A part, then the rest at once (a frame showing everything at once:
+        // the largest budget). Cut to an int its rows were -1, and the parts
+        // went back and forth a row for ever, each a copy queued, until the
+        // memory ran out (the user's freezes, 2026-12-01).
+        parted.releaseContent(true);
+        parted.imageData = new unsigned char[parted.imageSize];
+        fill(parted);
+        parted.loaded = true;
+        const bool started = parted.prepareForRhi() && parted.beginRhiParts(false) && !parted.uploadRhiParts(eightRows);
+        const bool rest = started && parted.uploadRhiParts(std::numeric_limits<qint64>::max());
+        read.clear();
+        check(rest && parted.glLoaded && !parted.rhiPartsPending() && parted.readPixels(read) && read == partedPixels,
+              "a part, then the rest at once without a limit: done in one call, its pixels");
     }
     if (RhiTextures::supportsBlocks()) {
         Texture blocksShown(32, 16, 24, nullptr);
