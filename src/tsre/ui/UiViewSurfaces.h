@@ -14,7 +14,9 @@
 #include <QMatrix4x4>
 #include <QSize>
 #include <QString>
+#include <QVector3D>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include <tsre/renderer/ViewRequest.h>
@@ -62,6 +64,9 @@ struct ViewSurface {
     // its look +z, its up +y), a mirror's glass square at its size (its
     // texture's left at +x, its top at +y, its face +z).
     QMatrix4x4 pose;
+    // A mirror's glass turned in its housing (its Aim): the face of the
+    // plane it reflects in, set with `pose`; null for the square's own.
+    QVector3D aimedFace;
     unsigned int placedFrame = 0;
     // A camera's picture shown this frame: a View display or a document
     // showing it was drawn in the view (seen).
@@ -89,11 +94,16 @@ public:
     ViewSurfaces &operator=(const ViewSurfaces &) = delete;
 
     // How surfaces are made (TSRE_VIEW_SURFACES, read once; a developer's
-    // switch): Views (the renderer's views where it draws them, else
-    // placeholders), Placeholders (always: tests, captures), Off (none:
-    // mirrors not drawn, View displays and view: pictures left blank).
+    // switch): Views (the renderer's views; nothing before the first: a
+    // mirror's glass shows its model's, a monitor its own picture),
+    // Placeholders (`placeholder`: colour bars and the surface's name, no
+    // views, to place cameras and mirrors in their .sd; the user
+    // 2026-12-01), Off (none: mirrors not drawn, View displays and view:
+    // pictures left blank).
     enum class Mode { Views, Placeholders, Off };
     static Mode mode();
+    // Tests: a mode over the environment's (nullopt: the environment's).
+    static void forceMode(std::optional<Mode> mode);
 
     // A camera's or a mirror's surface for its block and owner (its size:
     // its Resolution, else a camera's 512 x 384, a mirror's 256 pixels
@@ -109,8 +119,8 @@ public:
     // more freed.
     void prepare(Renderer &renderer);
     // After the gather: the views due this frame (`frame` Renderer's
-    // frameNumber), at most MirrorBudget mirrors and CameraBudget cameras,
-    // the longest overdue first. Mirrors placed this frame, the eye
+    // frameNumber), at most budget() mirrors and cameras together (renderer
+    // task 53), the longest overdue first. Mirrors placed this frame, the eye
     // (submission space) in front of the glass within MirrorReach, while
     // reflections are on (Game::environmentMapEnabled); cameras placed and
     // shown this frame, due by their RefreshRate. None while the renderer
@@ -124,8 +134,10 @@ public:
     // How many surfaces are held (tests).
     int count() const;
 
-    static constexpr int MirrorBudget = 1;
-    static constexpr int CameraBudget = 1;
+    // Views a frame, mirrors and cameras together; TSRE_VIEW_BUDGET=n
+    // overrides it (to measure).
+    static constexpr int ViewBudget = 1;
+    static int budget();
     static constexpr float MirrorReach = 40.0f;
     static constexpr float Nearest = 0.05f;
     static constexpr float DefaultFarthest = 500.0f;
@@ -140,8 +152,12 @@ public:
     // glass, its frustum through the glass's corners and its near plane the
     // glass's; `flipped` set when the picture is mirrored (the triangles
     // then wind the other way). False when the eye is not in front of the
-    // glass.
-    static bool mirrorMatrices(const QMatrix4x4 &glass, const float *eye, float farthest, ViewRequest &out);
+    // glass. `aimedFace` (a glass turned in its housing, its Aim): the eye
+    // reflected in that plane through the glass's centre instead, the
+    // frustum, near plane and clip still the glass's own (its picture fits
+    // the square, the housing stays out); a few degrees' turn.
+    static bool mirrorMatrices(const QMatrix4x4 &glass, const float *eye, float farthest, ViewRequest &out,
+                               const QVector3D *aimedFace = nullptr);
     // Which of the surfaces a frame draws: indices into `overdue` (ms each
     // is overdue; negative: not due), at most `budget`, the longest overdue
     // first.

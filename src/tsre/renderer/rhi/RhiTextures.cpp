@@ -156,11 +156,15 @@ unsigned int create(int width, int height, const QVector<QByteArray> &levels, un
 }
 
 unsigned int createTarget(int width, int height) {
+    return createTarget(width, height, false);
+}
+
+unsigned int createTarget(int width, int height, bool halfFloats) {
     RhiContext *context = RhiContext::instance();
     if (context == nullptr || context->rhi() == nullptr || width <= 0 || height <= 0)
         return 0;
     QRhiTexture *texture = context->rhi()->newTexture(
-            QRhiTexture::RGBA8, QSize(width, height), 1,
+            halfFloats ? QRhiTexture::RGBA16F : QRhiTexture::RGBA8, QSize(width, height), 1,
             QRhiTexture::RenderTarget | QRhiTexture::MipMapped | QRhiTexture::UsedWithGenerateMips);
     if (!MemoryLog::created(texture, "render texture")) {
         delete texture;

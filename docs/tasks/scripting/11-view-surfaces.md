@@ -84,6 +84,9 @@ What the renderer reads, each frame, from a registry of surfaces:
 Until the renderer draws into it, a surface shows a placeholder (a test
 pattern with its name), so the content side is done and checked first. A
 developer switch, `TSRE_VIEW_SURFACES=off|placeholder`, for tests.
+(Renderer task 53, the user 2026-12-01: with the views drawn, the
+placeholders only with `placeholder`, to place cameras and mirrors; by
+default nothing before a surface's first view.)
 
 ### 2. The renderer's part (a brief for the renderer agent)
 

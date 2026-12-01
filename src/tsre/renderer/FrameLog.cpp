@@ -81,7 +81,7 @@ bool enabled() {
         if (s.on) {
             s.out.setDevice(&s.file);
             s.out << "t_ms,interval_ms,wait_ms,paint_ms,submit_ms,"
-                     "whole_view_ms,gather_ms,shadows_ms,enclosure_ms,environment_ms,scene_ms,"
+                     "whole_view_ms,gather_ms,shadows_ms,enclosure_ms,environment_ms,views_ms,scene_ms,"
                      "overlay_ms,finish_ms,other_ms,gpu_ms,"
                      "textures_made,texture_ms,mesh_ms,uploads_deferred,"
                      "world_tiles,world_tile_ms,terrain_tiles,terrain_tile_ms,shapes_adopted,"

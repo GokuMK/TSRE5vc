@@ -193,7 +193,7 @@ int ShapeDisplays::squarePart(const ComplexShape &shape, const ::ShapeDisplays::
 }
 
 QMatrix4x4 ShapeDisplays::squareMatrix(const ComplexShape &shape, unsigned int stateId, int part,
-                                       const ::ShapeDisplays::Display &d) {
+                                       const ::ShapeDisplays::Display &d, bool aimed) {
     QMatrix4x4 m;
     const int on = part >= 0 ? part : shape.rootPart();
     if (on >= 0) {
@@ -205,6 +205,10 @@ QMatrix4x4 ShapeDisplays::squareMatrix(const ComplexShape &shape, unsigned int s
     m.rotate(d.rotation[2], 0.0f, 0.0f, 1.0f);
     m.rotate(d.rotation[1], 0.0f, 1.0f, 0.0f);
     m.rotate(d.rotation[0], 1.0f, 0.0f, 0.0f);
+    if (aimed) {
+        m.rotate(d.aim[1], 0.0f, 1.0f, 0.0f);
+        m.rotate(d.aim[0], 1.0f, 0.0f, 0.0f);
+    }
     // The square's mesh is an MSTS one (its texture along -x, read the right
     // way once an S file's root mirrors it): flipped on a model of glTF axes.
     const bool gltf = ShapeAxes::ofModel(shape.getPathId()) == ShapeAxes::Axes::Gltf;
@@ -274,6 +278,11 @@ void ShapeDisplays::push(RenderQueue &queue, ComplexShape &shape, unsigned int s
             QMatrix4x4 placed;
             std::copy(queue.transform(), queue.transform() + 16, placed.data());
             view->pose = placed * squareMatrix(shape, stateId, s.part, d);
+            // A mirror's glass turned in its housing: the plane it reflects in.
+            view->aimedFace = d.kind == Kind::Mirror && (d.aim[0] != 0.0f || d.aim[1] != 0.0f)
+                    ? (placed * squareMatrix(shape, stateId, s.part, d, true))
+                              .mapVector(QVector3D(0.0f, 0.0f, 1.0f)).normalized()
+                    : QVector3D();
             view->placedFrame = frame;
             // A mirror's glass shows its picture while reflections are on.
             if (d.kind == Kind::Camera || !Game::environmentMapEnabled)
@@ -327,7 +336,8 @@ void ShapeDisplays::push(RenderQueue &queue, ComplexShape &shape, unsigned int s
         s.square->material.textureId = -1;
         s.square->material.textureObject = texture;
         const QMatrix4x4 m = squareMatrix(shape, stateId, s.part, d);
-        s.square->msMatrix = queue.frameMatrix(m.constData());
+        std::copy(m.constData(), m.constData() + 16, s.matrix);
+        s.square->msMatrix = s.matrix;
         s.square->setSelectionId(selectionId);
         queue.submit(s.square, selectionId, RenderQueue::SUBMIT_ORDERED);
     }

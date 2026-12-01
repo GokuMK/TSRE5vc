@@ -89,6 +89,10 @@ public:
     // passes.
     unsigned int drawUiTexture(UiDrawList &list, unsigned int texture) override;
     void releaseUiTexture(unsigned int texture) override;
+    // Cameras' and mirrors' views (renderer task 53): each drawn into a
+    // texture of its own, a target kept while the request names it.
+    bool drawsViews() const override { return rhi != nullptr; }
+    void drawViews(std::vector<ViewRequest> &requests, const ViewLimits &limits) override;
     void resetFrame() override;
     bool drawsPhysicalSky() const override;
     bool drawsExhaust() const override { return true; }
@@ -299,7 +303,10 @@ private:
     // A lamp's shadow map (task 46), its layer's attachments set when drawn.
     static constexpr int TargetLampShadow = TargetShadowCache + 6;
     static constexpr int TargetLampTile = TargetLampShadow + 1;
-    static constexpr int TargetCount = TargetLampTile + 1;
+    // A camera's or mirror's view (renderer task 53), its attachments set
+    // when drawn.
+    static constexpr int TargetViewSurface = TargetLampTile + 1;
+    static constexpr int TargetCount = TargetViewSurface + 1;
     // Per-frame storage appended to by draws and uploaded per pass.
     struct Arena {
         QRhiBuffer *buffer = nullptr;
@@ -833,6 +840,15 @@ private:
     CloudView environmentClouds[6];
     int environmentFace = -1;
     bool environmentCloudsApplied = false;
+    // The cameras' and mirrors' clouds (renderer task 53), by their view's
+    // handle, at the cube's preset (the views take the cube's values for
+    // now): the first made owns the pipelines the others use, all freed
+    // with it.
+    std::unordered_map<unsigned int, CloudView> viewClouds;
+    unsigned int viewCloudsOwner = 0;
+    bool viewCloudsApplied = false;
+    // A view's clouds (0: every view's).
+    void releaseViewClouds(unsigned int handle = 0);
     // Each target's scene band projection scale (x, y), for the clouds.
     float bandScale[TargetCount][2] = {};
     bool createCloudView(CloudView &v, const QSize &viewSize, int pixels, QRhiTexture *color,
@@ -1643,6 +1659,29 @@ private:
     };
     std::unordered_map<unsigned int, UiTexture> uiTextures;
     void drawUiTextures();
+    // The views' targets (renderer task 53), by their RhiTextures handle:
+    // the colour the handle's texture (sampled by the glass and documents),
+    // a depth of their own. All share viewTemplate's pass (1 x 1, alike),
+    // so their pipelines are one set, freed with the last view.
+    std::unordered_map<unsigned int, Attachments> viewTargets;
+    Attachments viewTemplate;
+    // The view being drawn: its own glass (or a display showing it) left
+    // out, as a texture cannot be sampled where it is drawn.
+    unsigned int drawingViewTexture = 0;
+    // A view's colour times the main view's exposure (as display colour,
+    // exposure^(1/2.2)), drawn: the glass and the documents showing it show
+    // a texel as painted (unlitScale undoes the exposure), so the picture
+    // carries it and looks as the scene does at any hour. One pipeline for
+    // all views (their template's pass), freed with the template.
+    QRhiGraphicsPipeline *viewExposurePipeline = nullptr;
+    QRhiShaderResourceBindings *viewExposureBindings = nullptr;
+    void exposeView(Attachments &target);
+    QRhiTexture::Format surfaceFormat() const;
+    void releaseViewTarget(unsigned int handle);
+    void releaseViewTargets();
+    // The cube's faces and the views (which take the cube's values for now):
+    // the cube's cheap shadow lookups and its draws within its limits.
+    bool cubeLikeTarget() const { return currentTarget == TargetEnvironment || currentTarget == TargetViewSurface; }
 
     // The dynamic shadow maps (task 48): near, middle and far, what moves,
     // at the static maps' sizes divided by dynamicDivisor.

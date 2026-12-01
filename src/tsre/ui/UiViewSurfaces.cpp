@@ -62,7 +62,17 @@ ViewSurfaces &ViewSurfaces::instance() {
 ViewSurfaces::ViewSurfaces() = default;
 ViewSurfaces::~ViewSurfaces() = default;
 
+namespace {
+std::optional<ViewSurfaces::Mode> forcedMode;
+}
+
+void ViewSurfaces::forceMode(std::optional<Mode> mode) {
+    forcedMode = mode;
+}
+
 ViewSurfaces::Mode ViewSurfaces::mode() {
+    if (forcedMode)
+        return *forcedMode;
     static const Mode read = [] {
         const QByteArray value = qgetenv("TSRE_VIEW_SURFACES").trimmed().toLower();
         return value == "off" ? Mode::Off : value == "placeholder" || value == "placeholders" ? Mode::Placeholders
@@ -147,12 +157,21 @@ void ViewSurfaces::prepare(Renderer &renderer) {
     }
     if (mode() == Mode::Off)
         return;
-    const bool views = mode() == Mode::Views && renderer.drawsViews();
+    // Placeholders only on request (TSRE_VIEW_SURFACES=placeholder: to place
+    // cameras and mirrors; the user 2026-12-01); otherwise nothing until the
+    // renderer's first view.
+    const bool placeholders = mode() == Mode::Placeholders;
     for (const auto &entry : entries) {
         std::shared_ptr<ViewSurface> s = entry->surface.lock();
-        // The renderer's views: the placeholder only until the first.
-        if (views && entry->rendererMade) {
+        if (!placeholders) {
             if (entry->placeholder != nullptr) {
+                // Its texture the surface's until a view: none now.
+                if (!entry->rendererMade) {
+                    entry->texture = 0;
+                    s->texture = 0;
+                    s->placeholder = false;
+                    ++s->version;
+                }
                 entry->placeholder->release(renderer);
                 entry->placeholder.reset();
             }
@@ -214,17 +233,26 @@ void ViewSurfaces::cameraMatrices(const QMatrix4x4 &pose, float fov, float aspec
     out.flipped = false;
 }
 
-bool ViewSurfaces::mirrorMatrices(const QMatrix4x4 &glass, const float *eye, float farthest, ViewRequest &out) {
+bool ViewSurfaces::mirrorMatrices(const QMatrix4x4 &glass, const float *eye, float farthest, ViewRequest &out,
+                                  const QVector3D *aimedFace) {
     const QVector3D centre = glass.map(QVector3D(0.0f, 0.0f, 0.0f));
     const QVector3D across = glass.mapVector(QVector3D(1.0f, 0.0f, 0.0f));
     const QVector3D upward = glass.mapVector(QVector3D(0.0f, 1.0f, 0.0f));
     const QVector3D face = glass.mapVector(QVector3D(0.0f, 0.0f, 1.0f)).normalized();
     const QVector3D e(eye[0], eye[1], eye[2]);
-    const float d = QVector3D::dotProduct(e - centre, face);
-    if (d <= 1e-3f || across.isNull() || upward.isNull() || face.isNull())
+    if (QVector3D::dotProduct(e - centre, face) <= 1e-3f || across.isNull() || upward.isNull() || face.isNull())
         return false;
-    // The eye reflected in the glass's plane, looking out through the glass.
-    const QVector3D reflected = e - 2.0f * d * face;
+    // The eye reflected in the plane the glass reflects in (its own, or
+    // turned in its housing), looking out through the glass.
+    const QVector3D reflecting = aimedFace != nullptr && !aimedFace->isNull() ? aimedFace->normalized() : face;
+    const float fromPlane = QVector3D::dotProduct(e - centre, reflecting);
+    if (fromPlane <= 1e-3f)
+        return false;
+    const QVector3D reflected = e - 2.0f * fromPlane * reflecting;
+    // Its distance to the glass (the near plane).
+    const float d = QVector3D::dotProduct(centre - reflected, face);
+    if (d <= 1e-3f)
+        return false;
     QVector3D up = (upward - QVector3D::dotProduct(upward, face) * face).normalized();
     QMatrix4x4 view;
     view.lookAt(reflected, reflected + face, up);
@@ -259,6 +287,12 @@ bool ViewSurfaces::mirrorMatrices(const QMatrix4x4 &glass, const float *eye, flo
     return true;
 }
 
+int ViewSurfaces::budget() {
+    static const int views = qEnvironmentVariableIsSet("TSRE_VIEW_BUDGET")
+            ? std::max(0, qEnvironmentVariableIntValue("TSRE_VIEW_BUDGET")) : ViewBudget;
+    return views;
+}
+
 std::vector<int> ViewSurfaces::pick(const std::vector<qint64> &overdue, int budget) {
     std::vector<int> order;
     for (int i = 0; i < int(overdue.size()); ++i)
@@ -279,10 +313,13 @@ std::vector<ViewRequest> ViewSurfaces::due(const Renderer &renderer, const float
         return out;
     const qint64 now = nowMs();
     const QVector3D e(eye[0], eye[1], eye[2]);
+    // One budget for mirrors and cameras (the user, renderer task 53), the
+    // most overdue first: a mirror wants a picture every frame (overdue
+    // since it was drawn), a camera every RefreshRate (overdue past it).
+    std::vector<std::shared_ptr<ViewSurface>> candidates;
+    std::vector<ViewRequest> made;
+    std::vector<qint64> overdue;
     for (Kind kind : {Kind::Mirror, Kind::Camera}) {
-        std::vector<std::shared_ptr<ViewSurface>> candidates;
-        std::vector<ViewRequest> made;
-        std::vector<qint64> overdue;
         for (const auto &entry : entries) {
             std::shared_ptr<ViewSurface> s = entry->surface.lock();
             if (s == nullptr || s->kind != kind || s->placedFrame != frame)
@@ -292,7 +329,7 @@ std::vector<ViewRequest> ViewSurfaces::due(const Renderer &renderer, const float
             if (kind == Kind::Mirror) {
                 if (!Game::environmentMapEnabled
                         || (s->pose.map(QVector3D(0.0f, 0.0f, 0.0f)) - e).length() > MirrorReach
-                        || !mirrorMatrices(s->pose, eye, s->farthest, r))
+                        || !mirrorMatrices(s->pose, eye, s->farthest, r, &s->aimedFace))
                     continue;
                 overdue.push_back(s->drawnAt < 0 ? NeverDrawn : now - s->drawnAt);
             } else {
@@ -309,10 +346,10 @@ std::vector<ViewRequest> ViewSurfaces::due(const Renderer &renderer, const float
             candidates.push_back(s);
             made.push_back(r);
         }
-        for (int i : pick(overdue, kind == Kind::Mirror ? MirrorBudget : CameraBudget)) {
-            out.push_back(made[size_t(i)]);
-            requested.push_back(candidates[size_t(i)]);
-        }
+    }
+    for (int i : pick(overdue, budget())) {
+        out.push_back(made[size_t(i)]);
+        requested.push_back(candidates[size_t(i)]);
     }
     return out;
 }
