@@ -6,11 +6,14 @@
      nothing (UiDeviceStart). The steps play at #tsre-device's timescale: 0.2 (five times as fast) in the
      development and test stages; what players get is decided before packs are shared. The presets below are put
      into a step by its preset="name" (bios, bios-table, windows, linux, cursor), its maker="..." (text) or
-     maker-src="..." (a picture) in the preset's .tsre-maker, its text="..." in .tsre-text. -->
+     maker-src="..." (a picture) in the preset's .tsre-maker, its text="..." in .tsre-text. tsre-device.lua runs
+     once as TSRE loads its templates: #tsre-device's presses go to it (tsreDeviceTouch), #tsre-game holds what it
+     shows over the device's screen. -->
 <link type="text/rcss" href="tsre-device.rcss"/>
+<script src="tsre-device.lua"></script>
 </head>
 <body>
-<div id="tsre-device" timescale="0.2"><div id="tsre-device-content"></div></div>
+<div id="tsre-device" timescale="0.2" onmousedown="tsreDeviceTouch(event, document)"><div id="tsre-device-content"></div><div id="tsre-game"></div></div>
 <div id="tsre-presets" style="display: none; font-family: &quot;Noto Sans&quot;;">
 <div id="tsre-preset-bios" class="tsre-bios">
 <div class="tsre-bios-head"><span class="tsre-maker">TSRE</span> BIOS v2.1</div>

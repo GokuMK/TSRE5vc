@@ -987,6 +987,37 @@ the Impuls's review from it and the Elf's.
     the `|`); oil pressure in MaSzyna's MPa from Pa; the Pixel in CSS; the
     recorder's hours from a fixed start; the door icon lit while the doors
     are open; no random flicker, no snake game. No go yet.
+  - **The SA134 and 218M family built** (2026-12-01, the user: "continue
+    with next displays"): four documents, in the work folder's pack
+    (`~/maszyna-displays/sa134-218m/pack`, `21xm_v1/DISPLAYS`:
+    `sa134_atm`, `screen_218md`, `screen_218mc`, each with its Lua) and the
+    user's assets (`pixel_xc4`, shared). Checked with display-render
+    against MaSzyna's harness frames (the same rows within a few pixels)
+    and live in the SA132's cab (`TSRE_SA132_MS` as train 1 of the PSK
+    timetable: the Pixel, the ATM and the 218Md upright on the desk).
+    - The ATM: MaSzyna's pixel font as Noto Sans Mono 40 px (the panel's
+      24-px cells), stretched 2 x and 4 x 2 for the wide digits; the grid
+      picture over everything, while off as `#tsre-device`'s decorator.
+      The recorder's hours start at 3,000 when the display is first drawn
+      and go down with each hour of the clock (as MaSzyna counts its
+      random start).
+    - The 218Md: the welcome page (the car's skin from `car.name`) and the
+      main page by its own ">>" and "<<"; the cars' air is each car's
+      `compartmentTemperature` where TSRE heats it, else the outside air
+      (the railbuses' `.fiz` have no `HeatingP`: today the outside air, as
+      MaSzyna shows). The 218Mc: the self-test's bars and checks as the
+      start's timed elements, CSS-turned needles, each needle and name
+      its own engine's and car's.
+    - Dark until TSRE has them: wheel slip; air conditioning, blower and
+      Webasto (`eng.airConditioning`, `eng.blower`, `eng.webasto`, read
+      but published by no loco script: their source is for the user).
+    - **The Pixel's texture** lies in MaSzyna's `scripts/`, which TSRE does
+      not reach (the user's choice c): `E3dShape::partImage` now gives a
+      part's written texture name when its file was not found (the drawn
+      parts already matched a display by it), and the `pyscreen` binding
+      gives such a screen a 512 x 512 canvas (logged). The document draws
+      the pages in CSS: the status bar, the menu's tiles (their pictures as
+      a few shapes), the route page's header, stops and keys.
 
 ## Review: claims and duplicates (2026-11-30)
 
