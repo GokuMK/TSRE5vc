@@ -1241,6 +1241,26 @@ the Impuls's review from it and the Elf's.
       units (as before). Rendered against MaSzyna's frames
       (`en57al/render/cmp-diagrams-*.png`, `elf-22we/render/cmp-cars-*.png`),
       not yet live.
+    - **The remaining large screens** (the user, 2026-12-01: "I would
+      proceed with this"), each in the work folder with its spec, kit and
+      sheets against MaSzyna's frames, not yet live:
+      - `screen_en57akl` (EN57AKL and the EN57KM's AKM 2011 cabs,
+        `en57akl/`): its own document (same maker's start as the
+        EN57AL's, otherwise its own pages), keys by four cab `.sd`.
+      - `screen_en71aks` (`en71aks/`): one page, no keys, four-car units;
+        the same part also holds a CCTV recorder monitor, drawn too.
+      - The Elf variants (`elf-variants/`): the 34WE (`en96_renderer`) and
+        27WE (`skm_renderer`) on the shared Elf TFT and PESA (their unit
+        sizes from the first car's type), the 22WEc (`en76kp_renderer`,
+        two screens redrawn in CSS), the 21WE (`en62_renderer`) and 27WEb
+        (`web_renderer`, pictures kept, the train diagram from real cars);
+        all bound by `.sd` squares on their cab models; KS/KM/KW renders
+        unchanged.
+      - TSRE limits found on the way: data expressions' `&&`/`||` do not
+        short-circuit (a car index past the train's end logs errors
+        unless guarded), no string-prefix function, no vehicle V max for
+        documents, MaSzyna cars all get two pantographs whatever their
+        `.fiz` layout, small rounded boxes with a border draw square.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,
