@@ -1,6 +1,6 @@
 # Task 04: The Character in the Simulation
 
-Status 2026-12-01: design, not a go to build. Written in the server
+Status 2026-12-01: design, its questions answered; not a go to build. Written in the server
 session (the user, 2026-12-01: "I would 04 here with server side in
 mind"), on `feature/server` (worktree `../TSRE5vc-server`), from main
 8f908d72. The server's task 07 follows it.
@@ -37,9 +37,15 @@ mind"), on `feature/server` (worktree `../TSRE5vc-server`), from main
   TRK's `TsreCharacterReach` or 100 m.
 - **Trains change their cars mid-run:** couplings, Open Rails timetables'
   `$detach`, `$attach`, `$pickup`, `$transfer` (simulation tasks 08 and
-  10), `carsVersion`. A car is known by its index in its train only; the
-  core has no number for a vehicle that lasts through a split
-  (`Vehicle::id` is Open Rails' car id, `NoCar` for an AI train's cars).
+  10), `carsVersion`. The core moves each `Vehicle` whole, its id with it.
+- **Car ids, only some cars have one.** `Vehicle::id` is the activity's
+  car id: its consist's number × 65536 + the car's UiD in the consist, the
+  player's train consist 0 and a loose consist its activity object's id
+  (Open Rails' `CarID` "0 - UiD" and "object - UiD"). Activity events'
+  wagon lists name cars so (`UiD`, consist in the high 16 bits), and the
+  work planner matches them by it. **Every AI train's car and every
+  timetable train's car is `NoCar`:** they cannot be told apart. The id
+  travels in the frames and over the wire already.
 - **The host** (`SimulationHost`, the simulation's thread) takes commands
   as queued calls, each with a sequence number, and publishes a frame after
   each command, paused or not.
@@ -89,7 +95,7 @@ Not in `SimulationCore` itself:
   another player draws the same person (task 07).
 - **`place`:**
   - on the ground: a tile and feet;
-  - in a car: train, **vehicle number** (below) and feet in the car's
+  - in a car: train, **its car's id** (below) and feet in the car's
     frame;
   - its heading, its velocity in its frame.
 - **`doing`:** stand, walk, run, crouch, fall, board (door), step off
@@ -102,14 +108,35 @@ Not in `SimulationCore` itself:
 The keeper holds a list of characters, not one a player. Every check is a
 character's, none a player's.
 
-### Vehicles numbered for the run
-Each vehicle gets a number at the run's start that lasts through every
-split and join: couplings, `$detach`, `$attach`, `$transfer`, and picked-up
-static cars (new numbers). The frame's vehicle lists carry it. A
-character rides its vehicle, not an index: after a split it is in the
-train its car went to. Walking between cars (task 05) names the next
-vehicle. This is the one change inside the core. Without characters the
-frames stay as before, which the baselines check.
+### Every car a unique id
+The user (2026-12-01): a simulation's cars must have unique numbers, and
+that is crucial for shunting, which TSRE still lacks; MSTS activities make
+them from the train and the car's UiD, and activity events name cars by
+it. So the ids that exist stay as they are, and **every other car gets
+one in the same form**, made with the run's input (so the server and its
+clients make the same, and the input's digest covers them):
+- **The player's train and loose consists:** as now, consist × 65536 +
+  UiD. Activity events keep matching them unchanged.
+- **AI trains and timetable trains** (now `NoCar`): in a range of their
+  own, the top bit set: 2^31 + the train's number in the run × 65536 + the
+  car's UiD in its consist. They never meet an activity event's id. Open
+  Rails names these cars "AI3 - 2" (activities) and "0003_002"
+  (timetables), by their place in the train, and gives a timetable's cars
+  new names at each `$attach` or `$detach`. TSRE's last through them: a
+  car keeps its id for the whole run.
+- **A UiD repeated in one consist** (a badly made consist): told in the
+  run's messages; the later car gets a free id in the top range, so ids
+  stay unique. An event naming that UiD still matches the first car.
+- **Kept through every split and join:** couplings, `$detach`, `$attach`,
+  `$pickup`, `$transfer`. The core moves vehicles whole already; checks
+  prove each case keeps the ids.
+
+A character rides its car by this id, not by an index: after a split it
+is in the train its car went to. Walking between cars (task 05) names the
+next car's id. The frames change only in these cars' ids: the baselines'
+differences are checked to be those alone. Later shunting work (the
+player's own couplings and wagon lists in more places) builds on the same
+ids.
 
 ### Commands (the view's, through the link)
 `SimulationLink::character(slot, command)` (new): the local link queues
@@ -140,13 +167,13 @@ for itself only).
    (`TsreCharacterReach`, else 100 m), plus 2 m. Measured over the run's
    track network (`TrackNetwork`'s lines, an index made once a run on the
    simulation's thread), not the editor's TDB.
-3. **In a car:** its train runs, its vehicle is in it, the feet within the
+3. **In a car:** its train runs, its car (by id) is in it, the feet within the
    car's length and 2 m of its middle, 0 to 6 m above the rail.
 4. **Board and step off:** the train standing, a door of that car open on
    that side (an AI train's at its stop as the station people go by it; a
    driven train's as its values say), and the ground place within 5 m of
    the car.
-5. **Between cars:** the next vehicle of the same train, coupled to it.
+5. **Between cars:** the next car of the same train, coupled to it.
 6. **A seat:** no other character's.
 7. **The cab:** its train's cab car.
 
@@ -158,7 +185,7 @@ place, or into its car), and logs why ("Character put back: the doors are
 shut").
 
 ### What the keeper does by itself
-- **A split or a join:** characters in a car go with their vehicle.
+- **A split or a join:** characters in a car go with their car's id.
 - **A train gone** (its path's end, joined to standing cars): its
   characters are marked off their train with the car's last place. The
   owner's view finds a floor near it (`placeNear`) and sends Place, which
@@ -177,7 +204,7 @@ command publishes a frame already.
 - **Walk, Here, Explore's start:** the view finds the place
   (`placeNear`), starts its character at once and sends Place.
 - **Using things** (doors, seats, the cab) sends their commands. Walking
-  between cars sends the next vehicle.
+  between cars sends the next car's id.
 - **A refusal** puts it back.
 - **`StationPeople`:** seats taken by every character in the frame (its
   own from the Cast, so it does not wait a frame), not `setPlayerSeat`;
@@ -195,10 +222,14 @@ command publishes a frame already.
   Interest later.
 
 ## Steps
-1. **Vehicle numbers in the core:** made at the start, kept through every
-   split and join, in the frames. Frames of runs without characters equal
-   the baselines. Suites: `simulation-coupling`, `simulation-work`,
-   `simulation-session`.
+1. **Every car a unique id:** AI and timetable trains' cars given theirs
+   with the run's input, repeated UiDs told and given free ids, the
+   player's and loose consists' as now. Checks: unique ids on EUROPE1's
+   activities and PRUDNIK's timetable; kept through a coupling, `$detach`,
+   `$attach`, `$pickup`, `$transfer`; activity events' wagon lists
+   matching as before. The session baselines differ only in those cars'
+   ids. Suites: `simulation-coupling`, `simulation-work`,
+   `simulation-session`, `server-simulation`, `simulation-wire`.
 2. **The keeper:** its state, commands, the seven checks, the reach's
    index, the frames' part, splits and gone trains. A new suite,
    `simulation-characters` (no window): place; poses accepted; too fast
@@ -225,11 +256,14 @@ command publishes a frame already.
      out by its door), between cars, a refusal put back, Explore's Walk.
 
 ## Questions
+Answered by the user (2026-12-01); answers, not a go:
 1. **A character left without a controller** (Fly now; a disconnect on a
-   server in task 07): it stays where it is for the run and is its owner's
-   again on Walk (by name, so after logging in again too). Proposed: yes,
-   until the run ends; or removed after some time on a server.
-2. **The speed limit:** 8 m/s (the roadmap), the character runs at 4. A
-   fall unlimited. Proposed: as written.
-3. **Vehicle numbers in the core** (step 1): the one change to the trains'
-   simulation, needed for characters riding through splits. Proposed: yes.
+   server in task 07) stays where it is for the run and is its owner's
+   again on Walk (by name, so after logging in again too). **Yes.**
+2. **The speed limit:** 8 m/s, the character runs at 4, a fall unlimited.
+   **Yes.**
+3. **Car ids** (step 1). **Yes, with care:** unique car ids are a
+   simulation's own need and crucial for shunting (MSTS: the train and the
+   car's UiD; activity events name cars by it), not a character's detail.
+   Written as "Every car a unique id" above: the activity's ids kept, the
+   other cars given theirs in the same form.
