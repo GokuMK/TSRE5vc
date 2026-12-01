@@ -3313,6 +3313,8 @@ void RhiRenderer::recordDraw(RenderItem *item, const float *const *matrices, int
         }
         if (p.glass)
             present |= 1 << 14;
+        if (p.glass && p.darkGlass)
+            present |= 1 << 16;
         setPbrInt(program, PbrTextures, present);
     }
     // What each texture unit holds for this program, as the OpenGL renderer

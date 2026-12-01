@@ -181,6 +181,8 @@ void applyPbrState(GLUU *gluu, QOpenGLFunctions *f, const RenderItem *item,
     }
     if(p.glass)
         present |= 1 << 14;
+    if(p.glass && p.darkGlass)
+        present |= 1 << 16;
     s->setUniformValue(s->pbrTextures, present);
     s->setUniformValue(s->pbrTexCoords, texCoords);
     s->setUniformValue(s->pbrUvTransforms, transformed);

@@ -159,6 +159,12 @@ public:
         // only the diffuse light; what it reflects hides what lies behind
         // as much as it reflects (Fresnel).
         bool glass = false;
+        // MaSzyna's glass (`glass` on): its alpha is the glass's darkness,
+        // which dims what it reflects as much as what lies behind it.
+        // MaSzyna draws no reflections, and its liveries' windows are dark
+        // glass (the Impuls's 0.8): added whole, the reflection hid the
+        // interior (the user, 2026-12-01).
+        bool darkGlass = false;
         // Blended and drawn in two as the legacy blended parts are
         // (blendsInTwoParts): track profiles' blended layers (BlendAPbrTexDiff
         // ballast and sleepers, OglObj::setSurface), whose opaque texels hide

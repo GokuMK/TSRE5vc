@@ -165,7 +165,7 @@ the same every load. A packet is then filled by the same
 | Colour (no texture, material 0) | `Factors::tint` |
 | Opaque pass | `Shader::Pbr`, alpha test if the texture has alpha |
 | `.mat` `opacity` | `pbr.alphaCutoff`, set after `fill` |
-| Blended pass | `Shader::PbrBlended`; `glass` off after `fill` for parts that are not glass (`cien`) |
+| Blended pass | `Shader::PbrBlended`; `glass` off after `fill` for parts that are not glass (`cien`); glass is `darkGlass` (below) |
 | `SelfIllum` 2.0, or at or above 1 | `emissive`, its base texture as the emissive map |
 | The same in a lit section (below) | None while the state's section light is 0, its start; lit: `emissive` = the light, base texture as the emissive map |
 | `SelfIllum` -1 | None |
@@ -290,6 +290,36 @@ draws in the missing-texture colour, reported once.
 Names are lower-cased before opening, since that is how the format is
 defined; this is a spelling rule, not a search, so no folder is listed for
 it. Files whose real names have capitals are reported as content problems.
+
+#### Dark glass (the user, 2026-12-01)
+
+MaSzyna draws no reflections, and its liveries paint windows as dark glass:
+the Impuls's skin (slot 1, `parallax_specgloss`) holds a dark grey (19 of
+255) at alpha 0.8 in its windows (the `szyby` parts, by slot), its
+specgloss map glossy there (R 201, G 230, B 0). TSRE's glass
+(`RenderItem::Pbr::glass`, MSTS's) lets alpha cover the diffuse light only
+and adds the reflection whole, so from outside the windows were a sheet of
+reflected sky and grass over a fifth of the interior (MaSzyna's old
+renderer: dark windows, the interior seen). MaSzyna's blended glass is now
+`darkGlass`: its reflection, and its share in the glass's coverage, times
+1 - alpha, as much as what lies behind (`PbrShading.glsl`, bit 65536 with
+glass's 16384); the sun's highlights as before. In the shader, not the
+material: windows and bodywork are one material (the slot's skin), told
+apart only by each texel's alpha. The user: "now windows look great.
+Reflection fits the rest very well now."
+
+The low-poly interior's glass behind the car's own (the same day): the
+Impuls from the front showed its cab door (`kabina_drzwi`, blended, in
+`int_36wea-a_zachpom`) drawn over the windscreen, a dark pane without the
+windscreen's reflection. Blended packets are sorted back to front by their
+pivots, and the body's `szyby` (every window of the car, one packet) and
+the interior's parts pivot about the car's middle: which came last was
+chance. The interior lies inside the shell, so from outside its glass is
+always behind the car's: `VehicleDefinition::FreightAnim::interior` marks
+the `lowpolyinterior:` model, and `Eng` pushes it with
+`RenderQueue::setBlendedBehind` at the car's length while the viewer is not
+inside the car (its cab, walking in it). Every part's pivot lies within half
+a length of the middle, so a length always sorts it behind.
 
 #### Lit sections (the user, 2026-11-10)
 
