@@ -96,6 +96,9 @@ public:
     // Commands name their train (task server 06: several driven at once).
     void leave(int train);
     void command(int train, int vehicle, const Message &message);
+    // A command for one of `owner`'s characters (task characters 04; alone
+    // the local player's, owner empty; a server's client's its login).
+    void character(const QString &owner, const CharacterCommand &command);
     // The trains a view hears (task sound 02), and the level crossings'
     // values from its loaded objects (task traffic 01), as it sends them.
     void hear(const std::vector<int> &trains);

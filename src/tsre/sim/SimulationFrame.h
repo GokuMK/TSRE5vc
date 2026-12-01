@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 #include <QStringList>
+#include <tsre/sim/SimulationCharacters.h>
 #include <tsre/sim/SimulationCore.h>
 #include <tsre/sim/VehicleModel.h>
 
@@ -174,6 +175,19 @@ struct SimulationFrame {
     }
     // The heard trains' values (task sound 02), in train order.
     std::vector<HeardFrame> heard;
+    // The run's characters (task characters 04: SimulationCharacters),
+    // shared with the frame before while none changed; null before the
+    // keeper's first; its serial changed with them.
+    std::shared_ptr<const std::vector<CharacterState>> characters;
+    unsigned long long characterSerial = 0;
+    // A character by its owner and slot, null for none.
+    const CharacterState *characterOf(const QString &owner, int slot) const {
+        if (characters != nullptr)
+            for (const CharacterState &c : *characters)
+                if (c.owner == owner && c.slot == slot)
+                    return &c;
+        return nullptr;
+    }
 };
 
 // The core's state now, with its vehicles' poses; what has not changed

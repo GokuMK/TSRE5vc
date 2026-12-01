@@ -16,6 +16,8 @@
 #include <tsre/characters/RouteCollision.h>
 #include <tsre/humans/Crowd.h>
 #include <tsre/humans/Locomotion.h>
+#include <tsre/sim/SimulationCharacters.h>
+#include <QElapsedTimer>
 #include <QString>
 #include <memory>
 #include <vector>
@@ -83,6 +85,9 @@ public:
     // The player's (its keys and the camera's look) or left as it stands
     // (its keys let go of). Cast::setPlayer says.
     void setControlled(bool on);
+    // Its slot among its player's characters (task characters 04: one a
+    // player now, 0), the keeper's name for it with its player.
+    int slot() const { return keeperSlot; }
     bool controlled() const { return playerOwn; }
     // Taken again where it stands (Walk): the camera taking it looks the
     // way it faces, level.
@@ -224,6 +229,9 @@ private:
     struct Ride {
         int train = -1;
         int car = -1;
+        // Its car's id (task characters 04: Vehicle::id), by which it is
+        // found again when its train is split or joined.
+        unsigned int carId = Sim::NoCar;
         Eng *eng = nullptr;
         float matrix[16];
         float inverse[16];
@@ -314,6 +322,32 @@ private:
     // Behind the eyes along a look (in its frame), in front of what is
     // between; in its frame.
     void placeBehind(float yaw, float pitch, float *out) const;
+    // Put at a place without telling the keeper (start: the same, told).
+    void begin(const int *tile, const float *feet, float yaw, float pitch);
+
+    // The simulation's keeper of characters (task characters 04): what it
+    // does told there (a place, its poses 15 a second while moving, once a
+    // second still; doors, seats, the cab); a refusal heeded by putting it
+    // back where the keeper has it. Its slot, the view's clock for its
+    // poses, what was told last and when, the refusals heeded, its body's
+    // file.
+    int keeperSlot = 0;
+    QElapsedTimer clock;
+    double toldAt = -1.0;
+    Sim::CharacterPlace toldPlace;
+    float toldWay = 0.0f;
+    Sim::CharacterDoing toldDoing = Sim::CharacterDoing::Stand;
+    unsigned int refusalsHeeded = 0;
+    QString humanFile;
+    void tell(Sim::CharacterCommand::Kind kind, int index = -1);
+    // A pose told when it changed (15 a second at most) or a second passed.
+    void tellPose();
+    Sim::CharacterPlace keeperPlace() const;
+    Sim::CharacterDoing doingNow() const;
+    // A refusal since the last: back where the keeper has it.
+    void heedKeeper();
+    // Its car's id in the frame the view shows, NoCar none.
+    static unsigned int carIdOf(int train, int car);
 };
 
 }

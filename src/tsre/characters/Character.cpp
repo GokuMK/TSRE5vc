@@ -25,6 +25,7 @@
 #include <tsre/trains/Eng.h>
 #include <tsre/trains/VehicleDefinition.h>
 #include <QDebug>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <algorithm>
@@ -154,6 +155,7 @@ private:
 };
 
 Character::Character() : keys(std::make_unique<Keys>()) {
+    clock.start();
 }
 
 Character::~Character() {
@@ -163,6 +165,11 @@ Character::~Character() {
 }
 
 void Character::start(const int *tile, const float *feet, float yaw, float pitch) {
+    begin(tile, feet, yaw, pitch);
+    tell(Sim::CharacterCommand::Kind::Place);
+}
+
+void Character::begin(const int *tile, const float *feet, float yaw, float pitch) {
     script = Script();
     driving = false;
     askDrive = -1;
@@ -201,18 +208,23 @@ void Character::start(const int *tile, const float *feet, float yaw, float pitch
 }
 
 void Character::start(const Place &place, float yaw, float pitch) {
-    start(place.tile, place.feet, yaw, pitch);
-    if (place.train < 0)
-        return;
-    enterCar(place.train, place.car);
-    if (inCar())
-        body.setPosition(place.inCar);
+    begin(place.tile, place.feet, yaw, pitch);
+    if (place.train >= 0) {
+        enterCar(place.train, place.car);
+        if (inCar())
+            body.setPosition(place.inCar);
+    }
+    tell(Sim::CharacterCommand::Kind::Place);
 }
 
 void Character::setControlled(bool on) {
+    const bool was = playerOwn;
     playerOwn = on;
     if (on)
         return;
+    // Left as it is (task characters 04).
+    if (was)
+        tell(Sim::CharacterCommand::Kind::LetGo);
     keys->releaseKeys();
     keys->jumpAsked = keys->crouchAsked = keys->viewAsked = keys->useAsked = false;
     usables.clear();
@@ -265,8 +277,35 @@ void Character::toFrame(const float *in, float *out) const {
 // finished, its cars made again).
 bool Character::placeCar() {
     Eng *eng = carOf(ride.train, ride.car);
-    if (eng == nullptr || eng != ride.eng)
+    Sim::SimulationController *simulation = Sim::SimulationController::instance();
+    const std::shared_ptr<const Sim::SimulationFrame> frame = simulation->viewFrame();
+    int train = -1, car = -1;
+    // Its car by its id on the track in the frame the view shows (task
+    // characters 04): off it (its train's run ended), gone, as the
+    // simulation has it.
+    if (ride.carId != Sim::NoCar && (!frame || !Sim::FindCar(*frame, ride.carId, train, car, ride.train)))
         return false;
+    if (eng == nullptr || eng != ride.eng || (ride.carId != Sim::NoCar && (train != ride.train || car != ride.car))) {
+        // Its train split or joined, its cars made again (task characters
+        // 04): its car found again by its id, in whatever train it is now.
+        if (ride.carId == Sim::NoCar)
+            return false;
+        Eng *found = carOf(train, car);
+        if (found == nullptr)
+            return false;
+        if (train != ride.train || car != ride.car)
+            qInfo().noquote() << QString("Character: its car (id %1) now train %2's car %3, was train %4's car %5")
+                                 .arg(ride.carId).arg(train).arg(car).arg(ride.train).arg(ride.car);
+        if (seated >= 0)
+            Humans::StationPeople::instance().setPlayerSeat(train, car, seated);
+        ride.train = train;
+        ride.car = car;
+        ride.eng = found;
+        if (carWorld.car() != found)
+            carWorld.build(found);
+        nextCars[0] = nextCars[1] = -1;
+        eng = found;
+    }
     const float tile[2] = {float(at[0]), float(at[1])};
     if (!eng->placedMatrix(tile, ride.matrix))
         return false;
@@ -279,8 +318,6 @@ bool Character::placeCar() {
     // other way for a positive cant).
     const float lean = m[4] * std::cos(ride.yaw) - m[6] * std::sin(ride.yaw);
     ride.cant = -std::asin(std::clamp(lean, -1.0f, 1.0f));
-    Sim::SimulationController *simulation = Sim::SimulationController::instance();
-    const std::shared_ptr<const Sim::SimulationFrame> frame = simulation->viewFrame();
     ride.moving = frame && ride.train < int(frame->trains.size())
             && std::fabs(frame->trains[size_t(ride.train)].state.speed) > 0.05f;
     return true;
@@ -298,6 +335,7 @@ void Character::enterCar(int train, int car) {
     nextCars[0] = nextCars[1] = -1;
     ride.train = train;
     ride.car = car;
+    ride.carId = carIdOf(train, car);
     ride.eng = eng;
     if (!placeCar()) {
         ride = Ride();
@@ -453,6 +491,7 @@ bool Character::changeCar(int car) {
     toWorld(eye, eyeNow);
     const Ride before = ride;
     ride.car = car;
+    ride.carId = carIdOf(ride.train, car);
     ride.eng = eng;
     if (!placeCar()) {
         ride = before;
@@ -523,6 +562,7 @@ void Character::loadHuman() {
     spec.heading = way;
     spec.seed = 1;
     person = crowd.addPerson(spec);
+    humanFile = QFileInfo(list.humans[chosen].path).fileName();
     qInfo().noquote() << "Character:" << list.humans[chosen].path;
 }
 
@@ -552,6 +592,9 @@ void Character::update(float seconds, float yaw, float pitch, const int *cameraT
     seconds = std::clamp(seconds, 0.0f, 0.1f);
     if (person == -1)
         loadHuman();
+    // The keeper's refusal (task characters 04): back where it has it.
+    if (playerOwn)
+        heedKeeper();
     // Its car's place now; its car gone: on the ground where it was.
     if (inCar() && !placeCar())
         leaveCar();
@@ -789,6 +832,9 @@ void Character::update(float seconds, float yaw, float pitch, const int *cameraT
         keys->useAsked = false;
         use();
     }
+    // Told to the keeper (task characters 04).
+    if (playerOwn)
+        tellPose();
 }
 
 // Its car's doors (open, the train standing: stepping off), or every open
@@ -957,6 +1003,7 @@ void Character::driveTaken(bool taken) {
             driving = true;
             drivePlace = askViewpoint;
             velocity[0] = velocity[1] = moved[0] = moved[1] = 0.0f;
+            tell(Sim::CharacterCommand::Kind::Cab, drivePlace);
             qInfo().noquote() << QString("Character: at the driver's place of train %1's car %2 (viewpoint %3)")
                                  .arg(ride.train).arg(ride.car).arg(drivePlace);
         }
@@ -1038,6 +1085,7 @@ bool Character::standInCab() {
         way = head[2] >= 0.0f ? 0.0f : float(M_PI);
         lookItsWay();
         eyeSet = false;
+        tell(Sim::CharacterCommand::Kind::Cab, -1);
         qInfo().noquote() << QString("Character: stands in train %1's car %2's cab (%3, %4, %5 in it)")
                              .arg(ride.train).arg(ride.car).arg(double(place[0]), 0, 'f', 2)
                              .arg(double(place[1]), 0, 'f', 2).arg(double(place[2]), 0, 'f', 2);
@@ -1058,6 +1106,8 @@ void Character::climb(const Usable &door, bool in) {
             return;
         route.update(at, worldFeet);
     }
+    // The cab's door (task characters 04: -1).
+    tell(in ? Sim::CharacterCommand::Kind::Board : Sim::CharacterCommand::Kind::StepOff, -1);
     float head[3];
     if (!cabHead(ride.eng, door.index, head))
         return;
@@ -1319,6 +1369,7 @@ void Character::board(const Usable &door) {
     enterCar(door.train, door.car);
     if (!inCar() || ride.train != door.train || ride.car != door.car)
         return;
+    tell(Sim::CharacterCommand::Kind::Board, door.index);
     float sill[3], inside[3], outside[3], side = 1.0f;
     if (!doorPlaces(ride.eng, door.index, ride.matrix, sill, inside, outside, &side))
         return;
@@ -1360,6 +1411,7 @@ void Character::board(const Usable &door) {
 void Character::stepOff(const Usable &door) {
     if (!inCar())
         return;
+    tell(Sim::CharacterCommand::Kind::StepOff, door.index);
     route.update(at, worldFeet);
     float sill[3], inside[3], outside[3], side = 1.0f;
     if (!doorPlaces(ride.eng, door.index, ride.matrix, sill, inside, outside, &side))
@@ -1528,6 +1580,7 @@ void Character::sitDown(const Usable &seatUsed) {
     crouching = false;
     velocity[0] = velocity[1] = 0.0f;
     Humans::StationPeople::instance().setPlayerSeat(ride.train, ride.car, seatUsed.index);
+    tell(Sim::CharacterCommand::Kind::Sit, seatUsed.index);
 }
 
 // Up from its seat (Space): the stand_up clip, its origin back on the
@@ -1546,6 +1599,7 @@ void Character::standUp() {
     rise.seconds = up >= 0 ? crowd.clipLength(0, up) : 0.8f;
     script.legs.push_back(rise);
     script.freeSeatAfter = true;
+    tell(Sim::CharacterCommand::Kind::StandUp);
 }
 
 void Character::push(RenderQueue &queue) {
@@ -1664,6 +1718,135 @@ bool Character::placeNear(const int *tile, const float *at, Place &place) {
 
 // Its eyes (or behind them), in its car's riding frame: the look kept in
 // the car's frame (curves turn the view), its pitch and cant.
+unsigned int Character::carIdOf(int train, int car) {
+    Sim::SimulationController *simulation = Sim::SimulationController::instance();
+    const std::shared_ptr<const Sim::SimulationFrame> frame = simulation != nullptr ? simulation->viewFrame() : nullptr;
+    if (!frame || train < 0 || size_t(train) >= frame->trains.size())
+        return Sim::NoCar;
+    const std::shared_ptr<const std::vector<Sim::Vehicle>> &vehicles = frame->trains[size_t(train)].vehicles;
+    return vehicles != nullptr && car >= 0 && size_t(car) < vehicles->size() ? (*vehicles)[size_t(car)].id : Sim::NoCar;
+}
+
+Sim::CharacterPlace Character::keeperPlace() const {
+    Sim::CharacterPlace place;
+    place.tile[0] = at[0];
+    place.tile[1] = at[1];
+    std::copy(worldFeet, worldFeet + 3, place.feet);
+    if (inCar()) {
+        place.train = ride.train;
+        place.car = ride.carId;
+        std::copy(body.position(), body.position() + 3, place.inCar);
+    }
+    return place;
+}
+
+Sim::CharacterDoing Character::doingNow() const {
+    if (driving)
+        return Sim::CharacterDoing::Drive;
+    if (seated >= 0 || script.sitAfter >= 0)
+        return Sim::CharacterDoing::Sit;
+    if (busy() && script.door)
+        return script.leaveAfter ? Sim::CharacterDoing::StepOff : Sim::CharacterDoing::Board;
+    if (!body.onGround())
+        return Sim::CharacterDoing::Fall;
+    if (crouching)
+        return Sim::CharacterDoing::Crouch;
+    const float speed = std::hypot(moved[0], moved[1]);
+    return speed > 2.5f ? Sim::CharacterDoing::Run : speed > 0.2f ? Sim::CharacterDoing::Walk : Sim::CharacterDoing::Stand;
+}
+
+void Character::tell(Sim::CharacterCommand::Kind kind, int index) {
+    Sim::SimulationController *simulation = Sim::SimulationController::instance();
+    if (simulation == nullptr || !simulation->exists())
+        return;
+    Sim::CharacterCommand command;
+    command.kind = kind;
+    command.slot = keeperSlot;
+    command.place = keeperPlace();
+    command.heading = way;
+    command.velocity[0] = moved[0];
+    command.velocity[1] = moved[1];
+    command.doing = doingNow();
+    command.index = index;
+    command.clock = double(clock.nsecsElapsed()) * 1e-9;
+    if (kind == Sim::CharacterCommand::Kind::Place)
+        command.human = humanFile;
+    // A check of a refusal (TSRE_CHARACTER_TELEPORT=<metres>): one pose,
+    // a second after its place, claimed that far ahead; the keeper refuses
+    // it and the character is put back.
+    static const float teleport = qEnvironmentVariable("TSRE_CHARACTER_TELEPORT").toFloat();
+    static bool teleported = false;
+    if (teleport > 0.0f && !teleported && kind == Sim::CharacterCommand::Kind::Pose && command.clock > 1.0) {
+        teleported = true;
+        float *at = command.place.inTrain() ? command.place.inCar : command.place.feet;
+        at[0] += teleport * std::sin(way);
+        at[2] += teleport * std::cos(way);
+        qInfo().noquote() << QString("Character: TSRE_CHARACTER_TELEPORT: a pose told %1 m ahead").arg(double(teleport));
+    }
+    simulation->character(command);
+    toldAt = command.clock;
+    toldPlace = command.place;
+    toldWay = way;
+    toldDoing = command.doing;
+    static const bool log = qEnvironmentVariable("TSRE_CHARACTER_LOG") == "1";
+    if (log && kind != Sim::CharacterCommand::Kind::Pose)
+        qInfo().noquote() << QString("Character: told the simulation %1 (%2), %3")
+                             .arg(int(kind)).arg(index)
+                             .arg(command.place.inTrain() ? QString("in car %1 of train %2 (%3, %4, %5)")
+                                                                    .arg(command.place.car).arg(command.place.train)
+                                                                    .arg(double(command.place.inCar[0]), 0, 'f', 2)
+                                                                    .arg(double(command.place.inCar[1]), 0, 'f', 2)
+                                                                    .arg(double(command.place.inCar[2]), 0, 'f', 2)
+                                                        : QString("at tile %1 %2 (%3, %4, %5)")
+                                                                    .arg(command.place.tile[0]).arg(command.place.tile[1])
+                                                                    .arg(double(command.place.feet[0]), 0, 'f', 2)
+                                                                    .arg(double(command.place.feet[1]), 0, 'f', 2)
+                                                                    .arg(double(command.place.feet[2]), 0, 'f', 2));
+}
+
+void Character::tellPose() {
+    const double now = double(clock.nsecsElapsed()) * 1e-9;
+    const Sim::CharacterPlace place = keeperPlace();
+    const float *a = place.inTrain() ? place.inCar : place.feet;
+    const float *b = toldPlace.inTrain() ? toldPlace.inCar : toldPlace.feet;
+    // In a car its place in the car (the train carrying it is no move of
+    // its own).
+    const bool moved = place.car != toldPlace.car
+            || (!place.inTrain() && (place.tile[0] != toldPlace.tile[0] || place.tile[1] != toldPlace.tile[1]))
+            || std::fabs(a[0] - b[0]) + std::fabs(a[1] - b[1]) + std::fabs(a[2] - b[2]) > 0.01f
+            || std::fabs(std::remainder(way - toldWay, TwoPi)) > 0.01f || doingNow() != toldDoing;
+    if ((moved && now - toldAt >= 1.0 / 15.0) || now - toldAt >= 1.0)
+        tell(Sim::CharacterCommand::Kind::Pose);
+}
+
+void Character::heedKeeper() {
+    Sim::SimulationController *simulation = Sim::SimulationController::instance();
+    Sim::CharacterState state;
+    if (simulation == nullptr || !simulation->characterState(keeperSlot, state) || state.refusals <= refusalsHeeded)
+        return;
+    refusalsHeeded = state.refusals;
+    qInfo().noquote() << QString("Character: put back, the simulation's refusal: %1").arg(state.why);
+    if (!state.placed)
+        return;
+    const float yaw = look[0], pitch = look[1];
+    if (state.place.inTrain()) {
+        const std::shared_ptr<const Sim::SimulationFrame> frame = simulation->viewFrame();
+        int train = -1, car = -1;
+        if (!frame || !Sim::FindCar(*frame, state.place.car, train, car, state.place.train))
+            return;
+        begin(state.place.tile, state.place.feet, yaw, pitch);
+        enterCar(train, car);
+        if (inCar())
+            body.setPosition(state.place.inCar);
+    } else {
+        begin(state.place.tile, state.place.feet, yaw, pitch);
+    }
+    toldAt = double(clock.nsecsElapsed()) * 1e-9;
+    toldPlace = keeperPlace();
+    toldWay = way;
+    toldDoing = doingNow();
+}
+
 void Character::getCameraPosition(float *out) {
     out[0] = float(at[0]);
     out[1] = float(at[1]);

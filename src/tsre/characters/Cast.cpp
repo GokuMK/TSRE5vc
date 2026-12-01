@@ -26,6 +26,13 @@ Character *Cast::add(unsigned int run) {
     return characters.back().get();
 }
 
+Character *Cast::own(int slot) const {
+    for (const std::unique_ptr<Character> &character : characters)
+        if (character->slot() == slot)
+            return character.get();
+    return nullptr;
+}
+
 void Cast::setPlayer(Character *character) {
     if (playing == character)
         return;

@@ -32,6 +32,9 @@ public:
 
     int count() const { return int(characters.size()); }
     Character *at(int index) const { return characters[size_t(index)].get(); }
+    // The player's own character in a slot (task characters 04: one a
+    // player now, slot 0), null none.
+    Character *own(int slot = 0) const;
     // The run they are of (SimulationController::shownRun()).
     unsigned int run() const { return ofRun; }
     // A new character of a run (the others let go of when of another).

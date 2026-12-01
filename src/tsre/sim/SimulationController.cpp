@@ -399,6 +399,19 @@ void SimulationController::command(const QString &name, const MessageValue &valu
         link->command(train, vehicle, Sim::Message{name, value});
 }
 
+void SimulationController::character(const CharacterCommand &command) {
+    if (exists())
+        link->character(command);
+}
+
+bool SimulationController::characterState(int slot, CharacterState &out) const {
+    const std::shared_ptr<const SimulationFrame> frame = viewFrame();
+    const CharacterState *state = frame != nullptr && link != nullptr ? frame->characterOf(link->player(), slot) : nullptr;
+    if (state != nullptr)
+        out = *state;
+    return state != nullptr;
+}
+
 void SimulationController::shuntTo(int node, double distance) {
     command(QStringLiteral("shunting"), QString("to %1 %2").arg(node).arg(distance, 0, 'f', 2));
 }

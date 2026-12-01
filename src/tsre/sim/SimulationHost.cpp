@@ -262,6 +262,16 @@ void SimulationHost::setCrossings(const std::vector<SimulationCore::CrossingPara
     publish();
 }
 
+void SimulationHost::character(const QString &owner, const CharacterCommand &command, unsigned long long seq) {
+    acknowledged = seq;
+    if (core != nullptr && characters != nullptr) {
+        // Against the trains as last published (this thread's own frame).
+        static const SimulationFrame none;
+        characters->apply(owner, command, latest != nullptr ? *latest : none, characterClock.nsecsElapsed() * 1e-9);
+    }
+    publish();
+}
+
 void SimulationHost::command(int train, int vehicle, const Message &message, unsigned long long seq) {
     acknowledged = seq;
     if (core != nullptr)
@@ -270,6 +280,9 @@ void SimulationHost::command(int train, int vehicle, const Message &message, uns
 }
 
 void SimulationHost::start(std::shared_ptr<const SimulationInput> input, unsigned long long seq) {
+    // The run's characters: none in a new run (task characters 04).
+    characters = input != nullptr ? std::make_unique<SimulationCharacters>(input) : nullptr;
+    characterClock.start();
     core = input != nullptr ? std::make_unique<SimulationCore>(std::move(input)) : nullptr;
     mode = RunMode::Paused;
     acknowledged = seq;
@@ -453,6 +466,12 @@ void SimulationHost::publish() {
                 values = std::move(driven);
             }
         }
+    // The characters with their cars (task characters 04).
+    if (core != nullptr && characters != nullptr) {
+        characters->follow(*frame);
+        frame->characters = characters->list();
+        frame->characterSerial = characters->serial();
+    }
     frame->acknowledged = acknowledged;
     frame->tick = ++ticks;
     frame->publishedNs = SteadyNs();

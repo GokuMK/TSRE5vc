@@ -2300,7 +2300,7 @@ void StationPeople::Impl::makePeople() {
 // put again where it is when they part by over a metre.
 void StationPeople::Impl::placePlayer() {
     const Characters::Cast &cast = Characters::Cast::instance();
-    const Characters::Character *walker = cast.count() > 0 ? cast.at(0) : nullptr;
+    const Characters::Character *walker = cast.own();
     // In a car (task 03): not on the platform's floor.
     if (walker != nullptr && walker->inCar())
         walker = nullptr;

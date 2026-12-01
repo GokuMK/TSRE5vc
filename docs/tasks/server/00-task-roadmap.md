@@ -510,11 +510,12 @@ The user's point 6, a set of its own after task 07:
   its own set: `../characters/`), local, independent of task 06 (the
   user, 2026-11-20): the controller, riding and collisions on the
   renderer's side (characters tasks 01-03 and 05, in main by 2026-12-01).
-- [ ] [Characters task 04](../characters/04-in-the-simulation.md): the
+- [x] [Characters task 04](../characters/04-in-the-simulation.md): the
   character on the simulation's side on the local link, built here with
   the server in mind (the user, 2026-12-01): one character a player, open
-  to several a player and to the activity's characters. Design
-  2026-12-01.
+  to several a player and to the activity's characters. Built 2026-12-01
+  on `feature/server`, not merged: the keeper beside the core, every car
+  a unique id.
 - [ ] `07-player-people.md`: the person over the network (its pose and
   wishes to the server, the server's refusals put right, other players'
   people in the frames and drawn), after characters task 04.
