@@ -47,14 +47,20 @@ the trains with them.
   permissions), and gives it to the session as the command of that
   client's user: **the owner is the user the client logged in as, never
   the client's say**. A client names only its slot.
-- **One connection a user** (the user, 2026-12-01): a user's name is its
-  characters' owner, so a user is never logged in twice. Today a second
-  connection of "jan" is let in as "jan2" (`RouteEditorServer`, the name
-  made unique); that goes. The second connection takes the user's place
-  and the first is told and closed (proposed: a player whose network
-  dropped comes back before the server notices the old connection is
-  dead; refusing would keep the player out until then), or it is refused
-  (question 5).
+- **One connection a registered user** (the user, 2026-12-01): a user's
+  name is its characters' owner. With the users file
+  (`core.network.serverAuthenticationMode` `file`: `users.json`'s users
+  and passwords) a user is never logged in twice: **a second connection
+  takes the user's place**, the first told and closed (a player whose
+  network dropped comes back before the server notices the old
+  connection is dead). Today it is let in as "jan2" (`RouteEditorServer`,
+  the name made unique for everyone): that rule was meant for guests only
+  (the user).
+- **Guests** (the mode `none`, the default: anyone, any name, no
+  password) keep it: a guest asking for a name taken gets a new one
+  ("jan2"), and with it a character of its own. A guest's name proves
+  nothing: a guest logging in later as a name gone takes that name's left
+  character (anyone could log in as anyone there anyway).
 - **The remote link** sends it (`RemoteSimulationLink::character()`);
   its `player()` is the welcome's name, so the view finds its own
   character in the frames and heeds its refusals as it does alone.
@@ -133,7 +139,8 @@ The frame's layout and a new record: the wire's version 4,
    part (none, same, whole, changed); the versions. `simulation-wire`:
    both coded and read back the same; a frame after a change carries only
    the changed character; a client without the frame before gets all.
-2. **The server:** one connection a user (question 5); the record taken
+2. **The server:** one connection a registered user (the second takes
+   its place), guests renamed as now; the record taken
    (run, ready, permission), the owner its user; LetGo on a disconnect
    and on Ready(false). `server` suite,
    scripted clients: one places its character, the other sees it in its
@@ -167,8 +174,8 @@ Answered by the user (2026-12-01); answers, not a go:
    animation used now with its position?" Yes: the clips its owner plays
    go with each pose (above).
 
-New:
-5. **A second connection of a logged-in user:** it takes the user's
-   place, the first told and closed (proposed: a player back after a
-   dropped network is not kept out until the server notices), or it is
-   refused while the first is there.
+5. **A second connection of a logged-in user:** for registered users it
+   takes the user's place, the first told and closed (the user: "for
+   registered users replacing is the right choice"); guests are renamed
+   as now ("I made this rule only for guests"). Guest logins are still
+   there: the default mode, anyone may log in.
