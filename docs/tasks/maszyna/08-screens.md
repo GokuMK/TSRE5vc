@@ -1118,6 +1118,27 @@ the Impuls's review from it and the Elf's.
       the volume's triangle); always lit, as MaSzyna's; night colours by
       the cab's knob `universal3` (`cab.universal3`); the first car's name
       its skin (`car.name` after "|"), as MaSzyna's `car_name1`.
+    - `srg6000p` (the Elf's SRG-6000P terminal, `elf_v1/DISPLAYS`, on
+      the Impuls's `terminal4` texture as MaSzyna's): its 33 s start on
+      the device template (dark, Toradex, its middle cut out, the boot
+      picture over a timed `<progress>` filling 117 px a second, the
+      test and start texts), then the online page: the time, the
+      minutes to the departure from the first stop not passed, the
+      station it stands at or its next stop, the train's number and
+      MaSzyna's table (`displays.maszyna_table` on its full columns, the
+      blue dot where it stands), light grey by day, black at night; the
+      offline page without a timetable.
+    - `rozklad_ente_lok` (the EP09's Ente, shared): the Elf's Ente's start
+      (its `<start>` block written from `rozklad_ente.rml` by
+      `make-copies.py` in the work folder, which now also splices starts),
+      the search for 10 s, then MaSzyna's locomotive page (light by day,
+      dark at night: the train's details, clock, date, delay, the table on
+      its short columns with the green fill or line, the keys' names) or
+      the login page (clock, date, speed, the vehicle's name). MaSzyna's
+      own script fails while it searches (its header reads a table row not
+      drawn yet). Its made-up values (order number, braking %, engine
+      series and load) are left out, as the other Entes'. TSRE has no
+      italic face: Liberation Sans Italic is Noto Sans slanted.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,
