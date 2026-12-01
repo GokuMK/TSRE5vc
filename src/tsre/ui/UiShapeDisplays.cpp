@@ -327,7 +327,8 @@ void ShapeDisplays::push(RenderQueue &queue, ComplexShape &shape, unsigned int s
         s.square->material.textureId = -1;
         s.square->material.textureObject = texture;
         const QMatrix4x4 m = squareMatrix(shape, stateId, s.part, d);
-        s.square->msMatrix = queue.frameMatrix(m.constData());
+        std::copy(m.constData(), m.constData() + 16, s.matrix);
+        s.square->msMatrix = s.matrix;
         s.square->setSelectionId(selectionId);
         queue.submit(s.square, selectionId, RenderQueue::SUBMIT_ORDERED);
     }

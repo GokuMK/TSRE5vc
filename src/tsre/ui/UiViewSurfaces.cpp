@@ -259,6 +259,12 @@ bool ViewSurfaces::mirrorMatrices(const QMatrix4x4 &glass, const float *eye, flo
     return true;
 }
 
+int ViewSurfaces::budget() {
+    static const int views = qEnvironmentVariableIsSet("TSRE_VIEW_BUDGET")
+            ? std::max(0, qEnvironmentVariableIntValue("TSRE_VIEW_BUDGET")) : ViewBudget;
+    return views;
+}
+
 std::vector<int> ViewSurfaces::pick(const std::vector<qint64> &overdue, int budget) {
     std::vector<int> order;
     for (int i = 0; i < int(overdue.size()); ++i)
@@ -279,10 +285,13 @@ std::vector<ViewRequest> ViewSurfaces::due(const Renderer &renderer, const float
         return out;
     const qint64 now = nowMs();
     const QVector3D e(eye[0], eye[1], eye[2]);
+    // One budget for mirrors and cameras (the user, renderer task 53), the
+    // most overdue first: a mirror wants a picture every frame (overdue
+    // since it was drawn), a camera every RefreshRate (overdue past it).
+    std::vector<std::shared_ptr<ViewSurface>> candidates;
+    std::vector<ViewRequest> made;
+    std::vector<qint64> overdue;
     for (Kind kind : {Kind::Mirror, Kind::Camera}) {
-        std::vector<std::shared_ptr<ViewSurface>> candidates;
-        std::vector<ViewRequest> made;
-        std::vector<qint64> overdue;
         for (const auto &entry : entries) {
             std::shared_ptr<ViewSurface> s = entry->surface.lock();
             if (s == nullptr || s->kind != kind || s->placedFrame != frame)
@@ -309,10 +318,10 @@ std::vector<ViewRequest> ViewSurfaces::due(const Renderer &renderer, const float
             candidates.push_back(s);
             made.push_back(r);
         }
-        for (int i : pick(overdue, kind == Kind::Mirror ? MirrorBudget : CameraBudget)) {
-            out.push_back(made[size_t(i)]);
-            requested.push_back(candidates[size_t(i)]);
-        }
+    }
+    for (int i : pick(overdue, budget())) {
+        out.push_back(made[size_t(i)]);
+        requested.push_back(candidates[size_t(i)]);
     }
     return out;
 }

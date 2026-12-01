@@ -109,8 +109,8 @@ public:
     // more freed.
     void prepare(Renderer &renderer);
     // After the gather: the views due this frame (`frame` Renderer's
-    // frameNumber), at most MirrorBudget mirrors and CameraBudget cameras,
-    // the longest overdue first. Mirrors placed this frame, the eye
+    // frameNumber), at most budget() mirrors and cameras together (renderer
+    // task 53), the longest overdue first. Mirrors placed this frame, the eye
     // (submission space) in front of the glass within MirrorReach, while
     // reflections are on (Game::environmentMapEnabled); cameras placed and
     // shown this frame, due by their RefreshRate. None while the renderer
@@ -124,8 +124,10 @@ public:
     // How many surfaces are held (tests).
     int count() const;
 
-    static constexpr int MirrorBudget = 1;
-    static constexpr int CameraBudget = 1;
+    // Views a frame, mirrors and cameras together; TSRE_VIEW_BUDGET=n
+    // overrides it (to measure).
+    static constexpr int ViewBudget = 1;
+    static int budget();
     static constexpr float MirrorReach = 40.0f;
     static constexpr float Nearest = 0.05f;
     static constexpr float DefaultFarthest = 500.0f;

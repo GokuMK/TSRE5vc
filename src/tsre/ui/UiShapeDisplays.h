@@ -151,10 +151,15 @@ private:
     ViewSurfaces *registry = nullptr;
     // Per display: the texture given to the state, a square's item (its
     // producer's) and the part it hangs on (-1 the root; -2 not found yet).
+    // The square's matrix here, the same pointer each frame: motion blur
+    // knows a part by it (QueueRenderer::motionOf), and a matrix from the
+    // frame's storage made the square new each frame, blurred by the
+    // camera's motion as still world on a moving car (renderer task 53).
     struct Shown {
         unsigned int texture = 0;
         RenderItem *square = nullptr;
         int part = -2;
+        float matrix[16] = {};
     };
     std::vector<Shown> shown;
 };
