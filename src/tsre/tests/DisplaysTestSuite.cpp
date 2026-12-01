@@ -186,6 +186,17 @@ const char *const PresetDocument = R"(<rml>
 </body>
 </rml>)";
 
+// A device for the template's hidden game (tsre-device.lua): its start 10 s,
+// its app filling its screen.
+const char *const GameDocument = R"(<rml>
+<head><style>body { margin: 0; width: 320px; height: 200px; }
+#app-box { display: block; position: absolute; left: 0; top: 0; right: 0; bottom: 0; }</style></head>
+<body template="tsre-device" data-model="display">
+<start end="10"><step at="0"></step></start>
+<app><div id="app-box"></div></app>
+</body>
+</rml>)";
+
 // A document's own template named as TSRE's: refused, TSRE's kept.
 const char *const ImpostorTemplate = R"(<template name="tsre-device" content="impostor-content">
 <head></head>
@@ -530,6 +541,79 @@ void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const Q
     test.check(impostor && own != nullptr && own->GetElementById("impostor") == nullptr
                        && own->GetElementById("tsre-device") != nullptr && own->GetElementById("app") != nullptr,
                "a document's own template named tsre-device refused: TSRE's used");
+}
+
+// The device template's hidden game (tsre-device.lua; the user, 2026-12-01:
+// an easter egg testing a cab screen's touch): a tap on the screen while the
+// device starts opens it over the screen, a 9 x 9 field; a tap on a cell
+// opens cells; its close button gives the app back; five taps in the
+// screen's top-left corner open it again once the device runs, four do not;
+// the power off closes it.
+void checkDeviceGame(TokenTest::Suite &test, const QString &gamePath) {
+    Ui::Display display(320, 200);
+    Rml::DataModelConstructor constructor = display.context() != nullptr
+            ? display.context()->CreateDataModel("display") : Rml::DataModelConstructor();
+    const bool loaded = constructor && display.load(gamePath);
+    Rml::ElementDocument *document = display.document();
+    Rml::Context *context = display.context();
+    test.check(loaded && document != nullptr, "a device document for the template's game loads");
+    if (!loaded || document == nullptr)
+        return;
+    Ui::DeviceStart start;
+    start.read(document);
+    const auto tapAt = [&](float x, float y) {
+        context->Update();
+        context->ProcessMouseMove(int(x), int(y), 0);
+        context->ProcessMouseButtonDown(0, 0);
+        context->ProcessMouseButtonUp(0, 0);
+        context->Update();
+    };
+    // An element's middle (none: off the screen).
+    const auto tap = [&](Rml::Element *e) {
+        if (e == nullptr)
+            return tapAt(-10.0f, -10.0f);
+        const Rml::Vector2f at = e->GetAbsoluteOffset(Rml::BoxArea::Border);
+        const Rml::Vector2f size = e->GetBox().GetSize(Rml::BoxArea::Border);
+        tapAt(at.x + size.x / 2.0f, at.y + size.y / 2.0f);
+    };
+    const auto opened = [&]() {
+        Rml::Element *game = document->GetElementById("tsre-game");
+        return game != nullptr && game->IsClassSet("open");
+    };
+    const auto cells = [&]() {
+        Rml::Element *grid = document->GetElementById("tsre-game-grid");
+        return grid != nullptr ? grid->GetNumChildren() : 0;
+    };
+    const auto openCells = [&]() {
+        Rml::ElementList open;
+        document->GetElementsByClassName(open, "open");
+        return int(open.size()) - (opened() ? 1 : 0);
+    };
+    const auto byClass = [&](const char *name) -> Rml::Element * {
+        Rml::ElementList found;
+        document->GetElementsByClassName(found, name);
+        return found.empty() ? nullptr : found[0];
+    };
+    start.apply(true, 0.5 * start.scale());
+    tapAt(160.0f, 100.0f);
+    const bool fromStart = opened() && cells() == 81;
+    tap(document->GetElementById("tsre-game-c41"));
+    const int dug = openCells();
+    tap(byClass("tsre-game-close"));
+    const bool closed = !opened() && cells() == 0;
+    test.check(document->IsClassSet("tsre-starting") && fromStart && dug > 0 && closed,
+               QString("the hidden game: a tap on the starting device opens it (%1), a tap on a cell opens %2 cells, "
+                       "its close button closes it (%3)").arg(fromStart).arg(dug).arg(closed));
+    start.apply(true, 20.0 * start.scale());
+    for (int i = 0; i < 4; ++i)
+        tapAt(4.0f + float(i), 6.0f);
+    const bool fourNot = !opened();
+    tapAt(10.0f, 10.0f);
+    const bool five = opened() && cells() == 81;
+    start.apply(false, 0.0);
+    test.check(document->IsClassSet("tsre-off") && fourNot && five && !opened(),
+               QString("the hidden game once the device runs: four taps in the corner do not open it (%1), five do "
+                       "(%2), the power off closes it").arg(fourNot).arg(five));
 }
 
 // A view surface's pictures with OpenGL (task scripting 11): a renderer's
@@ -2218,6 +2302,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     const QString viewPath = write("view.rml", ViewDocument);
     const QString luaDataPath = write("lua-data.rml", LuaDataDocument);
     const QString presetPath = write("preset.rml", PresetDocument);
+    const QString gamePath = write("game.rml", GameDocument);
     write("impostor.rml", ImpostorTemplate);
     const QString impostorPath = write("own-template.rml", ImpostorDocument);
     // A route's document and its picture, in their folders.
@@ -2245,6 +2330,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
                 viewPath, luaDataPath);
     checkDisplayFocus(test);
     checkDeviceStart(test, presetPath, impostorPath);
+    checkDeviceGame(test, gamePath);
     checkRhi(test, path, viewPath);
 
     Ui::Runtime::stop();

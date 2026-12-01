@@ -220,3 +220,40 @@ The Elf's Ente terminal (`rozklad_ente.rml`, task maszyna 08) needed:
   the terminal's GPS box. PRUDNIK gives 50.3 N, 17.6 E.
 - **display-render:** a train's stops, booked times, delay and car numbers
   in the JSON; a display's `params` (the Impuls's variant).
+
+## The hidden game (2026-12-01)
+
+The user asked for an easter egg that tests a cab screen's touch in
+practice, with small cells: a mines game in every display on the template.
+It is left out of the guides on purpose.
+- **Opening it:** a tap on the screen while the device starts, or five
+  taps in the screen's top-left corner (15 % of its width and height, at
+  least 24 px) within 2 s of each other once it runs. Only the fifth tap
+  is held back from the app.
+- **The game:** `Miny`, over the device's screen (`#tsre-device`, so
+  the Impuls monitor's game fits the monitor). A title bar with its
+  close button, a row with the mines left, New, Dig / Flag (a touch has
+  no right button), the sizes S 9 x 9 (10 mines), M 16 x 16 (40) and
+  L 30 x 16 (99; turned upright on a screen taller than wide), and the
+  seconds. The field is as large as fits: L on the Impuls monitor has
+  cells of 18 px. A press darkens the cell under the finger until its
+  release, so a miss is visible. The first tap never hits a mine. A tap
+  on an opened number with as many flags around it opens the rest
+  around it. The size and mode are kept until the document reloads.
+- **Closing it:** its close button, or the power going off (hidden while
+  off at once). The app was running under it all along.
+- **How it is built:** TSRE's files only, no C++. `tsre-device.rml`
+  links `tsre-device.lua`, which RmlUi runs once: in the document TSRE
+  links the templates with as it loads them. A document using the
+  template through its body gets only the template's markup and (from
+  TSRE) its style sheet. `#tsre-device`'s `onmousedown` calls
+  `tsreDeviceTouch`, and the game's own elements call `tsreDeviceGame`.
+  Each display's game is kept under an id on its body
+  (`tsre-game`), and its looks are in `tsre-device.rcss`
+  (`.tsre-game-*`). The look is TSRE's own: no Windows chrome.
+- **Checks:** the displays suite (a tap on a starting device opens it,
+  a cell tap opens cells, the close button, four corner taps not, five
+  yes, the power off). display-render frames (a test device, a lost
+  game, the Impuls monitor and the Aksel) with their JSON are in the
+  work folder's `shared/game/` (task maszyna 08's, outside the
+  repository).
