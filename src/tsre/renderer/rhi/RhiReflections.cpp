@@ -20,6 +20,7 @@
 #include <tsre/ogl/GLUU.h>
 #include <tsre/renderer/ViewRequest.h>
 #include <array>
+#include <cmath>
 #include <QDebug>
 #include <QFloat16>
 #include <QMatrix4x4>
@@ -529,6 +530,7 @@ void RhiRenderer::drawViews(std::vector<ViewRequest> &requests, const ViewLimits
         target.openGlRows = request.bottomRowFirst;
         beginOffscreen(TargetViewSurface, &target, gluu->skyColor);
         drawingViewTexture = request.texture;
+        viewCloudsApplied = false;
         const std::array<float, 4> frustum = {request.frustum[0], request.frustum[1], request.frustum[2],
                                               request.frustum[3]};
         LayeredView view;
@@ -545,11 +547,14 @@ void RhiRenderer::drawViews(std::vector<ViewRequest> &requests, const ViewLimits
         view.clipPlane = request.clips ? request.plane : nullptr;
         view.flipped = request.flipped;
         renderLayeredView(view);
-        drawingViewTexture = 0;
         if (currentTarget == TargetViewSurface) {
+            // The clouds, if no later pass of the view drew them.
+            applySecondaryClouds();
             flushTarget();
             currentTarget = TARGET_VIEW;
         }
+        exposeView(target);
+        drawingViewTexture = 0;
         RhiRenderSurface *s = surface();
         if (s != nullptr && s->frame().commandBuffer != nullptr) {
             QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
@@ -573,13 +578,68 @@ void RhiRenderer::releaseViewTarget(unsigned int handle) {
         targets[TargetViewSurface].keys.clear();
         targets[TargetViewSurface].bindings.clear();
     }
+    // Its clouds draw into its colour and read its depth.
+    releaseViewClouds(handle);
     // Its pipelines are the template's: left to the last view.
     found->second.sharedPass = nullptr;
     releaseAttachments(found->second);
     RhiTextures::release(handle);
     viewTargets.erase(found);
-    if (viewTargets.empty())
+    if (viewTargets.empty()) {
+        // Made for the template's pass; a frame may hold it still.
+        if (viewExposurePipeline != nullptr)
+            viewExposurePipeline->deleteLater();
+        if (viewExposureBindings != nullptr)
+            viewExposureBindings->deleteLater();
+        viewExposurePipeline = nullptr;
+        viewExposureBindings = nullptr;
         releaseAttachments(viewTemplate);
+    }
+}
+
+void RhiRenderer::exposeView(Attachments &target) {
+    const float scale = std::pow(autoExposure(), 1.0f / 2.2f);
+    RhiRenderSurface *s = surface();
+    if (std::abs(scale - 1.0f) < 1e-3f || s == nullptr || s->frame().commandBuffer == nullptr || !target.valid())
+        return;
+    if (viewExposurePipeline == nullptr) {
+        static QShader vertex, fragment;
+        if (!fragment.isValid()) {
+            vertex = bakeInline(fullScreenVertex(rhi).constData(), QShader::VertexStage, rhi);
+            fragment = bakeInline("#version 440\nlayout(location = 0) out vec4 fragColor;\n"
+                                  "void main() { fragColor = vec4(0.0); }\n",
+                                  QShader::FragmentStage, rhi);
+        }
+        viewExposureBindings = rhi->newShaderResourceBindings();
+        viewExposureBindings->create();
+        QRhiGraphicsPipeline *pipeline = rhi->newGraphicsPipeline();
+        pipeline->setShaderStages({{QRhiShaderStage::Vertex, vertex}, {QRhiShaderStage::Fragment, fragment}});
+        pipeline->setShaderResourceBindings(viewExposureBindings);
+        pipeline->setRenderPassDescriptor(target.pipelinePass());
+        pipeline->setFlags(QRhiGraphicsPipeline::UsesBlendConstants);
+        // The colour there times the constant; alpha kept.
+        QRhiGraphicsPipeline::TargetBlend blend;
+        blend.enable = true;
+        blend.srcColor = QRhiGraphicsPipeline::Zero;
+        blend.dstColor = QRhiGraphicsPipeline::ConstantColor;
+        blend.srcAlpha = QRhiGraphicsPipeline::Zero;
+        blend.dstAlpha = QRhiGraphicsPipeline::One;
+        pipeline->setTargetBlends({blend});
+        if (!pipeline->create()) {
+            delete pipeline;
+            return;
+        }
+        viewExposurePipeline = pipeline;
+    }
+    QRhiCommandBuffer *cb = s->frame().commandBuffer;
+    cb->beginPass(target.targets[0], Qt::black, {1.0f, 0});
+    cb->setGraphicsPipeline(viewExposurePipeline);
+    cb->setViewport(QRhiViewport(0, 0, float(target.size.width()), float(target.size.height())));
+    cb->setShaderResources(viewExposureBindings);
+    // Over 1 by night (an extended colour).
+    cb->setBlendConstants(QColor::fromRgbF(scale, scale, scale, 1.0f));
+    cb->draw(3);
+    cb->endPass();
 }
 
 void RhiRenderer::releaseViewTargets() {

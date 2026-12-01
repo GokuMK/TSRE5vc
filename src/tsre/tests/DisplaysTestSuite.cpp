@@ -52,6 +52,7 @@
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
 #include <QTemporaryDir>
+#include <QtMath>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -596,15 +597,35 @@ void checkViewsOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QS
         document.release(renderer);
     }
     {
-        // A mirror's placeholder: drawn once at its size (256 pixels along
-        // the glass's longer side), its colour bars at the top left, its
-        // grey ramp's white at the bottom right; freed when no one holds it.
+        // No placeholder unless asked for (the user 2026-12-01): a mirror's
+        // texture none until the renderer's view.
         Ui::ViewSurfaces surfaces;
         ShapeDisplays::Display block;
         block.kind = ShapeDisplays::Display::Kind::Mirror;
         block.name = "left";
         block.size[0] = 0.2f;
         block.size[1] = 0.3f;
+        Ui::ViewSurfaces::forceMode(Ui::ViewSurfaces::Mode::Views);
+        std::shared_ptr<Ui::ViewSurface> mirror = surfaces.make(block, {});
+        surfaces.prepare(renderer);
+        test.check(mirror->texture == 0 && !mirror->placeholder && mirror->version == 0,
+                   QString("a mirror shows no placeholder by default (texture %1)").arg(mirror->texture));
+        mirror.reset();
+        surfaces.prepare(renderer);
+        Ui::ViewSurfaces::forceMode(std::nullopt);
+    }
+    {
+        // A mirror's placeholder (TSRE_VIEW_SURFACES=placeholder): drawn once
+        // at its size (256 pixels along the glass's longer side), its colour
+        // bars at the top left, its grey ramp's white at the bottom right;
+        // freed when no one holds it.
+        Ui::ViewSurfaces surfaces;
+        ShapeDisplays::Display block;
+        block.kind = ShapeDisplays::Display::Kind::Mirror;
+        block.name = "left";
+        block.size[0] = 0.2f;
+        block.size[1] = 0.3f;
+        Ui::ViewSurfaces::forceMode(Ui::ViewSurfaces::Mode::Placeholders);
         std::shared_ptr<Ui::ViewSurface> mirror = surfaces.make(block, {});
         surfaces.prepare(renderer);
         const unsigned int texture = mirror->texture;
@@ -617,6 +638,7 @@ void checkViewsOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QS
         const bool once = mirror->version == 1;
         mirror.reset();
         surfaces.prepare(renderer);
+        Ui::ViewSurfaces::forceMode(std::nullopt);
         test.check(size == QSize(171, 256) && drawn && once && surfaces.count() == 0 && !f->glIsTexture(texture),
                    QString("OpenGL: a mirror's placeholder drawn once at its size (%1x%2), freed with its surface: "
                            "%3 %4")
@@ -1248,7 +1270,7 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
             "\tESD_TSRECamera ( Name ( \"rear-left\" ) ShapeHierarchy ( \"LUSTERKO_L\" ) Position ( -1.6 2.9 0.4 )\r\n"
             "\t\tRotation ( 0 180 0 ) Fov ( 50 ) Resolution ( 320 240 ) RefreshRate ( 0.1 ) Far ( 300 ) )\r\n"
             "\tESD_TSREMirror ( Name ( left ) ShapeHierarchy ( szybka ) Position ( 0 0 0.002 ) Size ( 0.22 0.33 0 ) Far ( 200 )\r\n"
-            "\t\tOutline ( -0.5 -0.5 0.5 -0.5 0.5 0.3 0.3 0.5 -0.5 0.5 ) )\r\n"
+            "\t\tOutline ( -0.5 -0.5 0.5 -0.5 0.5 0.3 0.3 0.5 -0.5 0.5 ) Aim ( 3 -2.5 ) )\r\n"
             "\tESD_TSREDisplay ( View ( \"rear-left\" ) Image ( \"monitor.ace\" ) )\r\n"
             "\tESD_TSREDisplay ( View ( rear-left ) Position ( 0 1 0 ) Size ( 0.3 0.2 0 ) )\r\n"
             "\tESD_TSRECamera ( Position ( 0 0 0 ) )\r\n"
@@ -1267,10 +1289,11 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
     const auto describe = [](const QVector<ShapeDisplays::Display> &list) {
         QStringList out;
         for (const ShapeDisplays::Display &d : list)
-            out << QString("%1 %2 %3 %4 %5 %6x%7 %8 %9 %10 %11 %12")
+            out << QString("%1 %2 %3 %4 %5 %6x%7 %8 %9 %10 %11 %12 %13 %14")
                            .arg(int(d.kind)).arg(d.name, d.view, d.hierarchy, d.image).arg(d.resolution[0])
                            .arg(d.resolution[1]).arg(double(d.fov)).arg(double(d.farthest))
-                           .arg(double(d.refreshSeconds)).arg(d.square).arg(d.outline.size());
+                           .arg(double(d.refreshSeconds)).arg(d.square).arg(d.outline.size())
+                           .arg(double(d.aim[0])).arg(double(d.aim[1]));
         return out.join(" | ");
     };
     bool fields = read.size() == 4;
@@ -1283,6 +1306,7 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
                 && mirror.kind == Kind::Mirror && mirror.name == "left" && mirror.square
                 && std::abs(mirror.size[0] - 0.22f) < 1e-6f && mirror.farthest == 200.0f
                 && mirror.outline.size() == 10 && std::abs(mirror.outline[5] - 0.3f) < 1e-6f
+                && mirror.aim[0] == 3.0f && mirror.aim[1] == -2.5f && camera.aim[0] == 0.0f
                 && camera.outline.isEmpty()
                 && onImage.kind == Kind::View && onImage.view == "rear-left" && onImage.image == "monitor.ace"
                 && !onImage.square && onSquare.kind == Kind::View && onSquare.square
@@ -1409,6 +1433,36 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
                QString("a mirror's view: each texel shows what the eye sees through its place on the glass, a "
                        "corner the texture's corner (%1 %2), the near plane the glass's, the picture flipped; none "
                        "from behind:").arg(corner.x()).arg(corner.y()) + where);
+
+    // The glass turned 10 degrees in its housing (Aim): the eye reflected in
+    // the turned plane, the picture still on the glass. Its centre shows the
+    // ray from the eye reflected there (turned 20 degrees from the glass's
+    // own); a point lands where the line from that reflected eye crosses
+    // the glass; the near plane and the clip the glass's own.
+    const float turn = qDegreesToRadians(10.0f);
+    const QVector3D aimed(std::sin(turn), 0.0f, std::cos(turn));
+    const QVector3D centre(0.0f, 1.0f, 0.0f), eyeAt(eye[0], eye[1], eye[2]);
+    const QVector3D turnedEye = eyeAt - 2.0f * QVector3D::dotProduct(eyeAt - centre, aimed) * aimed;
+    ViewRequest turned;
+    bool turnedLands = Ui::ViewSurfaces::mirrorMatrices(glass, eye, 200.0f, turned, &aimed);
+    const QVector3D incoming = (centre - eyeAt).normalized();
+    const QVector3D outgoing = incoming - 2.0f * QVector3D::dotProduct(incoming, aimed) * aimed;
+    const QVector3D middle = project(turned, centre + 50.0f * outgoing);
+    for (const QVector3D &p : {QVector3D(1.5f, 0.5f, 6.0f), QVector3D(-2.0f, 2.0f, 1.0f)}) {
+        const QVector3D ndc = project(turned, p);
+        const float u = (ndc.x() + 1.0f) * 0.5f, v = (1.0f - ndc.y()) * 0.5f;
+        const QVector3D onGlass = glass.map(QVector3D(0.5f - u, 0.5f - v, 0.0f));
+        const float t = -turnedEye.z() / (p.z() - turnedEye.z());
+        turnedLands = turnedLands && (onGlass - (turnedEye + t * (p - turnedEye))).length() < 1e-3f;
+    }
+    const bool turnedAway = std::acos(std::clamp(QVector3D::dotProduct(outgoing, (centre - reflected).normalized()),
+                                                 -1.0f, 1.0f)) > qDegreesToRadians(19.0f);
+    test.check(turnedLands && turnedAway && std::abs(middle.x()) < 1e-3f && std::abs(middle.y()) < 1e-3f
+                       && (QVector3D(turned.eye[0], turned.eye[1], turned.eye[2]) - turnedEye).length() < 1e-4f
+                       && std::abs(turned.nearest + turnedEye.z()) < 1e-4f && std::abs(turned.plane[2] - 1.0f) < 1e-5f,
+               QString("a mirror's glass turned 10 degrees in its housing (Aim): its centre shows the ray reflected "
+                       "in the turned glass (%1 %2), each texel still on the glass, the near plane and the clip the "
+                       "glass's").arg(middle.x()).arg(middle.y()));
 
     // The registry: a camera by name, its owner's first, then its train's
     // nearest car's; a Train display's (car -1) its first car's; a placed

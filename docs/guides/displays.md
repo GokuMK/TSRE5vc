@@ -612,6 +612,7 @@ ESD_TSREDisplay (
 | `ShapeHierarchy`, `Position`, `Rotation` | `Position` required | `Position` required | As a square's (section 4). A camera looks the way a square faces (+z after its turn), its up +y. A mirror's glass is the square, reflecting on the side it faces. Both move with their matrix: a folding arm takes them along. |
 | `Size` | | Required | The glass's width and height in metres (the third value 0). |
 | `Outline` | | Optional | The glass's shape where it is not the whole square (an analog mirror's rounded or cut corners): its edge's corners in order, `x y` pairs in the square's own units, -0.5 to 0.5 (+x the picture's left, as the square's texture; +y its top), either way round, at least three. The mirror is drawn in that shape, its view still the square's. |
+| `Aim` | | Optional | The glass turned in its housing, `x y` in degrees: about the square's own x, then its own y, as `Rotation` turns it. The square stays on the model; only what the mirror reflects turns, by twice the angle. For a model whose mirror arm does not turn the glass towards the driver: a few degrees. |
 | `Fov` | Optional, 60 | | The camera's vertical field of view in degrees. |
 | `Resolution` | Optional, 512 × 384 | Optional, 256 pixels along the glass's longer side | Its picture in pixels. |
 | `RefreshRate` | Optional | | Seconds between a camera's pictures (`0.066`: 15 a second); none: as often as the frame's budget lets. |
@@ -628,19 +629,25 @@ Showing a camera:
 - A name finds the vehicle's own camera first, then the nearest car's in
   its train: a cab's monitor shows the cameras on the unit's other cars.
 
-Mirrors follow Settings → Rendering → Reflections: with reflections off,
-a mirror shows the model's own glass.
+Mirrors follow Settings → Rendering → Reflections → Render environment
+map: with it off, a mirror shows the model's own glass.
 
-Each frame draws at most one mirror (one in front of the eye, within
-40 m) and one camera (one shown in that frame, due by its
-`RefreshRate`), the longest waiting first.
+Both renderers draw the views: the sky, the terrain and the objects as
+the main view shows them (and the clouds with QRhi, as the environment
+map has them). Each frame draws one view, mirrors and cameras together,
+the one waiting longest first: a mirror within 40 m whose glass faces the
+eye, a camera while a picture showing it is on the screen and its
+`RefreshRate` has passed. For now the views take the environment map's
+values: its face size along a view's longer side, its object distance and
+its limits; `Resolution` (its aspect kept) and `Far` are recommendations
+for later.
 
-Until TSRE's renderers draw the views (a renderer task), each camera and
-mirror shows a placeholder: colour bars, its name, `camera` or `mirror`.
-That is enough to place them and to lay out monitors. For tests,
-`TSRE_VIEW_SURFACES=placeholder` keeps the placeholders and
+Before a camera's or a mirror's first view nothing is shown: a mirror's
+glass is the model's own, a monitor its own picture. To place cameras and
+mirrors, `TSRE_VIEW_SURFACES=placeholder` shows placeholders instead of
+the views: colour bars, the name, `camera` or `mirror`.
 `TSRE_VIEW_SURFACES=off` leaves cameras and mirrors out.
 
-Not yet: route cameras (platform monitors), a closer look (E) at a
-monitor and touch on it, mirrors found in a model without an `.sd`
-(MaSzyna's).
+Not yet: the lamps' glow in the views, route cameras (platform monitors),
+a closer look (E) at a monitor and touch on it, mirrors found in a model
+without an `.sd` (MaSzyna's).

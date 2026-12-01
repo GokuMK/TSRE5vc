@@ -172,11 +172,12 @@ The user's points first, then what the code showed.
   the top row first. The views share the cube's cheap shadow lookups and
   its draws within its limits (`cubeLikeTarget`), not its band-uniform
   shortcut (the water's reflection changes the frame's uniforms between).
-- **Colours (step 3 corrected):** the texture holds the scene at the main
-  view's exposure before its tone mapping, as the water's reflection does;
-  the glass shows it as painted (its exposure undone) and the main view
-  tone-maps it once with the rest. A tone-mapped picture there would be
-  tone-mapped twice.
+- **Colours (step 3 corrected):** the texture holds the scene's display
+  colour with the main view's exposure in it, before the tone curve: the
+  glass shows a texel as painted (`unlitScale` undoes the exposure) and the
+  final pass applies the curve once with the rest. A tone-mapped picture
+  there would be curved twice. (The exposure itself was added later the
+  same day, below.)
 - **The cube's values for now** (review): the cube's face size along a
   view's longer side (the `.sd`'s aspect kept), its limits
   (`RouteEditorGLWidget::environmentLimits`). **The gather all round:**
@@ -199,21 +200,68 @@ Measured:
   left left, the mirror's flip); 87 passed, 2 failed (`QFile::link` makes
   a `.lnk` on Windows, not a link: unrelated).
 
-Seen and open:
-- **QRhi's orientation** rests on the convention (a render target without
-  OpenGL's row order holds the view's top first, as the documents' QRhi
-  test checks); no scene readback test exists for QRhi. The Impuls's
-  mirrors show the cab too closely to tell; to confirm with a camera on a
-  monitor (its horizon).
-- **The Impuls's mirrors show the cab:** its window frame and desk. A glass
-  facing the driver squarely shows the room behind him; a real mirror is
-  angled to show the train's side. The set's glass angle (content), not
-  the renderer: to check with the set's writer.
-- **The Impuls's monitor** stayed dark in the captures (its document not
-  started): its cameras' pictures not yet seen.
-- Not yet: clouds in the views (only the cube and the water's reflection
-  draw secondary clouds), the lamps' glow splats, a level-of-detail bias,
-  the own train's exterior from the cab (step 5), QRhi readback test.
+Seen (the user, the same day):
+- **QRhi's orientation:** the right Impuls's monitor shows its cameras
+  upright (QRhi). The captures had a different Impuls.
+- **The Impuls's mirrors** are folded by default (the cab's `mirrors`
+  switch, Shift+V, unfolds them); folded, a glass faces the cab. Unfolded,
+  they show the train's side and the ground, not angled for the driver's
+  eye (content): `Aim` below turns the glass in its housing.
+
+## Later the same day (2026-12-01)
+
+- **`Aim ( x y )`** (the user: for models whose mirror arm does not turn):
+  an `ESD_TSREMirror`'s glass turned in its housing, degrees about the
+  square's own x, then y, as its `Rotation` (`ShapeDisplays::Display::aim`,
+  mirrored with it for glTF axes). `Ui::ShapeDisplays::squareMatrix(...,
+  aimed)` gives the turned glass's face (`ViewSurface::aimedFace`);
+  `ViewSurfaces::mirrorMatrices` reflects the eye in that plane through the
+  glass's centre, the frustum, near plane and clip still the glass's own
+  (the picture fits the square, the housing stays out). Exact for the eye,
+  approximate at the glass's edges: a few degrees.
+- **Clouds in the views (QRhi):** each view a `CloudView` of its own (its
+  history; drawn every few frames from its own camera) at the cube's preset,
+  `applySecondaryClouds` for `TargetViewSurface`; the first view's owns the
+  pipelines the others share, all freed with it (`releaseViewClouds`, also
+  from `releaseCloudBuffers`). `TSRE_VIEW_CLOUDS=0` leaves them out (to
+  measure). The OpenGL renderer draws no clouds anywhere. Checked that they
+  are made and drawn (a trace); not seen in a picture: from the driver's
+  seat and from every eye tried outside, the Impuls's mirrors show the train
+  and the ground, not open sky.
+- **The views' exposure:** the glass's light material (-8) and the PBR
+  unlit preset undo the exposure (`unlitScale`), so a texel reached the
+  screen without it: right at noon (exposure 1.19), far too dark by dusk and
+  night. `RhiRenderer::exposeView` scales a view's colour by
+  exposure^(1/2.2) after it is drawn (a blend pass, its constant; one
+  pipeline for all views). The same for the monitor's `view:` pictures.
+- **A crash, found and fixed:** the user saw Windows' "memory at
+  0xFFFFFFFFFFFFFFFF could not be read". amdvlk64 at the frame's end; the
+  validation layer: a pipeline barrier on a freed buffer. In about a third
+  of the captures with views (none without): a view's placeholder drawn at
+  the frame's start (`drawUiTextures`, several times in a frame of the first
+  view's loading) and let go in the same frame once its view was drawn
+  (`ViewSurfaces::prepare` → `releaseUiTexture`): its `RhiUiDrawer` deleted
+  its buffers at once, and QRhi's pass tracking read them at the frame's
+  end. The drawer's destructor now uses `deleteLater` (deferred within a
+  frame, a plain delete outside one). After it: 0 of 6 runs with the
+  error, all written. Found with gdb at the validation layer's break and a
+  log of `QRhiBuffer`s made and deleted (`C:\dev\tools\tsre-capture`:
+  `capgdb.ps1`, `qrhibuffers.py`).
+- **No placeholders by default** (the user): before a surface's first view
+  nothing is shown (a mirror's glass is the model's, a monitor its own
+  picture); `TSRE_VIEW_SURFACES=placeholder` shows them instead of the
+  views, to place cameras and mirrors (`ViewSurfaces::forceMode` for
+  tests).
+- The guide (`docs/guides/displays.md`, `.pl.md`, section 12): `Aim`, the
+  views drawn, the budget, the environment map's values, the placeholders.
+- Tests: the displays suite, `Aim` read from the `.sd`; a glass turned 10
+  degrees shows the ray reflected in it at its centre (20 degrees), each
+  texel still on the glass; no placeholder by default, one with
+  `placeholder`: 89 passed, 2 failed (the `.lnk` ones).
+
+Not yet: the lamps' glow splats in the views, a level-of-detail bias, the
+own train's exterior from the cab (step 5), a QRhi readback test; the
+views' cost with the cube's (later, the user).
 
 ## Trying it
 
@@ -236,12 +284,12 @@ ESD_TSREDisplay ( View ( "rear-left" ) Position ( -1.46 1.8 4.0 ) Rotation ( 0 -
 
 (the ED78's left side, `OR_PSK_NEW/TRAINS/TRAINSET/ED78_31WE`); the Shape
 Viewer's capture (`--test-suite shape-viewer-capture`) shows the
-placeholders today.
+placeholders with `TSRE_VIEW_SURFACES=placeholder`.
 
 Content to test on: the set `~/view-surfaces/sets/maszyna-sd-views-20261130.zip`
 (MaSzyna's mirrors on their glass, the Impuls's four mirror cameras; unzip
 over MaSzyna's root or a copy of it) and the Impuls's monitor document
 (`newag_lusterka.rml` in the user's `assets/displays`): an Impuls driven or
 ridden, its cab's monitor showing the cameras, its mirrors the scene. In the route view the vehicle in a consist, driven or
-ridden. `TSRE_VIEW_SURFACES=placeholder` keeps the placeholders,
-`TSRE_VIEW_SURFACES=off` leaves the surfaces out.
+ridden. `TSRE_VIEW_SURFACES=placeholder` shows placeholders instead of
+the views, `TSRE_VIEW_SURFACES=off` leaves the surfaces out.

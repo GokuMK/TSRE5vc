@@ -840,6 +840,15 @@ private:
     CloudView environmentClouds[6];
     int environmentFace = -1;
     bool environmentCloudsApplied = false;
+    // The cameras' and mirrors' clouds (renderer task 53), by their view's
+    // handle, at the cube's preset (the views take the cube's values for
+    // now): the first made owns the pipelines the others use, all freed
+    // with it.
+    std::unordered_map<unsigned int, CloudView> viewClouds;
+    unsigned int viewCloudsOwner = 0;
+    bool viewCloudsApplied = false;
+    // A view's clouds (0: every view's).
+    void releaseViewClouds(unsigned int handle = 0);
     // Each target's scene band projection scale (x, y), for the clouds.
     float bandScale[TargetCount][2] = {};
     bool createCloudView(CloudView &v, const QSize &viewSize, int pixels, QRhiTexture *color,
@@ -1659,6 +1668,14 @@ private:
     // The view being drawn: its own glass (or a display showing it) left
     // out, as a texture cannot be sampled where it is drawn.
     unsigned int drawingViewTexture = 0;
+    // A view's colour times the main view's exposure (as display colour,
+    // exposure^(1/2.2)), drawn: the glass and the documents showing it show
+    // a texel as painted (unlitScale undoes the exposure), so the picture
+    // carries it and looks as the scene does at any hour. One pipeline for
+    // all views (their template's pass), freed with the template.
+    QRhiGraphicsPipeline *viewExposurePipeline = nullptr;
+    QRhiShaderResourceBindings *viewExposureBindings = nullptr;
+    void exposeView(Attachments &target);
     QRhiTexture::Format surfaceFormat() const;
     void releaseViewTarget(unsigned int handle);
     void releaseViewTargets();
