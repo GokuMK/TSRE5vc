@@ -262,6 +262,11 @@ function luaDataCheck(document)
     ok = ok and f.minutes_until("10:01", 36030, "up") == 1 and f.minutes_until("10:01", 36030) == 0
         and f.pad(5, 2) == "05" and f.cycle(4, 3, "a", "b") == "b" and f.seven_segment(12, 1, 3) == "seg-b seg-c"
         and f.seven_segment(12, 0, 3) == "" and f.default("", "-") == "-" and f.bit(5, 4) == true
+    -- A value counting as on (displays.common): the text a vehicle
+    -- publishes ("closed", "up") on, other text ("open", "down") off.
+    local c = require "displays.common"
+    ok = ok and c.on(d.eng.circuitBreaker) and not c.on(d.eng.pantographs) and c.on(" Up ") and c.on(true)
+        and c.on(2) and not c.on(0) and not c.on("") and not c.on(nil) and not c.on("eco")
     document.style["background-color"] = ok and "#00ff00" or "#0000ff"
 end
 </script>
@@ -721,6 +726,8 @@ void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QStrin
     data.eng.insert("speed", 12.5);
     data.eng.insert("doors", true);
     data.eng.insert("mode", QString("eco"));
+    data.eng.insert("circuitBreaker", QString("closed"));
+    data.eng.insert("pantographs", QString("down"));
     Ui::DisplayDocument::Car car;
     car.name = "x|y";
     car.eng = data.eng;
@@ -731,8 +738,8 @@ void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QStrin
     const QByteArray rows = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
     test.check(!rows.isEmpty() && looks(at(rows, 64, 32, 16), 0, 255, 0),
                "a document's Lua reads its data as `display` (stops, cars and their values, its car, values, "
-               "parameters, device, clock) and calls TSRE's document functions (tsre.document; minutes_until "
-               "rounding up): " + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 32, 16))));
+               "parameters, device, clock), calls TSRE's document functions (tsre.document; minutes_until "
+               "rounding up) and reads published text as on (displays.common: \"closed\" on, \"down\" off): " + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 32, 16))));
     document.release(renderer);
 }
 

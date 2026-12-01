@@ -1085,6 +1085,56 @@ the Impuls's review from it and the Elf's.
       of MaSzyna scripts a TSRE document stands for, used where no
       document of the script's own name is found (a pack may still bring
       one).
+    - `rg_sti4` (the EP07P's R&G STI-4 radio, `4e_v1/DISPLAYS`): two
+      lines of 16 characters; without a train "R&G STI-4" and the date
+      and time, with one the route text (">" the channel, the train's
+      number, its destination in capitals) running a character every
+      half second, the channel under it. MaSzyna picks the channel at
+      random (1 to 15); here it comes from the train's number.
+    - `vo67` (the EP09's VO67 radio, `ep09_v1/DISPLAYS`): with the radio
+      on (`eng.cabRadio`) the T-CZ start 35 s, then the train's number,
+      channel, volume step and frequency; switched off, MaSzyna's train
+      driving off 15 s and "Systém vypnut" 5 s, then dark. Its Lua keeps
+      MaSzyna's two counters (seconds on, seconds off); the radio on when
+      first drawn is working at once. MaSzyna's slips not copied: the
+      volume's V5 and V6 overlap (both drawn from 0.8 to 0.9), and the
+      train's counter is never reset (a second switching off draws it off
+      the screen).
+    - `gsp_ft95` (the EU47's GSP FT95 display, `e186_v2/DISPLAYS`):
+      "ID:" with the train's number, "GPS", its destination, the station
+      it stands at or its next stop, the date and the time.
+    - `macrosystem_skm` (the EN57AKM's SKM Macrosystem display, shared):
+      the time for its 20 s start, then the train's number and destination
+      or the time and dots. MaSzyna's colon after the minutes before 10
+      past is a slip, not copied.
+    - `screen_en57km` (the EN57KM's traction screen, `en57km_v1/DISPLAYS`):
+      the state line by MaSzyna's rules (choppers off, charging, ready,
+      the drive working or not), the 24 V, 3x400 V and 110 V lines, the
+      choppers' charge, the force, line voltage and current bars with
+      MaSzyna's fixed-width numbers, ALARM! on an overload.
+    - **Off is the texture** on screens with the device template whose
+      picture shows while off (`srg3000p`, `macrosystem_skm`): the
+      template hides its content and paints the device black while off,
+      so they show their content again (`#tsre-device-content`) and clear
+      the black; the start and the app stay hidden (`UiDeviceStart`).
+      `srg3000p` was black while off before (its comment said the
+      texture).
+    - **Text values read as flags** (found on the EN57KM's screen): the
+      simulation publishes the main switch as text (`circuitBreaker`
+      "open", "closed", "closing") and the pantographs too (`pantographs`
+      "down", "raising", "up"). A data expression reads text as true only
+      for "true" or "1", so the Impuls's TFT (its status "Gotowy do
+      jazdy", its three-phase mark) and the Elf's TFT (its main switch and
+      pantograph marks) never showed them with the switch closed or the
+      pantographs up; `displays.common`'s `on()` took any text for on, so
+      "open" read as on. Their render tests had given flags and numbers.
+      Fixed: the documents compare the text (`eng.circuitBreaker ==
+      'closed'`, `== 'up'`), their tests give the published text (the
+      renders the same as before with flags, the Impuls's diagram now
+      draws raised pantographs green), and `on()` takes text as on only
+      for TSRE's on words (`Sim::Message::flag`: on, up, close, closed,
+      true, yes, pressed). The user's hardware test kit
+      (`testkit-20261201`) has the Impuls's TFT replaced.
 
 ## Review: claims and duplicates (2026-11-30)
 
