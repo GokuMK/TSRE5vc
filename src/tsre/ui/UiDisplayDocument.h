@@ -94,6 +94,19 @@ public:
         // Its values (an Eng display's train's cars, task maszyna 08: a
         // unit's other cars on the cab's screens), as `eng` has its own.
         QVariantHash eng;
+        // Its body's length (m; 0 not known) and its doors (task maszyna
+        // 08: a cab screen's train drawn from them), each from the car's end
+        // that leads (the way its train runs): its middle's distance (m),
+        // its width (m), its side as the driver sees it ("left", "right",
+        // as the vehicle's doorsLeft and doorsRight). Its shape's doors
+        // (its .sd's Door lines, else its door parts, a MaSzyna car's by
+        // its .mmd), none made up; none until its shape is read.
+        float length = 0.0f;
+        struct Door {
+            float position = 0.0f, width = 0.0f;
+            QString side;
+        };
+        QVector<Door> doors;
     };
     // A stop of a train: its station, platform, booked arrival and
     // departure, whether the train has left it.
@@ -115,6 +128,9 @@ public:
     };
     struct Train {
         QString id, state, at, next, previous, platform, departs, arrives, distance, delay;
+        // It runs toward its last car (cars stay listed from its consist's
+        // front: an odd number of reversals, a driver at its rear cab).
+        bool reversed = false;
         TrainFields fields;
         QVector<Stop> stops;
         QMap<QString, QString> extra;

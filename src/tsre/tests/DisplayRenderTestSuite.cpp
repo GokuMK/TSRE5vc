@@ -147,15 +147,24 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
             data.train.delay = train.value("delay").toString();
             data.train.platform = train.value("platform").toString();
             // Its cars: a count (engines, numbered from 1), their numbers, or
-            // each one's number, name and kind.
+            // each one's number, name and kind, its length and doors
+            // (`position`, `width`, `side`, as RouteDisplays gives them).
+            data.train.reversed = train.value("reversed").toBool();
             if (train.value("cars").isArray()) {
                 const QJsonArray cars = train.value("cars").toArray();
                 for (int i = 0; i < cars.size(); ++i) {
                     const QJsonObject c = cars[i].toObject();
-                    if (cars[i].isObject())
+                    if (cars[i].isObject()) {
                         data.train.cars.push_back({i, c.value("number").toString(), c.value("tags").toString(),
                                                    c.value("kind").toString("engine"), c.value("name").toString()});
-                    else
+                        data.train.cars.back().length = float(c.value("length").toDouble());
+                        for (const QJsonValue &doorValue : c.value("doors").toArray()) {
+                            const QJsonObject door = doorValue.toObject();
+                            data.train.cars.back().doors.push_back({float(door.value("position").toDouble()),
+                                                                    float(door.value("width").toDouble()),
+                                                                    door.value("side").toString()});
+                        }
+                    } else
                         data.train.cars.push_back({i, cars[i].toString(), QString(), "engine", QString()});
                 }
             } else {

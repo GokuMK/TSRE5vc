@@ -1195,6 +1195,20 @@ the Impuls's review from it and the Elf's.
         `universal1-3` to the blind and the windows), so they cannot be
         its keys; an alias on a part without a control should make it a
         key for its display.
+    - **The cars' lengths and doors for documents** (the user,
+      2026-12-01: draw the cars from real lengths and door positions,
+      "if the door routing is safe, go for it"): `train.cars[i].length`
+      (the body, m) and `train.cars[i].doors` (each door's middle from
+      the car's end that leads, its width, its side as the driver sees
+      it), and `train.reversed`. The doors are the people's
+      (`StationPeople::doorsOfVehicle`, now taking a vehicle's definition:
+      its `.sd`'s Door lines, else its door parts, a MaSzyna car's by its
+      `.mmd`), read on the Qt pool behind the people's mutex-guarded
+      caches, so the drawing thread never waits; none until read, none
+      made up. A car turned round or a train driven from its rear cab is
+      mirrored (`RouteDisplays::doorsOnCar`). The Elf's real cars give two
+      doors a side each (A at -5.95 and -0.40 m along it, the middle cars
+      at -3.67 and 3.83 m). Guides (English, Polish, Markdown, HTML).
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,

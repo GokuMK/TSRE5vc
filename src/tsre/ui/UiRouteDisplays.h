@@ -162,8 +162,16 @@ public:
                                          const Sim::SimulationInput *in, const Sim::SimulationFrame *frame,
                                          double now);
     // A vehicle as documents have it (`index` its place from the train's
-    // front); a standing train's car in `frame` (none when not there).
-    static DisplayDocument::Car carOf(const Sim::Vehicle &vehicle, int index);
+    // front, `reversed` its train running toward its last car); a standing
+    // train's car in `frame` (none when not there).
+    static DisplayDocument::Car carOf(const Sim::Vehicle &vehicle, int index, bool reversed = false);
+    // A car's doors as documents have them (task maszyna 08), from doors in
+    // its shape's frame (`z` along it, +z its front; `x` across, + its
+    // left): each from the car's end that leads, its side as the driver
+    // sees it. `facing` 1 when the car's front leads, -1 when it trails (it
+    // is turned round in its train, or its train runs reversed).
+    static QVector<DisplayDocument::Car::Door> doorsOnCar(const std::vector<float> &z, const std::vector<float> &x,
+                                                          const std::vector<float> &width, float length, int facing);
     // A train's cars as they are in `frame` (else its plan's).
     static QVector<DisplayDocument::Car> carsOf(int train, const Sim::SimulationInput *in,
                                                 const Sim::SimulationFrame *frame);

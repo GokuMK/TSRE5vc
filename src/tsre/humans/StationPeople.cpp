@@ -255,8 +255,7 @@ std::shared_ptr<const ShapeSeats::Seats> carSeats(const QString &modelPath) {
 // interior and attachments), moved where the car draws it (its offset, x
 // and z mirrored, as Eng draws it); null while any is being read. The model
 // holding the first seat into `model` (for the log).
-std::shared_ptr<const ShapeSeats::Seats> carSeatsOf(const Eng &eng, QString *model = nullptr) {
-    const VehicleDefinition &def = *eng.definition;
+std::shared_ptr<const ShapeSeats::Seats> carSeatsOf(const VehicleDefinition &def, QString *model = nullptr) {
     if (def.freightAnims.isEmpty()) {
         if (model != nullptr)
             *model = def.shapePath;
@@ -333,6 +332,10 @@ std::shared_ptr<const ShapeSeats::Seats> carSeatsOf(const Eng &eng, QString *mod
     ShapeSeats::connect(*out);
     merged.insert(key, out);
     return out;
+}
+
+std::shared_ptr<const ShapeSeats::Seats> carSeatsOf(const Eng &eng, QString *model = nullptr) {
+    return carSeatsOf(*eng.definition, model);
 }
 
 // A car's doors as its .sd writes them (where the car is drawn), as
@@ -714,27 +717,33 @@ bool StationPeople::doorsOfCar(const Eng &eng, std::vector<CarDoors::Door> &out)
     out.clear();
     if (!eng.definition)
         return true;
-    const std::shared_ptr<const ShapeSeats::Seats> written = carSeatsOf(eng);
+    return doorsOfVehicle(*eng.definition, eng.path, out, true);
+}
+
+bool StationPeople::doorsOfVehicle(const VehicleDefinition &definition, const QString &texPath,
+                                   std::vector<CarDoors::Door> &out, bool madeUp) {
+    out.clear();
+    const std::shared_ptr<const ShapeSeats::Seats> written = carSeatsOf(definition);
     if (!written)
         return false;
     if (!written->doors.isEmpty()) {
         out = doorsOf(*written);
         return true;
     }
-    const MaszynaVehicle *maszyna = eng.definition->maszyna.get();
+    const MaszynaVehicle *maszyna = definition.maszyna.get();
     const std::shared_ptr<const CarDoors> parts = maszyna != nullptr
-            ? carDoors(eng.definition->shapePath, eng.path, maszyna->prefixes.value(QStringLiteral("animdoorprefix")),
+            ? carDoors(definition.shapePath, texPath, maszyna->prefixes.value(QStringLiteral("animdoorprefix")),
                        maszyna->animations[1])
-            : carDoors(eng.definition->shapePath, eng.path);
+            : carDoors(definition.shapePath, texPath);
     if (!parts)
         return false;
     out = parts->doors;
-    const int type = eng.definition->wagonTypeId;
-    if (!out.empty() || type == 2 || type == 3)
+    const int type = definition.wagonTypeId;
+    if (!out.empty() || type == 2 || type == 3 || !madeUp)
         return true;
     // Made up as the people make them: near each end, both sides.
-    const float length = eng.definition->size[2] > 0.0f ? eng.definition->size[2] : 20.0f;
-    const float width = eng.definition->size[0] > 0.0f ? eng.definition->size[0] : 3.0f;
+    const float length = definition.size[2] > 0.0f ? definition.size[2] : 20.0f;
+    const float width = definition.size[0] > 0.0f ? definition.size[0] : 3.0f;
     for (const float z : {0.5f * length - 1.2f, -0.5f * length + 1.2f})
         for (const float x : {0.5f * width, -0.5f * width}) {
             CarDoors::Door door;

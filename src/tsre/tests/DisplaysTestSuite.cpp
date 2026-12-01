@@ -119,7 +119,7 @@ div { position: absolute; }
 #value { left: 48px; top: 24px; width: 16px; height: 8px; }
 </style>
 </head>
-<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; (car.tags | has('bike')) &amp;&amp; !(car.tags | has('bik')) ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="train.cars.size == 3 &amp;&amp; train.cars[car.index].number == car.number &amp;&amp; train.cars[0].kind == 'engine' ? '#00ff00' : '#ff00ff'"></div></body>
+<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; (car.tags | has('bike')) &amp;&amp; !(car.tags | has('bik')) ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="train.cars.size == 3 &amp;&amp; train.cars[car.index].number == car.number &amp;&amp; train.cars[0].kind == 'engine' &amp;&amp; train.cars[1].length == 21.5 &amp;&amp; train.cars[1].doors.size == 2 &amp;&amp; train.cars[1].doors[1].side == 'right' &amp;&amp; train.cars[1].doors[0].position == 1.5 &amp;&amp; train.reversed ? '#00ff00' : '#ff00ff'"></div></body>
 </rml>)";
 
 // The same for a cab's display (Eng, task scripting 07): the corner blue
@@ -257,6 +257,8 @@ function luaDataCheck(document)
         and d.train.number == "61120" and d.eng.speed == 12.5 and d.eng.doors == true and d.eng.mode == "eco"
         and d.params.tex == "a/b" and d.car.name == "x|y" and d.device.on == true and #d.train.cars == 1
         and d.train.cars[1].eng.speed == 12.5 and d.hours == 12 and d.minutes == 5
+        and d.train.cars[1].length == 21.5 and d.train.cars[1].doors[1].position == 1.5
+        and d.train.cars[1].doors[1].side == "left" and d.train.reversed == true
     -- TSRE's document functions, the expressions' own (tsre.document).
     local f = require "tsre.document"
     ok = ok and f.minutes_until("10:01", 36030, "up") == 1 and f.minutes_until("10:01", 36030) == 0
@@ -731,6 +733,9 @@ void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QStrin
     Ui::DisplayDocument::Car car;
     car.name = "x|y";
     car.eng = data.eng;
+    car.length = 21.5f;
+    car.doors = {{1.5f, 1.3f, "left"}};
+    data.train.reversed = true;
     data.train.cars = {car};
     data.car = car;
     data.params.insert("tex", "a/b");
@@ -882,6 +887,10 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         Ui::DisplayDocument::Data data;
         data.train.cars = {{0, "", "", "engine", "E1"}, {1, "7", "B bike", "carriage", "W1"},
                            {2, "8", "WR", "carriage", "W2"}};
+        // Its length and doors (task maszyna 08), its train reversed.
+        data.train.cars[1].length = 21.5f;
+        data.train.cars[1].doors = {{1.5f, 1.3f, "left"}, {20.0f, 1.3f, "right"}};
+        data.train.reversed = true;
         data.car = data.train.cars[1];
         const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
         document.draw(renderer, now, data);
@@ -892,7 +901,8 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         const bool fewer = document.texture() != 0
                 && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 255, 0, 255, seenAgain);
         test.check(own && fewer, "OpenGL: a car's own display draws its car and its train's cars (car.number, "
-                                 "car.tags | has, train.cars[car.index]): " + seen + " | " + seenAgain);
+                                 "car.tags | has, train.cars[car.index], a car's length and doors, "
+                                 "train.reversed): " + seen + " | " + seenAgain);
         document.release(renderer);
     }
     {
@@ -1838,6 +1848,26 @@ struct Tracks {
 // its track, within its reach; the departures and arrivals at a station
 // from the trains' plans, a stop passed left out by its booked time or by
 // the train's state, the delays; a platform's trains (task 03).
+// A car's doors as documents get them (task maszyna 08): from its end that
+// leads, its sides as the driver's; a car turned round (or its train
+// reversed) mirrored, ordered from the leading end.
+void checkCarDoors(TokenTest::Suite &test) {
+    const std::vector<float> z{9.0f, -9.0f}, x{1.4f, -1.4f}, width{1.3f, 1.2f};
+    const auto ahead = Ui::RouteDisplays::doorsOnCar(z, x, width, 20.0f, 1);
+    const auto turned = Ui::RouteDisplays::doorsOnCar(z, x, width, 20.0f, -1);
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 1e-4f; };
+    const bool aheadOk = ahead.size() == 2 && near(ahead[0].position, 1.0f) && ahead[0].side == "left"
+            && near(ahead[0].width, 1.3f) && near(ahead[1].position, 19.0f) && ahead[1].side == "right";
+    const bool turnedOk = turned.size() == 2 && near(turned[0].position, 1.0f) && turned[0].side == "left"
+            && near(turned[0].width, 1.2f) && near(turned[1].position, 19.0f) && turned[1].side == "right";
+    test.check(aheadOk && turnedOk,
+               QString("a car's doors from its leading end, the driver's sides; turned round mirrored: %1 %2 %3, "
+                       "turned %4 %5 %6")
+                       .arg(ahead.isEmpty() ? -1.0f : ahead[0].position).arg(ahead.isEmpty() ? QString() : ahead[0].side)
+                       .arg(ahead.size()).arg(turned.isEmpty() ? -1.0f : turned[0].position)
+                       .arg(turned.isEmpty() ? QString() : turned[0].side).arg(turned.size()));
+}
+
 void checkRouteData(TokenTest::Suite &test) {
     Tracks tracks;
     Ui::RouteDisplays &displays = Ui::RouteDisplays::instance();
@@ -2329,6 +2359,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkViewSurfaces(test, temporary.path());
     checkPaths(test, temporary.path());
     checkRouteData(test);
+    checkCarDoors(test);
     checkRedraws(test);
     checkEngValues(test);
     checkPowerValues(test);
