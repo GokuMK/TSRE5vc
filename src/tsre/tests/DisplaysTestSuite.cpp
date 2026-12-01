@@ -33,6 +33,9 @@
 #include <tsre/ui/UiViewSurfaces.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/Game.h>
+#include <tsre/math3d/GLMatrix.h>
+#include <tsre/ogl/GLUU.h>
+#include <tsre/ogl/OglObj.h>
 
 #include <RmlUi/Core.h>
 #include <rhi/qrhi.h>
@@ -625,6 +628,117 @@ void checkViewsOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QS
     f->glDeleteTextures(1, &red);
 }
 
+// An unlit square, half side h, across `axis` at `along` on it, its centre at
+// (a, b) on the other two axes in their order (x, y, z without `axis`).
+std::unique_ptr<OglObj> viewMarker(int axis, float along, float a, float b, float h, const float *colour) {
+    const int first = axis == 0 ? 1 : 0, second = axis == 2 ? 1 : 2;
+    const float offsets[4][2] = {{-h, -h}, {h, -h}, {h, h}, {-h, h}};
+    std::vector<float> vertices;
+    for (int index : {0, 1, 2, 0, 2, 3}) {
+        float p[3];
+        p[axis] = along;
+        p[first] = a + offsets[index][0];
+        p[second] = b + offsets[index][1];
+        vertices.insert(vertices.end(), p, p + 3);
+    }
+    auto object = std::make_unique<OglObj>();
+    object->setMaterial(colour[0], colour[1], colour[2]);
+    object->init(vertices.data(), int(vertices.size()), RenderItem::V, GL_TRIANGLES);
+    return object;
+}
+
+// The renderer's views (renderer task 53): a camera's and a mirror's request
+// drawn into textures (drawViews), each marker at the texel its request's own
+// matrices put it (its first row the view's top, its left the view's left; a
+// mirror's picture flipped as its projection is).
+void checkViewDrawingOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f) {
+    GLUU *gluu = GLUU::get();
+    gluu->initShader();
+    gluu->currentShader = gluu->shaders["StandardFog"];
+    QScopedValueRollback<float> fog(gluu->fogDensity, 0.0f);
+    QScopedValueRollback<int> shadows(Game::shadowsEnabled, 0);
+    gluu->currentShader->bind();
+    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    std::copy(black, black + 4, gluu->skyColor);
+    const float red[3] = {1, 0, 0}, green[3] = {0, 1, 0}, blue[3] = {0, 0, 1};
+    // The camera at (0, 1, 0) looking along +x, up +y (its right +z): red
+    // above ahead, green to its right, blue to its left.
+    QMatrix4x4 pose;
+    pose.translate(0.0f, 1.0f, 0.0f);
+    pose.rotate(90.0f, 0.0f, 1.0f, 0.0f);
+    ViewRequest camera;
+    Ui::ViewSurfaces::cameraMatrices(pose, 60.0f, 4.0f / 3.0f, 300.0f, camera);
+    camera.width = 64;
+    camera.height = 48;
+    // The mirror: glass 2 x 1 m at (0, 1, 0) facing +z (its texture's left at
+    // -x), the eye 3 m in front; red up and to the eye's right in front of
+    // it, green low on its left, blue in the middle far off.
+    QMatrix4x4 glass;
+    glass.translate(0.0f, 1.0f, 0.0f);
+    glass.scale(-2.0f, 1.0f, 1.0f);
+    const float eye[3] = {0.3f, 1.2f, 3.0f};
+    ViewRequest mirror;
+    const bool made = Ui::ViewSurfaces::mirrorMatrices(glass, eye, 200.0f, mirror);
+    mirror.width = 64;
+    mirror.height = 32;
+    struct Marker {
+        QVector3D centre;
+        int axis;
+        const float *colour;
+    };
+    const std::vector<Marker> cameraMarkers = {{{10.0f, 3.0f, 0.0f}, 0, red}, {{10.0f, 1.0f, 2.5f}, 0, green},
+                                               {{10.0f, 1.0f, -2.5f}, 0, blue}};
+    const std::vector<Marker> mirrorMarkers = {{{1.2f, 1.5f, 6.0f}, 2, red}, {{-1.0f, 0.7f, 5.0f}, 2, green},
+                                               {{0.0f, 1.0f, 30.0f}, 2, blue}};
+    std::vector<std::unique_ptr<OglObj>> objects;
+    for (const auto *markers : {&cameraMarkers, &mirrorMarkers})
+        for (const Marker &m : *markers) {
+            const float along = m.axis == 0 ? m.centre.x() : m.centre.z();
+            const float a = m.axis == 0 ? m.centre.y() : m.centre.x();
+            const float b = m.axis == 0 ? m.centre.z() : m.centre.y();
+            objects.push_back(viewMarker(m.axis, along, a, b, m.axis == 0 ? 0.6f : 0.15f * (1.0f + m.centre.z() / 10.0f),
+                                         m.colour));
+        }
+    OpenGL3Renderer renderer;
+    renderer.resetFrame();
+    renderer.setViewPosition(eye);
+    Mat4::identity(renderer.transform());
+    for (auto &object : objects)
+        object->pushRenderItem(renderer);
+    Renderer::ViewLimits limits;
+    limits.maxDistance = 1000.0f;
+    std::vector<ViewRequest> requests = {camera, mirror};
+    renderer.drawViews(requests, limits);
+    // Where a marker must be: its centre through the request's matrices.
+    const auto texel = [](const ViewRequest &r, const QVector3D &p, int &x, int &y) {
+        QMatrix4x4 view, projection;
+        std::copy(r.view, r.view + 16, view.data());
+        std::copy(r.projection, r.projection + 16, projection.data());
+        const QVector4D clip = projection * view * QVector4D(p, 1.0f);
+        x = std::clamp(int((clip.x() / clip.w() + 1.0f) * 0.5f * r.width), 0, r.width - 1);
+        y = std::clamp(int((1.0f - clip.y() / clip.w()) * 0.5f * r.height), 0, r.height - 1);
+    };
+    for (size_t k = 0; k < requests.size(); ++k) {
+        const ViewRequest &r = requests[k];
+        const std::vector<Marker> &markers = k == 0 ? cameraMarkers : mirrorMarkers;
+        const QByteArray rows = r.drawn && r.texture != 0 ? readGl(f, r.texture, 0, r.width, r.height) : QByteArray();
+        bool ok = !rows.isEmpty() && (k == 0 || made);
+        QString seen;
+        for (const Marker &m : markers) {
+            int x = 0, y = 0;
+            texel(r, m.centre, x, y);
+            const Pixel p = rows.isEmpty() ? Pixel{} : at(rows, r.width, x, y);
+            ok = ok && looks(p, int(m.colour[0] * 255), int(m.colour[1] * 255), int(m.colour[2] * 255));
+            seen += QString(" at %1,%2 %3").arg(x).arg(y).arg(text(p));
+        }
+        test.check(ok, QString("OpenGL: a %1's view drawn into its texture, each marker where its matrices put it "
+                               "(its top row first, its left left%2):%3")
+                               .arg(k == 0 ? "camera" : "mirror").arg(k == 0 ? "" : ", mirrored").arg(seen));
+        renderer.releaseUiTexture(r.texture);
+    }
+    objects.clear();
+}
+
 // A document's Lua reads its data model as `display` (the review of task
 // maszyna 08): the train's stops and cars, its car, its values, its
 // parameters, its device, the clock.
@@ -674,6 +788,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
     }
     QOpenGLExtraFunctions *f = context.extraFunctions();
     checkViewsOpenGl(test, f, viewPath);
+    checkViewDrawingOpenGl(test, f);
     checkLuaData(test, f, luaDataPath);
     {
         OpenGL3Renderer renderer;

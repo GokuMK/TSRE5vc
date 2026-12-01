@@ -43,7 +43,8 @@ enum Section {
     Shadows,      // shadow maps
     Enclosure,    // sky enclosure maps
     Environment,  // environment map faces
-    Scene,        // the view's passes (lights, reflection, terrain to water)
+    Views,        // the water's reflection, the cameras' and mirrors' views (task 53)
+    Scene,        // the view's passes (lights, terrain to water)
     Overlay,      // compass, HUD
     Finish,       // renderFrame: the remaining passes, post-processing, flush
     SectionCount

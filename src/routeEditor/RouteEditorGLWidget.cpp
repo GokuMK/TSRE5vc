@@ -1928,13 +1928,24 @@ void RouteEditorGLWidget::paintScene(){
     }
     // The cameras' and mirrors' views (task scripting 11), from the gathered
     // scene as the water's reflection, before the frame's own view.
+    // For now (renderer task 53, the user) the environment cube's values: its
+    // face size along a view's longer side (an .sd's Resolution kept as the
+    // aspect, a recommendation), its limits and gather.
     if (!selectionPass) {
         std::vector<ViewRequest> views = Ui::RouteDisplays::instance().views(*renderer, camera->getPos());
         if (!views.empty()) {
-            renderer->drawViews(views);
+            const int side = std::max(16, Game::environmentMapSize);
+            for (ViewRequest &view : views) {
+                const float aspect = view.width > 0 && view.height > 0 ? float(view.width) / float(view.height) : 1.0f;
+                view.width = aspect >= 1.0f ? side : std::max(1, qRound(side * aspect));
+                view.height = aspect >= 1.0f ? std::max(1, qRound(side / aspect)) : side;
+            }
+            renderer->drawViews(views, environmentLimits());
             Ui::RouteDisplays::instance().viewsDrawn(views);
         }
     }
+    if (frameLog)
+        FrameLog::mark(FrameLog::Views);
 
     // Render Scene
     if(selectionPass){
@@ -3722,6 +3733,17 @@ constexpr float EnvironmentTerrainDistance = 1000.0f;
 // the queue gathered for the main view: sky, distant terrain, then terrain,
 // objects and water without editor overlays. Objects are limited by distance
 // and size; every face is rendered once before the round-robin starts.
+Renderer::ViewLimits RouteEditorGLWidget::environmentLimits() {
+    Renderer::ViewLimits limits;
+    limits.maxDistance = Game::environmentMapObjectDistance;
+    // A face spans 90 degrees over its texels: skip objects under one texel.
+    limits.minAngularRadius = 1.0f / Game::environmentMapSize;
+    // Terrain to EnvironmentTerrainDistance (task 17): every side face drew
+    // the scene's detailed terrain to 3 km, a quarter of its time.
+    limits.terrainMaxDistance = EnvironmentTerrainDistance;
+    return limits;
+}
+
 void RouteEditorGLWidget::renderEnvironmentMap() {
     if (environmentMap == NULL)
         environmentMap = new EnvironmentMap(renderer);
@@ -3751,13 +3773,7 @@ void RouteEditorGLWidget::renderEnvironmentMap() {
     }
     const QVector<int> faces = environmentMap->nextFaces(stale ? EnvironmentMap::FaceCount
             : Game::environmentMapFacesPerFrame);
-    Renderer::ViewLimits limits;
-    limits.maxDistance = Game::environmentMapObjectDistance;
-    // A face spans 90 degrees over its texels: skip objects under one texel.
-    limits.minAngularRadius = 1.0f / Game::environmentMapSize;
-    // Terrain to EnvironmentTerrainDistance (task 17): every side face drew
-    // the scene's detailed terrain to 3 km, a quarter of its time.
-    limits.terrainMaxDistance = EnvironmentTerrainDistance;
+    const Renderer::ViewLimits limits = environmentLimits();
     float *eye = camera->getPos();
     float view[16];
     Renderer::LayeredView faceView;

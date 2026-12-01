@@ -170,6 +170,11 @@ public:
     // renderer's current transform: before the view's culling, a plume
     // behind the camera is there when it turns.
     void giveOutEmitters(RenderQueue &queue, const ComplexShape &shape);
+    // Past this distance (beyond an object's size) the gather leaves out
+    // what lies behind the camera or outside its view's cone: 150 m, or the
+    // environment cube's object distance while the cube is on, whose faces
+    // and the cameras' and mirrors' views (renderer task 53) look all round.
+    static float gatherDirectionDistance();
     bool ensureBox();
     virtual bool select();
     virtual bool select(int value);

@@ -382,6 +382,7 @@ void RhiRenderer::releaseResources() {
     passTimes.reset();
     uiDrawer.reset();
     pendingUi = nullptr;
+    releaseViewTargets();
     for (auto &entry : uiTextures) {
         entry.second.drawer.reset();
         entry.second.target.reset();
@@ -527,7 +528,7 @@ RhiProgram *RhiRenderer::programFor(const RenderItem *item, int pass, bool movin
     // the main view's static items too (for measuring).
     static const QString cheapMode = qEnvironmentVariable("TSRE_SHADOW_FILTER_CHEAP");
     const bool cheap = cheapMode == "view" ? !moving
-            : cheapMode != "0" && secondaryView && currentTarget == TargetEnvironment;
+            : cheapMode != "0" && secondaryView && cubeLikeTarget();
     if (skinned && !isUnlitPass(pass) && !usesTerrainProgram(item))
         return variant(cheap ? cubeSkinnedPbrProgram : skinnedPbrProgram);
     if (usesTerrainProgram(item))
@@ -2650,7 +2651,7 @@ void RhiRenderer::beginViewBand(const LayeredView &view, ViewBand band) {
     float projection[16];
     float viewMatrix[16];
     std::copy(view.view, view.view + 16, viewMatrix);
-    frontCw = view.mirrorPlane != nullptr;
+    frontCw = view.mirrorPlane != nullptr || view.flipped;
     // Each band gets a slice of the depth range, farther bands behind nearer
     // ones, in place of the depth clears between bands.
     if (band == BAND_SKY) {
@@ -2694,6 +2695,13 @@ void RhiRenderer::beginViewBand(const LayeredView &view, ViewBand band) {
             const float *plane = view.mirrorPlane;
             const float clip[4] = {plane[0], plane[1], plane[2], plane[3] + 0.05f};
             std::copy(clip, clip + 4, gluu->clipPlane);
+        } else if (view.clipPlane != nullptr) {
+            // A mirror's glass (task 53): what lies 1 cm in front of it on,
+            // not the glass's own square (2 mm out of its face) nor its
+            // housing behind it.
+            const float *plane = view.clipPlane;
+            const float clip[4] = {plane[0], plane[1], plane[2], plane[3] - 0.01f};
+            std::copy(clip, clip + 4, gluu->clipPlane);
         }
         view.projection(600.0f, view.distantFar, projection);
         depthRange[0] = 0.98f;
@@ -2730,7 +2738,7 @@ void RhiRenderer::endView(const LayeredView &view) {
         prepareGlowSplats();
     setViewLimits(nullptr);
     setCullView(nullptr);
-    if (view.mirrorPlane != nullptr) {
+    if (view.mirrorPlane != nullptr || view.clipPlane != nullptr) {
         const float keep[4] = {0.0f, 0.0f, 0.0f, 1.0f};
         std::copy(keep, keep + 4, gluu->clipPlane);
         applyFrameUniforms();
@@ -3128,6 +3136,11 @@ void RhiRenderer::recordDraw(RenderItem *item, const float *const *matrices, int
         debugCount("skip-nomesh");
         return;
     }
+    // A view's own glass (or a display showing it): not sampled where it
+    // is drawn (task 53).
+    if (drawingViewTexture != 0 && item->material.textureId < 0 && item->material.textureObject == drawingViewTexture
+            && currentTarget == TargetViewSurface)
+        return;
     bool moving = false;
     for (int i = 0; motions != nullptr && motionTracked() && i < count && !moving; ++i)
         moving = motions[i] > 0;
@@ -3691,7 +3704,8 @@ void RhiRenderer::drawPasses(RenderPass first, RenderPass last, bool consume) {
             waterSceneLevels = copyFrameForWater();
         // A cube face draws from the pass's draws within the cube's limits,
         // found once a frame (limitedPass).
-        const LimitedPass *limited = secondaryView && currentTarget == TargetEnvironment && viewLimitsEnabled
+        // The views take the cube's limits (task 53): the same list.
+        const LimitedPass *limited = secondaryView && cubeLikeTarget() && viewLimitsEnabled
                 ? &limitedPass(pass) : nullptr;
         const std::vector<quint32> *orderedDraws = limited != nullptr ? &limited->ordered : nullptr;
         const std::vector<quint32> *groupedDraws = limited != nullptr ? &limited->grouped : &groupedOrder(pass);
@@ -4056,6 +4070,7 @@ const char *RhiRenderer::targetName(int which) const {
     case TargetEnclosureFarBottom: return "enclosure far bottom";
     case TargetLampShadow: return "lamp maps";
     case TargetLampTile: return "lamp tiles";
+    case TargetViewSurface: return "view surfaces";
     default: return which >= TargetShadowCache && which < TargetShadowCache + 6 ? "shadow cache" : "other";
     }
 }
@@ -4287,6 +4302,11 @@ unsigned int RhiRenderer::drawUiTexture(UiDrawList &list, unsigned int texture) 
 }
 
 void RhiRenderer::releaseUiTexture(unsigned int texture) {
+    // A view's (task 53): its target with it.
+    if (viewTargets.count(texture) != 0) {
+        releaseViewTarget(texture);
+        return;
+    }
     auto found = uiTextures.find(texture);
     if (found == uiTextures.end())
         return;

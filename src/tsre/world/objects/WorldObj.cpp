@@ -640,6 +640,13 @@ bool WorldObj::isSimilar(WorldObj* obj){
     return false;
 }
 
+float WorldObj::gatherDirectionDistance() {
+    // TSRE_GATHER_ALL_ROUND=0: 150 m whatever the cube does (to measure).
+    static const bool allRound = qEnvironmentVariable("TSRE_GATHER_ALL_ROUND") != "0";
+    return allRound && Game::environmentMapEnabled ? std::max(150.0f, Game::environmentMapObjectDistance)
+                                                   : 150.0f;
+}
+
 void WorldObj::pushRenderItems(RenderQueue &queue, float lod, float posx, float posz, float* playerW, float* target, float fov, quint32 selectionId){
     if (!loaded) return;
     if (jestPQ < 2) return;
@@ -654,7 +661,7 @@ void WorldObj::pushRenderItems(RenderQueue &queue, float lod, float posx, float 
     giveOutEmitters(queue, *shapeToRender);
 
     if (size > 0) {
-        if ((lod > size + 150)) {
+        if (lod > size + gatherDirectionDistance()) {
             float v1[2];
             v1[0] = playerW[0] - target[0];
             v1[1] = playerW[2] - target[2];

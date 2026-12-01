@@ -24,6 +24,8 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
+#include <QMatrix4x4>
+#include <array>
 #include <tsre/ogl/GLUU.h>
 #include <tsre/ogl/ScopedTerrainDecal.h>
 #include <tsre/texture/TexLib.h>
@@ -63,11 +65,15 @@ bool resolveTexLibTexture(int textureId, unsigned int &address){
     return TexLib::disabledTextures.value(static_cast<int>(address), 0) != 1;
 }
 
+// The view being drawn (renderer task 53): its texture is not sampled
+// where it is drawn (its own glass, a display showing it).
+unsigned int drawingViewTexture = 0;
+
 // Resolves a packet's texture handle when drawing.
 bool resolveTexture(const RenderItem *item, unsigned int &address){
     if(item->material.textureId < 0){
         address = item->material.textureObject;
-        return true;
+        return drawingViewTexture == 0 || address != drawingViewTexture;
     }
     return resolveTexLibTexture(item->material.textureId, address);
 }
@@ -1263,8 +1269,9 @@ void OpenGL3Renderer::beginViewBand(const LayeredView &view, ViewBand band){
     float viewMatrix[16];
     std::copy(view.view, view.view + 16, viewMatrix);
     if(band == BAND_SKY){
-        // A mirrored view sees mirrored triangles turn the other way round.
-        if(view.mirrorPlane != nullptr)
+        // A mirrored view sees mirrored triangles turn the other way round
+        // (a mirror's glass's view too: its projection flipped, task 53).
+        if(view.mirrorPlane != nullptr || view.flipped)
             functions->glFrontFace(GL_CW);
         view.projection(0.2f, view.sceneFar, projection);
         Mat4::multiply(gluu->fMatrix, projection, viewMatrix);
@@ -1282,6 +1289,13 @@ void OpenGL3Renderer::beginViewBand(const LayeredView &view, ViewBand band){
             // under the surface so banks meet the water without a gap.
             const float *plane = view.mirrorPlane;
             const float clip[4] = {plane[0], plane[1], plane[2], plane[3] + 0.05f};
+            std::copy(clip, clip + 4, gluu->clipPlane);
+            functions->glEnable(GL_CLIP_DISTANCE0);
+        } else if(view.clipPlane != nullptr){
+            // A mirror's glass (task 53): what lies 1 cm in front of it on,
+            // not the glass's own square nor its housing behind it.
+            const float *plane = view.clipPlane;
+            const float clip[4] = {plane[0], plane[1], plane[2], plane[3] - 0.01f};
             std::copy(clip, clip + 4, gluu->clipPlane);
             functions->glEnable(GL_CLIP_DISTANCE0);
         }
@@ -1305,7 +1319,7 @@ void OpenGL3Renderer::endView(const LayeredView &view){
     setViewLimits(nullptr);
     setCullView(nullptr);
     QOpenGLContext *context = QOpenGLContext::currentContext();
-    if(view.mirrorPlane == nullptr || context == NULL)
+    if((view.mirrorPlane == nullptr && view.clipPlane == nullptr && !view.flipped) || context == NULL)
         return;
     QOpenGLFunctions *functions = context->functions();
     functions->glDisable(GL_CLIP_DISTANCE0);
@@ -1555,7 +1569,121 @@ unsigned int OpenGL3Renderer::drawUiTexture(UiDrawList &list, unsigned int textu
     return texture;
 }
 
+// Cameras' and mirrors' views (renderer task 53): the scene at the frame's
+// light (as the water's reflection), half floats, mipmapped; first row the
+// view's top unless the request takes its rows bottom first (a y flip in
+// the projection, which turns the triangles round as the request's own
+// flip does).
+void OpenGL3Renderer::drawViews(std::vector<ViewRequest> &requests, const ViewLimits &limits){
+    QOpenGLContext *context = QOpenGLContext::currentContext();
+    GLUU *gluu = GLUU::get();
+    if(context == NULL || gluu == NULL)
+        return;
+    QOpenGLExtraFunctions *f = context->extraFunctions();
+    GLint previous = 0;
+    GLint viewportWas[4] = {0, 0, 0, 0};
+    GLfloat clearWas[4] = {0, 0, 0, 0};
+    f->glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous);
+    f->glGetIntegerv(GL_VIEWPORT, viewportWas);
+    f->glGetFloatv(GL_COLOR_CLEAR_VALUE, clearWas);
+    for(ViewRequest &request : requests){
+        request.drawn = false;
+        const int width = std::max(1, request.width);
+        const int height = std::max(1, request.height);
+        auto found = request.texture != 0 ? viewTextures.find(request.texture) : viewTextures.end();
+        if(found != viewTextures.end() && (found->second.width != width || found->second.height != height)){
+            releaseViewTexture(request.texture);
+            found = viewTextures.end();
+        }
+        if(found == viewTextures.end()){
+            ViewTexture made;
+            made.width = width;
+            made.height = height;
+            unsigned int texture = 0;
+            f->glGenTextures(1, &texture);
+            f->glBindTexture(GL_TEXTURE_2D, texture);
+            f->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_HALF_FLOAT, nullptr);
+            f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+            f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            f->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            f->glGenerateMipmap(GL_TEXTURE_2D);
+            f->glBindTexture(GL_TEXTURE_2D, 0);
+            f->glGenRenderbuffers(1, &made.depth);
+            f->glBindRenderbuffer(GL_RENDERBUFFER, made.depth);
+            f->glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
+            f->glBindRenderbuffer(GL_RENDERBUFFER, 0);
+            f->glGenFramebuffers(1, &made.framebuffer);
+            f->glBindFramebuffer(GL_FRAMEBUFFER, made.framebuffer);
+            f->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+            f->glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, made.depth);
+            const bool complete = f->glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+            f->glBindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
+            if(!complete){
+                f->glDeleteFramebuffers(1, &made.framebuffer);
+                f->glDeleteRenderbuffers(1, &made.depth);
+                f->glDeleteTextures(1, &texture);
+                continue;
+            }
+            viewTextureContext = context;
+            found = viewTextures.emplace(texture, made).first;
+            request.texture = texture;
+        }
+        f->glBindFramebuffer(GL_FRAMEBUFFER, found->second.framebuffer);
+        f->glViewport(0, 0, width, height);
+        f->glClearColor(gluu->skyColor[0], gluu->skyColor[1], gluu->skyColor[2], 1.0f);
+        f->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        const bool rowsFlipped = !request.bottomRowFirst;
+        const std::array<float, 4> frustum = {request.frustum[0], request.frustum[1], request.frustum[2],
+                                              request.frustum[3]};
+        LayeredView view;
+        view.view = request.view;
+        view.projection = [frustum, rowsFlipped](float nearPlane, float farPlane, float *out){
+            QMatrix4x4 m;
+            if(rowsFlipped)
+                m.scale(1.0f, -1.0f, 1.0f);
+            m.frustum(frustum[0] * nearPlane, frustum[1] * nearPlane, frustum[2] * nearPlane,
+                      frustum[3] * nearPlane, nearPlane, farPlane);
+            std::copy(m.constData(), m.constData() + 16, out);
+        };
+        view.sceneFar = Game::objectLod;
+        view.distantFar = Game::distantLod;
+        view.limits = &limits;
+        view.clipPlane = request.clips ? request.plane : nullptr;
+        view.flipped = request.flipped != rowsFlipped;
+        drawingViewTexture = request.texture;
+        renderLayeredView(view);
+        drawingViewTexture = 0;
+        f->glBindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
+        f->glBindTexture(GL_TEXTURE_2D, request.texture);
+        f->glGenerateMipmap(GL_TEXTURE_2D);
+        f->glBindTexture(GL_TEXTURE_2D, 0);
+        request.drawn = true;
+    }
+    f->glBindFramebuffer(GL_FRAMEBUFFER, GLuint(previous));
+    f->glViewport(viewportWas[0], viewportWas[1], viewportWas[2], viewportWas[3]);
+    f->glClearColor(clearWas[0], clearWas[1], clearWas[2], clearWas[3]);
+}
+
+void OpenGL3Renderer::releaseViewTexture(unsigned int texture){
+    auto found = viewTextures.find(texture);
+    if(found == viewTextures.end())
+        return;
+    QOpenGLContext *context = QOpenGLContext::currentContext();
+    if(context != NULL && context == viewTextureContext){
+        QOpenGLExtraFunctions *f = context->extraFunctions();
+        f->glDeleteFramebuffers(1, &found->second.framebuffer);
+        f->glDeleteRenderbuffers(1, &found->second.depth);
+        f->glDeleteTextures(1, &texture);
+    }
+    viewTextures.erase(found);
+}
+
 void OpenGL3Renderer::releaseUiTexture(unsigned int texture){
+    if(viewTextures.count(texture) != 0){
+        releaseViewTexture(texture);
+        return;
+    }
     auto found = uiTextures.find(texture);
     if(found == uiTextures.end())
         return;

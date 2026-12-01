@@ -16,8 +16,13 @@
 #include "RhiRenderSurface.h"
 #include "RhiShaderSource.h"
 #include "RhiTextures.h"
+#include <tsre/Game.h>
+#include <tsre/ogl/GLUU.h>
+#include <tsre/renderer/ViewRequest.h>
+#include <array>
 #include <QDebug>
 #include <QFloat16>
+#include <QMatrix4x4>
 
 namespace {
 
@@ -463,4 +468,122 @@ void RhiRenderer::releaseReflection() {
     // Its clouds draw into the reflection's colour and read its depth.
     releaseCloudView(reflectionClouds);
     releaseAttachments(reflection);
+}
+
+// Cameras' and mirrors' views (renderer task 53). Each in a texture of its
+// own, holding what the water's reflection holds: the scene at the main
+// view's exposure, before its tone mapping. The glass shows it as painted
+// (its exposure undone), and the main view tone-maps it once with the rest,
+// so a mirror looks as the scene does; a final (tone-mapped) picture there
+// would be tone-mapped twice. Half floats where the GPU has them (as the
+// cube: the sun and lamps over 1 are not cut before the tone mapping).
+QRhiTexture::Format RhiRenderer::surfaceFormat() const {
+    const QRhiTexture::Flags flags = QRhiTexture::RenderTarget | QRhiTexture::MipMapped
+            | QRhiTexture::UsedWithGenerateMips;
+    return rhi != nullptr && rhi->isTextureFormatSupported(QRhiTexture::RGBA16F, flags) ? QRhiTexture::RGBA16F
+                                                                                         : QRhiTexture::RGBA8;
+}
+
+void RhiRenderer::drawViews(std::vector<ViewRequest> &requests, const ViewLimits &limits) {
+    if (rhi == nullptr)
+        return;
+    const QRhiTexture::Format format = surfaceFormat();
+    for (ViewRequest &request : requests) {
+        request.drawn = false;
+        const QSize size(std::max(1, request.width), std::max(1, request.height));
+        // Its target: kept while the request names it, made again at
+        // another size (the old texture freed: the surface takes the new).
+        auto found = request.texture != 0 ? viewTargets.find(request.texture) : viewTargets.end();
+        if (found != viewTargets.end() && found->second.size != size) {
+            releaseViewTarget(request.texture);
+            found = viewTargets.end();
+        }
+        if (found == viewTargets.end()) {
+            beginFrameIfNeeded();
+            // One pass for all the views' pipelines: a 1 x 1 target alike.
+            if (!viewTemplate.valid()
+                    && !createAttachments(viewTemplate, format, QSize(1, 1), {}))
+                return;
+            const unsigned int handle = RhiTextures::createTarget(size.width(), size.height(),
+                                                                  format == QRhiTexture::RGBA16F);
+            QRhiTexture *color = RhiTextures::texture(handle);
+            if (color == nullptr)
+                continue;
+            Attachments target;
+            target.color = color;
+            target.ownsColor = false;
+            target.ownsDepth = true;
+            target.size = size;
+            target.depth = rhi->newTexture(QRhiTexture::D32F, size, 1, QRhiTexture::RenderTarget);
+            if (!target.depth->create() || !buildTargets(target)) {
+                releaseAttachments(target);
+                RhiTextures::release(handle);
+                continue;
+            }
+            target.sharedPass = viewTemplate.passes[0];
+            found = viewTargets.emplace(handle, target).first;
+            request.texture = handle;
+        }
+        Attachments &target = found->second;
+        // An .e3d model's replaced texture takes its rows bottom first.
+        target.openGlRows = request.bottomRowFirst;
+        beginOffscreen(TargetViewSurface, &target, gluu->skyColor);
+        drawingViewTexture = request.texture;
+        const std::array<float, 4> frustum = {request.frustum[0], request.frustum[1], request.frustum[2],
+                                              request.frustum[3]};
+        LayeredView view;
+        view.view = request.view;
+        view.projection = [frustum](float nearPlane, float farPlane, float *out) {
+            QMatrix4x4 m;
+            m.frustum(frustum[0] * nearPlane, frustum[1] * nearPlane, frustum[2] * nearPlane,
+                      frustum[3] * nearPlane, nearPlane, farPlane);
+            std::copy(m.constData(), m.constData() + 16, out);
+        };
+        view.sceneFar = Game::objectLod;
+        view.distantFar = Game::distantLod;
+        view.limits = &limits;
+        view.clipPlane = request.clips ? request.plane : nullptr;
+        view.flipped = request.flipped;
+        renderLayeredView(view);
+        drawingViewTexture = 0;
+        if (currentTarget == TargetViewSurface) {
+            flushTarget();
+            currentTarget = TARGET_VIEW;
+        }
+        RhiRenderSurface *s = surface();
+        if (s != nullptr && s->frame().commandBuffer != nullptr) {
+            QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+            batch->generateMips(target.color);
+            s->frame().commandBuffer->resourceUpdate(batch);
+        }
+        targets[TargetViewSurface].attachments = nullptr;
+        request.drawn = true;
+    }
+}
+
+void RhiRenderer::releaseViewTarget(unsigned int handle) {
+    auto found = viewTargets.find(handle);
+    if (found == viewTargets.end())
+        return;
+    if (targets[TargetViewSurface].attachments == &found->second) {
+        if (currentTarget == TargetViewSurface)
+            currentTarget = TARGET_VIEW;
+        targets[TargetViewSurface].attachments = nullptr;
+        targets[TargetViewSurface].draws.clear();
+        targets[TargetViewSurface].keys.clear();
+        targets[TargetViewSurface].bindings.clear();
+    }
+    // Its pipelines are the template's: left to the last view.
+    found->second.sharedPass = nullptr;
+    releaseAttachments(found->second);
+    RhiTextures::release(handle);
+    viewTargets.erase(found);
+    if (viewTargets.empty())
+        releaseAttachments(viewTemplate);
+}
+
+void RhiRenderer::releaseViewTargets() {
+    while (!viewTargets.empty())
+        releaseViewTarget(viewTargets.begin()->first);
+    releaseAttachments(viewTemplate);
 }

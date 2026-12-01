@@ -194,6 +194,13 @@ public:
         // triangles turn the other way round, and the distant and scene
         // bands are clipped just under it. Null for a plain view.
         const float *mirrorPlane = nullptr;
+        // A view through a mirror's glass (view surfaces, renderer task 53):
+        // its plane (n . p + d >= 0 kept, the scene in front of the glass)
+        // clips the distant and scene bands, without mirrorPlane's turn of
+        // the triangles; flipped: its projection mirrors the picture, so the
+        // triangles turn the other way round.
+        const float *clipPlane = nullptr;
+        bool flipped = false;
         bool water = true;
     };
     // Sets up one band of a view: clears depth (except for the sky), sets
@@ -598,8 +605,13 @@ public:
     // drawn into its texture from the gathered scene, as the water's
     // reflection is (renderLayeredView), after the gather and before the
     // frame's own view; `drawn` set for those drawn, `texture` for those
-    // it made. Textures it made are freed with releaseUiTexture.
-    virtual void drawViews(std::vector<ViewRequest> &requests) { (void)requests; }
+    // it made. Textures it made are freed with releaseUiTexture. The
+    // requests' sizes as the caller sets them; `limits` the environment
+    // cube's (renderer task 53: the views share its gather and values).
+    virtual void drawViews(std::vector<ViewRequest> &requests, const ViewLimits &limits) {
+        (void)requests;
+        (void)limits;
+    }
     // Starts a frame: drops queued work and rebalances the transform stack.
     virtual void resetFrame();
     // Increments at every resetFrame() of any renderer.

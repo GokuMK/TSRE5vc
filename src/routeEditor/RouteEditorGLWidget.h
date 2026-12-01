@@ -454,6 +454,9 @@ protected:
     void renderShadowMaps();
     // Renders the scheduled environment map faces from the camera position.
     void renderEnvironmentMap();
+    // The environment cube's view limits: its faces' and, for now, the
+    // cameras' and mirrors' views' (renderer task 53).
+    static Renderer::ViewLimits environmentLimits();
     // Draws the mirrored scene for shaded water; false when none is needed.
     bool renderWaterReflection();
     // Draws the water pass, counting its samples when the reflection needs

@@ -71,9 +71,24 @@ public:
     // Drawn at once, through the texture's own framebuffer.
     unsigned int drawUiTexture(UiDrawList &list, unsigned int texture) override;
     void releaseUiTexture(unsigned int texture) override;
+    // Cameras' and mirrors' views (renderer task 53), each through a
+    // framebuffer of its own.
+    bool drawsViews() const override { return true; }
+    void drawViews(std::vector<ViewRequest> &requests, const ViewLimits &limits) override;
 
 private:
     GlUiDrawer uiDrawer;
+    // The views' textures (half floats) by their GL texture: each its
+    // framebuffer and depth, in viewTextureContext, and its size.
+    struct ViewTexture {
+        unsigned int framebuffer = 0;
+        unsigned int depth = 0;
+        int width = 0;
+        int height = 0;
+    };
+    std::unordered_map<unsigned int, ViewTexture> viewTextures;
+    QOpenGLContext *viewTextureContext = nullptr;
+    void releaseViewTexture(unsigned int texture);
     // Textures drawn from UI lists (drawUiTexture), by their GL texture:
     // the framebuffer each is drawn through, in uiTextureContext, and its
     // size; drawn by a drawer of their own.
