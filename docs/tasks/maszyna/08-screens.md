@@ -1018,6 +1018,48 @@ the Impuls's review from it and the Elf's.
       gives such a screen a 512 x 512 canvas (logged). The document draws
       the pages in CSS: the status bar, the menu's tiles (their pictures as
       a few shapes), the route page's header, stops and keys.
+  - **Small screens** (2026-12-01, the user: "continue with next
+    displays"; the scripts finishing the most vehicles first, the logbook
+    and ETCS left for their own tasks; `~/maszyna-displays/status.md`
+    ranks them). Each checked with display-render against MaSzyna's own
+    frames from the harness (`~/maszyna-displays/small-screens`:
+    scenarios, harness runs; vehicle documents in its `pack`, shared ones
+    in the user's assets):
+    - `ente_ep09` (the EP09's locked Ente, 9 `.mmd`, shared): the
+      terminal's texture, the information bar with the clock and "the
+      system's functions are locked" while powered.
+    - `screen_tablet` (the EP07's tablet, 9 `.mmd`, `303e_v1/DISPLAYS`):
+      the KM tablet's portrait sibling (the app's bar picture, the timetable
+      in pages, the zoom and page keys drawn only). MaSzyna's black page
+      number and white "Brak rozkładu!" (gone at night and by day) take the
+      page's text colour.
+    - `sod_ekran` (the EN57-2000's door control panel, 8 `.mmd`,
+      `en57-2000_v1/DISPLAYS`): a lamp panel, each unit's green lamp, each
+      car's red lamps where its doors are open (the train's doors, the
+      driver's sides).
+    - `centralka_pozarowa_csp1` (the Impuls's fire alarm panel, 6 `.mmd`,
+      `impuls_v1/DISPLAYS`): its unlit and lit LCD pictures, "AKTYWNY",
+      the date and time, its mark drawn in CSS.
+    - `woltomierz_nn` (the EN57KM's and AKL's low voltage meter, 3
+      `.mmd`, `en57km_v1/DISPLAYS`): `eng.lowVoltage` in TSRE's
+      `seven_segment` digits, slanted.
+    - `hasler_teloc_12xx` (the ST44-12xx's speed recorder, shared): the
+      time and the speed on its green LCD.
+    - `sterownik_macrosystem_km` (the KM variant of the Macrosystem
+      controller, 4 `.mmd`, shared): black, dark blue from 1 s, the page
+      from 60 s (the template's start): the time, the train's number and
+      destination, "KONIEC PRZEWOZÓW" without a timetable, its keys drawn
+      only.
+    - **MaSzyna's table generator's title row** is now one function,
+      `displays.maszyna_table`'s `header(X, y)`, for the KM tablet and the
+      EP07's (the KM tablet's own copy gone). Checked against the
+      generator, its lines are now MaSzyna's: none through "Godzina", one
+      between V_P and V_L, the load and length columns halved with "Vmax"
+      and "%" under the line (the KM tablet had them wrong).
+    - Not built: `timetable_ep07p` (the EP07P's backlit book, MaSzyna's
+      generator on its own paper): TSRE's own timetable book stands for
+      MaSzyna's book (the user's decision of 2026-11-29); for the user
+      whether this one follows it.
 
 ## Review: claims and duplicates (2026-11-30)
 
