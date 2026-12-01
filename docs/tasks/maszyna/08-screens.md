@@ -1050,16 +1050,30 @@ the Impuls's review from it and the Elf's.
       from 60 s (the template's start): the time, the train's number and
       destination, "KONIEC PRZEWOZÓW" without a timetable, its keys drawn
       only.
+    - `rozklad_macrosystem` (the EN57AL's Macrosystem timetable terminal,
+      shared): the Aksel's start, then the terminal's picture with the
+      weekday, date, time and MaSzyna's fixed "RJ pobrany" line.
+    - `rozklad_macrosystem_pomorze` (its Pomorze variant on two Impulses'
+      left screen, shared): the train number's entry page without a
+      timetable; with one the header (number, route, next stop, the
+      minutes from its departure) and the timetable from the next stop on
+      (the generator in GPS mode, `displays.maszyna_table`). MaSzyna's own
+      script fails on that page (`journeyTimeSecs` is not defined: it
+      never shows there); its random "RJ pobrany" date is the run's day
+      before at 21:00 here.
     - **MaSzyna's table generator's title row** is now one function,
       `displays.maszyna_table`'s `header(X, y)`, for the KM tablet and the
       EP07's (the KM tablet's own copy gone). Checked against the
       generator, its lines are now MaSzyna's: none through "Godzina", one
       between V_P and V_L, the load and length columns halved with "Vmax"
       and "%" under the line (the KM tablet had them wrong).
-    - Not built: `timetable_ep07p` (the EP07P's backlit book, MaSzyna's
-      generator on its own paper): TSRE's own timetable book stands for
-      MaSzyna's book (the user's decision of 2026-11-29); for the user
-      whether this one follows it.
+    - `timetable_ep07p` (the EP07P's backlit book, MaSzyna's generator on
+      its own paper, 6 lines on its book and its backlit part): TSRE's own
+      timetable book stands for it, as for MaSzyna's book (the user,
+      2026-12-01: "I guess tsre timetable?"). The binding has a short list
+      of MaSzyna scripts a TSRE document stands for, used where no
+      document of the script's own name is found (a pack may still bring
+      one).
 
 ## Review: claims and duplicates (2026-11-30)
 

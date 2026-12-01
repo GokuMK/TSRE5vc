@@ -155,6 +155,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
               "pyscreen: { dynamic/pkp/other/atm target: radio }\n"
               "pyscreen: { dynamic/pkp/other/en76ks_renderer target: ekran_ente }\n"
               "pyscreen: { scripts/pixel target: pixel }\n"
+              "pyscreen: { dynamic/pkp/v/timetable_ep07p target: book }\n"
               "pyscreenupdatetime: 250\n"
               "universal3: tft_up rot -30 0 0\n");
     mmd.close();
@@ -177,6 +178,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
     cab.images.insert("ekrany", folder.filePath("ekrany.png"));
     cab.images.insert("radio", folder.filePath("ekrany.png"));
     cab.written.insert("pixel", "pixel_tlo");
+    cab.images.insert("book", folder.filePath("ekrany.png"));
     const MaszynaCabControls controls(vehicle, 1);
     // A frame key's alias by the model's part: the control's submodel, or
     // its _off or _on part (a model with only those).
@@ -199,7 +201,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
                         .arg(double(d.refreshSeconds)).arg(params(d));
     // A dynamic/ line: the named folder's document (atm), else by its
     // file name the vehicle's own (en76ks_renderer).
-    test.check(displays.size() == 5 && displays[2].name == "atm"
+    test.check(displays.size() == 6 && displays[2].name == "atm"
                        && QFileInfo(displays[2].document)
                                   == QFileInfo(root.filePath("TRAINS/TRAINSET/pkp/other/DISPLAYS/atm.rml"))
                        && displays[3].name == "en76ks_renderer"
@@ -218,9 +220,14 @@ void checkScreenDisplays(TokenTest::Suite &test) {
                "without a document here, in the assets or TSRE's (no_such_screen) or a target's image (brak): " + seen.join(" | "));
     // A target whose texture's file was not found (the Pixel XC4's, in
     // MaSzyna's scripts/): its written name, a 512 x 512 canvas.
-    test.check(displays.size() == 5 && displays[4].name == "pixel" && displays[4].image == "pixel_tlo"
+    test.check(displays.size() == 6 && displays[4].name == "pixel" && displays[4].image == "pixel_tlo"
                        && displays[4].resolution[0] == 512 && displays[4].resolution[1] == 512,
                "a target whose texture's file was not found: its written name, 512 x 512: " + seen.join(" | "));
+    // A MaSzyna script a TSRE document stands for (the EP07P's book: TSRE's
+    // timetable book), none of its own name.
+    test.check(displays.size() == 6 && displays[5].name == "timetable_ep07p"
+                       && QFileInfo(displays[5].document).fileName() == "timetable.rml",
+               "the EP07P's timetable_ep07p: TSRE's timetable book: " + (displays.size() == 6 ? displays[5].document : QString()));
 }
 
 }

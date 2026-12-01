@@ -526,6 +526,13 @@ QVector<ShapeDisplays::Display> MaszynaCabControls::displays(const ComplexShape 
         }
         if (document.isEmpty() && !script.isEmpty())
             document = ShapeDisplays::documentFile(vehicle->mmdPath, script + QLatin1String(".rml"));
+        // MaSzyna's scripts a TSRE document stands for, none of their own
+        // name found: the EP07P's backlit timetable book is TSRE's book (the
+        // user, 2026-12-01, as MaSzyna's own book, 2026-11-29).
+        static const QHash<QString, QString> standsFor = {{QStringLiteral("timetable_ep07p"), QStringLiteral("timetable")}};
+        const auto alias = standsFor.constFind(script.toLower());
+        if (alias != standsFor.cend() && (document.isEmpty() || !RouteFiles::exists(document)))
+            document = ShapeDisplays::documentFile(vehicle->mmdPath, alias.value() + QLatin1String(".rml"));
         if (script.isEmpty() || document.isEmpty() || !RouteFiles::exists(document)) {
             // For a pack's author (a vehicle with a DISPLAYS folder): which
             // of its screens has no document yet, once, to the log only.
