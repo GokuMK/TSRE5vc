@@ -1225,6 +1225,22 @@ the Impuls's review from it and the Elf's.
       `at`; found by the EN57AL's TFT). It now shows from its span's start
       until its `until`; the Impuls TFT's first "Starting up ..." no longer
       stays over Tux.
+    - **Cars drawn from their real data** (the user, 2026-12-01: "ok
+      redraw"; MaSzyna's pictures redrawn in CSS where easy, kept only for
+      icons). The EN57AL TFT's doors page and units strip, and the Elf
+      TFT's car pages (its gauges, keys and car row; `prawy.png` kept only
+      clipped to its pictograms), draw each car scaled from
+      `train.cars[i].length` with its doors at `train.cars[i].doors`,
+      ordered from the driver's end (`cabFacing`, `train.reversed`); a car
+      not read yet at the train's average length without doors. One Elf
+      document now serves KS, KM and KW (the KW's one-door cars come from
+      its models), the KW cab models' `.sd` squares added. The EN57AL's
+      Knorr squares green as MaSzyna's (the user). RmlUi here clips an
+      element's children only with `clip: always` (`overflow: hidden`
+      alone does not). Open: the Elf TFT shows no per-car marks with two
+      units (as before). Rendered against MaSzyna's frames
+      (`en57al/render/cmp-diagrams-*.png`, `elf-22we/render/cmp-cars-*.png`),
+      not yet live.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,
