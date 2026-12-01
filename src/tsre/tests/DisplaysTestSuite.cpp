@@ -178,7 +178,7 @@ const char *const PresetDocument = R"(<rml>
 <head><style>body { margin: 0; width: 64px; height: 32px; }</style></head>
 <body template="tsre-device" data-model="display">
 <start end="10">
-<step id="splash" at="2" until="6" preset="linux" maker="PESA" text="Loading"><line id="line" at="4">INIT</line></step>
+<step id="splash" at="2" until="6" preset="linux" maker="PESA" text="Loading"><line id="line" at="4">INIT</line><line id="early" until="4">BOOT</line></step>
 <step id="cursor" at="6" preset="cursor"></step>
 <step id="unknown" at="8" preset="nothing"></step>
 </start>
@@ -522,16 +522,18 @@ void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const Q
     const bool readyEarly = start.apply(true, 1.0 * scale);
     const bool before = !shown("splash") && !shown("app") && document->IsClassSet("tsre-starting");
     start.apply(true, 3.0 * scale);
-    const bool splashOnly = shown("splash") && !shown("line") && !shown("cursor") && std::abs(value() - 0.25f) < 0.01f;
+    const bool splashOnly = shown("splash") && !shown("line") && !shown("cursor") && shown("early")
+            && std::abs(value() - 0.25f) < 0.01f;
     start.apply(true, 5.0 * scale);
-    const bool line = shown("splash") && shown("line") && std::abs(value() - 0.75f) < 0.01f;
+    // A line with only `until` goes then (it was never hidden).
+    const bool line = shown("splash") && shown("line") && !shown("early") && std::abs(value() - 0.75f) < 0.01f;
     start.apply(true, 6.5 * scale);
     const bool cursor = !shown("splash") && shown("cursor") && !shown("app");
     const bool ready = start.apply(true, 10.0 * scale);
     const bool app = shown("app") && !shown("cursor") && document->IsClassSet("tsre-ready");
     const bool off = !start.apply(false, 0.0) && !shown("app") && !shown("splash") && document->IsClassSet("tsre-off");
     test.check(!readyEarly && before && splashOnly && line && cursor && ready && app && off,
-               QString("its steps in their times, a line in its own, the progress bar over its step, the app at the "
+               QString("its steps in their times, a line in its own (one with only until too), the progress bar over its step, the app at the "
                        "end, off neither: %1 %2 %3 %4 %5 %6 %7").arg(before).arg(splashOnly).arg(line).arg(cursor)
                        .arg(ready && app).arg(off).arg(value()));
     test.check(states.seen == QStringList({"starting", "ready", "off"}),

@@ -1209,6 +1209,22 @@ the Impuls's review from it and the Elf's.
       mirrored (`RouteDisplays::doorsOnCar`). The Elf's real cars give two
       doors a side each (A at -5.95 and -0.40 m along it, the middle cars
       at -3.67 and 3.83 m). Guides (English, Polish, Markdown, HTML).
+    - **The EN57AL TFT built** (`screen_en57al`, in the work folder's
+      `en57al/pack`; one document for all 34 `.mmd`, which name it in
+      `en57al_v1`): MaSzyna's MEDCOM start, the status page (1, 2 or 3
+      units of three cars), alarms, doors, brakes (IPSZ or Knorr) and
+      headlights pages by its `zadajnik` and `ipsz` variants; the screen's
+      keys by `ESD_TSREControlAlias` lines in 16 cab models' `.sd`
+      (al-km_ra/rb: none, the status page only). Rendered page by page
+      against MaSzyna's harness frames (`en57al/render/cmp-*.png`); the
+      force bars on the printed scale, the cab's end from `cabFacing`, door
+      states per car; left dark where TSRE has no value (spec section 11)
+      and MaSzyna's made-up values out. Not yet checked live.
+    - **Device template fix:** in a start, an element with `until` but no
+      `at` was never hidden (`UiDeviceStart` timed only elements with
+      `at`; found by the EN57AL's TFT). It now shows from its span's start
+      until its `until`; the Impuls TFT's first "Starting up ..." no longer
+      stays over Tux.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,
