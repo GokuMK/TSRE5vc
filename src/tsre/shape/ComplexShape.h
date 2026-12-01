@@ -256,7 +256,8 @@ public:
     virtual bool texturesBottomUp() const { return false; }
     // The image a named part is drawn with (as imageNames has it) and its
     // file (task scripting 07: a MaSzyna screen's target); empty for none or
-    // a shape that does not say.
+    // a shape that does not say. A texture whose file was not found: its
+    // written name, the file empty.
     virtual QString partImage(const QString &part, QString *file = nullptr) const {
         Q_UNUSED(part);
         Q_UNUSED(file);

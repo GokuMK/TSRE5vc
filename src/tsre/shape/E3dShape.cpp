@@ -770,11 +770,15 @@ QString E3dShape::partImage(const QString &part, QString *file) const {
     if (found == model->byName.constEnd() || found.value() < 0 || size_t(found.value()) >= model->parts.size())
         return QString();
     const Material *material = materialOf(model->parts[size_t(found.value())].material, -1);
-    if (material == nullptr || material->source == nullptr || material->source->base.isEmpty())
+    if (material == nullptr || material->source == nullptr)
         return QString();
+    // Its file not found (a MaSzyna screen's in its scripts/, out of the
+    // game root's reach): the name it is written with, as the drawn parts
+    // match a display's texture (startSet's images), no file.
+    const QString &base = material->source->base;
     if (file != nullptr)
-        *file = material->source->base;
-    return QFileInfo(material->source->base).fileName();
+        *file = base;
+    return QFileInfo(!base.isEmpty() ? base : material->source->baseName).fileName();
 }
 
 bool E3dShape::usedFiles(const QString &repaint, QStringList &found, QStringList &missing) const {
