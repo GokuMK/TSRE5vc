@@ -439,6 +439,24 @@ Left:
   and a cluster approaching Zawiercie, not yet looked into.
 - Meshes, if they ever show up (they were not large here).
 
+## A freeze fixed (2026-12-01)
+
+The user's freezes with fast memory growth (seen before; today switching
+the Impuls's cab to the outside view on bbb, the process dying near 12 GB,
+Windows out of commit). A frame showing everything at once uploads a
+texture's remaining parts with no limit, `std::numeric_limits<qint64>::max()`;
+`Texture::uploadRhiParts` cut `room / rowBytes` to an `int`, and for any
+power-of-two row (2^63 / 2^k has its low 32 bits set) that is -1: the part
+went one row back (`mid` with a negative length copying the level's rest,
+queued), the next one row on, for ever, the frame never ending. Only a
+texture whose parts were still pending when such a frame came (the
+Impuls's 4096 x 2048 normal map, `ed78-bc_zachpom_normal.dds`). Now in 64
+bits; the capture that hung 3 times out of 3 (cab, front, back, twice over)
+drew its 7 views, 3.1 GB at most. Found by a trace in the loop (the user's
+stack: `textureReady` → `uploadRhiParts`, the memory growing by about
+10 MB a second). Test: `texture-readback`, a part, then the rest at once
+(33 checks).
+
 ## Questions and risks
 
 - The offscreen frame's wait: 32 ms a phase on the Deck, the GPU's frame
