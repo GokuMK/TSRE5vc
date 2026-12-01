@@ -1175,6 +1175,26 @@ the Impuls's review from it and the Elf's.
       camera box only). Rendered, not yet checked live in a KM or B cab.
       The work folder's status list now counts a script done when all its
       `.mmd`'s cab models have squares.
+    - **The cab's end for documents** (the user, 2026-12-01: "Publish the
+      cab end"): the driven cab's vehicle publishes `cabFacing` (1: the
+      driver at its front cab, MaSzyna's cab 1, "Kabina A"; -1 its rear,
+      "Kabina B"; the simulation's own `facing`, flip against the train's
+      reversal), other vehicles not. The ET22-2000's "Kabina A/B" and the
+      Dragon's cab mark use it.
+    - **The EN57AL TFT** (`screen_en57al`, 34 `.mmd` with includes): its
+      spec `~/maszyna-displays/en57al/spec-screen_en57al.md` (pages, keys,
+      the Impuls's MEDCOM start, every element, 151 values mapped, MaSzyna's
+      slips, reference frames of every page). The user's answers
+      (2026-12-01): the force bars TSRE's real force on the printed ±70 kN
+      scale; the cab's end published (above), the rest TSRE lacks dark;
+      three cars a unit; al-km_ra/rb the status page only.
+      - OPEN, a TSRE fix required: `ESD_TSREControlAlias` names only a
+        control the cab's `.mmd` already has (`Eng::nameCabControls`: "no
+        control of the cab uses that part"). On al-km_ra/rb the screen's
+        own buttons (`bt-ekran_num_1-9`) have no controls (MaSzyna gives
+        `universal1-3` to the blind and the windows), so they cannot be
+        its keys; an alias on a part without a control should make it a
+        key for its display.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,

@@ -1002,6 +1002,22 @@ int TsreTests::runDrivingSuite(bool verbose) {
         // Each car's odometer: 100 000 km standing at the start.
         const bool odometer = valueOf(core, 0, 49, "odometer") == Sim::SimulationCore::OdometerStart
                 && valueOf(core, 0, 0, "odometer") == Sim::SimulationCore::OdometerStart;
+        // The cab's end (task maszyna 08): on the driven cab's vehicle only, 1
+        // at its front cab; an engine turned round is driven from its rear
+        // cab, -1.
+        const Sim::VehicleOutputs *lastOut = core.outputsOf(0, 49);
+        bool cabEnd = valueOf(core, 0, 0, "cabFacing") == 1.0 && lastOut != nullptr
+                && !lastOut->values.contains(QStringLiteral("cabFacing"));
+        {
+            auto turned = std::make_shared<Sim::SimulationInput>(*made);
+            std::vector<Sim::Vehicle> turnedCars = cars;
+            turnedCars[0].flip = !turnedCars[0].flip;
+            turned->trains.clear();
+            turned->trains.push_back(planOf(turnedCars));
+            Sim::SimulationCore turnedCore(turned);
+            turnedCore.step(0.05);
+            cabEnd = cabEnd && valueOf(turnedCore, 0, 0, "cabFacing") == -1.0;
+        }
         core.command(0, -1, {"trainBrake", 0.5});
         double firstAt = -1.0, lastAt = -1.0;
         for (int i = 0; i < 6000; ++i) {
@@ -1028,9 +1044,9 @@ int TsreTests::runDrivingSuite(bool verbose) {
             if (chargedAt < 0.0 && valueOf(core, 0, 49, "brakePipe") > 89.5 * Psi)
                 chargedAt = i * 0.01;
         }
-        test.check(charged && odometer && firstAt >= 0.0 && lastAt > firstAt && lowest > 30.5 && highest < 34.5
-                           && releasedAt > 0.0 && chargedAt > releasedAt,
-                   QString("fifty cars: odometers at 100 000 km, half service, cylinders %1 to %2 psi (32.5 expected), the first applying at "
+        test.check(charged && odometer && cabEnd && firstAt >= 0.0 && lastAt > firstAt && lowest > 30.5
+                           && highest < 34.5 && releasedAt > 0.0 && chargedAt > releasedAt,
+                   QString("fifty cars: odometers at 100 000 km, the cab's end on the cab's vehicle (1, turned -1), half service, cylinders %1 to %2 psi (32.5 expected), the first applying at "
                            "%3 s, the last at %4 s; released, the last empty at %5 s, its pipe charged at %6 s")
                            .arg(lowest, 0, 'f', 1).arg(highest, 0, 'f', 1).arg(firstAt).arg(lastAt).arg(releasedAt)
                            .arg(chargedAt));
