@@ -260,15 +260,91 @@ this machine (the user, 2026-11-11). On a machine with it, `--game-root
    triangle's centroid inside the other's). Report how many are covered
    (copies, as ET22's `szyby`: right to skip) and list those that are not
    (pieces missing in TSRE). Decides whether to draw the uncovered ones.
+
+   Pack results (2026-12-01), on the machine with the pack (as item 4):
+   1,457 types; 4,183 liveries (the sceneries' `dynamic` entries,
+   `textures.txt`, `<skin>,N` files by their type's name), slots as
+   `repaintMaterials`, alpha as `fileHasAlphaChannel`. A part is checked
+   against what MaSzyna draws with it: main model, attachments and low-poly
+   interior; a cab's parts also against that cab. The overlap test as
+   below (it gives ET22's `pudlo`/`szyby` 38.0 m², `rynny` 2.4 m², the
+   EP09's three parts again). 1,008 types have slot-only parts (slot bits,
+   no `0x10` or `0x20`): 3,505 parts, 999 of them copies over an opaque
+   part (95 % or more covered; 7,693 m²). 1,153 liveries have a slot
+   without alpha, yet under them only 17 parts go undrawn (28 types,
+   69 m²), and no opaque part covers any of them:
+   - F140MS (`e186_v2`: `f140ms.e3d`, `f140ms_2.e3d`): `bogies_lod2`,
+     19.7 m² each, its bogies from 300 to 1,000 m, in the 5 liveries with
+     a DXT1 slot 1 (`e186-134`, `186-942`, `186-943`, `186-945`). The one
+     real case: MaSzyna draws them opaque, TSRE leaves the car without
+     bogies there.
+   - ST44 `628_178`, `m62-1292`: `glass`, `pglass`. Their `,1.mat` has
+     every line commented out: no texture, the body untextured in MaSzyna
+     too (broken liveries).
+   - ČD 754's interior (`754_int.e3d`): `szyba`, `szyba001` on slot 3,
+     which 9 of its 10 liveries lack. MaSzyna draws them with the empty
+     slot's material (untextured); TSRE nothing.
+   - EN57 (`en57_v1`, `en57-2000_v1`): 9 `wyswietlacz_wl` on slot 4,
+     MaSzyna's destination sign (the first part with material -4,
+     `find_replacable4`), its texture made at run time, no livery has one:
+     task 08's destination signs.
+   So no copy would lie on a body again if these were drawn opaque; it
+   would bring back the F140MS's far bogies. 39 types with slot-only parts
+   have no livery found.
 2. Blended parts with an opacity. Count parts in a blended pass (`0x20` or
    `0x30`, or no flags with a blended material) whose own `.mat` sets an
    opacity in (0, 1], and of those how many textures have pixels at or above
    it (pixels TSRE no longer draws, as MaSzyna). Capture a few of those
    vehicles to look for missing pieces.
+
+   Pack results (2026-12-01): parts with their own `.mat` opacity in a
+   blended pass: 8, all one load's `windows` (the military Star 200,
+   `ladunki/star200military.mat`, 0.5, DXT5): 1.35 of their 4.33 m² at or
+   above it, all of it covered by an opaque part. The opacities are in
+   liveries: 754 livery slots (733 liveries, 278 types; 0.92 528 times,
+   then 0.9, 0.94, 0.61), 749 with alpha, so their slot parts draw blended
+   only. Those parts (material -slot, no `0x10`), over all liveries:
+   40,728 m², 19,816 m² of it at or above the opacity (four samples a
+   triangle, V as written), and all but 411 m² of that covered by an
+   opaque part (copies such as `szyby`). 36 parts lose 0.05 m² or more
+   uncovered: the 4E's `cien` in a livery slot (46 m²; item 4's rule takes
+   it anyway), the 303E low-poly interiors' `windows` (22 of 30 m² in every
+   livery), EN57 `toiletwindow` (1.6 and 0.5 m²) and smaller panes (the
+   EP09's `Object001`, `Object010`, about 0.5 m²; EN57 `szyba1` to `4`,
+   `szyba_wysw_czolo`). Captures with main at 8f908d72 (Shape Viewer): the
+   303E (EU07-336, front and three-quarter) has no hole, its windows dark
+   panes, the dropped part lying behind opaque panels that are not in its
+   plane; the EN57 6bb_840's side shows one window as a plain dark pane,
+   perhaps the toilet window. The F140MS at its far level could not be
+   told apart under both liveries at that size.
 3. Duplicated opaque parts within one model and distance level (ET22's
    `201e.e3d`: `rynny` twice, 2 m², fighting along the roof's edge; left
    as content, the user, 2026-11-11): how many models have them, and the
    area. Decides whether a load-time filter is worth it.
+
+   Pack results (2026-12-01): every `.e3d` alone; pairs of different
+   opaque parts (`0x10`, not hidden at the start), their ranges
+   overlapping, whose triangles lie on each other as above. Left out:
+   parts that move or are placed at run time (self or a parent named as
+   MaSzyna moves it, or with an animation type: 7,548 pairs, such as the
+   `parts/` bogie models' `bogie1` and `bogie2` in one place) and other
+   seasons' variants. `dynamic/` (6,197 files): copies (each part 90 % or
+   more on the other) 1,436 pairs in 553 models, 1,680 m², but 427 of
+   those models have less than 0.1 m², and 15 have 10 m² or more
+   (1,428 m²):
+   `134ac_lod2` twice (385 m², in `134ac.e3d` and its
+   `components/134ac_pudlo.e3d`), `korytarz00` and `korytarz01` on one
+   geometry in `yb_v1`'s interiors (144 m², two lit sections), the
+   Impuls's `kabina_2_malopolska` (57 m²), the 22WE's roof covers
+   (`22we-d-006`, 53 m²), the 303E-TV's `detale` and `elementy_dach`
+   (50 m²), SM41's `fdgdfg` and lamps (31 m² in 3 models), and passengers
+   (`passengers05`/`passengers09`, alternatives by load, not drawn
+   together). 53 models have 1 to 10 m², 58 0.1 to 1 m². One part lying on
+   another (a decal) in 902 models (877 m²) and partial overlaps in 2,587
+   (5,062 m²): a filter of copies leaves those. `models/` (3,335 files):
+   copies in 96 models (1,382 m²). A filter of copies would mend about 70
+   vehicle models (1 m² or more); it must keep alternatives (passengers by
+   load, lit sections), so it needs MaSzyna's names, not only geometry.
 
 4. Fake shadow planes (`cien`; the user, 2026-12-01; see "Fake shadow
    planes" below). Run `scripts/maszyna_shadow_planes.py <pack> --csv
@@ -294,6 +370,64 @@ this machine (the user, 2026-11-11). On a machine with it, `--game-root
      (hidden with shadow maps on, a material of its own)?
    The rule wanted: hide by name, no false positive in the pack. Decides
    the rule in `E3dShape` (below).
+
+   Pack results (2026-12-01), on a machine with the whole pack (its
+   `/work/b/ORTS/maszyna`, the folder OR_PSK_NEW's links point at):
+   `dynamic/`, 6,197 `.e3d` (253,643 mesh parts), and `models/`, 3,335
+   (18,135), since `E3dShape` loads route models too. The script's
+   `parts_of` ran in 8 processes: no file unread, all 292,345 records
+   reached.
+   1. Name variants: `cien` 1,263 and `Cien` 24 in `dynamic/`, `cien` 23
+      in `models/`, at most one a file; no `cień`, none with spaces. Other
+      shadows' names: `shadow` 22, `cie` 9 (408W, 412W), `cien-s` 3 (TEM2),
+      `cien001` 1. Materials of the 1,310 `cien`: `tabor/cien` 925, the
+      vehicle's own `cien*` 204, the livery's slot 1 174 (flags `0x…201`,
+      `0x…281`, no 0x20: the 14xa coach's shine, on 174 models), the
+      livery's texture 3 (ČD 754), a load's texture 4; all but the slot
+      ones have 0x20. Names holding `cien` but not it:
+      `napiecienast_on`/`_off` 332 (a cab's voltage lamp),
+      `pierscien_lamp*` 18, `lampa_scienna_*` 2, so the exact name; the
+      prefix `cien` would add only `cien-s` and `cien001`.
+   2. False positives: none. 1,254 are rail-level planes (top -0.08 to
+      0.05 m, normal y 1.00, 4 to 25 vertices), 23 zero-size (Impuls 21,
+      EN57KM 2). The other 33 are shadows too: a load's on a flat wagon's
+      deck (y 1.24 to 1.34: Rosomak, Humvee, Leopard, T-54, Star 200, tank
+      containers, steel beams; `rs_v2`, `res_v1`, `smms_v1`, `slmmps_v1`,
+      `sgs_v2`, `426za_v1/loads`), sheets between stacked rails
+      (`szyny.e3d`: 1.24, 1.49 and 1.73 m), and a station building's
+      (`koscierzyna_budynekstacyjny_magazyn`, 7 cm out of flat).
+   3. Children or moving parents: in `rs_v2/rosomak.e3d` and
+      `res_v1/rosomak.e3d` `cien` is record 0, the root, holding the
+      model's matrix, with the whole load under it (`rosomak`, two LODs,
+      `pasy`, `kliny`): the rule must leave out the part's own triangles
+      only, keeping its matrix and children. No `cien` under a moving part
+      (`bogie1/2`, `boogie01/02`, the `.mmd` prefixes: wheels, pantographs,
+      doors, steps, mirrors, wipers, pendulums; or any animation type);
+      only two `shadow`s (`622za_rails`, `622za_slabs`) hang under load
+      nodes typed `at_Undefined`.
+   4. Shadows under other names: in `dynamic/` 50 planes known only by
+      their texture (EN57's `Plane109`/`Plane110`, `cien6ba`/`cien6bs`, 32;
+      `plane01` 18: ET21, SP45, SP42 and SU42, SM03, five road cars), the
+      9 `cie`, and one plane that is no shadow (`sr61_v2/lamp.e3d`'s root
+      `banan`, a colour, 1,328 m^2). The one other user of a shadow
+      texture is no shadow: EM120's `line09`, a cable 3.5 m up textured
+      `cien`, so no rule by texture. `models/`: 95 planes not so named,
+      nearly all roads, platforms, ground, bridge decks and lamps' light
+      pools, so no rule by shape; its other shadows go by texture only
+      (`linia61/cien` 2, `barak_sam_cien`, `wiatacien` 2). The exact name
+      misses 35 named shadows and 55 by texture.
+   5. `.t3d`-only models: none; no `.t3d` in the whole install.
+   6. MaSzyna's own treatment (eu07 at 2225dee1, `model/Model3d.cpp`:
+      `TSubModel::Load` for `.t3d`, `BinInit` for `.e3d`): a submodel
+      named exactly `cien`, case-sensitive, has its specular zeroed
+      ("crude workaround to kill specular on shadow geometry of legacy
+      models") and is otherwise drawn as any part; `betterRenderer`
+      neither reads that specular nor names `cien`. MaSzyna fought the
+      same shine; `Cien` keeps its specular there.
+
+   The rule holds: leave out the triangles of parts named `cien`, any case
+   (1,310 in the pack), never their subtree. `shadow`, `cie` and the
+   prefix `cien` (35 more) were shadows every time too, if wanted.
 
 The check used for ET22 and the EP09 (a temporary dump, not committed):
 `E3dFile::read`, each model's level-0 parts, their triangles in model space
