@@ -7,10 +7,14 @@ move.
 Status 2026-11-20: tasks 01 to 06 and editor task 10 in main. Tasks
 01-05 and editor 10: `feature/server` merged, 5fe41104 (the user's go
 after the review). Task 06 (players): merged f254cd6d after its own
-review (the user's go), not pushed. The user had first set the merge
+review (the user's go). The user had first set the merge
 after task 06; with the review done and no saved file of a normal route
-changing, it came before. Task 07 waits for the player controller (the
-characters work, in progress). Worktree `../TSRE5vc-server` kept. The
+changing, it came before. All of it on GitHub by 2026-11-20.
+Worktree `../TSRE5vc-server` kept.
+
+Next (the user, 2026-12-01): [characters task 04](../characters/04-in-the-simulation.md)
+here, the character on the simulation's side with the server in mind;
+then task 07; then Explore's Multiplayer. Runs start from the console. The
 reviews and their fixes: [reports/review-2026-11-20.md](reports/review-2026-11-20.md).
 The first review: [reports/server-client-review.md](reports/server-client-review.md).
 It replaces the deferred notes in
@@ -502,14 +506,22 @@ The user's point 6, a set of its own after task 07:
   TSRE's own layout, stable through saves and the network; only a run's
   data sent to a client has 9-digit paths. Nothing left to test with Open
   Rails from task 05.)
-- [ ] The player controller (the humans set's "people the player moves",
+- [x] The player controller (the humans set's "people the player moves",
   its own set: `../characters/`), local, independent of task 06 (the
   user, 2026-11-20): the controller, riding and collisions on the
-  renderer's side first, then the character in the simulation and its
-  checks on the local link.
+  renderer's side (characters tasks 01-03 and 05, in main by 2026-12-01).
+- [ ] [Characters task 04](../characters/04-in-the-simulation.md): the
+  character on the simulation's side on the local link, built here with
+  the server in mind (the user, 2026-12-01): one character a player, open
+  to several a player and to the activity's characters. Design
+  2026-12-01.
 - [ ] `07-player-people.md`: the person over the network (its pose and
   wishes to the server, the server's refusals put right, other players'
-  people in the frames and drawn), after the controller.
+  people in the frames and drawn), after characters task 04.
+- [ ] After task 07 works: the interface, Explore mode's Multiplayer (a
+  server's address and login, the server's route and run, Drive, Join,
+  Walk; the user, 2026-12-01). Runs still start from the server's
+  console: enough for now (the user, 2026-12-01).
 
 Each task's doc is written when it starts, with its design and checks.
 
