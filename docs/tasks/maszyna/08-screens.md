@@ -1166,6 +1166,15 @@ the Impuls's review from it and the Elf's.
       fixed fuel (2169 l) is TSRE's `eng.fuel`, its fixed range (853 km)
       left out; the vehicle's three digits are the skin's (MaSzyna's
       name parsing gives "285" twice).
+    - **The Elf's TFT and PESA panel on every KS and KM cab**: the
+      squares for the other seven cab models (`kabina_b_ks`,
+      `kabina_a/b_ks_006`, `kabina_a/b_ks_p4`, `kabina_a/b_km`) computed
+      by `squares.py` as `kabina_a_ks`'s (the B cabs the A cabs turned
+      round, every square flat on its quad); MaSzyna's `en76km_renderer`
+      draws the TFT and PESA as `en76ks_renderer` (it differs in the
+      camera box only). Rendered, not yet checked live in a KM or B cab.
+      The work folder's status list now counts a script done when all its
+      `.mmd`'s cab models have squares.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,
