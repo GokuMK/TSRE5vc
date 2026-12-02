@@ -107,6 +107,9 @@ public:
             QString side;
         };
         QVector<Door> doors;
+        // Its top speed (m/s; 0 not known): its file's (an ENG's or WAG's
+        // MaxVelocity, a MaSzyna car's .fiz Vmax).
+        float maxSpeed = 0.0f;
     };
     // A stop of a train: its station, platform, booked arrival and
     // departure, whether the train has left it.

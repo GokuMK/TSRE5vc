@@ -95,7 +95,7 @@ function M.quick(s, on)
     if on then
         s.quickPowerOn = true
         supply.switch(s, true)
-        pantographs.raise(s, 1, true)
+        pantographs.raise(s, pantographs.first(s), true)
     else
         s.quickPowerOn = false
         breaker.quick(s, false)
@@ -107,7 +107,7 @@ end
 -- Started moving (taken over from the AI): everything on at once.
 function M.allOn(s)
     supply.allOn(s)
-    pantographs.up(s, 1)
+    pantographs.up(s, pantographs.first(s))
     breaker.close(s)
     s.mainPower, s.auxPower = true, true
     s.powerTimer, s.auxTimer = 0, 0

@@ -1261,6 +1261,41 @@ the Impuls's review from it and the Elf's.
         unless guarded), no string-prefix function, no vehicle V max for
         documents, MaSzyna cars all get two pantographs whatever their
         `.fiz` layout, small rounded boxes with a border draw square.
+    - **The user's answers on the remaining large screens** (2026-12-02):
+      a cab B's train diagram as each MaSzyna script draws it (the
+      EN57AL's doors page goes to its script's view, the vehicle's);
+      unit strips with a symbol per real door (the EN57AKL's too); the
+      Elf TFT draws each unit's marks with two units and redraws every
+      0.25 s; the Elf's force and current bars sum the driver's unit
+      (only cars A and D are motor cars on the 22WE); the EN71AKS draws
+      this unit's rows with three units and keeps its recorder's timeout
+      line; rounded boxes are RmlUi's (being worked on elsewhere). The
+      user asked whether pressure was already averaged: nothing in TSRE
+      averages a car's values (`train.cars[i].eng` are each car's own);
+      the Elf TFT's pressure mark already looks at every car of the unit,
+      as MaSzyna's does. Two TSRE changes:
+      - **A car's top speed for documents:** `train.cars[i].maxSpeed` and
+        `car.maxSpeed` (m/s, 0 not known), from the vehicle's file (an
+        ENG's or WAG's `MaxVelocity`, a MaSzyna car's `.fiz` `Vmax`);
+        `eng` holds only the simulation's values, so it was not there.
+        For the 22WEc's and 27WEb's "V max".
+      - **A MaSzyna car has only the pantographs its `.fiz` has** (the
+        user: "if car have one pantograph, should have one"): MaSzyna's
+        `PhysicalLayout` (a mask, 1 the front, 2 the rear, 3 both and its
+        default; Mover.cpp's PantographsCheck) decides; `tsre.fiz` gave
+        every car two (`CollectorsNo` clamped to 2 to 4). 150 of the
+        pack's `.fiz` set it: 37 the front only (the 22WE's car A, the
+        EN71's sa), 30 the rear only (the 22WE's car D, the EN71's sb), 1
+        none, 82 both. The missing one (`tsre.pantographs`) is never raised and
+        gives no `pantographN` value; its commands still give their
+        result to the train's other units, so a cab's switch for the
+        unit's other car's pantograph works (the cab's switch shows where
+        it was left, `pantographs.wanted`), and a hot start raises the
+        car's first one it has. Not done: MaSzyna turns front and rear
+        for a car coupled the other way, except in multiple units
+        (`noswap` for EMUs and the ET41) and by the sender's cab end
+        (Mover.cpp `PantValve`); TSRE passes `pantograph1` and `2` as
+        numbered, as Open Rails does.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,

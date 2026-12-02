@@ -264,9 +264,14 @@ local function common(c, f)
     -- 24 V, its own battery's or the train's), switched at once.
     c.batteryMode, c.batteryDelay, c.batteryDefaultOn = "switch", 0, false
     c.auxPowerOnDelay = number(cntrl, "ConverterStartDelay") or 0
-    -- Its pantographs, two to four.
-    c.pantographDelays = {}
-    for i = 1, clamp(math.floor((number(power, "CollectorsNo") or 2) + 0.5), 2, 4) do c.pantographDelays[i] = 0 end
+    -- Its pantographs: MaSzyna's front and rear (pantograph1 and 2), only
+    -- those its PhysicalLayout has (a mask: 1 the front, 2 the rear; both
+    -- without one, MaSzyna's default 3; Mover.cpp's PantographsCheck): the
+    -- 22WE's end cars one each (1, 2), the EN71's motor cars one. The other
+    -- is missing (tsre.pantographs): never raised, its commands passed on.
+    local layout = math.floor((number(power, "PhysicalLayout") or 3) + 0.5)
+    c.pantographDelays = { 0, 0 }
+    c.pantographsMissing = { layout % 2 == 0, math.floor(layout / 2) % 2 == 0 }
     c.steamHeat = nil
 end
 
