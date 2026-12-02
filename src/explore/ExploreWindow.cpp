@@ -10,6 +10,7 @@
 
 #include <explore/ExploreWindow.h>
 #include <explore/ExploreMenu.h>
+#include <explore/ExploreMultiplayer.h>
 #include <explore/ExplorePanel.h>
 #include <explore/ExploreRun.h>
 #include <routeEditor/LoadWindow.h>
@@ -85,16 +86,61 @@ Window::Window(const QString &route) : route(route), aidsWere(new ViewAids) {
         if (!mainMenu)
             return;
         mainMenu->setShown(true);
-        if (!why.isEmpty() && mainMenu->panel() != nullptr)
+        // Why in the window it came from: a server's run's in the
+        // Multiplayer window (task explore 08).
+        if (why.isEmpty())
+            return;
+        if (mainMenu->page() == Menu::Page::Multiplayer && mainMenu->multiplayer() != nullptr)
+            mainMenu->multiplayer()->setStatus(why);
+        else if (mainMenu->panel() != nullptr)
             mainMenu->panel()->setStatus(why);
     }, [this] { exit(); });
+    // A server's run (task explore 08): Leave closes the connection, the
+    // Multiplayer window back; its players in the game menu.
+    runs->setServerHandlers([this] {
+        if (!mainMenu)
+            return;
+        if (mainMenu->multiplayer() != nullptr)
+            mainMenu->multiplayer()->disconnect();
+        mainMenu->setShown(true);
+        mainMenu->open(Menu::Page::Multiplayer);
+    }, [this] {
+        return mainMenu && mainMenu->multiplayer() != nullptr ? mainMenu->multiplayer()->playersLine() : QString();
+    });
     // The menus: made with the view's UI, each frame before it is drawn.
     glView->setUiFrame([this](Ui::Screen &screen) {
-        if (!mainMenu)
-            mainMenu = std::make_unique<Menu>(screen, Game::root, this->route, [this](const RunChoice &choice) {
+        if (!mainMenu) {
+            Multiplayer::Handlers multiplayer;
+            multiplayer.notice = [this](const QString &text) {
+                if (runs)
+                    runs->notice(text);
+            };
+            // The connection ended, or the route went, under a server's
+            // run: the run goes, the Multiplayer window back (why in its
+            // status, set there).
+            multiplayer.ended = [this](const QString &) {
+                // Not while the window goes (its menu closing the
+                // connection).
+                if (!runs || !mainMenu || !runs->onServer())
+                    return;
+                runs->leave();
+                mainMenu->setShown(true);
+                mainMenu->open(Menu::Page::Multiplayer);
+            };
+            multiplayer.entered = [this](const QString &route) {
+                if (runs)
+                    runs->routeEnteredElsewhere(route);
+            };
+            mainMenu = std::make_unique<Menu>(screen, *glView, Game::root, this->route, [this](const RunChoice &choice) {
+                // A local run: the server left first (a client cannot load
+                // a route of its own).
+                if (choice.kind != RunChoice::Kind::Server && mainMenu->multiplayer() != nullptr
+                        && mainMenu->multiplayer()->connected())
+                    mainMenu->multiplayer()->disconnect();
                 mainMenu->setShown(false);
                 runs->start(choice);
-            }, [this] { exit(); });
+            }, [this] { exit(); }, multiplayer);
+        }
         mainMenu->frame();
         runs->frame(screen);
     });
@@ -110,6 +156,10 @@ Window::Window(const QString &route) : route(route), aidsWere(new ViewAids) {
 }
 
 Window::~Window() {
+    // The server's connection closed while the run is there to go with it
+    // (task explore 08).
+    if (mainMenu && mainMenu->multiplayer() != nullptr && mainMenu->multiplayer()->connected())
+        mainMenu->multiplayer()->disconnect();
     // The menus and the run's documents go before the view's UI screen.
     runs.reset();
     mainMenu.reset();
@@ -182,6 +232,9 @@ void Window::exit() {
         return;
     }
     exiting = true;
+    // The server told (task explore 08).
+    if (mainMenu && mainMenu->multiplayer() != nullptr && mainMenu->multiplayer()->connected())
+        mainMenu->multiplayer()->disconnect();
     Sim::SimulationController::instance()->stop();
     hide();
     SoundSystem::shutdown();

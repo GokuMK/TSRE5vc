@@ -307,5 +307,51 @@ namespace {
     QT_TRID_NOOP("ui.explore.monitor.column.limit"),
     //% "Dist"
     QT_TRID_NOOP("ui.explore.monitor.distance"),
+    // The Multiplayer window (explore-menu.rml, task explore 08) and the
+    // game menu's Leave on a server's run.
+    //% "Servers"
+    QT_TRID_NOOP("ui.explore.mp.servers"),
+    //% "+ Add a server"
+    QT_TRID_NOOP("ui.explore.mp.add"),
+    //% "No server yet: add one."
+    QT_TRID_NOOP("ui.explore.mp.no.servers"),
+    //% "Name"
+    QT_TRID_NOOP("ui.explore.mp.name"),
+    //% "Address"
+    QT_TRID_NOOP("ui.explore.mp.address"),
+    //% "host:port"
+    QT_TRID_NOOP("ui.explore.mp.address.hint"),
+    //% "User"
+    QT_TRID_NOOP("ui.explore.mp.user"),
+    //% "Password"
+    QT_TRID_NOOP("ui.explore.mp.password"),
+    //% "Server list"
+    QT_TRID_NOOP("ui.explore.mp.storage.list"),
+    //% "Secrets file"
+    QT_TRID_NOOP("ui.explore.mp.storage.secrets"),
+    //% "Don't keep"
+    QT_TRID_NOOP("ui.explore.mp.storage.none"),
+    //% "Secret's key"
+    QT_TRID_NOOP("ui.explore.mp.secret.key"),
+    //% "Kept in this list (servers.json in your profile)."
+    QT_TRID_NOOP("ui.explore.mp.storage.list.note"),
+    //% "Read from your secrets file (secrets.json) by its key; TSRE never writes that file."
+    QT_TRID_NOOP("ui.explore.mp.storage.secrets.note"),
+    //% "Typed for this connection only, never written."
+    QT_TRID_NOOP("ui.explore.mp.storage.none.note"),
+    //% "Character"
+    QT_TRID_NOOP("ui.explore.mp.character"),
+    //% "Remove"
+    QT_TRID_NOOP("ui.explore.mp.remove"),
+    //% "Connect"
+    QT_TRID_NOOP("ui.explore.mp.connect"),
+    //% "Disconnect"
+    QT_TRID_NOOP("ui.explore.mp.disconnect"),
+    //% "Driven by"
+    QT_TRID_NOOP("ui.explore.mp.driven.by"),
+    //% "Join"
+    QT_TRID_NOOP("ui.explore.mp.join"),
+    //% "Leave"
+    QT_TRID_NOOP("ui.explore.mp.leave"),
 };
 }

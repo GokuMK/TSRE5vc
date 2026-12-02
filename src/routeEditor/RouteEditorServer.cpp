@@ -522,7 +522,7 @@ void RouteEditorServer::onNewConnection(){
     // A larger message closes the socket (S4).
     pSocket->setMaxAllowedIncomingMessageSize(quint64(NetworkMessage::ClientLimit + NetworkMessage::HeaderSize));
     pSocket->setMaxAllowedIncomingFrameSize(quint64(NetworkMessage::ClientLimit + NetworkMessage::HeaderSize));
-    S_OUT << timeNow() << " New connection " << pSocket->peerAddress().toString() << "\n";
+    // Logged at its hello: a status asked (task explore 08) is not logged.
     connect(pSocket, &QWebSocket::textMessageReceived, this, &RouteEditorServer::processTextMessage);
     connect(pSocket, &QWebSocket::binaryMessageReceived, this, &RouteEditorServer::processBinaryMessage);
     connect(pSocket, &QWebSocket::disconnected, this, &RouteEditorServer::socketDisconnected);
@@ -608,6 +608,7 @@ bool RouteEditorServer::hello(ClientInfo *client, FileBuffer *data){
         refuse(client, "hello", "logged in already");
         return true;
     }
+    S_OUT << timeNow() << " New connection " << client->socket->peerAddress().toString() << "\n";
     if(protocol != NetworkMessage::Protocol){
         const QString why = QString("protocol %1 here, %2 there").arg(NetworkMessage::Protocol).arg(protocol);
         S_OUT << timeNow() << " Refused " << nameOf(client) << ": " << why << "\n";
@@ -621,6 +622,34 @@ bool RouteEditorServer::hello(ClientInfo *client, FileBuffer *data){
     replyText(client, "challenge ( session ( \"" + session + "\" ) nonce ( \""
               + QString::fromLatin1(client->nonce.toHex()) + "\" ) )\n");
     return true;
+}
+
+// status ( protocol ( 3 ) ) before a login (task explore 08: the
+// Multiplayer window's servers): what the server serves, answered to
+// anyone, then the socket closed (not logged: windows ask every few
+// seconds). server_status ( protocol ( 3 ) tsre ( "<version>" ) route (
+// "<folder>" ) players ( <logged in> ) users ( anyone | file ) run (
+// "<name>" ) file ( "<file>" ) mode ( running | paused | runningto ) time (
+// <seconds> ) ); without a run, run ( ) alone.
+bool RouteEditorServer::status(ClientInfo *client, FileBuffer *data){
+    QString sh;
+    while(!(sh = ParserX::NextTokenInside(data).toLower()).isEmpty())
+        ParserX::SkipToken(data);
+    client->probe = true;
+    int players = 0;
+    foreach (ClientInfo *value, clients)
+        if(value != NULL && value->loggedIn && !value->closing)
+            ++players;
+    const QString mode = Settings::string("core.network.serverAuthenticationMode") == "file" ? "file" : "anyone";
+    QString text = "server_status ( protocol ( " + QString::number(NetworkMessage::Protocol) + " ) tsre ( \""
+            + NetworkMessage::quoted(Game::AppVersion) + "\" ) route ( \"" + NetworkMessage::quoted(Game::route)
+            + "\" ) players ( " + QString::number(players) + " ) users ( " + mode + " ) "
+            + (simulation != NULL ? simulation->statusFields() : QString("run ( )")) + " )\n";
+    replyText(client, text);
+    client->socket->flush();
+    client->closing = true;
+    client->socket->close(QWebSocketProtocol::CloseCodeNormal);
+    return false;
 }
 
 // login ( answer ( "<hex>" ) ): the challenge's answer (NetworkMessage::
@@ -1004,6 +1033,9 @@ RouteEditorServer::Record RouteEditorServer::readRecord(ClientInfo *client, cons
     // Refused: the socket is being closed, the client may be gone.
     if (sh == "hello")
         return hello(client, data) ? Record::Done : Record::Stop;
+    // Before a login (task explore 08): answered, then closed.
+    if (sh == "status" && !client->loggedIn)
+        return status(client, data) ? Record::Done : Record::Stop;
     if (sh == "login")
         return login(client, data) ? Record::Done : Record::Stop;
     // Nothing else before a login: the socket is closed.
@@ -1450,6 +1482,12 @@ void RouteEditorServer::socketDisconnected(){
         returnIds(info);
     if (info != NULL && simulation != NULL)
         simulation->disconnected(info);
+    // A status asked (task explore 08) comes and goes unlogged.
+    if (info != NULL && info->probe) {
+        delete info;
+        pClient->deleteLater();
+        return;
+    }
     S_OUT << timeNow() << " Disconnected " << (info != NULL && info->loggedIn ? info->username : pClient->peerAddress().toString());
     // Why, when it was not a normal close (a message over the limit, S4).
     if (pClient->closeCode() != QWebSocketProtocol::CloseCodeNormal && !pClient->closeReason().isEmpty())

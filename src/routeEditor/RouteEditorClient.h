@@ -77,9 +77,15 @@ public:
     // core.network.clientLogin: user[:password]@[ws://|wss://]host[:port];
     // no scheme is ws://. false when it names no server.
     static bool parseLogin(const QString &login, QString &url, QString &username, QString &password);
-    // A client of a given server and user (the server suite's).
+    // A client of a given server and user (the server suite's; explore
+    // mode's Multiplayer window, task explore 08).
     RouteEditorClient(const QString &url, const QString &username, const QString &password);
+    // Its socket closed and freed with it.
     virtual ~RouteEditorClient();
+    // Closed for good (task explore 08's Disconnect, often from the
+    // client's own signals; the client deleted later): no message read
+    // after it, no reconnect, the view's run a local session's again now.
+    void end();
     State state() const { return currentState; }
     bool isConnected() const { return currentState == State::Connected; }
     // A received message is being applied: what applying it changes is not

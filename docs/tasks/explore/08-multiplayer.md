@@ -233,3 +233,127 @@ then starts as before.
   route's start.
 - A train not on the track yet cannot be driven from page 2 (a server's
   run cannot be run up to it); walk to its station and wait instead.
+
+## As built (2026-12-02)
+On `feature/explore` (worktree `../TSRE5vc-explore`), from main f9475441.
+
+### The code
+- `src/explore/ExploreServers.{h,cpp}`: `Servers` (the profile's
+  `servers.json`, `setFile` for the checks), `ServerEntry` and its
+  `Storage`; `Servers::password` reads a secret by its key
+  (`SettingsManager::secretValue`), never writes the secrets file;
+  `Servers::url` adds `ws://`.
+- `src/explore/ExploreMultiplayer.{h,cpp}`: the model `multiplayer`, the
+  connection (`RouteEditorClient(url, user, password)` as
+  `Game::serverClient`, `Game::useQuadTree` on while connected as
+  `main.cpp` does), the route entered (`exploreEnterRoute`) and left, the
+  run's trains from its input, the players (`clientUsersList`, the crews,
+  the frame's characters), the bar, the pickers. `Handlers`: start,
+  notice, ended (the run must go), entered (the route the server serves).
+- `ExploreMenu`: `Page::Multiplayer`, both windows in one document, one
+  shown at a time; the keys of either window's model alike.
+- `ExploreRun`: `startOnServer` (Drive or Join: `drive(train)`, the
+  loading screen until it is driven and ridden, given up after 20 s with
+  "The server did not give you the train."; Walk: `walkPlatform` with the
+  chosen train or none, the character placed as a local walk's, no run-up
+  and no `play`), `leave` keeps a server's route (the train given back,
+  the walker let go), the game menu's Leave and players' line,
+  `notice` (`explore-notice.rml`, 8 s).
+- `ExploreWindow`: a local Start disconnects first; Leave disconnects and
+  opens the Multiplayer window; a kick, a refusal, the route switched or
+  read again on a reconnect end the run there; Exit and the window's end
+  disconnect.
+- `RouteEditorClient`: `end()` (closed for good: no message read after
+  it, the view's link a local session's again at once; the client is
+  deleted later, outside its own signals); the destructor frees the
+  socket and the users' list.
+- `RemoteSimulationLink::preparing()`.
+- Documents: `explore-menu.rml` (the model `explore` moved to its window,
+  `#multiplayer-window`, ids `mp-*`), `explore-game.rml` (`leave`,
+  `players`), `explore-notice.rml`, `explore.rcss` (the Explore window's
+  id rules shared with classes: `.back`, `.bar`, `.status`, `.go`,
+  `.picker`, `.to-menu`, `.toggle.first`; the form's own rules). 54 texts
+  (`UiTexts.cpp` and the code), both catalogues filled.
+
+### Made differently from the design, or found while building
+- **The trains' order:** the player's train first, then those on the
+  track, those still to start, those done, each by its start; read once a
+  frame places them (read before it, every train counted as "to start").
+  A train done says "Not on the track now."
+- **The first focus on page 2** is the first train, else Drive; never
+  Disconnect: in the live check an Enter meant for the first train landed
+  on it before the rows were drawn, and closed the connection.
+- **Page 1's keys:** Right from the list into the form; Up and Down go
+  through the form's rows (the storages one row, Remove and Connect one
+  row), text fields too; Left from a button back to the list; Esc back to
+  the menu's item.
+- **The client's own texts** are shown as they are: a kick reads "The
+  server disconnected you (logged in again elsewhere). Edits are refused;
+  the client does not reconnect." (the editor's wording).
+- **The client's game root** must pass explore mode's root check
+  (`GLOBAL/tsection.dat`, as any root does); a root of only the heavy
+  folders (a test's client copy) opens the Load window.
+
+### The servers' status (the user's addition, 2026-12-02)
+"On the server list, selected server should show if online / sim is
+running and how many players. A bonus would be to show it on the server
+list but question of the cost to ask every server on the list."
+- **The cost:** one connection with no login, `status ( protocol ( 3 ) )`
+  and the server's answer, the socket closed at once: under 1 KB all told
+  with the WebSocket handshake. Every server of the list is asked when
+  the window shows the servers, again every 30 s; the chosen one every
+  5 s; none while connected. Ten servers: about half a kilobyte a second
+  while the window is open.
+- **The server** (`RouteEditorServer::status`, `SimulationServer::
+  statusFields`) answers anyone before a login: `server_status ( protocol
+  ( 3 ) tsre ( "<version>" ) route ( "<folder>" ) players ( <logged in> )
+  users ( anyone | file ) run ( "<name>" ) file ( "<file>" ) mode ( running
+  | paused | runningto ) time ( <seconds> ) )`, `run ( )` without a run;
+  no players' names. Not logged: "New connection" is written at a hello
+  now, and a status socket's going is not written. An older TSRE refuses
+  the record ("On; an older TSRE that tells no status.").
+- **The window:** a dot before each server's name (green on, red off,
+  grey asking) and a short note ("players: 2", "offline"); under the chosen
+  one's address its line: "On: PRUDNIK, TT PSK 2026 at 12:10, running;
+  players: 2 (registered users only)", "On: PRUDNIK, no run; players: 0",
+  "Off: Connection refused".
+- `src/explore/ExploreServerStatus.{h,cpp}`: `ServerStatus`,
+  `StatusProbe::ask` (4 s without an answer: off).
+
+### Checks
+- `explore-window`: 97 (27 new): the Multiplayer item in the menu's keys;
+  the window, Add, a name typed, Down through the form, the character's
+  picker and names, the three storages (servers.json with and without the
+  password, the secrets file untouched), a secret's key missing, Connect
+  to a closed port (the client gone, why shown, nothing served), the list
+  read again, Remove, the scheme added, the server's status asked (off,
+  why under its address), Esc, Right, Left (found: a focus the window had
+  asked for took the keys back from the menu after Esc; the keys going to
+  the menu now drop it).
+- `server`: 176 (3 new): the status before a login (on, the route, no
+  players, no run, anyone), not in the server's log; nothing listening:
+  off. `server-simulation`: 68 EUROPE1 (lclsrvce) / 65 PRUDNIK (PSK_2026),
+  one new each: the run's name, file, time and mode, one player.
+- Every app suite (163) and the content suites as for the merge of
+  5934a462: the same 133 pass, the same 30 need content or arguments;
+  ctest 11/11; explore-lists, explore-start and explore-wait on EUROPE1 and
+  PRUDNIK pass; simulation-wire PRUDNIK failed 2 of 9 once while another
+  session's build loaded the machine (load 22; no frames came in time),
+  10 of 10 alone; simulation-route PRUDNIK's 3 failures as on main.
+- Live, PRUDNIK PSK_2026 (`~/explore-08/live/run.sh`, shots in
+  `~/explore-08/live/out`): a server with users.json (ana, bea) playing
+  from 12:10; three explore clients on their own X displays and folders.
+  ana: Multiplayer, Connect (the route in after 4.7 s, 296 trains), the
+  first train on the track (0945_R64626_N-KK-G) driven within a second,
+  in its cab at 42 mph. bea: the run page "Players: ana (drives
+  0945_R64626_N-KK-G), bea (you)", the train "Driven by ana", Start
+  refused ("Driven by ana; its cab is not shared."); Walk at its first
+  station, Nysa: on the platform in 5 s; Esc: Resume, Wait, Leave, Exit,
+  "Players: ana (drives 0945_R64626_N-KK-G), bea (you, walking)". ana
+  again from another TSRE: the first ana back on page 1 with the server's
+  reason; the second's page: "Players: ana (you), bea (walking)", the
+  train driven by none. bea's Leave: page 1, disconnected. No warnings
+  but the route's own (`editor.env`). The servers' status: ana's list
+  before she connected "players: 0" and "On: PRUDNIK, TT PSK 2026 at
+  12:10, running; players: 0 (registered users only)"; bea's with ana in
+  "players: 1"; the server's log holds the three logins only.

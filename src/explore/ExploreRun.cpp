@@ -122,6 +122,14 @@ struct Run::Data {
     WalkStart walkStart;
     std::unique_ptr<Characters::RouteCollision> probe;
     QElapsedTimer placing;
+    // A server's run (task explore 08): the game menu's Leave, the players'
+    // line; the notices' document and how long one stays.
+    bool server = false;
+    std::function<void()> serverLeave;
+    std::function<QString()> players;
+    Rml::ElementDocument *notice = nullptr;
+    QTimer noticeTimer;
+    QString noticeText;
 
     void listen(Rml::Element *element, Rml::EventId event, std::function<void(Rml::Event &)> handler) {
         if (element == nullptr)
@@ -155,6 +163,8 @@ Run::~Run() {
         d->loading->Close();
     if (d->game != nullptr)
         d->game->Close();
+    if (d->notice != nullptr)
+        d->notice->Close();
     if (d->waitDocument != nullptr)
         d->waitDocument->Close();
     for (Rml::ElementDocument *document : d->monitorDocuments)
@@ -186,6 +196,8 @@ bool Run::loadDocuments() {
         Script::State::Deadline deadline(runtime->lua());
         d->loading = context->LoadDocument((runtime->folder() + "/loading.rml").toStdString());
         d->game = context->LoadDocument((runtime->folder() + "/explore-game.rml").toStdString());
+        // The connection's news in a server's run (task explore 08).
+        d->notice = context->LoadDocument((runtime->folder() + "/explore-notice.rml").toStdString());
         if (d->wait->usable())
             d->waitDocument = context->LoadDocument((runtime->folder() + "/explore-wait.rml").toStdString());
         // The monitor's modes (task explore 07), hidden until F4.
@@ -243,6 +255,14 @@ bool Run::loadDocuments() {
                 menuBack(QString());
         });
     });
+    // A server's run (task explore 08): the run left, then the connection.
+    d->listen(d->game->GetElementById("leave"), Rml::EventId::Click, [this](Rml::Event &) {
+        QTimer::singleShot(0, this, [this] {
+            leave();
+            if (d->serverLeave)
+                d->serverLeave();
+        });
+    });
     d->listen(d->game->GetElementById("exit"), Rml::EventId::Click, [this](Rml::Event &) {
         QTimer::singleShot(0, this, [this] {
             if (exitHandler)
@@ -276,6 +296,10 @@ void Run::frame(Ui::Screen &screen) {
             qInfo().noquote() << QString("Explore: the player's train on the track %1 ms after the start")
                                          .arg(d->waiting.elapsed());
             hideLoading();
+        } else if (d->server && (d->waiting.elapsed() > 20000 || !simulation->exists())) {
+            // The server did not give it (another player took it first).
+            //% "The server did not give you the train."
+            fail(qtTrId("ui.explore.mp.error.not.given"));
         } else {
             setLoadingStatus(int(d->waiting.elapsed() / 1000));
         }
@@ -298,6 +322,11 @@ void Run::start(const RunChoice &choice) {
         return;
     if (now == State::Running)
         leave();
+    if (choice.kind == RunChoice::Kind::Server) {
+        chosen = choice;
+        startOnServer();
+        return;
+    }
     chosen = choice;
     now = State::Loading;
     d->loadingFrames = 0;
@@ -362,12 +391,72 @@ void Run::hideLoading() {
 
 void Run::fail(const QString &why) {
     qWarning().noquote() << "Explore: the run did not start:" << why;
-    view.exploreLeaveRoute();
+    if (d->server) {
+        // A server's run: its route stays, as the connection does.
+        d->waitingForTrain = false;
+        d->walking = Data::Walking::None;
+        d->probe.reset();
+        Sim::SimulationController::instance()->leave();
+        view.diagnosticEndWalk();
+        d->server = false;
+    } else {
+        view.exploreLeaveRoute();
+    }
     running = nullptr;
     now = State::None;
     hideLoading();
     if (menuBack)
         menuBack(why);
+}
+
+void Run::startOnServer() {
+    Sim::SimulationController *simulation = Sim::SimulationController::instance();
+    d->server = true;
+    d->loadingFrames = 0;
+    d->loadQueued = false;
+    d->waitingForTrain = false;
+    d->walking = Data::Walking::None;
+    d->probe.reset();
+    d->shownSeconds = -1;
+    running = simulation->activity();
+    now = State::Running;
+    d->waiting.start();
+    setLoadingStatus(0);
+    showLoading();
+    if (!simulation->exists() || simulation->controlsRun()) {
+        //% "The server has no run now."
+        fail(qtTrId("ui.explore.mp.error.no.run"));
+        return;
+    }
+    if (chosen.walk) {
+        // As a local walk, but no run up to its start: the server's run is
+        // where it is.
+        const std::shared_ptr<const Sim::SimulationInput> in = simulation->input();
+        if (in == nullptr || Game::trackDB == nullptr) {
+            fail(qtTrId("ui.explore.error.explore"));
+            return;
+        }
+        d->walkStart = WalkStart();
+        if (!walkPlatform(*in, *Game::trackDB, chosen.station, chosen.serverTrain, d->walkStart)) {
+            fail(qtTrId("ui.explore.error.walk.platform").arg(chosen.station));
+            return;
+        }
+        qInfo().noquote() << QString("Explore: walking on the server's run on %1 at %2")
+                                     .arg(d->walkStart.platformName, d->walkStart.station);
+        view.jumpTo(d->walkStart.tile[0], d->walkStart.tile[1], d->walkStart.at[0], d->walkStart.at[1],
+                    d->walkStart.at[2]);
+        d->probe = std::make_unique<Characters::RouteCollision>();
+        d->walking = Data::Walking::Placing;
+        d->placing.start();
+        return;
+    }
+    QString error;
+    if (!simulation->drive(chosen.serverTrain, &error)) {
+        fail(error);
+        return;
+    }
+    qInfo().noquote() << QString("Explore: driving the server's train %1 (%2)").arg(chosen.train).arg(chosen.serverTrain);
+    d->waitingForTrain = true;
 }
 
 void Run::load() {
@@ -631,7 +720,8 @@ void Run::walkFrame() {
     d->walking = Data::Walking::None;
     d->probe.reset();
     QString error;
-    if (!simulation->play(running, &error)) {
+    // A server's run plays already.
+    if (!d->server && !simulation->play(running, &error)) {
         fail(error);
         return;
     }
@@ -652,12 +742,58 @@ void Run::leave() {
     d->probe.reset();
     if (d->game != nullptr && d->game->IsVisible())
         d->game->Hide();
+    if (d->notice != nullptr && d->notice->IsVisible())
+        d->notice->Hide();
+    d->noticeTimer.stop();
     hideLoading();
-    // The route switch stops the simulation and empties the route's
-    // libraries.
-    view.exploreLeaveRoute();
+    if (d->server) {
+        // A server's run: the train given back, the character let go; the
+        // route goes with the connection (task explore 08).
+        Sim::SimulationController::instance()->leave();
+        view.diagnosticEndWalk();
+        d->server = false;
+    } else {
+        // The route switch stops the simulation and empties the route's
+        // libraries.
+        view.exploreLeaveRoute();
+    }
     running = nullptr;
     now = State::None;
+}
+
+void Run::setServerHandlers(std::function<void()> leave, std::function<QString()> players) {
+    d->serverLeave = std::move(leave);
+    d->players = std::move(players);
+}
+
+bool Run::onServer() const {
+    return now != State::None && d->server;
+}
+
+void Run::notice(const QString &text) {
+    if (now != State::Running || d->notice == nullptr || text.isEmpty())
+        return;
+    d->noticeText = text;
+    if (Rml::Element *line = d->notice->GetElementById("notice"))
+        line->SetInnerRML(Rml::StringUtilities::EncodeRml(text.toStdString()));
+    d->notice->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+    if (!d->noticeTimer.isSingleShot()) {
+        d->noticeTimer.setSingleShot(true);
+        connect(&d->noticeTimer, &QTimer::timeout, this, [this] {
+            if (d->notice != nullptr && d->notice->IsVisible())
+                d->notice->Hide();
+            d->noticeText.clear();
+        });
+    }
+    d->noticeTimer.start(8000);
+}
+
+QString Run::noticeShown() const {
+    return d->notice != nullptr && d->notice->IsVisible() ? d->noticeText : QString();
+}
+
+void Run::routeEnteredElsewhere(const QString &route) {
+    d->lastRoute = route;
 }
 
 bool Run::onTrack() const {
@@ -674,6 +810,23 @@ bool Run::showGameMenu() {
             wait->RemoveProperty("display");
         else
             wait->SetProperty("display", "none");
+    }
+    // A server's run (task explore 08): Leave in place of Main menu, its
+    // players under the items.
+    const auto shown = [](Rml::Element *element, bool on) {
+        if (element == nullptr)
+            return;
+        if (on)
+            element->RemoveProperty("display");
+        else
+            element->SetProperty("display", "none");
+    };
+    shown(d->game->GetElementById("main-menu"), !d->server);
+    shown(d->game->GetElementById("leave"), d->server);
+    if (Rml::Element *players = d->game->GetElementById("players")) {
+        const QString line = d->server && d->players ? d->players() : QString();
+        players->SetInnerRML(Rml::StringUtilities::EncodeRml(line.toStdString()));
+        shown(players, !line.isEmpty());
     }
     d->screen->showMenu(d->game);
     // Resume first, whatever the pointer rests over.

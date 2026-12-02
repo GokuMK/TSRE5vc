@@ -9,6 +9,7 @@
  */
 
 #include <explore/ExploreMenu.h>
+#include <explore/ExploreMultiplayer.h>
 #include <explore/ExplorePanel.h>
 #include <tsre/Game.h>
 #include <tsre/script/ScriptState.h>
@@ -48,12 +49,20 @@ bool inside(Rml::Element *element, Rml::Element *ancestor) {
 }
 
 struct Menu::Data {
+    explicit Data(RouteEditorGLWidget &view) : view(view) {}
+    RouteEditorGLWidget &view;
     QString root;
     QString route;
     std::function<void(const RunChoice &)> start;
+    Multiplayer::Handlers multiplayerHandlers;
     Rml::ElementDocument *document = nullptr;
+    // The Explore window, the Multiplayer window (task explore 08), and
+    // the one the page shows (null on the main page).
     Rml::Element *window = nullptr;
+    Rml::Element *mpWindow = nullptr;
+    Rml::Element *shownWindow = nullptr;
     std::unique_ptr<Panel> panel;
+    std::unique_ptr<Multiplayer> multiplayer;
     std::vector<std::unique_ptr<Listener>> listeners;
     // Each listener with what it listens on, to be removed.
     struct Attached {
@@ -85,7 +94,8 @@ struct Menu::Data {
         return document != nullptr ? document->GetElementById(id) : nullptr;
     }
     // The window's left (its style's, hidden too) left of the menu's
-    // right: explore.rcss puts it over the menu on a narrow view.
+    // right: explore.rcss puts it over the menu on a narrow view (both
+    // windows alike).
     bool covers() const {
         Rml::Element *items = item("items");
         if (window == nullptr || items == nullptr)
@@ -97,12 +107,14 @@ struct Menu::Data {
     }
 };
 
-Menu::Menu(Ui::Screen &screen, const QString &root, const QString &route,
-           std::function<void(const RunChoice &)> start, std::function<void()> exit)
-    : screen(screen), d(new Data), exitHandler(std::move(exit)) {
+Menu::Menu(Ui::Screen &screen, RouteEditorGLWidget &view, const QString &root, const QString &route,
+           std::function<void(const RunChoice &)> start, std::function<void()> exit,
+           Multiplayer::Handlers multiplayer)
+    : screen(screen), d(new Data(view)), exitHandler(std::move(exit)) {
     d->root = root;
     d->route = route;
     d->start = std::move(start);
+    d->multiplayerHandlers = std::move(multiplayer);
 }
 
 Menu::~Menu() {
@@ -110,14 +122,19 @@ Menu::~Menu() {
         a.element->RemoveEventListener(a.event, a.listener, a.capture);
     if (d->document != nullptr)
         d->document->Close();
-    // The document goes at the context's next update; its model after it.
-    if (d->panel && screen.context() != nullptr)
+    // The document goes at the context's next update; its models after it.
+    if ((d->panel || d->multiplayer) && screen.context() != nullptr)
         screen.context()->Update();
     d->panel.reset();
+    d->multiplayer.reset();
 }
 
 Panel *Menu::panel() const {
     return d->panel.get();
+}
+
+Multiplayer *Menu::multiplayer() const {
+    return d->multiplayer.get();
 }
 
 bool Menu::load() {
@@ -137,6 +154,18 @@ bool Menu::load() {
         qWarning().noquote() << "[explore] the Explore window's data model could not be made";
         return false;
     }
+    // The Multiplayer window's (task explore 08): a run it chooses goes the
+    // same way.
+    Multiplayer::Handlers handlers = d->multiplayerHandlers;
+    handlers.start = [start = d->start](const RunChoice &choice) {
+        if (start)
+            start(choice);
+    };
+    d->multiplayer = std::make_unique<Multiplayer>(*context, d->view, handlers);
+    if (!d->multiplayer->usable()) {
+        qWarning().noquote() << "[explore] the Multiplayer window's data model could not be made";
+        return false;
+    }
     const QString folder = runtime->folder();
     {
         Script::State::Deadline deadline(runtime->lua());
@@ -150,7 +179,9 @@ bool Menu::load() {
         return false;
     }
     d->panel->setDocument(d->document);
+    d->multiplayer->setDocument(d->document);
     d->window = d->document->GetElementById("explore-window");
+    d->mpWindow = d->document->GetElementById("multiplayer-window");
     if (Rml::Element *version = d->item("version"))
         version->SetInnerRML(Rml::StringUtilities::EncodeRml(
                 QString("%1 %2").arg(Game::AppName, Game::AppVersion).toStdString()));
@@ -168,6 +199,9 @@ bool Menu::load() {
     d->listen(d->item("explore"), Rml::EventId::Click, [this](Rml::Event &) {
         open(Page::Explore);
     });
+    d->listen(d->item("multiplayer"), Rml::EventId::Click, [this](Rml::Event &) {
+        open(Page::Multiplayer);
+    });
     d->listen(d->item("exit"), Rml::EventId::Click, [this](Rml::Event &) {
         // After RmlUi's event: quitting may close the window under it.
         QTimer::singleShot(0, [exit = exitHandler] {
@@ -183,50 +217,71 @@ bool Menu::load() {
     // field (a filter) would stop Esc and Down itself.
     d->listen(d->document, Rml::EventId::Keydown, [this](Rml::Event &event) {
         Rml::Element *focus = screen.context() != nullptr ? screen.context()->GetFocusElement() : nullptr;
-        const bool inWindow = d->window != nullptr && inside(focus, d->window);
+        // The window open: the Explore window's or the Multiplayer
+        // window's (task explore 08), their models' keys alike.
+        const bool mp = current == Page::Multiplayer;
+        Rml::Element *window = mp ? d->mpWindow : d->window;
+        const bool inWindow = window != nullptr && inside(focus, window);
         const int key = keyOf(event);
+        const bool picking = mp ? d->multiplayer && d->multiplayer->picking() : d->panel && d->panel->picking();
         if (key == Rml::Input::KI_ESCAPE) {
             event.StopPropagation();
-            if (d->panel && d->panel->picking())
-                d->panel->closePicker();
-            else if (inWindow && d->panel && d->panel->back())
+            if (picking) {
+                if (mp)
+                    d->multiplayer->closePicker();
+                else
+                    d->panel->closePicker();
+            } else if (inWindow && !mp && d->panel && d->panel->back()) {
                 return;
-            else if (inWindow || (d->window != nullptr && d->window->IsClassSet("shown") && d->covers()))
+            } else if (inWindow || (window != nullptr && window->IsClassSet("shown") && d->covers())) {
                 toMenu();
+            }
             return;
         }
-        // A list's first row and its filter (task explore 05); the page's
-        // text scrolled by Page Up and Page Down.
-        if ((key == Rml::Input::KI_UP || key == Rml::Input::KI_DOWN) && inWindow && d->panel
-                && !d->panel->picking() && d->panel->moveUpDown(focus, key == Rml::Input::KI_DOWN)) {
+        // A list's first row and its filter (task explore 05), the
+        // Multiplayer window's form; the page's text scrolled by Page Up
+        // and Page Down.
+        if ((key == Rml::Input::KI_UP || key == Rml::Input::KI_DOWN) && inWindow && !picking) {
+            const bool down = key == Rml::Input::KI_DOWN;
+            if (mp ? d->multiplayer && d->multiplayer->moveUpDown(focus, down)
+                   : d->panel && d->panel->moveUpDown(focus, down)) {
+                event.StopPropagation();
+                return;
+            }
+        }
+        if ((key == Rml::Input::KI_PRIOR || key == Rml::Input::KI_NEXT) && inWindow && !mp && d->panel
+                && !picking && d->panel->scrollDetails(key == Rml::Input::KI_NEXT)) {
             event.StopPropagation();
             return;
         }
-        if ((key == Rml::Input::KI_PRIOR || key == Rml::Input::KI_NEXT) && inWindow && d->panel
-                && !d->panel->picking() && d->panel->scrollDetails(key == Rml::Input::KI_NEXT)) {
+        if (key == Rml::Input::KI_RIGHT && focus != nullptr
+                && (focus->GetId() == "explore" || focus->GetId() == "multiplayer")) {
             event.StopPropagation();
-            return;
-        }
-        if (key == Rml::Input::KI_RIGHT && focus != nullptr && focus->GetId() == "explore") {
-            event.StopPropagation();
-            open(Page::Explore);
+            open(focus->GetId() == "explore" ? Page::Explore : Page::Multiplayer);
             return;
         }
         // Across the window's columns (RmlUi's arrows stay in a list); none
         // while a picker is open.
-        if ((key == Rml::Input::KI_LEFT || key == Rml::Input::KI_RIGHT) && inWindow && d->panel) {
-            if (d->panel->picking() || d->panel->moveAcross(focus, key == Rml::Input::KI_RIGHT)) {
+        if ((key == Rml::Input::KI_LEFT || key == Rml::Input::KI_RIGHT) && inWindow) {
+            const bool right = key == Rml::Input::KI_RIGHT;
+            if (picking || (mp ? d->multiplayer && d->multiplayer->moveAcross(focus, right)
+                               : d->panel && d->panel->moveAcross(focus, right))) {
                 event.StopPropagation();
-            } else if (key == Rml::Input::KI_LEFT && inside(focus, d->item("routes"))) {
-                // The routes' Left: the menu's item (their nav-left), the
-                // window hidden when it is over the menu.
+            } else if (!right && (inside(focus, d->item("routes")) || inside(focus, d->item("mp-servers"))
+                                  || inside(focus, d->item("mp-trains")) || (focus != nullptr && focus->GetId() == "mp-add"))) {
+                // The first column's Left: the menu's item (their nav-left),
+                // the window hidden when it is over the menu.
                 event.StopPropagation();
                 toMenu();
             }
         }
     }, true);
-    // The routes' "< Main menu", shown when the window is over the menu.
+    // The routes' "< Main menu", shown when the window is over the menu;
+    // the servers' (task explore 08).
     d->listen(d->item("to-menu"), Rml::EventId::Click, [this](Rml::Event &) {
+        toMenu();
+    });
+    d->listen(d->item("mp-to-menu"), Rml::EventId::Click, [this](Rml::Event &) {
         toMenu();
     });
     return true;
@@ -245,6 +300,7 @@ void Menu::frame() {
             open(Page::Explore);
     }
     d->panel->frame();
+    d->multiplayer->frame();
     if (showing && !d->document->IsVisible())
         screen.showMenu(d->document);
     placeWindow();
@@ -257,11 +313,16 @@ void Menu::placeWindow() {
         return;
     // Over the menu while the keys were sent to it: hidden; beside it (a
     // view made wider): shown again. The menu's items under a shown window
-    // hidden (they showed through its background).
+    // hidden (they showed through its background). One window at a time.
     const bool covers = d->covers();
-    const bool show = current == Page::Explore && (!d->aside || !covers);
-    if (d->window->IsClassSet("shown") != show)
-        d->window->SetClass("shown", show);
+    const bool show = current != Page::Main && (!d->aside || !covers);
+    for (Rml::Element *window : {d->window, d->mpWindow}) {
+        if (window == nullptr)
+            continue;
+        const bool on = show && window == (current == Page::Multiplayer ? d->mpWindow : d->window);
+        if (window->IsClassSet("shown") != on)
+            window->SetClass("shown", on);
+    }
     if (Rml::Element *items = d->item("items"))
         if (items->IsClassSet("under") != (show && covers))
             items->SetClass("under", show && covers);
@@ -269,24 +330,29 @@ void Menu::placeWindow() {
 
 void Menu::toMenu() {
     d->aside = true;
+    // Not taken back by a focus the window asked for before.
+    if (d->multiplayer)
+        d->multiplayer->cancelFocus();
     // The items shown before the keys go to them.
     placeWindow();
-    if (Rml::Element *explore = d->item("explore"))
-        explore->Focus(true);
+    if (Rml::Element *item = d->item(current == Page::Multiplayer ? "multiplayer" : "explore"))
+        item->Focus(true);
 }
 
 void Menu::open(Page page) {
     current = page;
     if (!loaded || failed)
         return;
-    const bool window = page == Page::Explore;
+    const bool window = page != Page::Main;
     d->aside = false;
-    if (window)
+    if (page == Page::Explore)
         d->panel->open();
-    if (d->window != nullptr)
-        d->window->SetClass("shown", window);
+    if (page == Page::Multiplayer)
+        d->multiplayer->open();
     if (Rml::Element *explore = d->item("explore"))
-        explore->SetClass("current", window);
+        explore->SetClass("current", page == Page::Explore);
+    if (Rml::Element *multiplayer = d->item("multiplayer"))
+        multiplayer->SetClass("current", page == Page::Multiplayer);
     placeWindow();
     if (showing && !d->document->IsVisible())
         screen.showMenu(d->document);
@@ -301,7 +367,8 @@ void Menu::open(Page page) {
 }
 
 void Menu::enterWindow() {
-    Rml::Element *entry = d->panel ? d->panel->entry() : nullptr;
+    Rml::Element *entry = current == Page::Multiplayer ? (d->multiplayer ? d->multiplayer->entry() : nullptr)
+                                                       : d->panel ? d->panel->entry() : nullptr;
     if (entry != nullptr) {
         entry->Focus(true);
         d->enterPending = false;
@@ -341,7 +408,8 @@ bool Menu::covering() const {
 }
 
 bool Menu::windowShown() const {
-    return loaded && !failed && d->window != nullptr && d->window->IsClassSet("shown");
+    Rml::Element *window = current == Page::Multiplayer ? d->mpWindow : d->window;
+    return loaded && !failed && window != nullptr && window->IsClassSet("shown");
 }
 
 QRectF Menu::box(const QString &id) const {

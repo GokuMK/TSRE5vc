@@ -14,6 +14,7 @@
 
 #include <tsre/tests/ServerTestSuite.h>
 
+#include <explore/ExploreServerStatus.h>
 #include <routeEditor/RouteEditorClient.h>
 #include <tsre/Game.h>
 #include <tsre/Undo.h>
@@ -828,6 +829,36 @@ int TsreTests::runServerSuite(bool verbose) {
     const QString url = QString("ws://127.0.0.1:%1").arg(port);
     ServerProcess server;
     check(server.start(serverRoot, port, {}, false), "the server starts and listens");
+
+    // The status asked before a login (task explore 08): what the server
+    // serves, no run, no players; the probe's socket not in its log.
+    {
+        const int logged = server.output.size();
+        Explore::ServerStatus status;
+        bool answered = false;
+        Explore::StatusProbe::ask(QString("ws://127.0.0.1:%1").arg(port), [&](const Explore::ServerStatus &s) {
+            status = s;
+            answered = true;
+        });
+        waitFor([&] { return answered; }, 10000);
+        check(answered && status.state == Explore::ServerStatus::State::Online && status.sameProtocol
+                      && status.route == RouteName && status.players == 0 && status.run.isEmpty() && !status.registered
+                      && status.why.isEmpty(),
+              QString("a status before a login: on, route %1, players %2, no run, anyone (%3)")
+                      .arg(status.route).arg(status.players).arg(status.why));
+        waitFor([] { return false; }, 300);
+        check(!server.output.mid(logged).contains("New connection") && !server.output.mid(logged).contains("Disconnected"),
+              "the status asked is not in the server's log");
+        Explore::ServerStatus closed;
+        bool none = false;
+        Explore::StatusProbe::ask(QString("ws://127.0.0.1:%1").arg(freePort()), [&](const Explore::ServerStatus &s) {
+            closed = s;
+            none = true;
+        });
+        waitFor([&] { return none; }, 10000);
+        check(none && closed.state == Explore::ServerStatus::State::Offline && !closed.why.isEmpty(),
+              "nothing listening: off (" + closed.why + ")");
+    }
 
     // The frames themselves.
     {
@@ -2026,6 +2057,22 @@ int TsreTests::runServerSimulationSuite(bool verbose) {
                          .arg(notices.isEmpty() ? QString() : ": " + notices.join("; ")));
     check(link != nullptr && !view->controlsRun() && view->input() != nullptr,
           "the view's link is the server's; the client does not control the run");
+    // The status asked before a login (task explore 08): the run, its time
+    // and mode, the player logged in.
+    {
+        Explore::ServerStatus status;
+        bool answered = false;
+        Explore::StatusProbe::ask(QString("ws://127.0.0.1:%1").arg(port), [&](const Explore::ServerStatus &s) {
+            status = s;
+            answered = true;
+        });
+        waitFor([&] { return answered; }, 10000);
+        check(answered && status.state == Explore::ServerStatus::State::Online && status.players == 1
+                      && !status.run.isEmpty() && status.file == activityFile && status.time >= 0
+                      && (status.mode == "paused" || status.mode == "running" || status.mode == "runningto"),
+              QString("a status before a login: the run %1 (%2) at %3, %4, players %5")
+                      .arg(status.run, status.file).arg(status.time).arg(status.mode).arg(status.players));
+    }
     if (!view->exists() || link == nullptr) {
         server.stop();
         qInfo().noquote() << QString("server-simulation: %1 passed, %2 failed").arg(passed).arg(failed + 1);

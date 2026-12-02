@@ -12,17 +12,21 @@
      or clicks. The Explore window is the data model "explore"
      (src/explore/ExplorePanel.cpp), in pages (task explore 05): the route
      page, then an activity's, a timetable's or exploring's page with the bar
-     under it; a choice's button is "pick-<choice>". -->
-<body class="page" data-model="explore">
+     under it; a choice's button is "pick-<choice>". The Multiplayer window
+     (task explore 08) is the data model "multiplayer"
+     (src/explore/ExploreMultiplayer.cpp): page "servers" (the servers
+     remembered, one's fields, Connect), page "run" (the server's run, its
+     trains, Drive or Walk, Start); its ids begin with "mp-". -->
+<body class="page">
     <div id="items">
         <button id="explore">ui.explore.explore</button>
-        <button id="multiplayer" class="later">ui.explore.multiplayer<span class="note">ui.explore.later</span></button>
+        <button id="multiplayer">ui.explore.multiplayer</button>
         <button id="options" class="later">ui.explore.options<span class="note">ui.explore.later</span></button>
         <button id="exit">ui.explore.exit</button>
     </div>
     <div id="version"></div>
 
-    <div id="explore-window" class="window" data-class-picking="picking != ''">
+    <div id="explore-window" class="window" data-model="explore" data-class-picking="picking != ''">
         <!-- 1. The route page (task explore 05): the routes, the chosen
              route's picture, facts and description, and its pages. -->
         <div id="route-page" data-if="page == 'route'">
@@ -200,6 +204,85 @@
             <div id="picker-options" class="list">
                 <button data-for="o : options" class="item" data-class-chosen="it_index == option"
                         data-event-click="pickOption(it_index)">{{o.name}}<span class="note" data-if="o.note != ''">{{o.note}}</span></button>
+            </div>
+        </div>
+    </div>
+    <div id="multiplayer-window" class="window" data-model="multiplayer" data-class-picking="picking != ''">
+        <!-- 1. The servers: the list, the chosen one's form. -->
+        <div id="mp-servers-page" data-if="page == 'servers'">
+            <div id="mp-list-column" class="column">
+                <h2><button id="mp-to-menu" class="to-menu"><span class="arrow">&lt;</span>ui.explore.main.menu</button>ui.explore.mp.servers</h2>
+                <div id="mp-servers" class="list">
+                    <button data-for="s : servers" class="item" data-class-chosen="it_index == server"
+                            data-event-click="chooseServer(it_index)"><span class="dot" data-class-online="s.state == 'online'" data-class-offline="s.state == 'offline'" data-class-checking="s.state == 'checking'"></span>{{s.name}}<span class="note" data-if="s.note != ''">{{s.note}}</span></button>
+                    <button id="mp-add" class="item add" data-class-disabled="connected" data-event-click="addServer()">ui.explore.mp.add</button>
+                </div>
+            </div>
+            <div id="mp-form" class="column" data-class-locked="connected">
+                <p class="hint" data-if="!hasServer">ui.explore.mp.no.servers</p>
+                <div data-if="hasServer">
+                    <div class="form-row"><span class="form-label">ui.explore.mp.name</span><input id="mp-name" class="field" type="text" data-value="name"/></div>
+                    <div class="form-row"><span class="form-label">ui.explore.mp.address</span><input id="mp-address" class="field" type="text" data-value="address"/><span class="form-hint">ui.explore.mp.address.hint</span></div>
+                    <p id="mp-server-status" class="form-note status-line" data-class-online="serverState == 'online'" data-class-offline="serverState == 'offline'" data-if="serverStatus != ''"><span class="dot" data-class-online="serverState == 'online'" data-class-offline="serverState == 'offline'" data-class-checking="serverState == 'checking'"></span>{{serverStatus}}</p>
+                    <div class="form-row"><span class="form-label">ui.explore.mp.user</span><input id="mp-user" class="field" type="text" data-value="user"/></div>
+                    <div class="form-row"><span class="form-label">ui.explore.mp.password</span>
+                        <button id="mp-store-list" class="toggle first" data-class-on="storage == 'list'" data-event-click="setStorage('list')">ui.explore.mp.storage.list</button>
+                        <button id="mp-store-secrets" class="toggle" data-class-on="storage == 'secrets'" data-event-click="setStorage('secrets')">ui.explore.mp.storage.secrets</button>
+                        <button id="mp-store-none" class="toggle" data-class-on="storage == 'none'" data-event-click="setStorage('none')">ui.explore.mp.storage.none</button>
+                    </div>
+                    <div class="form-row" data-if="storage != 'secrets'"><span class="form-label"></span><input id="mp-password" class="field" type="password" data-value="password"/></div>
+                    <div class="form-row" data-if="storage == 'secrets'"><span class="form-label">ui.explore.mp.secret.key</span><input id="mp-secret" class="field" type="text" data-value="secret"/></div>
+                    <p class="form-note" data-if="storage == 'list'">ui.explore.mp.storage.list.note</p>
+                    <p class="form-note" data-if="storage == 'secrets'">ui.explore.mp.storage.secrets.note</p>
+                    <p class="form-note" data-if="storage == 'none'">ui.explore.mp.storage.none.note</p>
+                </div>
+                <div class="form-row"><span class="form-label">ui.explore.mp.character</span><button id="mp-character" class="choice wide" data-event-click="pick('character')">{{character}}</button></div>
+                <div class="form-buttons">
+                    <button id="mp-remove" class="toggle first" data-if="hasServer" data-class-disabled="connected" data-event-click="removeServer()">ui.explore.mp.remove</button>
+                    <span id="mp-status" class="status">{{status}}</span>
+                    <button id="mp-connect" class="go" data-class-disabled="!hasServer" data-event-click="connect()"><span data-if="!connected">ui.explore.mp.connect</span><span data-if="connected">ui.explore.mp.disconnect</span></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. The server's run: its line, its players, its trains. -->
+        <div class="heading" data-if="page == 'run'">
+            <button id="mp-disconnect" class="back" data-event-click="disconnect()"><span class="arrow">&lt;</span>ui.explore.mp.disconnect</button>
+            <span class="title">{{title}}</span>
+        </div>
+        <div id="mp-run-page" class="pagebox" data-if="page == 'run'">
+            <p id="mp-run-line" class="facts">{{runLine}}</p>
+            <p id="mp-players" class="info-line">{{players}}</p>
+            <div class="table-head">
+                <span class="cell c-name">ui.explore.train</span>
+                <span class="cell c-start">ui.explore.starts</span>
+                <span class="cell c-from">ui.explore.from</span>
+                <span class="cell c-to">ui.explore.to</span>
+                <span class="cell c-engine">ui.explore.engine</span>
+                <span class="cell c-driver">ui.explore.mp.driven.by</span>
+            </div>
+            <div id="mp-trains" class="list rows">
+                <button data-for="t : trains" class="item row" data-class-chosen="it_index == train"
+                        data-class-undrivable="!t.drivable || t.waiting" data-event-click="chooseTrain(it_index)"><span class="cell c-name">{{t.name}}</span><span class="cell c-start">{{t.start}}</span><span class="cell c-from">{{t.from}}</span><span class="cell c-to">{{t.to}}</span><span class="cell c-engine">{{t.engine}}</span><span class="cell c-driver">{{t.driver}}</span></button>
+            </div>
+        </div>
+        <div id="mp-bar" class="bar" data-if="page == 'run'">
+            <div class="bar-row">
+                <button id="mp-mode-drive" class="toggle first" data-class-on="!walk" data-event-click="setWalk(false)">ui.explore.drive</button>
+                <button id="mp-mode-walk" class="toggle" data-class-on="walk" data-event-click="setWalk(true)">ui.explore.walk</button>
+                <span class="bar-label" data-if="walk">ui.explore.station</span>
+                <button id="mp-station" class="choice wide" data-if="walk" data-event-click="pick('station')">{{stationName}}</button>
+                <span id="mp-run-status" class="status">{{status}}</span>
+                <button id="mp-go" class="go" data-class-disabled="!ready" data-event-click="go()"><span data-if="!join">ui.explore.start</span><span data-if="join">ui.explore.mp.join</span></button>
+            </div>
+        </div>
+
+        <!-- A choice's values (the character, the station). -->
+        <div id="mp-picker" class="picker" data-if="picking != ''">
+            <h3>{{pickerTitle}}</h3>
+            <div id="mp-picker-options" class="list">
+                <button data-for="o : options" class="item" data-class-chosen="it_index == option"
+                        data-event-click="pickOption(it_index)">{{o.name}}</button>
             </div>
         </div>
     </div>

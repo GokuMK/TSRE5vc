@@ -8,13 +8,17 @@
      goes back to the run, Wait opens the wait while walking (task explore
      06; hidden otherwise), Main menu leaves it, Exit quits. It pauses nothing:
      a server's run cannot be paused by one player. TSRE wires the items by
-     their ids (src/explore/ExploreRun.cpp). -->
+     their ids (src/explore/ExploreRun.cpp). A server's run (task explore 08)
+     has Leave in place of Main menu (the connection closed, the
+     Multiplayer window back) and its players under the items. -->
 <body class="page">
     <div id="game-menu">
         <button id="resume">ui.explore.resume</button>
         <button id="wait">ui.explore.wait</button>
         <button id="main-menu">ui.explore.main.menu</button>
+        <button id="leave" style="display: none;">ui.explore.mp.leave</button>
         <button id="exit">ui.explore.exit</button>
+        <p id="players" style="display: none;"></p>
     </div>
 </body>
 </rml>

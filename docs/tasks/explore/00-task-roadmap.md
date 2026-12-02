@@ -203,9 +203,10 @@ places outside the view; its setting goes (question 2: yes).
 - [ ] 08 [Multiplayer](08-multiplayer.md) (designed and built 2026-12-02
   on `feature/explore`, the user's go): the Multiplayer window: the
   servers remembered (the password in the list, the secrets file by its
-  key, or not kept), the character by name, Connect; the server's route
-  behind the menu, its run's trains and players, Drive, Join or Walk;
-  Leave disconnects. Page 2 in a run: later (its key).
+  key, or not kept), each server's status (on or off, its run, its
+  players: asked before a login), the character by name, Connect; the
+  server's route behind the menu, its run's trains and players, Drive,
+  Join or Walk; Leave disconnects. Page 2 in a run: later (its key).
 
 Later, not designed yet:
 - **Options** in RmlUi: pages made from the settings registry (names,

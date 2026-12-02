@@ -138,9 +138,30 @@ void RouteEditorClient::init() {
 }
 
 RouteEditorClient::~RouteEditorClient() {
-    // The view's link sends through this client: a local session's again.
     if (simulationLink != NULL)
         Sim::SimulationController::instance()->useLink(nullptr);
+    if (reconnectTimer != NULL)
+        reconnectTimer->stop();
+    if (m_webSocket != NULL) {
+        // Its signals no longer reach this client (close() would run on it).
+        QObject::disconnect(m_webSocket, nullptr, this, nullptr);
+        m_webSocket->abort();
+        delete m_webSocket;
+        m_webSocket = NULL;
+    }
+    qDeleteAll(clientUsersList);
+    clientUsersList.clear();
+}
+
+void RouteEditorClient::end() {
+    disconnectNow();
+    if (m_webSocket != NULL)
+        QObject::disconnect(m_webSocket, nullptr, this, nullptr);
+    // The view's link sends through this client: a local session's again.
+    if (simulationLink != NULL) {
+        simulationLink = NULL;
+        Sim::SimulationController::instance()->useLink(nullptr);
+    }
 }
 
 void RouteEditorClient::linkSimulation() {

@@ -1,0 +1,13 @@
+<rml>
+<head>
+    <title>Explore notice</title>
+    <link type="text/rcss" href="base.rcss"/>
+    <link type="text/rcss" href="explore.rcss"/>
+</head>
+<!-- A line at the top of the view in a server's run (task explore 08): the
+     connection lost and back, the server's notices; hidden after 8 s. Shown
+     without the keys (src/explore/ExploreRun.cpp, Run::notice). -->
+<body class="page">
+    <div id="notice" class="panel"></div>
+</body>
+</rml>

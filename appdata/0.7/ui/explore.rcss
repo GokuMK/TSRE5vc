@@ -48,8 +48,9 @@ scrollbarvertical sliderbar
 }
 
 /* Up and Down stay in the menu (the window beside it is not nearer). */
-#explore { nav-up: none; nav-down: #exit; }
-#exit { nav-up: #explore; nav-down: none; }
+#explore { nav-up: none; nav-down: #multiplayer; }
+#multiplayer { nav-up: #explore; nav-down: #exit; }
+#exit { nav-up: #multiplayer; nav-down: none; }
 
 #items button.current
 {
@@ -119,7 +120,7 @@ scrollbarvertical sliderbar
    routes, the window hidden (TSRE asks whether the window's left is left
    of the menu's right: the ratio only here), and by the routes' "< Main
    menu" for the mouse. */
-#to-menu
+#to-menu, .to-menu
 {
     display: none;
     font-size: 19dp;
@@ -132,13 +133,13 @@ scrollbarvertical sliderbar
     tab-index: none;
 }
 
-#to-menu:hover
+#to-menu:hover, .to-menu:hover
 {
     color: #ffffff;
     border-color: #c4a480;
 }
 
-#to-menu .arrow
+#to-menu .arrow, .to-menu .arrow, .back .arrow
 {
     margin-right: 6dp;
 }
@@ -157,7 +158,7 @@ scrollbarvertical sliderbar
         left: 40dp;
     }
 
-    #to-menu
+    #to-menu, .to-menu
     {
         display: inline-block;
     }
@@ -331,7 +332,7 @@ scrollbarvertical sliderbar
     overflow: hidden;
 }
 
-#back
+#back, .back
 {
     display: inline-block;
     font-size: 24dp;
@@ -340,7 +341,7 @@ scrollbarvertical sliderbar
     border: 1dp transparent;
 }
 
-#back:focus, #back:hover
+#back:focus, #back:hover, .back:focus, .back:hover
 {
     color: #ffffff;
     border-color: #c4a480;
@@ -724,7 +725,7 @@ scrollbarvertical sliderbar
 }
 
 /* The bar: two rows of choices, Start at the end. */
-#bar
+#bar, .bar
 {
     position: absolute;
     left: 2%;
@@ -783,12 +784,12 @@ scrollbarvertical sliderbar
     margin-left: 22dp;
 }
 
-#mode-drive
+#mode-drive, .toggle.first
 {
     margin-left: 0dp;
 }
 
-#status
+#status, .status
 {
     display: block;
     flex: 1 1 0dp;
@@ -800,7 +801,7 @@ scrollbarvertical sliderbar
     overflow: hidden;
 }
 
-#go
+#go, .go
 {
     display: block;
     font-size: 28dp;
@@ -810,13 +811,13 @@ scrollbarvertical sliderbar
     border: 1dp #5599ff66;
 }
 
-#go:focus, #go:hover
+#go:focus, #go:hover, .go:focus, .go:hover
 {
     background-color: #3a74ad;
     border-color: #c4a480;
 }
 
-#go.disabled
+#go.disabled, .go.disabled
 {
     color: #707070;
     background-color: #ffffff0c;
@@ -824,7 +825,7 @@ scrollbarvertical sliderbar
 }
 
 /* A choice's values, over the right of the window. */
-#picker
+#picker, .picker
 {
     position: absolute;
     z-index: 10;
@@ -837,13 +838,13 @@ scrollbarvertical sliderbar
     border: 1dp #c4a480;
 }
 
-#picker h3
+#picker h3, .picker h3
 {
     font-size: 22dp;
     color: #ffffff;
 }
 
-#picker .list
+#picker .list, .picker .list
 {
     top: 54dp;
     bottom: 14dp;
@@ -860,7 +861,7 @@ scrollbarvertical sliderbar
     pointer-events: none;
 }
 
-.picking #picker button
+.picking #picker button, .picking .picker button
 {
     tab-index: auto;
     nav-up: auto;
@@ -1587,3 +1588,185 @@ body.loading
     border-radius: 4dp;
     background-color: #ffff00;
 }
+
+/* The Multiplayer window (task explore 08): the servers and a server's
+   form, then the server's run. */
+#mp-list-column { left: 2%; width: 26%; }
+#mp-form { left: 31%; right: 2%; }
+
+#mp-servers .item { nav-left: #multiplayer; }
+
+#mp-servers .item.add
+{
+    color: #c4a480;
+    margin-top: 6dp;
+}
+
+#mp-servers .item.disabled, #mp-form.locked button.toggle, #mp-form.locked input, #mp-remove.disabled
+{
+    color: #6c6c6c;
+    tab-index: none;
+    nav: none;
+    pointer-events: none;
+}
+
+#mp-form.locked input
+{
+    color: #9a9a9a;
+}
+
+.form-row
+{
+    display: flex;
+    align-items: center;
+    height: 44dp;
+    margin-bottom: 8dp;
+    white-space: nowrap;
+}
+
+.form-row button, .form-row span, .form-row input
+{
+    flex: 0 0 auto;
+}
+
+.form-label
+{
+    display: block;
+    width: 180dp;
+    color: #9a9a9a;
+}
+
+.form-hint
+{
+    margin-left: 14dp;
+    color: #707070;
+    font-size: 16dp;
+}
+
+.field
+{
+    display: block;
+    box-sizing: border-box;
+    width: 420dp;
+    padding: 5dp 8dp;
+    background-color: #ffffff12;
+    border: 1dp #ffffff30;
+    color: #ffffff;
+}
+
+.field:focus
+{
+    border-color: #c4a480;
+}
+
+.form-row .toggle
+{
+    margin-left: 8dp;
+}
+
+.form-row .toggle.first
+{
+    margin-left: 0dp;
+}
+
+.form-row .choice.wide
+{
+    min-width: 420dp;
+}
+
+.form-note
+{
+    margin: 0dp 0dp 14dp 180dp;
+    color: #8c8c8c;
+    font-size: 16dp;
+    white-space: normal;
+}
+
+.form-buttons
+{
+    position: absolute;
+    left: 0dp;
+    right: 0dp;
+    bottom: 0dp;
+    height: 58dp;
+    display: flex;
+    align-items: center;
+}
+
+.form-buttons button
+{
+    flex: 0 0 auto;
+}
+
+#mp-run-page .facts
+{
+    font-size: 20dp;
+}
+
+#mp-run-page .table-head { top: 66dp; }
+#mp-run-page .rows { top: 100dp; bottom: 0dp; }
+#mp-run-page .info-line { white-space: normal; height: 26dp; }
+
+.c-driver { flex: 2 1 0dp; color: #c4a480; }
+
+#mp-bar
+{
+    height: 54dp;
+}
+
+#multiplayer-window .pagebox
+{
+    bottom: 84dp;
+}
+
+#multiplayer-window .picker
+{
+    bottom: 84dp;
+}
+
+/* The game menu's players on a server's run (task explore 08). */
+#game-menu #players
+{
+    margin: 16dp 24dp 0dp 40dp;
+    font-size: 17dp;
+    color: #9a9a9a;
+}
+
+/* A server's run's news (explore-notice.rml): a line at the top. */
+#notice
+{
+    position: absolute;
+    left: 50%;
+    top: 24dp;
+    width: 900dp;
+    margin-left: -450dp;
+    padding: 10dp 18dp;
+    font-size: 19dp;
+    text-align: center;
+    color: #ffffff;
+}
+
+/* A server's status (task explore 08): a dot before its name, green on,
+   red off, grey not known yet; the chosen one's line under its address. */
+.dot
+{
+    display: inline-block;
+    width: 9dp;
+    height: 9dp;
+    margin: 0dp 10dp 2dp 0dp;
+    border-radius: 5dp;
+    background-color: #ffffff30;
+}
+
+.dot.online { background-color: #5cc85c; }
+.dot.offline { background-color: #d05050; }
+.dot.checking { background-color: #c4a48080; }
+
+.form-note.status-line
+{
+    margin-top: -4dp;
+    color: #b0b0b0;
+}
+
+.form-note.status-line.online { color: #d0e8d0; }
+.form-note.status-line.offline { color: #e0a080; }

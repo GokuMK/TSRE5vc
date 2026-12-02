@@ -32,6 +32,9 @@ public:
     // closed (nothing more is sent to it or read from it).
     qint64 connectedAt = 0;
     bool closing = false;
+    // It asked for the server's status before a login (task explore 08):
+    // its socket is not logged.
+    bool probe = false;
     // The route's files sent on this connection (once).
     bool routeFilesSent = false;
     // The player's character's human (task server 07): the namespace and

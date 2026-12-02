@@ -1799,8 +1799,8 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
     <message id="route.editor.activity.tools.button.simulation.join">
         <location filename="../src/routeEditor/ActivityTools.cpp" line="1147"/>
         <location filename="../src/routeEditor/activity/ActivityTimetableWindow.cpp" line="1145"/>
-        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2418"/>
-        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2438"/>
+        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2471"/>
+        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2491"/>
         <source>Join</source>
         <translation>Dołącz</translation>
     </message>
@@ -2330,15 +2330,15 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
     </message>
     <message id="route.editor.load.window.button.explore">
         <location filename="../src/routeEditor/LoadWindow.cpp" line="55"/>
-        <location filename="../src/tsre/tests/ExploreWindowTestSuite.cpp" line="178"/>
-        <location filename="../src/tsre/tests/ExploreWindowTestSuite.cpp" line="180"/>
+        <location filename="../src/tsre/tests/ExploreWindowTestSuite.cpp" line="184"/>
+        <location filename="../src/tsre/tests/ExploreWindowTestSuite.cpp" line="186"/>
         <source>Explore</source>
         <translation>Eksploruj</translation>
     </message>
     <message id="route.editor.load.window.button.edit">
         <location filename="../src/routeEditor/LoadWindow.cpp" line="62"/>
         <location filename="../src/routeEditor/LoadWindow.cpp" line="265"/>
-        <location filename="../src/tsre/tests/ExploreWindowTestSuite.cpp" line="181"/>
+        <location filename="../src/tsre/tests/ExploreWindowTestSuite.cpp" line="187"/>
         <source>Edit</source>
         <translation>Edytuj</translation>
     </message>
@@ -18235,6 +18235,116 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <source>Dist</source>
         <translation>Odl.</translation>
     </message>
+    <message id="ui.explore.mp.servers">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="313"/>
+        <source>Servers</source>
+        <translation>Serwery</translation>
+    </message>
+    <message id="ui.explore.mp.add">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="315"/>
+        <source>+ Add a server</source>
+        <translation>+ Dodaj serwer</translation>
+    </message>
+    <message id="ui.explore.mp.no.servers">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="317"/>
+        <source>No server yet: add one.</source>
+        <translation>Brak serwerów: dodaj pierwszy.</translation>
+    </message>
+    <message id="ui.explore.mp.name">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="319"/>
+        <source>Name</source>
+        <translation>Nazwa</translation>
+    </message>
+    <message id="ui.explore.mp.address">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="321"/>
+        <source>Address</source>
+        <translation>Adres</translation>
+    </message>
+    <message id="ui.explore.mp.address.hint">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="323"/>
+        <source>host:port</source>
+        <translation>host:port</translation>
+    </message>
+    <message id="ui.explore.mp.user">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="325"/>
+        <source>User</source>
+        <translation>Użytkownik</translation>
+    </message>
+    <message id="ui.explore.mp.password">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="327"/>
+        <source>Password</source>
+        <translation>Hasło</translation>
+    </message>
+    <message id="ui.explore.mp.storage.list">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="329"/>
+        <source>Server list</source>
+        <translation>Lista serwerów</translation>
+    </message>
+    <message id="ui.explore.mp.storage.secrets">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="331"/>
+        <source>Secrets file</source>
+        <translation>Plik sekretów</translation>
+    </message>
+    <message id="ui.explore.mp.storage.none">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="333"/>
+        <source>Don&apos;t keep</source>
+        <translation>Nie zapisuj</translation>
+    </message>
+    <message id="ui.explore.mp.secret.key">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="335"/>
+        <source>Secret&apos;s key</source>
+        <translation>Klucz sekretu</translation>
+    </message>
+    <message id="ui.explore.mp.storage.list.note">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="337"/>
+        <source>Kept in this list (servers.json in your profile).</source>
+        <translation>Zapisane na tej liście (servers.json w twoim profilu).</translation>
+    </message>
+    <message id="ui.explore.mp.storage.secrets.note">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="339"/>
+        <source>Read from your secrets file (secrets.json) by its key; TSRE never writes that file.</source>
+        <translation>Czytane z twojego pliku sekretów (secrets.json) według klucza; TSRE nigdy nie zapisuje tego pliku.</translation>
+    </message>
+    <message id="ui.explore.mp.storage.none.note">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="341"/>
+        <source>Typed for this connection only, never written.</source>
+        <translation>Wpisane tylko dla tego połączenia, nigdy nie zapisywane.</translation>
+    </message>
+    <message id="ui.explore.mp.character">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="343"/>
+        <source>Character</source>
+        <translation>Postać</translation>
+    </message>
+    <message id="ui.explore.mp.remove">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="345"/>
+        <source>Remove</source>
+        <translation>Usuń</translation>
+    </message>
+    <message id="ui.explore.mp.connect">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="347"/>
+        <source>Connect</source>
+        <translation>Połącz</translation>
+    </message>
+    <message id="ui.explore.mp.disconnect">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="349"/>
+        <source>Disconnect</source>
+        <translation>Rozłącz</translation>
+    </message>
+    <message id="ui.explore.mp.driven.by">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="351"/>
+        <source>Driven by</source>
+        <translation>Prowadzi</translation>
+    </message>
+    <message id="ui.explore.mp.join">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="353"/>
+        <source>Join</source>
+        <translation>Dołącz</translation>
+    </message>
+    <message id="ui.explore.mp.leave">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="355"/>
+        <source>Leave</source>
+        <translation>Opuść</translation>
+    </message>
     <message id="ui.loco.shunt.field">
         <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="708"/>
         <location filename="../src/tsre/ui/UiTexts.cpp" line="175"/>
@@ -19261,7 +19371,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
     </message>
     <message id="maszyna.e3d.error.nosubmodels">
         <location filename="../src/tsre/maszyna/E3dFile.cpp" line="131"/>
-        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="558"/>
+        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="576"/>
         <source>The model has no submodels.</source>
         <translation>Model nie ma podmodeli.</translation>
     </message>
@@ -19276,27 +19386,27 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Indeksy modelu są w nieobsługiwanym formacie.</translation>
     </message>
     <message id="maszyna.e3d.error.geometry">
-        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="269"/>
+        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="282"/>
         <source>A submodel&apos;s geometry lies outside the file&apos;s vertices or indices.</source>
         <translation>Geometria podmodelu wykracza poza wierzchołki lub indeksy pliku.</translation>
     </message>
     <message id="maszyna.e3d.error.name">
-        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="284"/>
+        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="297"/>
         <source>A submodel names an entry past the file&apos;s names.</source>
         <translation>Podmodel wskazuje nazwę spoza listy nazw pliku.</translation>
     </message>
     <message id="maszyna.e3d.error.tree">
-        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="348"/>
+        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="361"/>
         <source>The model&apos;s submodel tree is broken.</source>
         <translation>Drzewo podmodeli jest uszkodzone.</translation>
     </message>
     <message id="maszyna.e3d.error.matrix">
-        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="578"/>
+        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="596"/>
         <source>A submodel names a matrix past the file&apos;s matrices.</source>
         <translation>Podmodel wskazuje macierz spoza listy macierzy pliku.</translation>
     </message>
     <message id="maszyna.e3d.error.open">
-        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="632"/>
+        <location filename="../src/tsre/maszyna/E3dFile.cpp" line="651"/>
         <source>Cannot open the file.</source>
         <translation>Nie można otworzyć pliku.</translation>
     </message>
@@ -19573,8 +19683,8 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <location filename="../src/explore/ExplorePanel.cpp" line="1002"/>
         <location filename="../src/explore/ExplorePanel.cpp" line="1592"/>
         <location filename="../src/explore/ExplorePanel.cpp" line="1612"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="496"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="529"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="585"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="618"/>
         <source>Explore the route</source>
         <translation>Eksploruj trasę</translation>
     </message>
@@ -19657,50 +19767,263 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Pogoda</translation>
     </message>
     <message id="ui.explore.preparing">
-        <location filename="../src/explore/ExploreRun.cpp" line="349"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="378"/>
         <source>Preparing the run: %1 s</source>
         <translation>Przygotowanie przejazdu: %1 s</translation>
     </message>
     <message id="ui.explore.error.no.route">
-        <location filename="../src/explore/ExploreRun.cpp" line="380"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="469"/>
         <source>The route %1 is not in the game root.</source>
         <translation>Trasy %1 nie ma w katalogu gry.</translation>
     </message>
+    <message id="ui.explore.mp.drives">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="318"/>
+        <source>drives %1</source>
+        <translation>prowadzi %1</translation>
+    </message>
+    <message id="ui.explore.mp.walking">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="325"/>
+        <source>walking</source>
+        <translation>pieszo</translation>
+    </message>
+    <message id="ui.explore.mp.you">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="329"/>
+        <source>you</source>
+        <translation>ty</translation>
+    </message>
+    <message id="ui.explore.mp.players">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="335"/>
+        <source>Players: %1</source>
+        <translation>Gracze: %1</translation>
+    </message>
+    <message id="ui.explore.mp.choose.station">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="428"/>
+        <source>Choose a station.</source>
+        <translation>Wybierz stację.</translation>
+    </message>
+    <message id="ui.explore.mp.choose.train">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="435"/>
+        <source>Choose a train.</source>
+        <translation>Wybierz pociąg.</translation>
+    </message>
+    <message id="ui.explore.mp.not.drivable">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="441"/>
+        <source>No engine drives this train.</source>
+        <translation>Ten pociąg nie ma lokomotywy, którą można prowadzić.</translation>
+    </message>
+    <message id="ui.explore.mp.not.shared">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="448"/>
+        <source>Driven by %1; its cab is not shared.</source>
+        <translation>Prowadzi %1; kabina nie jest wspólna.</translation>
+    </message>
+    <message id="ui.explore.mp.not.on.track.now">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="457"/>
+        <source>Not on the track now.</source>
+        <translation>Teraz nie ma go na torze.</translation>
+    </message>
+    <message id="ui.explore.mp.not.on.track">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="460"/>
+        <source>Starts at %1: not on the track yet.</source>
+        <translation>Rusza o %1: jeszcze go nie ma na torze.</translation>
+    </message>
+    <message id="ui.explore.mp.by.name">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="484"/>
+        <location filename="../src/tsre/tests/ExploreWindowTestSuite.cpp" line="501"/>
+        <source>By your name</source>
+        <translation>Według twojej nazwy</translation>
+    </message>
+    <message id="ui.explore.mp.title">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="489"/>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message id="ui.explore.mp.running">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="223"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="519"/>
+        <source>running</source>
+        <translation>trwa</translation>
+    </message>
+    <message id="ui.explore.mp.running.to">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="226"/>
+        <source>running to a time</source>
+        <translation>przewijany do godziny</translation>
+    </message>
+    <message id="ui.explore.mp.paused">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="227"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="521"/>
+        <source>paused</source>
+        <translation>wstrzymany</translation>
+    </message>
+    <message id="ui.explore.mp.status.offline.short">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="236"/>
+        <source>offline</source>
+        <translation>wyłączony</translation>
+    </message>
+    <message id="ui.explore.mp.status.on.short">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="239"/>
+        <source>on</source>
+        <translation>włączony</translation>
+    </message>
+    <message id="ui.explore.mp.status.players.short">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="241"/>
+        <source>players: %1</source>
+        <translation>gracze: %1</translation>
+    </message>
+    <message id="ui.explore.mp.status.checking">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="248"/>
+        <source>Asking the server…</source>
+        <translation>Pytanie serwera…</translation>
+    </message>
+    <message id="ui.explore.mp.status.off">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="251"/>
+        <source>Off: %1</source>
+        <translation>Wyłączony: %1</translation>
+    </message>
+    <message id="ui.explore.mp.status.on">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="254"/>
+        <source>On: %1</source>
+        <translation>Włączony: %1</translation>
+    </message>
+    <message id="ui.explore.mp.status.registered">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="256"/>
+        <source>registered users only</source>
+        <translation>tylko zarejestrowani użytkownicy</translation>
+    </message>
+    <message id="ui.explore.mp.status.no.run">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="260"/>
+        <source>no run</source>
+        <translation>bez przejazdu</translation>
+    </message>
+    <message id="ui.explore.mp.status.run">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="263"/>
+        <source>%1 at %2, %3</source>
+        <translation>%1 o %2, %3</translation>
+    </message>
+    <message id="ui.explore.mp.status.online">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="265"/>
+        <source>On: %1, %2; players: %3</source>
+        <translation>Włączony: %1, %2; gracze: %3</translation>
+    </message>
+    <message id="ui.explore.mp.preparing">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="527"/>
+        <source>Preparing the server&apos;s run…</source>
+        <translation>Przygotowanie przejazdu serwera…</translation>
+    </message>
+    <message id="ui.explore.mp.no.run">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="529"/>
+        <source>No run on the server: its console starts one.</source>
+        <translation>Na serwerze nie ma przejazdu: uruchamia go konsola serwera.</translation>
+    </message>
+    <message id="ui.explore.mp.station.none">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="552"/>
+        <source>Choose a station</source>
+        <translation>Wybierz stację</translation>
+    </message>
+    <message id="ui.explore.mp.character.title">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="564"/>
+        <source>Your character</source>
+        <translation>Twoja postać</translation>
+    </message>
+    <message id="ui.explore.mp.station.title">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="570"/>
+        <source>Station</source>
+        <translation>Stacja</translation>
+    </message>
+    <message id="ui.explore.mp.connecting">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="844"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1170"/>
+        <source>Connecting to %1: %2 s</source>
+        <translation>Łączenie z %1: %2 s</translation>
+    </message>
+    <message id="ui.explore.mp.loading">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="846"/>
+        <source>Loading the route %1: %2 s</source>
+        <translation>Wczytywanie trasy %1: %2 s</translation>
+    </message>
+    <message id="ui.explore.mp.server.default">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="917"/>
+        <source>Server</source>
+        <translation>Serwer</translation>
+    </message>
+    <message id="ui.explore.mp.error.no.server">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1048"/>
+        <source>Add a server first.</source>
+        <translation>Najpierw dodaj serwer.</translation>
+    </message>
+    <message id="ui.explore.mp.error.no.address">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1053"/>
+        <source>Type the server&apos;s address (host:port).</source>
+        <translation>Wpisz adres serwera (host:port).</translation>
+    </message>
+    <message id="ui.explore.mp.error.no.user">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1058"/>
+        <source>Type your user name.</source>
+        <translation>Wpisz nazwę użytkownika.</translation>
+    </message>
     <message id="ui.explore.error.route.load">
-        <location filename="../src/explore/ExploreRun.cpp" line="388"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1099"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1125"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="477"/>
         <source>The route %1 did not load.</source>
         <translation>Trasa %1 nie wczytała się.</translation>
     </message>
+    <message id="ui.explore.mp.route.switched">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1108"/>
+        <source>The server serves the route %1 now.</source>
+        <translation>Serwer udostępnia teraz trasę %1.</translation>
+    </message>
+    <message id="ui.explore.mp.error.no.route">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1116"/>
+        <source>The route %1 the server serves is not in this game root.</source>
+        <translation>Trasy %1, którą udostępnia serwer, nie ma w tym katalogu gry.</translation>
+    </message>
+    <message id="ui.explore.mp.refreshing">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1136"/>
+        <source>Connected again: the route is read again from the server; choose again.</source>
+        <translation>Połączono ponownie: trasa jest wczytywana z serwera od nowa; wybierz jeszcze raz.</translation>
+    </message>
     <message id="ui.explore.error.activity">
-        <location filename="../src/explore/ExploreRun.cpp" line="461"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="550"/>
         <source>The activity %1 did not load.</source>
         <translation>Scenariusz %1 nie wczytał się.</translation>
     </message>
     <message id="ui.explore.error.timetable">
-        <location filename="../src/explore/ExploreRun.cpp" line="469"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="558"/>
         <source>The timetable %1 did not load.</source>
         <translation>Rozkład jazdy %1 nie wczytał się.</translation>
     </message>
     <message id="ui.explore.error.explore">
-        <location filename="../src/explore/ExploreRun.cpp" line="492"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="517"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="566"/>
-        <location filename="../src/explore/ExploreRun.cpp" line="604"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="436"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="581"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="606"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="655"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="693"/>
         <source>The run could not be made.</source>
         <translation>Nie udało się przygotować przejazdu.</translation>
     </message>
+    <message id="ui.explore.mp.error.not.given">
+        <location filename="../src/explore/ExploreRun.cpp" line="302"/>
+        <source>The server did not give you the train.</source>
+        <translation>Serwer nie dał ci tego pociągu.</translation>
+    </message>
+    <message id="ui.explore.mp.error.no.run">
+        <location filename="../src/explore/ExploreRun.cpp" line="428"/>
+        <source>The server has no run now.</source>
+        <translation>Serwer nie ma teraz przejazdu.</translation>
+    </message>
     <message id="ui.explore.error.walk.path">
-        <location filename="../src/explore/ExploreRun.cpp" line="557"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="646"/>
         <source>The train does not call at %1 on this path.</source>
         <translation>Pociąg nie zatrzymuje się na stacji %1 na tej ścieżce.</translation>
     </message>
     <message id="ui.explore.error.walk.platform">
-        <location filename="../src/explore/ExploreRun.cpp" line="575"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="441"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="664"/>
         <source>%1 has no platform in the route&apos;s track database.</source>
         <translation>%1 nie ma peronu w bazie torów trasy.</translation>
     </message>
     <message id="ui.explore.error.walk.place">
-        <location filename="../src/explore/ExploreRun.cpp" line="628"/>
+        <location filename="../src/explore/ExploreRun.cpp" line="717"/>
         <source>No place to stand at %1.</source>
         <translation>Brak miejsca do stania na stacji %1.</translation>
     </message>
@@ -19795,6 +20118,38 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <location filename="../src/tsre/sim/SimulationTrackAhead.cpp" line="107"/>
         <source>Node</source>
         <translation>Węzeł</translation>
+    </message>
+    <message id="ui.explore.mp.error.no.secret.key">
+        <location filename="../src/explore/ExploreServers.cpp" line="79"/>
+        <source>Type the key of the password&apos;s secret in the secrets file.</source>
+        <translation>Wpisz klucz sekretu z hasłem w pliku sekretów.</translation>
+    </message>
+    <message id="ui.explore.mp.error.no.secret">
+        <location filename="../src/explore/ExploreServers.cpp" line="86"/>
+        <location filename="../src/tsre/tests/ExploreWindowTestSuite.cpp" line="540"/>
+        <source>No secret %1 in the secrets file.</source>
+        <translation>Brak sekretu %1 w pliku sekretów.</translation>
+    </message>
+    <message id="ui.explore.mp.status.no.answer">
+        <location filename="../src/explore/ExploreServerStatus.cpp" line="48"/>
+        <source>No answer.</source>
+        <translation>Brak odpowiedzi.</translation>
+    </message>
+    <message id="ui.explore.mp.status.closed">
+        <location filename="../src/explore/ExploreServerStatus.cpp" line="70"/>
+        <source>The connection closed without an answer.</source>
+        <translation>Połączenie zamknięte bez odpowiedzi.</translation>
+    </message>
+    <message id="ui.explore.mp.status.other.version">
+        <location filename="../src/explore/ExploreServerStatus.cpp" line="87"/>
+        <source>Another TSRE version (%1).</source>
+        <translation>Inna wersja TSRE (%1).</translation>
+    </message>
+    <message id="ui.explore.mp.status.older">
+        <location filename="../src/explore/ExploreServerStatus.cpp" line="126"/>
+        <location filename="../src/explore/ExploreServerStatus.cpp" line="132"/>
+        <source>On; an older TSRE that tells no status.</source>
+        <translation>Włączony; starsza wersja TSRE, która nie podaje stanu.</translation>
     </message>
 </context>
 </TS>
