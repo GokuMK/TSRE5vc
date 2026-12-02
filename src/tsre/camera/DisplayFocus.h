@@ -62,6 +62,9 @@ public:
     // display to the head, in this long.
     static constexpr float InSeconds = 0.35f;
     static constexpr float OutSeconds = 1.5f;
+    // E let go on the way out: under this share of the way, back to the
+    // display; at or over it, on out to the head.
+    static constexpr float OutCommit = 0.3f;
     // The steepest look at a display (radians, 89 degrees): one lying flat
     // is looked at from this, tipped towards its top (the camera's view has
     // no roll and is lost straight down).
@@ -104,8 +107,14 @@ public:
     // From where the camera is (`from`) to `target`; `head` where it comes
     // back to, kept while active (another display looked at from one).
     void begin(const Pose &head, const Pose &from, const Pose &target);
-    // E held: out towards the head while held, stopped where let go.
+    // E held: out towards the head while held. Let go (the user's,
+    // 2026-12-02: no stop part way), back to the display if it went less
+    // than OutCommit of the way, else on to the head, as Esc.
     void out(bool held);
+    // How far out: E held so many seconds past a tap (OutSeconds the whole
+    // way from the display), by the clock, not the frames (a slow frame
+    // would carry a short hold past OutCommit).
+    void outHeld(float seconds);
     // Esc: back to the head, eased.
     void back();
     // Over at once (the camera's own place left to its owner).
@@ -114,16 +123,21 @@ public:
     // (`pose` the head; over).
     bool step(float seconds, Pose &pose);
     const Pose &head() const { return headPose; }
+    // How far out it is: 0 at the display, 1 at the head (logs).
+    float outShare() const { return 1.0f - share; }
     const Pose &target() const { return targetPose; }
 
 private:
-    enum class Mode { None, In, Rest, Out, Back };
+    // Return: back to the display from part way out (E let go early).
+    enum class Mode { None, In, Rest, Out, Back, Return };
     Mode mode = Mode::None;
     Pose headPose, fromPose, targetPose;
     // In: how far from `fromPose` (0 to 1); otherwise how far from the
     // head (0) to the display (1).
     float progress = 0.0f;
     float share = 0.0f;
+    // Out: the share it went out from.
+    float outFrom = 0.0f;
     static Pose mix(const Pose &a, const Pose &b, float t);
 };
 

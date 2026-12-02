@@ -80,7 +80,8 @@ look keys and mouse look are set aside (the view stays on the display).
 - **E held:** the camera moves out along its way back while E is held
   (about 1.5 s from the display to the head), stopping where E is let
   go; at the head it is the normal view again. Never stands the player
-  up while on a display.
+  up while on a display. (Task 13, the user's, 2026-12-02: no stop part
+  way; let go under 30 % of the way, back to the display, else on out.)
 - **E tapped** over a display (the same or another, the camera on one or
   part way out): in to that display.
 - **Esc:** back to the head at once (eased); the game view takes it
@@ -108,7 +109,8 @@ character staying where it stands, and back as in the cab (E held, Esc).
   they need their shapes' triangles with texture coordinates on the CPU,
   as the cab's picker reads the cab's.
 - Reading only (the user's): no touch on them; the keys go to the
-  document as in the cab.
+  document as in the cab. (Task 13, 2026-12-02: the mouse works the one
+  looked at, the pointer let go while looking.)
 
 **Built in this order:** the cab's E (controls, displays), the view and
 its way in and out, the keys to the display, the hint; then walking.
@@ -188,7 +190,8 @@ The parts:
 
 - Walking, the aim is not stopped by walls: a square behind one within
   10 m can be looked at.
-- A text field in a display cannot take `e` (E is the look's).
+- A text field in a display cannot take `e` (E is the look's). Task 13
+  (2026-12-02): E tapped at the display is the document's; held, out.
 - A display on a car moving against the camera's frame (looked at from
   a platform) is not followed: its place is taken once, as the look
   starts.

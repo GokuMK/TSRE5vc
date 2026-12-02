@@ -175,13 +175,19 @@ void DisplayFocus::begin(const Pose &head, const Pose &from, const Pose &target)
 }
 
 void DisplayFocus::out(bool held) {
-    if (held && (mode == Mode::In || mode == Mode::Rest)) {
+    if (held && (mode == Mode::In || mode == Mode::Rest || mode == Mode::Return)) {
         if (mode == Mode::In)
             share = progress;
+        outFrom = share;
         mode = Mode::Out;
     } else if (!held && mode == Mode::Out) {
-        mode = Mode::Rest;
+        mode = 1.0f - share < OutCommit ? Mode::Return : Mode::Back;
     }
+}
+
+void DisplayFocus::outHeld(float seconds) {
+    if (mode == Mode::Out)
+        share = outFrom - std::max(0.0f, seconds) / OutSeconds;
 }
 
 void DisplayFocus::back() {
@@ -213,9 +219,17 @@ bool DisplayFocus::step(float seconds, Pose &pose) {
     case Mode::Rest:
         pose = mix(headPose, targetPose, smooth(share));
         return true;
+    case Mode::Return:
+        share = std::min(1.0f, share + seconds / InSeconds);
+        pose = mix(headPose, targetPose, smooth(share));
+        if (share >= 1.0f)
+            mode = Mode::Rest;
+        return true;
     case Mode::Out:
     case Mode::Back:
-        share -= seconds / (mode == Mode::Out ? OutSeconds : InSeconds);
+        // Out by outHeld (E's time held), back by the frames.
+        if (mode == Mode::Back)
+            share -= seconds / InSeconds;
         if (share <= 0.0f) {
             end();
             pose = headPose;

@@ -14,7 +14,7 @@ game UI (`src/tsre/ui`, task scripting 01).
 
 Files: the release's `Include/`, `Source/Core`, `Source/Lua` and
 `Source/Debugger`, without RmlUi's CMake and clang-format files; unchanged
-but for one fix, marked `TSRE:` in the code:
+but for two changes, marked `TSRE:` in the code:
 
 - The Lua plugin's `LuaType` (`Include/RmlUi/Lua/LuaType.h`, `.inl`)
   keeps whether `__gc` deletes a pushed object in the object's userdata
@@ -25,6 +25,15 @@ but for one fix, marked `TSRE:` in the code:
   controls filled the UI state's 64 MB in a few minutes of driving
   (2026-10-31). RmlUi's master after 6.3 still has the table (keys as
   light userdata since #1013).
+- A Lua environment per document (task scripting 13, 2026-12-02): a
+  document's scripts (`LuaDocument`'s inline and external ones) and the
+  handlers its elements' attributes compile (`LuaEventListener`, set as
+  its first event finds the element's document) run with `_ENV` a table
+  of the document's own whose missing names are read from the globals
+  (`Interpreter::SetDocumentEnvironment`, the tables in the registry,
+  released with the document; `LoadFile` and `DoString` take the
+  document). RmlUi runs them all in the global table, so documents'
+  globals clashed and two copies of a document shared their state.
 Left out: the samples, tests and backends (TSRE has its own), the SVG and
 Lottie plugins (they need lunasvg and rlottie), RmlUi's CMake build.
 
@@ -35,4 +44,5 @@ is left out of the build and replaced by TSRE's on Qt's `QRawFont`
 (`src/tsre/ui/RmlQtFontInterface.cpp`): no FreeType library. To update,
 replace these folders with a new release's (the same files left out),
 check that `FreeTypeInterface.h` still declares the same functions, redo
-the fix above while RmlUi keeps its table, and update this file.
+the changes above (the first while RmlUi keeps its table), and update this
+file.

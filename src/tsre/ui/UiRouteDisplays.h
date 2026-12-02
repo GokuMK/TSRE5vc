@@ -223,6 +223,11 @@ public:
         DisplayFocus::Face face;
     };
     Looked lookedAt(const float *origin, const float *direction, float reach) const;
+    // Where a ray meets the document's squares drawn in the last whole frame
+    // (the nearest): its pixel (task scripting 13: the mouse on a route
+    // display looked at).
+    bool touchedAt(const std::shared_ptr<DisplayDocument> &document, const float *origin, const float *direction,
+                   float &x, float &y) const;
 
 private:
     RouteDisplays() = default;

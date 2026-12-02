@@ -193,7 +193,9 @@ model's left) can be written as they are, with one line
   lacks is looked up in TSRE's `assets/displays` folder (yours: documents
   you download or write for every game folder; TSRE does not ship it),
   then in TSRE's own `appdata/<version>/ui/displays`: the timetable book,
-  `timetable.rml`, and a cab radio's panel, `koliber.rml` (`Input ( Eng )`,
+  `timetable.rml`; Nebula, `nebula.rml`, a screen that crashed and
+  rebooted onto a desktop to touch (1280 × 800, `RefreshRate ( 0.05 )`; a
+  test of displays, touch and keys); and a cab radio's panel, `koliber.rml` (`Input ( Eng )`,
   512 × 128: the radio switch's `cabRadio`, its channel and volume; a
   square of 4:1 or a screen's texture, for example
   `Document ( "koliber.rml" ) Image ( "radio.ace" ) Resolution ( 512 128 )
@@ -207,13 +209,19 @@ model's left) can be written as they are, with one line
   cab the one under the mouse, walking a square within 10 m that the
   view's middle aims at. The camera goes in front of it, the display 60 %
   of the view's width (85 % of its height for a tall one); a display too
-  small for that from 0.25 m is zoomed. E held takes the camera out, Esc
-  back. While looked at, the document gets the keys first: RmlUi's
+  small for that from 0.25 m is zoomed. E held takes the camera out: let
+  go before 30 % of the way it goes back to the display, after that on out
+  (as Esc); Esc back. While looked at, the document gets the keys first: RmlUi's
   `keydown` and `keyup` on its body (`onkeydown`, comparing
   `event.parameters.key_identifier` with `rmlui.key_identifier.X`), and
   text typed into a focused text field. A key its handler stops
   (`event:StopPropagation()`) goes no further; any other works as before
-  (the driving keys). E and Esc are never the document's.
+  (the driving keys). E tapped is the document's too (typed into a field);
+  E held takes the camera out. Esc is never the document's.
+- **Touch:** the mouse works a display as a touch screen: in a cab the one
+  under the mouse, walking the one looked at (the pointer let go while
+  looking, taken again after). RmlUi's mouse events: `onmousedown`,
+  `onmouseup`, `onclick`, `onmousemove`, hover (`:hover`), the wheel.
 - **Sharing:** displays showing the same document, with the same inputs
   (the same platform, station or train) at the same resolution, share one
   texture: a station's boards, a train's cars.
@@ -270,7 +278,9 @@ do, such as changing elements directly. A document may also run Lua
 (RmlUi's Lua plugin): `<script src="file.lua"></script>` in its head, and
 handlers in its elements. On each redraw TSRE sends the document a
 `displayupdate` event, `event.parameters.time` being the clock's seconds
-after midnight:
+after midnight and `event.parameters.real` seconds of real time (the clock
+RmlUi's animations run on, going on where the world's clock stands: the
+editor, a pause; for a document's own animation):
 
 ```
 <body data-model="display" ondisplayupdate="z2DrzwiUpdate(event, document)">
@@ -284,8 +294,12 @@ function z2DrzwiUpdate(event, document)
 end
 ```
 
-All documents share one Lua state: give global functions names that cannot
-clash with another document's. Lua runs under a time limit. (This example,
+Each document's Lua runs in an environment of its own: its global
+functions and values are its own, so two documents may use the same names,
+and two copies of a document keep their own state. What it does not define
+is read from the shared globals (Lua's libraries, `display`, `rmlui`).
+Documents share on purpose through `_G` (`_G.name = value`, read as
+`name`) or a module (`require`). Lua runs under a time limit. (This example,
 z2_drzwi_lua.rml, is also there without Lua: z2_drzwi.rml does the same with
 `cycle`.)
 
@@ -569,8 +583,8 @@ for its texture or its square, and keep the rest.
 - MSTS shapes only for now (glTF shapes later); a text `.sd` only.
 - A display's refresh counts real time: while paused, a clock display is
   still drawn again (the same picture).
-- Not yet: displays in cabs (the cab's screens, CVF) and clicking on a
-  display; both come later.
+- Not yet: CVF cab screens. Walking, only squares are looked at and
+  touched (a replaced texture's display later).
 
 ## 12. Cameras and mirrors
 

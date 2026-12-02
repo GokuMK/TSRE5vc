@@ -35,6 +35,10 @@ private:
 
 	Element* attached = nullptr;
 	ElementDocument* owner_document = nullptr;
+	// TSRE (task scripting 13): compiled from code (an attribute's), and
+	// its document's environment set.
+	bool fromCode = false;
+	bool environmentSet = false;
 	String strFunc; // for debugging purposes
 };
 

@@ -925,6 +925,10 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         Script::State::Deadline deadline(Runtime::get()->lua());
         Rml::Dictionary parameters;
         parameters["time"] = double(now.time().msecsSinceStartOfDay()) / 1000.0;
+        // Real seconds (task scripting 13): the clock RmlUi's animations run
+        // on, going on where the world's clock stands (the editor, a pause).
+        if (Rml::SystemInterface *system = Rml::GetSystemInterface())
+            parameters["real"] = system->GetElapsedTime();
         document->DispatchEvent("displayupdate", parameters);
     }
     const double luaMs = double(timing.nsecsElapsed()) * 1e-6;
