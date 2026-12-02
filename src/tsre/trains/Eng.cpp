@@ -1406,7 +1406,10 @@ unsigned int Eng::poseCab(ComplexShape *cab) {
             cabPickerLoad.get();
         auto loading = std::make_shared<std::promise<CabPicker::Loaded>>();
         cabPickerLoad = loading->get_future();
-        QThreadPool::globalInstance()->start([loading, job = cabPose->pickerJob()] {
+        std::vector<int> keyParts;
+        for (const auto &[part, name] : cabKeyParts)
+            keyParts.push_back(part);
+        QThreadPool::globalInstance()->start([loading, job = cabPose->pickerJob(keyParts)] {
             try {
                 loading->set_value(job());
             } catch (...) {
@@ -1503,7 +1506,8 @@ Eng::CabTouch Eng::pickCabDisplay(const float *origin, const float *direction) {
     // on a screen, MaSzyna's touch zones, passed over; the widget lets a
     // control well in front win), the point's texture coordinates in its
     // document's pixels (the texture's top row first).
-    const CabPicker::Hit hit = pickCab(origin, direction, [](const CabPicker::Part &p) { return p.control < 0; });
+    const CabPicker::Hit hit = pickCab(origin, direction,
+                                       [](const CabPicker::Part &p) { return p.control < 0 && !p.key; });
     static const bool logged = qEnvironmentVariableIsSet("TSRE_CAB_LOG");
     if (logged)
         qInfo().noquote() << "[cab] display pick: part" << (hit.part >= 0 ? posedCab->partName(hit.part) : QString("-"))
@@ -1530,34 +1534,68 @@ Eng::CabTouch Eng::pickCabDisplay(const float *origin, const float *direction) {
     return touch;
 }
 
-void Eng::nameCabControls(const CabControls &controls, const ComplexShape &cab) {
-    cabControlNames.assign(size_t(std::max(0, controls.count())), QString());
-    const QString path = cab3DShapePath();
+void Eng::resolveCabAliases(const CabControls &controls, const ComplexShape &cab, const QString &file,
+                            std::vector<QString> &names, std::vector<std::pair<int, QString>> &keyParts,
+                            QStringList &problems) {
+    names.assign(size_t(std::max(0, controls.count())), QString());
+    keyParts.clear();
     // Its .sd's lines, read with the cab shape (ComplexShape::controlAliases).
-    QStringList problems = cab.controlAliasProblems();
+    problems << cab.controlAliasProblems();
     for (const ShapeControls::Alias &alias : cab.controlAliases()) {
         const int control = controls.controlOfPart(alias.part, alias.control);
         if (control >= 0) {
-            cabControlNames[size_t(control)] = alias.name;
-        } else if (control == -2) {
-            //% "%1: ESD_TSREControlAlias ( %2 %3 ): the part serves several controls; name the control too"
-            problems << qtTrId("shapecontrols.alias.several").arg(QFileInfo(path).fileName(), alias.name, alias.part);
-        } else {
-            //% "%1: ESD_TSREControlAlias ( %2 %3 %4 ): no control of the cab uses that part"
-            problems << qtTrId("shapecontrols.alias.none").arg(QFileInfo(path).fileName(), alias.name, alias.part,
-                                                               alias.control);
+            names[size_t(control)] = alias.name;
+            continue;
         }
+        if (control == -2) {
+            //% "%1: ESD_TSREControlAlias ( %2 %3 ): the part serves several controls; name the control too"
+            problems << qtTrId("shapecontrols.alias.several").arg(file, alias.name, alias.part);
+            continue;
+        }
+        // A display's key on a part no control uses: the part a key of its
+        // own, each of the cab's parts of its name.
+        QString display, key;
+        size_t found = 0;
+        if (alias.control.isEmpty() && ShapeControls::displayKey(alias.name, display, key))
+            for (int part = 0; part < cab.partCount(); ++part)
+                if (cab.partName(part).compare(alias.part, Qt::CaseInsensitive) == 0) {
+                    keyParts.push_back({part, alias.name});
+                    ++found;
+                }
+        if (found == 0)
+            //% "%1: ESD_TSREControlAlias ( %2 %3 %4 ): no control of the cab uses that part"
+            problems << qtTrId("shapecontrols.alias.none").arg(file, alias.name, alias.part, alias.control);
     }
+}
+
+void Eng::nameCabControls(const CabControls &controls, const ComplexShape &cab) {
+    QStringList problems;
+    resolveCabAliases(controls, cab, QFileInfo(cab3DShapePath()).fileName(), cabControlNames, cabKeyParts, problems);
     for (const QString &problem : problems)
         Ui::displayMessage(false, problem);
 }
 
+std::shared_ptr<Ui::DisplayDocument> Eng::cabPartDisplayKey(int part, QString &key) const {
+    key.clear();
+    for (const auto &[keyPart, name] : cabKeyParts)
+        if (keyPart == part)
+            return cabDisplayKeyNamed(name, key);
+    return nullptr;
+}
+
 std::shared_ptr<Ui::DisplayDocument> Eng::cabDisplayKey(int control, QString &key) const {
     key.clear();
-    if (control < 0 || size_t(control) >= cabControlNames.size() || !cabDisplays || !cabDisplays->displays)
+    if (control < 0 || size_t(control) >= cabControlNames.size())
+        return nullptr;
+    return cabDisplayKeyNamed(cabControlNames[size_t(control)], key);
+}
+
+std::shared_ptr<Ui::DisplayDocument> Eng::cabDisplayKeyNamed(const QString &name, QString &key) const {
+    key.clear();
+    if (!cabDisplays || !cabDisplays->displays)
         return nullptr;
     QString display;
-    if (!ShapeControls::displayKey(cabControlNames[size_t(control)], display, key))
+    if (!ShapeControls::displayKey(name, display, key))
         return nullptr;
     const auto &definitions = cabDisplays->displays->definitions();
     const auto &documents = cabDisplays->displays->documents();

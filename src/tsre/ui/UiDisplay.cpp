@@ -20,6 +20,7 @@
 
 #include <RmlUi/Core.h>
 #include <QDebug>
+#include <QElapsedTimer>
 
 namespace Ui {
 
@@ -105,10 +106,21 @@ UiDrawList &Display::render() {
     return d->renderInterface->list();
 }
 
+RenderInterface *Display::counts() const {
+    return d->renderInterface.get();
+}
+
+void Display::resetCounts() {
+    d->renderInterface->resetCounts();
+}
+
 unsigned int Display::draw(Renderer &renderer) {
     if (d->context == nullptr)
         return 0;
+    QElapsedTimer timer;
+    timer.start();
     UiDrawList &list = render();
+    renderMs = double(timer.nsecsElapsed()) * 1e-6;
     // Its pictures drawn this time not yet uploaded before the draw (the
     // renderers upload loaded ones as they draw, QRhi within a budget):
     // maybe left out. A hidden one (an app while its device starts, task
@@ -124,7 +136,9 @@ unsigned int Display::draw(Renderer &renderer) {
             break;
         }
     }
+    timer.restart();
     d->texture = renderer.drawUiTexture(list, d->texture);
+    glMs = double(timer.nsecsElapsed()) * 1e-6;
     return d->texture;
 }
 

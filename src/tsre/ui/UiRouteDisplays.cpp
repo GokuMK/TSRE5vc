@@ -22,6 +22,7 @@
 #include <tsre/trains/CabControls.h>
 #include <tsre/trains/Eng.h>
 #include <tsre/trains/EngLib.h>
+#include <tsre/humans/StationPeople.h>
 #include <tsre/Game.h>
 #include <tsre/shape/E3dShape.h>
 #include <tsre/map/OsmMapLayer.h>
@@ -236,6 +237,28 @@ RouteDisplays::Looked RouteDisplays::lookedAt(const float *origin, const float *
         }
     }
     return best;
+}
+
+bool RouteDisplays::touchedAt(const std::shared_ptr<DisplayDocument> &document, const float *origin,
+                              const float *direction, float &x, float &y) const {
+    bool found = false;
+    float nearest = 0.0f;
+    for (const Square &square : squaresDrawn) {
+        if (document == nullptr || square.document.lock() != document)
+            continue;
+        QMatrix4x4 m;
+        std::copy(square.matrix, square.matrix + 16, m.data());
+        float distance = 0.0f, px = 0.0f, py = 0.0f;
+        if (!ShapeDisplays::hitSquare(m, square.size, origin, direction, distance, px, py))
+            continue;
+        if (!found || distance < nearest) {
+            found = true;
+            nearest = distance;
+            x = px;
+            y = py;
+        }
+    }
+    return found;
 }
 
 std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned int stateId, int tileX, int tileY,
@@ -540,7 +563,26 @@ QVariantHash RouteDisplays::cabValues(const Sim::SimulationFrame *frame, int tra
     return out;
 }
 
-DisplayDocument::Car RouteDisplays::carOf(const Sim::Vehicle &vehicle, int index) {
+QVector<DisplayDocument::Car::Door> RouteDisplays::doorsOnCar(const std::vector<float> &z,
+                                                              const std::vector<float> &x,
+                                                              const std::vector<float> &width, float length,
+                                                              int facing) {
+    QVector<DisplayDocument::Car::Door> doors;
+    for (size_t i = 0; i < z.size() && i < x.size() && i < width.size(); ++i) {
+        DisplayDocument::Car::Door door;
+        door.position = 0.5f * length - float(facing) * z[i];
+        door.width = width[i];
+        door.side = (x[i] > 0.0f) == (facing > 0) ? QStringLiteral("left") : QStringLiteral("right");
+        doors << door;
+    }
+    // From the leading end on.
+    std::sort(doors.begin(), doors.end(), [](const DisplayDocument::Car::Door &a, const DisplayDocument::Car::Door &b) {
+        return a.position < b.position || (a.position == b.position && a.side < b.side);
+    });
+    return doors;
+}
+
+DisplayDocument::Car RouteDisplays::carOf(const Sim::Vehicle &vehicle, int index, bool reversed) {
     DisplayDocument::Car car;
     car.index = index;
     car.number = vehicle.number;
@@ -551,6 +593,25 @@ DisplayDocument::Car RouteDisplays::carOf(const Sim::Vehicle &vehicle, int index
     car.name = vehicle.definition->engName;
     if (!vehicle.file.isEmpty())
         car.name = QFileInfo(vehicle.file).fileName().section('.', 0, -2);
+    // Its body's length and its doors (task maszyna 08), read on a worker
+    // as the people read them (none until then), only its real doors.
+    const VehicleDefinition &def = *vehicle.definition;
+    car.length = def.size[2] > 0.0f ? def.size[2] : 0.0f;
+    car.maxSpeed = def.maxSpeedMps > 0.0 ? float(def.maxSpeedMps) : 0.0f;
+    car.flipped = vehicle.flip;
+    std::vector<Humans::CarDoors::Door> doors;
+    if (!def.shapePath.isEmpty()
+            && Humans::StationPeople::doorsOfVehicle(def, QFileInfo(def.shapePath).absolutePath() + QLatin1Char('/'),
+                                                     doors, false)) {
+        std::vector<float> z, x, width;
+        for (const Humans::CarDoors::Door &d : doors) {
+            z.push_back(d.z);
+            x.push_back(d.x);
+            width.push_back(d.width);
+        }
+        const int facing = vehicle.flip != reversed ? -1 : 1;
+        car.doors = doorsOnCar(z, x, width, car.length > 0.0f ? car.length : vehicle.length(), facing);
+    }
     return car;
 }
 
@@ -563,8 +624,10 @@ QVector<DisplayDocument::Car> RouteDisplays::carsOf(int train, const Sim::Simula
     const std::vector<Sim::Vehicle> *vehicles = &in->trains[size_t(train)].vehicles;
     if (frame != nullptr && size_t(train) < frame->trains.size() && frame->trains[size_t(train)].vehicles)
         vehicles = frame->trains[size_t(train)].vehicles.get();
+    const bool reversed = frame != nullptr && size_t(train) < frame->trains.size()
+            && frame->trains[size_t(train)].state.reversed;
     for (size_t k = 0; k < vehicles->size(); ++k)
-        cars << carOf((*vehicles)[k], int(k));
+        cars << carOf((*vehicles)[k], int(k), reversed);
     return cars;
 }
 
@@ -829,6 +892,7 @@ DisplayDocument::Data RouteDisplays::trainData(int train, const TDB &tdb, const 
     shows.fields = plan.fields;
     shows.extra = plan.extra;
     shows.cars = carsOf(train, in, frame);
+    shows.reversed = state != nullptr && state->reversed;
     // A driven train's track ahead (task explore 07: an in-cab monitor).
     if (const Sim::DrivenFrame *driven = frame != nullptr ? frame->drivenOf(train) : nullptr)
         shows.ahead = driven->ahead;

@@ -415,7 +415,9 @@ do, such as changing elements directly. A document may also run Lua
 (RmlUi&rsquo;s Lua plugin): <code>&lt;script src="file.lua"&gt;&lt;/script&gt;</code> in its head, and
 handlers in its elements. On each redraw TSRE sends the document a
 <code>displayupdate</code> event, <code>event.parameters.time</code> being the clock&rsquo;s seconds
-after midnight:</p>
+after midnight and <code>event.parameters.real</code> seconds of real time (the clock
+RmlUi&rsquo;s animations run on, going on where the world&rsquo;s clock stands: the
+editor, a pause; for a document&rsquo;s own animation):</p>
 
 <div class="code-example" data-language="text"><span class="code-label">text</span><pre><code class="language-text">&lt;body data-model="display" ondisplayupdate="z2DrzwiUpdate(event, document)"&gt;
 </code></pre></div>
@@ -427,8 +429,12 @@ after midnight:</p>
 end
 </code></pre></div>
 
-<p>All documents share one Lua state: give global functions names that cannot
-clash with another document&rsquo;s. Lua runs under a time limit. (This example,
+<p>Each document&rsquo;s Lua runs in an environment of its own: its global
+functions and values are its own, so two documents may use the same names,
+and two copies of a document keep their own state. What it does not define
+is read from the shared globals (Lua&rsquo;s libraries, <code>display</code>, <code>rmlui</code>).
+Documents share on purpose through <code>_G</code> (<code>_G.name = value</code>, read as
+<code>name</code>) or a module (<code>require</code>). Lua runs under a time limit. (This example,
 z2_drzwi_lua.rml, is also there without Lua: z2_drzwi.rml does the same with
 <code>cycle</code>.)</p>
 </section><section id="6-what-a-document-can-read" class="doc-section"><h2><a class="anchor" href="#6-what-a-document-can-read">6. What a document can read</a></h2><p>Every document:</p>
@@ -625,7 +631,11 @@ square&rsquo;s readers stand 3 m in front of it), a platform&rsquo;s screen:</p>
 </tr>
 <tr>
 <td> <code>train.cars</code> </td>
-<td> Its cars from its front, as they are now (cars coupled or cut off), a list: <code>index</code> (from 0), <code>number</code>, <code>tags</code> (section 7), <code>kind</code> (<code>engine</code>, <code>carriage</code>, <code>freight</code>, <code>tender</code>), <code>name</code> (the vehicle&rsquo;s file name). </td>
+<td> Its cars from its front, as they are now (cars coupled or cut off), a list: <code>index</code> (from 0), <code>number</code>, <code>tags</code> (section 7), <code>kind</code> (<code>engine</code>, <code>carriage</code>, <code>freight</code>, <code>tender</code>), <code>name</code> (the vehicle&rsquo;s file name), <code>length</code> (its body, m; 0 not known), <code>doors</code> (its shape&rsquo;s doors, none until its shape is read: each <code>position</code>, its middle&rsquo;s distance in m from the car&rsquo;s end that leads, the way the train runs; <code>width</code> (m); <code>side</code>, <code>left</code> or <code>right</code> as the driver sees it, as the vehicle&rsquo;s <code>doorsLeft</code> and <code>doorsRight</code>), <code>maxSpeed</code> (its top speed, m/s; 0 not known: its file&rsquo;s <code>MaxVelocity</code>, a MaSzyna car&rsquo;s <code>.fiz</code> <code>Vmax</code>), <code>flipped</code> (it stands turned round in its consist: its front toward the consist&rsquo;s rear; with <code>train.reversed</code> it faces the way the train runs when both are the same). </td>
+</tr>
+<tr>
+<td> <code>train.reversed</code> </td>
+<td> It runs toward its last car (a driver at its rear cab, an odd number of reversals); <code>train.cars</code> stay listed from its consist&rsquo;s front. </td>
 </tr>
 <tr>
 <td> <code>train.ahead</code> </td>
@@ -927,8 +937,8 @@ crossings or other objects with shapes.</li>
 <li>MSTS shapes only for now (glTF shapes later); a text <code>.sd</code> only.</li>
 <li>A display&rsquo;s refresh counts real time: while paused, a clock display is
 still drawn again (the same picture).</li>
-<li>Not yet: displays in cabs (the cab&rsquo;s screens, CVF) and clicking on a
-display; both come later.</li>
+<li>Not yet: CVF cab screens. Walking, only squares are looked at and
+touched (a replaced texture&rsquo;s display later).</li>
 </ul>
 
 </section></main>

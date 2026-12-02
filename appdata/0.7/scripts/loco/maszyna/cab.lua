@@ -33,6 +33,7 @@
 -- side (the ST44's vent pane) stay switches of their own.
 
 local util = require "tsre.util"
+local pantographs = require "tsre.pantographs"
 
 local M = {}
 
@@ -157,12 +158,19 @@ local function switch(name)
         act = function(value) if value == "press" then return { { name, "toggle" } } end end,
     }
 end
+-- A pantograph's switch: its pantograph raising or up; one this car hasn't
+-- (its .fiz's PhysicalLayout: the unit's other car has it, tsre.fiz) as
+-- the switch was last left.
 local function pantograph(n)
     local name = "pantograph" .. n
+    local function up(v, s)
+        if v[name] == nil and s and s.pantographs then return pantographs.wanted(s, n) end
+        return v[name] == true
+    end
     return {
-        value = function(v) return on(v[name]) end,
-        act = function(value, v)
-            if value == "press" then return { { name, v[name] and "down" or "up" } } end
+        value = function(v, s) return on(up(v, s)) end,
+        act = function(value, v, s)
+            if value == "press" then return { { name, up(v, s) and "down" or "up" } } end
         end,
     }
 end

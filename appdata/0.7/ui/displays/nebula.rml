@@ -1,0 +1,423 @@
+<rml>
+<!-- Nebula Linux, the user's desktop mockup (2026-12-01) as TSRE's shared
+     display document (task scripting 13): a screen that crashed and
+     rebooted onto its desktop, to test displays, touch and keys. Its
+     .sd block: ESD_TSREDisplay ( Document ( "nebula.rml" ) ... Resolution
+     ( 1280 800 ) Surface ( Glass ) RefreshRate ( 0.05 ) ). Laid out for
+     1280 x 800 (1 dp = 1 px on a display). -->
+<head>
+	<title>Nebula Linux</title>
+	<link type="text/rcss" href="nebula.rcss"/>
+	<script src="nebula.lua"></script>
+</head>
+<body id="root" class="accent-violet" onload="OS_Init(document)" ondisplayupdate="OS_Display(event)" onmousedown="OS_Down(event)" onmousemove="OS_Move(event)" onmouseup="OS_Up(event)" onkeydown="OS_Key(event)">
+
+<!-- ======================= wallpaper (pure RCSS) ======================= -->
+<div id="wp" class="wp dusk">
+	<div class="sky1"></div>
+	<div class="sky2"></div>
+	<div class="ribbon r1"></div><div class="ribbon r2"></div><div class="ribbon r3"></div><div class="ribbon r4"></div><div class="ribbon r5"></div>
+	<div id="stars" class="stars"></div>
+	<div class="halo h3"></div>
+	<div class="halo h2"></div>
+	<div class="halo h1"></div>
+	<div class="sun"></div>
+	<div class="sun2"></div>
+	<div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div>
+	<div class="mtn far m1"></div><div class="mtn far m2"></div><div class="mtn far m3"></div>
+	<div class="haze"></div>
+	<div class="mtn mid m4"></div><div class="mtn mid m5"></div><div class="mtn mid m6"></div>
+	<div class="mtn near m7"></div><div class="mtn near m8"></div>
+	<div class="ground">
+		<div class="shim s1"></div><div class="shim s2"></div><div class="shim s3"></div><div class="shim s4"></div>
+	</div>
+</div>
+
+<!-- ======================= desktop icons ======================= -->
+<div class="dicons">
+	<div class="dicon" onclick="OpenFolder('/home/nova')">
+		<div class="ico i-files"><div class="ab f-tab"></div><div class="ab f-body"></div><div class="shine"></div></div>
+		<div class="dlabel">Home</div>
+	</div>
+	<div class="dicon" onclick="OpenDoc('/home/nova', 'README.md')">
+		<div class="ico i-edit"><div class="ab eh"></div><div class="ab el" style="top: 17dp; width: 26dp;"></div><div class="ab el" style="top: 23dp; width: 20dp;"></div><div class="ab el" style="top: 29dp; width: 26dp;"></div><div class="ab el" style="top: 35dp; width: 14dp;"></div></div>
+		<div class="dlabel">README.md</div>
+	</div>
+	<div class="dicon" onclick="OpenApp('snake')">
+		<div class="ico i-snake"><div class="ab sq" style="left: 18dp; top: 10dp;"></div><div class="ab sq" style="left: 24dp; top: 10dp;"></div><div class="ab sq" style="left: 30dp; top: 10dp;"></div><div class="ab sq" style="left: 12dp; top: 16dp;"></div><div class="ab sq" style="left: 18dp; top: 22dp;"></div><div class="ab sq" style="left: 24dp; top: 22dp;"></div><div class="ab sq" style="left: 30dp; top: 28dp;"></div><div class="ab sq" style="left: 12dp; top: 34dp;"></div><div class="ab sq" style="left: 18dp; top: 34dp;"></div><div class="ab sq" style="left: 24dp; top: 34dp;"></div><div class="ab food" style="left: 35dp; top: 17dp;"></div><div class="shine"></div></div>
+		<div class="dlabel">Snake</div>
+	</div>
+	<div class="dicon" onclick="OpenFolder('/trash')">
+		<div class="ico i-trash"><div class="ab th1"></div><div class="ab tl1"></div><div class="ab tb1"></div><div class="ab ts" style="left: 18dp;"></div><div class="ab ts" style="left: 23dp;"></div><div class="ab ts" style="left: 28dp;"></div></div>
+		<div class="dlabel">Trash</div>
+	</div>
+</div>
+
+<!-- ======================= window: terminal ======================= -->
+<div id="w-term" class="win hidden pre" onmousedown="FocusWin('term')" style="left: 0px; top: 0px; width: 660px; height: 420px;">
+	<div class="sh2"></div><div class="sh1"></div>
+	<div class="frame">
+		<div class="titlebar" onmousedown="StartDrag(event, 'term')" ondblclick="MaxWin('term')">
+			<div id="term-title" class="tb-title">nova@nebula: ~</div>
+			<div class="wbtns">
+				<div class="wb wb-min" onclick="MinWin('term')"><div class="g-min"></div></div>
+				<div class="wb wb-max" onclick="MaxWin('term')"><div class="g-max"></div></div>
+				<div class="wb wb-close" onclick="CloseWin('term')"><div class="g-x1"></div><div class="g-x2"></div></div>
+			</div>
+		</div>
+		<div class="content term-bg mono">
+			<div class="chips">
+				<div class="chip" onclick="TermRun('neofetch')">neofetch</div>
+				<div class="chip" onclick="TermRun('ls')">ls</div>
+				<div class="chip" onclick="TermRun('top')">top</div>
+				<div class="chip" onclick="TermRun('help')">help</div>
+				<div class="chip" onclick="TermRun('cat todo.txt')">cat todo.txt</div>
+				<div class="chip" onclick="TermRun('clear')">clear</div>
+			</div>
+			<div id="term-out" class="term-out" onclick="TermFocus()"></div>
+			<div class="term-in" onclick="TermFocus()">
+				<span id="term-ps" class="prompt">nova@nebula:~$</span>
+				<input id="term-cmd" type="text" class="term-cmd" value="" onkeydown="TermKey(event)"/>
+			</div>
+		</div>
+		<div class="grip" onmousedown="StartResize(event, 'term')"><div class="gl1"></div><div class="gl2"></div></div>
+	</div>
+</div>
+
+<!-- ======================= window: files ======================= -->
+<div id="w-files" class="win hidden pre" onmousedown="FocusWin('files')" style="left: 0px; top: 0px; width: 700px; height: 440px;">
+	<div class="sh2"></div><div class="sh1"></div>
+	<div class="frame">
+		<div class="titlebar" onmousedown="StartDrag(event, 'files')" ondblclick="MaxWin('files')">
+			<div class="tb-title">Files</div>
+			<div class="wbtns">
+				<div class="wb wb-min" onclick="MinWin('files')"><div class="g-min"></div></div>
+				<div class="wb wb-max" onclick="MaxWin('files')"><div class="g-max"></div></div>
+				<div class="wb wb-close" onclick="CloseWin('files')"><div class="g-x1"></div><div class="g-x2"></div></div>
+			</div>
+		</div>
+		<div class="content side-bg">
+			<div class="side">
+				<div class="side-h">PLACES</div>
+				<div id="fs-home" class="si" onclick="FilesGo('/home/nova')"><span class="sdot" style="background-color: #6aa0ff;"></span>Home</div>
+				<div id="fs-docs" class="si" onclick="FilesGo('/home/nova/Documents')"><span class="sdot" style="background-color: #ffbf47;"></span>Documents</div>
+				<div id="fs-down" class="si" onclick="FilesGo('/home/nova/Downloads')"><span class="sdot" style="background-color: #3ddc97;"></span>Downloads</div>
+				<div id="fs-music" class="si" onclick="FilesGo('/home/nova/Music')"><span class="sdot" style="background-color: #ff4f8b;"></span>Music</div>
+				<div id="fs-pics" class="si" onclick="FilesGo('/home/nova/Pictures')"><span class="sdot" style="background-color: #b07cff;"></span>Pictures</div>
+				<div id="fs-proj" class="si" onclick="FilesGo('/home/nova/Projects')"><span class="sdot" style="background-color: #57c7ff;"></span>Projects</div>
+				<div class="side-h" style="margin-top: 10dp;">DEVICES</div>
+				<div id="fs-root" class="si" onclick="FilesGo('/')"><span class="sdot" style="background-color: #c9cfe0;"></span>File System</div>
+				<div id="fs-trash" class="si" onclick="FilesGo('/trash')"><span class="sdot" style="background-color: #7d7b96;"></span>Trash</div>
+			</div>
+			<div class="fmain">
+				<div class="fbar">
+					<div class="fback" onclick="FilesUp()"><div class="chev-l"></div></div>
+					<div id="files-path" class="fpath">~</div>
+				</div>
+				<div id="files-grid" class="fgrid"></div>
+				<div id="files-status" class="fstat">0 items</div>
+			</div>
+		</div>
+		<div class="grip" onmousedown="StartResize(event, 'files')"><div class="gl1"></div><div class="gl2"></div></div>
+	</div>
+</div>
+
+<!-- ======================= window: text editor ======================= -->
+<div id="w-edit" class="win hidden pre" onmousedown="FocusWin('edit')" style="left: 0px; top: 0px; width: 620px; height: 440px;">
+	<div class="sh2"></div><div class="sh1"></div>
+	<div class="frame">
+		<div class="titlebar" onmousedown="StartDrag(event, 'edit')" ondblclick="MaxWin('edit')">
+			<div id="edit-title" class="tb-title">Text Editor</div>
+			<div class="wbtns">
+				<div class="wb wb-min" onclick="MinWin('edit')"><div class="g-min"></div></div>
+				<div class="wb wb-max" onclick="MaxWin('edit')"><div class="g-max"></div></div>
+				<div class="wb wb-close" onclick="CloseWin('edit')"><div class="g-x1"></div><div class="g-x2"></div></div>
+			</div>
+		</div>
+		<div class="content edit-bg">
+			<div class="ebar">
+				<div id="edit-file" class="etab">untitled</div>
+				<div class="eflex"></div>
+				<div class="ero">read-only</div>
+			</div>
+			<div id="edit-body" class="ebody mono"></div>
+		</div>
+		<div class="grip" onmousedown="StartResize(event, 'edit')"><div class="gl1"></div><div class="gl2"></div></div>
+	</div>
+</div>
+
+<!-- ======================= window: system monitor ======================= -->
+<div id="w-mon" class="win hidden pre" onmousedown="FocusWin('mon')" style="left: 0px; top: 0px; width: 720px; height: 470px;">
+	<div class="sh2"></div><div class="sh1"></div>
+	<div class="frame">
+		<div class="titlebar" onmousedown="StartDrag(event, 'mon')" ondblclick="MaxWin('mon')">
+			<div class="tb-title">System Monitor</div>
+			<div class="wbtns">
+				<div class="wb wb-min" onclick="MinWin('mon')"><div class="g-min"></div></div>
+				<div class="wb wb-max" onclick="MaxWin('mon')"><div class="g-max"></div></div>
+				<div class="wb wb-close" onclick="CloseWin('mon')"><div class="g-x1"></div><div class="g-x2"></div></div>
+			</div>
+		</div>
+		<div class="content mon-bg">
+			<div class="sect"><div class="sect-t">CPU  -  8 threads</div><div id="cpu-tot" class="sect-v">0%</div></div>
+			<div class="cores">
+				<div class="corew"><div class="core"><div id="cf0" class="core-f acc-bg"></div></div><div id="cl0" class="core-l">0%</div></div>
+				<div class="corew"><div class="core"><div id="cf1" class="core-f acc-bg"></div></div><div id="cl1" class="core-l">0%</div></div>
+				<div class="corew"><div class="core"><div id="cf2" class="core-f acc-bg"></div></div><div id="cl2" class="core-l">0%</div></div>
+				<div class="corew"><div class="core"><div id="cf3" class="core-f acc-bg"></div></div><div id="cl3" class="core-l">0%</div></div>
+				<div class="corew"><div class="core"><div id="cf4" class="core-f acc-bg"></div></div><div id="cl4" class="core-l">0%</div></div>
+				<div class="corew"><div class="core"><div id="cf5" class="core-f acc-bg"></div></div><div id="cl5" class="core-l">0%</div></div>
+				<div class="corew"><div class="core"><div id="cf6" class="core-f acc-bg"></div></div><div id="cl6" class="core-l">0%</div></div>
+				<div class="corew"><div class="core"><div id="cf7" class="core-f acc-bg"></div></div><div id="cl7" class="core-l">0%</div></div>
+			</div>
+			<div class="sect"><div class="sect-t">CPU history</div><div id="mon-fps" class="sect-v">-- fps</div></div>
+			<div class="graph">
+				<div class="gline" style="top: 25%;"></div><div class="gline" style="top: 50%;"></div><div class="gline" style="top: 75%;"></div>
+				<div id="graph"></div>
+			</div>
+			<div class="mrow">
+				<div class="mcol">
+					<div class="sect"><div class="sect-t">Memory</div><div id="mem-t" class="sect-v">0 GiB</div></div>
+					<div class="bar"><div id="mem-f" class="bar-f acc-bg" style="width: 30%;"></div></div>
+					<div class="minfo">of 15.5 GiB  -  cache 3.1 GiB</div>
+					<div class="bar"><div class="bar-f bar-sw" style="width: 6%;"></div></div>
+					<div class="minfo">Swap 0.2 of 4.0 GiB</div>
+					<div class="kv"><div class="kv-k">Network rx</div><div id="net-rx" class="kv-v">0 KiB/s</div></div>
+					<div class="kv"><div class="kv-k">Network tx</div><div id="net-tx" class="kv-v">0 KiB/s</div></div>
+				</div>
+				<div class="mcol2">
+					<div class="prow head"><div class="pc1">Process</div><div class="pc2">PID</div><div class="pc3">CPU</div><div class="pc3">Memory</div></div>
+					<div class="prow"><div class="pc1">rml-compositor</div><div class="pc2">1337</div><div id="pc0" class="pc3">0.0%</div><div class="pc3">212 MB</div></div>
+					<div class="prow"><div class="pc1">lua5.4</div><div class="pc2">2048</div><div id="pc1" class="pc3">0.0%</div><div class="pc3">48 MB</div></div>
+					<div class="prow"><div class="pc1">nebula-shell</div><div class="pc2">911</div><div id="pc2" class="pc3">0.0%</div><div class="pc3">163 MB</div></div>
+					<div class="prow"><div class="pc1">touchd</div><div class="pc2">433</div><div id="pc3" class="pc3">0.0%</div><div class="pc3">9 MB</div></div>
+					<div class="prow"><div class="pc1">pipewire</div><div class="pc2">702</div><div id="pc4" class="pc3">0.0%</div><div class="pc3">31 MB</div></div>
+				</div>
+			</div>
+		</div>
+		<div class="grip" onmousedown="StartResize(event, 'mon')"><div class="gl1"></div><div class="gl2"></div></div>
+	</div>
+</div>
+
+<!-- ======================= window: snake ======================= -->
+<div id="w-snake" class="win hidden pre" onmousedown="FocusWin('snake')" style="left: 0px; top: 0px; width: 400px; height: 506px;">
+	<div class="sh2"></div><div class="sh1"></div>
+	<div class="frame">
+		<div class="titlebar" onmousedown="StartDrag(event, 'snake')">
+			<div class="tb-title">Snake</div>
+			<div class="wbtns">
+				<div class="wb wb-min" onclick="MinWin('snake')"><div class="g-min"></div></div>
+				<div class="wb wb-max" onclick="MaxWin('snake')"><div class="g-max"></div></div>
+				<div class="wb wb-close" onclick="CloseWin('snake')"><div class="g-x1"></div><div class="g-x2"></div></div>
+			</div>
+		</div>
+		<div class="content snake-bg">
+			<div class="sn-hud">
+				<div class="sn-box"><div class="sn-k">SCORE</div><div id="sn-score" class="sn-v">0</div></div>
+				<div class="sn-box"><div class="sn-k">BEST</div><div id="sn-best" class="sn-v">0</div></div>
+				<div class="sn-sp"></div>
+				<div id="sn-pbtn" class="sn-btn" onclick="SnakeToggle()">Pause</div>
+			</div>
+			<div id="board" class="board" onmousedown="SwipeStart(event)">
+				<div id="board-cells" class="cells"></div>
+				<div id="snake-ov" class="sn-ov">
+					<div id="sn-title" class="sn-title">SNAKE</div>
+					<div id="sn-sub" class="sn-sub">swipe, arrows or the d-pad to steer</div>
+					<div class="sn-play acc-bg">PLAY</div>
+				</div>
+			</div>
+			<div class="sn-ctl">
+				<div class="dpad">
+					<div class="dpb dp-u" onmousedown="SnakeDir(0, -1)"><div class="chev"></div></div>
+					<div class="dpb dp-l" onmousedown="SnakeDir(-1, 0)"><div class="chev"></div></div>
+					<div class="dpb dp-d" onmousedown="SnakeDir(0, 1)"><div class="chev"></div></div>
+					<div class="dpb dp-r" onmousedown="SnakeDir(1, 0)"><div class="chev"></div></div>
+				</div>
+				<div class="sn-help">Tap the board to start.<br/>Swipe on the board to turn.<br/>Space pauses, edges wrap.<br/>Speed grows with every bite.</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- ======================= window: settings ======================= -->
+<div id="w-set" class="win hidden pre" onmousedown="FocusWin('set')" style="left: 0px; top: 0px; width: 640px; height: 450px;">
+	<div class="sh2"></div><div class="sh1"></div>
+	<div class="frame">
+		<div class="titlebar" onmousedown="StartDrag(event, 'set')" ondblclick="MaxWin('set')">
+			<div class="tb-title">Settings</div>
+			<div class="wbtns">
+				<div class="wb wb-min" onclick="MinWin('set')"><div class="g-min"></div></div>
+				<div class="wb wb-max" onclick="MaxWin('set')"><div class="g-max"></div></div>
+				<div class="wb wb-close" onclick="CloseWin('set')"><div class="g-x1"></div><div class="g-x2"></div></div>
+			</div>
+		</div>
+		<div class="content side-bg">
+			<div class="side">
+				<div class="side-h">SETTINGS</div>
+				<div id="nav-look" class="si sel" onclick="SetPanel('look')"><span class="sdot acc-bg"></span>Appearance</div>
+				<div id="nav-disp" class="si" onclick="SetPanel('disp')"><span class="sdot" style="background-color: #ffbf47;"></span>Display</div>
+				<div id="nav-about" class="si" onclick="SetPanel('about')"><span class="sdot" style="background-color: #57c7ff;"></span>About</div>
+			</div>
+			<div id="pn-look" class="spanel">
+				<div class="h2">Appearance</div>
+				<div class="lbl">WALLPAPER</div>
+				<div class="themes">
+					<div id="th-dusk" class="th th-dusk on" onclick="SetTheme('dusk')"><div class="th-a"></div><div class="th-s"></div><div class="th-m" style="left: 20dp;"></div><div class="th-m" style="left: 62dp; top: 40dp;"></div><div class="th-b"></div><div class="th-n">Dusk</div></div>
+					<div id="th-aurora" class="th th-aurora" onclick="SetTheme('aurora')"><div class="th-a"></div><div class="th-s"></div><div class="th-m" style="left: 10dp;"></div><div class="th-m" style="left: 58dp; top: 38dp;"></div><div class="th-b"></div><div class="th-n">Aurora</div></div>
+					<div id="th-midnight" class="th th-midnight" onclick="SetTheme('midnight')"><div class="th-a"></div><div class="th-s"></div><div class="th-m" style="left: 30dp;"></div><div class="th-m" style="left: 70dp; top: 42dp;"></div><div class="th-b"></div><div class="th-n">Midnight</div></div>
+				</div>
+				<div class="lbl">ACCENT COLOUR</div>
+				<div class="accs">
+					<div id="ac-violet" class="acc sw-violet on" onclick="SetAccent('violet')"></div>
+					<div id="ac-blue" class="acc sw-blue" onclick="SetAccent('blue')"></div>
+					<div id="ac-green" class="acc sw-green" onclick="SetAccent('green')"></div>
+					<div id="ac-orange" class="acc sw-orange" onclick="SetAccent('orange')"></div>
+					<div id="ac-pink" class="acc sw-pink" onclick="SetAccent('pink')"></div>
+				</div>
+				<div class="lbl">EFFECTS</div>
+				<div class="row"><div class="row-t">Animated wallpaper<div class="row-s">stars, clouds, aurora, water</div></div><div id="sw-fx" class="switch on" onclick="Toggle('fx')"><div class="knob"></div></div></div>
+				<div class="row"><div class="row-t">Show FPS in top bar<div class="row-s">renderer frame counter</div></div><div id="sw-fps" class="switch" onclick="Toggle('fps')"><div class="knob"></div></div></div>
+			</div>
+			<div id="pn-disp" class="spanel hidden">
+				<div class="h2">Display</div>
+				<div class="lbl">BRIGHTNESS</div>
+				<div class="slwrap" onmousedown="SliderDown(event, 'bri2')"><div id="sl-bri2" class="slider"><div id="sl-bri2-f" class="sl-f acc-bg"></div><div id="sl-bri2-k" class="sl-k"></div></div></div>
+				<div class="row"><div class="row-t">Night light<div class="row-s">warmer colours after sunset</div></div><div id="sw-night" class="switch" onclick="Toggle('night')"><div class="knob"></div></div></div>
+				<div class="row"><div class="row-t">Resolution<div class="row-s">reported by the RmlUi context</div></div><div id="disp-res" class="row-s">-</div></div>
+				<div class="row"><div class="row-t">Refresh rate<div class="row-s">measured from OS_Tick</div></div><div id="disp-hz" class="row-s">-</div></div>
+			</div>
+			<div id="pn-about" class="spanel about hidden">
+				<div class="logo"><div class="lg-a acc-bd"></div><div class="lg-b acc-bg"></div></div>
+				<div class="h2">Nebula Linux 26.10</div>
+				<div class="ab-sub">"Aurora" - a desktop drawn entirely by RmlUi</div>
+				<div class="row"><div class="row-t">Kernel</div><div class="row-s">6.12.4-nebula x86_64</div></div>
+				<div class="row"><div class="row-t">Desktop</div><div class="row-s">Nebula Shell (RML + RCSS + Lua 5.4)</div></div>
+				<div class="row"><div class="row-t">Renderer</div><div class="row-s">your RmlUi RenderInterface</div></div>
+				<div class="row"><div class="row-t">Memory</div><div class="row-s">15.5 GiB</div></div>
+			</div>
+		</div>
+		<div class="grip" onmousedown="StartResize(event, 'set')"><div class="gl1"></div><div class="gl2"></div></div>
+	</div>
+</div>
+
+<!-- ======================= top bar ======================= -->
+<div class="topbar">
+	<div class="tb-l">
+		<div class="pill" onmousedown="event:StopPropagation()" onclick="ToggleLauncher()">Activities</div>
+		<div id="app-name" class="appname">Desktop</div>
+	</div>
+	<div id="clock" class="tb-c pill">--:--</div>
+	<div class="tb-r">
+		<div class="tray" onmousedown="event:StopPropagation()" onclick="ToggleQS()">
+			<div id="fps" class="fps hidden">-- fps</div>
+			<div id="tray-wifi" class="wifi"><div class="wf wf1"></div><div class="wf wf2"></div><div class="wf wf3"></div><div class="wf wf4"></div></div>
+			<div class="bat"><div class="bat-f"></div><div class="bat-n"></div></div>
+			<div class="batp">87%</div>
+			<div class="pw"><div class="pw-l"></div></div>
+		</div>
+	</div>
+</div>
+
+<!-- ======================= dock ======================= -->
+<div class="dock" onmousedown="event:StopPropagation()">
+	<div id="dk-files" class="dk" onclick="DockClick('files')">
+		<div class="ico i-files"><div class="ab f-tab"></div><div class="ab f-body"></div><div class="shine"></div></div>
+		<div class="dot"></div><div class="tip"><span class="tip-in">Files</span></div>
+	</div>
+	<div id="dk-term" class="dk" onclick="DockClick('term')">
+		<div class="ico i-term"><div class="shine"></div><div class="t-txt">&gt;_</div></div>
+		<div class="dot"></div><div class="tip"><span class="tip-in">Terminal</span></div>
+	</div>
+	<div id="dk-mon" class="dk" onclick="DockClick('mon')">
+		<div class="ico i-mon"><div class="ab mb mb1"></div><div class="ab mb mb2"></div><div class="ab mb mb3"></div><div class="ab mb mb4"></div><div class="shine"></div></div>
+		<div class="dot"></div><div class="tip"><span class="tip-in">System Monitor</span></div>
+	</div>
+	<div id="dk-snake" class="dk" onclick="DockClick('snake')">
+		<div class="ico i-snake"><div class="ab sq" style="left: 18dp; top: 10dp;"></div><div class="ab sq" style="left: 24dp; top: 10dp;"></div><div class="ab sq" style="left: 30dp; top: 10dp;"></div><div class="ab sq" style="left: 12dp; top: 16dp;"></div><div class="ab sq" style="left: 18dp; top: 22dp;"></div><div class="ab sq" style="left: 24dp; top: 22dp;"></div><div class="ab sq" style="left: 30dp; top: 28dp;"></div><div class="ab sq" style="left: 12dp; top: 34dp;"></div><div class="ab sq" style="left: 18dp; top: 34dp;"></div><div class="ab sq" style="left: 24dp; top: 34dp;"></div><div class="ab food" style="left: 35dp; top: 17dp;"></div><div class="shine"></div></div>
+		<div class="dot"></div><div class="tip"><span class="tip-in">Snake</span></div>
+	</div>
+	<div id="dk-edit" class="dk" onclick="DockClick('edit')">
+		<div class="ico i-edit"><div class="ab eh"></div><div class="ab el" style="top: 17dp; width: 26dp;"></div><div class="ab el" style="top: 23dp; width: 20dp;"></div><div class="ab el" style="top: 29dp; width: 26dp;"></div><div class="ab el" style="top: 35dp; width: 14dp;"></div></div>
+		<div class="dot"></div><div class="tip"><span class="tip-in">Text Editor</span></div>
+	</div>
+	<div id="dk-set" class="dk" onclick="DockClick('set')">
+		<div class="ico i-set"><div class="ab gb gh"></div><div class="ab gb gv"></div><div class="ab gb gd1"></div><div class="ab gb gd2"></div><div class="ab gring"></div><div class="ab ghole"></div><div class="shine"></div></div>
+		<div class="dot"></div><div class="tip"><span class="tip-in">Settings</span></div>
+	</div>
+	<div class="dsep"></div>
+	<div class="dk" onclick="ToggleLauncher()">
+		<div class="ico i-apps"><div class="ab ad" style="left: 9dp; top: 9dp;"></div><div class="ab ad" style="left: 20dp; top: 9dp;"></div><div class="ab ad" style="left: 31dp; top: 9dp;"></div><div class="ab ad" style="left: 9dp; top: 20dp;"></div><div class="ab ad" style="left: 20dp; top: 20dp;"></div><div class="ab ad" style="left: 31dp; top: 20dp;"></div><div class="ab ad" style="left: 9dp; top: 31dp;"></div><div class="ab ad" style="left: 20dp; top: 31dp;"></div><div class="ab ad" style="left: 31dp; top: 31dp;"></div></div>
+		<div class="tip"><span class="tip-in">Applications</span></div>
+	</div>
+</div>
+
+<!-- ======================= launcher ======================= -->
+<div id="launcher" class="launcher hidden pre" onmousedown="event:StopPropagation()" onclick="CloseOverlays()">
+	<div class="lwrap">
+		<div class="lsearch" onclick="event:StopPropagation()">Type to search...</div>
+		<div class="lgrid">
+			<div class="lt" onclick="OpenApp('files')"><div class="ico i-files"><div class="ab f-tab"></div><div class="ab f-body"></div><div class="shine"></div></div><div class="lt-n">Files</div></div>
+			<div class="lt" onclick="OpenApp('term')"><div class="ico i-term"><div class="shine"></div><div class="t-txt">&gt;_</div></div><div class="lt-n">Terminal</div></div>
+			<div class="lt" onclick="OpenApp('mon')"><div class="ico i-mon"><div class="ab mb mb1"></div><div class="ab mb mb2"></div><div class="ab mb mb3"></div><div class="ab mb mb4"></div><div class="shine"></div></div><div class="lt-n">System Monitor</div></div>
+			<div class="lt" onclick="OpenApp('snake')"><div class="ico i-snake"><div class="ab sq" style="left: 18dp; top: 10dp;"></div><div class="ab sq" style="left: 24dp; top: 10dp;"></div><div class="ab sq" style="left: 30dp; top: 10dp;"></div><div class="ab sq" style="left: 12dp; top: 16dp;"></div><div class="ab sq" style="left: 18dp; top: 22dp;"></div><div class="ab sq" style="left: 24dp; top: 22dp;"></div><div class="ab sq" style="left: 30dp; top: 28dp;"></div><div class="ab sq" style="left: 12dp; top: 34dp;"></div><div class="ab sq" style="left: 18dp; top: 34dp;"></div><div class="ab sq" style="left: 24dp; top: 34dp;"></div><div class="ab food" style="left: 35dp; top: 17dp;"></div><div class="shine"></div></div><div class="lt-n">Snake</div></div>
+			<div class="lt" onclick="OpenDoc('/home/nova', 'README.md')"><div class="ico i-edit"><div class="ab eh"></div><div class="ab el" style="top: 17dp; width: 26dp;"></div><div class="ab el" style="top: 23dp; width: 20dp;"></div><div class="ab el" style="top: 29dp; width: 26dp;"></div><div class="ab el" style="top: 35dp; width: 14dp;"></div></div><div class="lt-n">Text Editor</div></div>
+			<div class="lt" onclick="OpenApp('set')"><div class="ico i-set"><div class="ab gb gh"></div><div class="ab gb gv"></div><div class="ab gb gd1"></div><div class="ab gb gd2"></div><div class="ab gring"></div><div class="ab ghole"></div><div class="shine"></div></div><div class="lt-n">Settings</div></div>
+			<div class="lt" onclick="OpenApp('web')"><div class="ico i-web"><div class="ab globe"></div><div class="ab mer"></div><div class="ab eq"></div><div class="shine"></div></div><div class="lt-n">Web</div></div>
+			<div class="lt" onclick="OpenApp('music')"><div class="ico i-music"><div class="ab mq" style="left: 11dp; top: 18dp; height: 16dp;"></div><div class="ab mq" style="left: 18dp; top: 12dp; height: 22dp;"></div><div class="ab mq" style="left: 25dp; top: 20dp; height: 14dp;"></div><div class="ab mq" style="left: 32dp; top: 15dp; height: 19dp;"></div><div class="shine"></div></div><div class="lt-n">Music</div></div>
+		</div>
+	</div>
+</div>
+
+<!-- ======================= quick settings ======================= -->
+<div id="qs" class="qs hidden pre" onmousedown="event:StopPropagation()">
+	<div class="qhead">
+		<div class="avatar acc-bg">N</div>
+		<div class="qname"><div class="qn1">nova</div><div class="qn2">Nebula Linux 26.10</div></div>
+		<div class="bat"><div class="bat-f"></div><div class="bat-n"></div></div><div class="batp">87%</div>
+	</div>
+	<div class="tiles">
+		<div id="tg-wifi" class="tile on" onclick="Toggle('wifi')"><div class="tile-t">Wi-Fi</div><div class="tile-s">nebula-5G</div></div>
+		<div id="tg-bt" class="tile" onclick="Toggle('bt')"><div class="tile-t">Bluetooth</div><div class="tile-s">2 devices</div></div>
+		<div id="tg-night" class="tile" onclick="Toggle('night')"><div class="tile-t">Night Light</div><div class="tile-s">warm screen</div></div>
+		<div id="tg-dnd" class="tile" onclick="Toggle('dnd')"><div class="tile-t">Do Not Disturb</div><div class="tile-s">mute toasts</div></div>
+	</div>
+	<div class="qlbl"><div class="qlbl-t">Volume</div><div id="vol-pct">65%</div></div>
+	<div class="slwrap" onmousedown="SliderDown(event, 'vol')"><div id="sl-vol" class="slider"><div id="sl-vol-f" class="sl-f acc-bg"></div><div id="sl-vol-k" class="sl-k"></div></div></div>
+	<div class="qlbl"><div class="qlbl-t">Brightness</div><div id="bri-pct">100%</div></div>
+	<div class="slwrap" onmousedown="SliderDown(event, 'bri')"><div id="sl-bri" class="slider"><div id="sl-bri-f" class="sl-f acc-bg"></div><div id="sl-bri-k" class="sl-k"></div></div></div>
+	<div class="qbtns">
+		<div class="qb" onclick="OpenApp('set')">Settings</div>
+		<div class="qb" onclick="Restart()">Restart</div>
+		<div class="qb qb-red" onclick="PowerOff()">Power off</div>
+	</div>
+</div>
+
+<!-- ======================= toast ======================= -->
+<div id="toast" class="toast hidden pre" onmousedown="event:StopPropagation()" onclick="HideToast()">
+	<div class="toast-i acc-bg"></div>
+	<div id="toast-t" class="toast-t">Title</div>
+	<div id="toast-m" class="toast-m">Message</div>
+</div>
+
+<!-- ======================= the ad board, before it crashed ======================= -->
+<div id="ad" class="ad hidden" onmousedown="event:StopPropagation()">
+	<div id="ad0" class="slide s-coffee"><div class="ad-k">PLATFORM 1 CAFE</div><div class="ad-h">Fresh coffee<br/>for the 8:14</div><div class="ad-s">Hot drinks from 2.50  -  open from 6 am</div></div>
+	<div id="ad1" class="slide s-hills hidden"><div class="ad-k">DAY TRIPS BY TRAIN</div><div class="ad-h">The hills are closer<br/>than you think</div><div class="ad-s">Off-peak returns  -  ask at the ticket office</div></div>
+	<div id="ad2" class="slide s-lost hidden"><div class="ad-k">LOST PROPERTY</div><div class="ad-h">Left something<br/>on the train?</div><div class="ad-s">Ask the station staff  -  we keep it for 30 days</div></div>
+	<div class="ad-bar"><span class="ad-dot"></span>adplayer 2.3  -  campaign AUTUMN</div>
+</div>
+<div id="crash" class="crash mono hidden" onmousedown="event:StopPropagation()"><div id="crash-log" class="crash-log"></div></div>
+
+<!-- ======================= screen overlays ======================= -->
+<div id="night" class="night hidden"></div>
+<div id="dim" class="dim"></div>
+<div id="off" class="off hidden" onmousedown="event:StopPropagation()" onclick="Boot()"><div class="off-t">Nebula Linux is powered off  -  tap to power on</div></div>
+<div id="boot" class="boot mono" onmousedown="event:StopPropagation()" onclick="BootSkip()">
+	<div class="blogo"><div class="lg-a acc-bd"></div><div class="lg-b acc-bg"></div></div>
+	<div class="bname">Nebula Linux<div class="bname2">26.10 "Aurora"</div></div>
+	<div class="bbar"><div id="boot-bar" class="bbar-f acc-bg"></div></div>
+	<div id="boot-log" class="blog"></div>
+</div>
+
+</body>
+</rml>

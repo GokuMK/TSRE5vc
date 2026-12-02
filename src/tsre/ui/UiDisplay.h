@@ -30,6 +30,8 @@ namespace Ui {
 // an RmlUi context of its own, the texture's size in pixels, drawn by a
 // renderer into a texture its items can use
 // (RenderItem::Material::textureObject). GUI thread only, as all of RmlUi.
+class RenderInterface;
+
 class Display {
 public:
     // Starts RmlUi (TSRE's UI folder) when it is not yet.
@@ -68,6 +70,11 @@ public:
     bool picturesPending() const;
     // The texture freed by the renderer that made it.
     void release(Renderer &renderer);
+    // For the display log (TSRE_DISPLAY_LOG): the last draw's times (the
+    // draw list built, the renderer's draw) and the render interface's counts.
+    double renderMs = 0.0, glMs = 0.0;
+    RenderInterface *counts() const;
+    void resetCounts();
 
 private:
     struct Private;

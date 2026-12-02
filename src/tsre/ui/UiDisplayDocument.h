@@ -32,6 +32,8 @@ namespace Sim {
 struct TrackAhead;
 }
 
+struct UiDrawList;
+
 namespace Ui {
 
 class Display;
@@ -94,6 +96,25 @@ public:
         // Its values (an Eng display's train's cars, task maszyna 08: a
         // unit's other cars on the cab's screens), as `eng` has its own.
         QVariantHash eng;
+        // Its body's length (m; 0 not known) and its doors (task maszyna
+        // 08: a cab screen's train drawn from them), each from the car's end
+        // that leads (the way its train runs): its middle's distance (m),
+        // its width (m), its side as the driver sees it ("left", "right",
+        // as the vehicle's doorsLeft and doorsRight). Its shape's doors
+        // (its .sd's Door lines, else its door parts, a MaSzyna car's by
+        // its .mmd), none made up; none until its shape is read.
+        float length = 0.0f;
+        struct Door {
+            float position = 0.0f, width = 0.0f;
+            QString side;
+        };
+        QVector<Door> doors;
+        // Its top speed (m/s; 0 not known): its file's (an ENG's or WAG's
+        // MaxVelocity, a MaSzyna car's .fiz Vmax).
+        float maxSpeed = 0.0f;
+        // It stands turned round in its consist (its front toward the
+        // consist's rear; the consist's Flip).
+        bool flipped = false;
     };
     // A stop of a train: its station, platform, booked arrival and
     // departure, whether the train has left it.
@@ -115,6 +136,9 @@ public:
     };
     struct Train {
         QString id, state, at, next, previous, platform, departs, arrives, distance, delay;
+        // It runs toward its last car (cars stay listed from its consist's
+        // front: an odd number of reversals, a driver at its rear cab).
+        bool reversed = false;
         TrainFields fields;
         QVector<Stop> stops;
         QMap<QString, QString> extra;
@@ -225,6 +249,9 @@ public:
     void draw(Renderer &renderer, const QDateTime &now, const Data &data);
     // 0 until drawn.
     unsigned int texture() const;
+    // Its document rendered again into its draw list, as its last draw left
+    // it (tools: display-render's QRhi pictures); null before it loads.
+    UiDrawList *drawList();
     // Its device's start (task scripting 08); null until it loads.
     const DeviceStart *deviceStart() const { return start.get(); }
     // The texture freed by the renderer that made it; the document stays

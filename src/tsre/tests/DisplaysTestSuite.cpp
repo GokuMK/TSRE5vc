@@ -123,7 +123,7 @@ div { position: absolute; }
 #value { left: 48px; top: 24px; width: 16px; height: 8px; }
 </style>
 </head>
-<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; (car.tags | has('bike')) &amp;&amp; !(car.tags | has('bik')) ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="train.cars.size == 3 &amp;&amp; train.cars[car.index].number == car.number &amp;&amp; train.cars[0].kind == 'engine' ? '#00ff00' : '#ff00ff'"></div></body>
+<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; (car.tags | has('bike')) &amp;&amp; !(car.tags | has('bik')) ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="train.cars.size == 3 &amp;&amp; train.cars[car.index].number == car.number &amp;&amp; train.cars[0].kind == 'engine' &amp;&amp; train.cars[1].length == 21.5 &amp;&amp; train.cars[1].doors.size == 2 &amp;&amp; train.cars[1].doors[1].side == 'right' &amp;&amp; train.cars[1].doors[0].position == 1.5 &amp;&amp; train.cars[1].maxSpeed == 40 &amp;&amp; train.cars[1].flipped &amp;&amp; !train.cars[0].flipped &amp;&amp; train.reversed ? '#00ff00' : '#ff00ff'"></div></body>
 </rml>)";
 
 // The same for a cab's display (Eng, task scripting 07): the corner blue
@@ -182,7 +182,7 @@ const char *const PresetDocument = R"(<rml>
 <head><style>body { margin: 0; width: 64px; height: 32px; }</style></head>
 <body template="tsre-device" data-model="display">
 <start end="10">
-<step id="splash" at="2" until="6" preset="linux" maker="PESA" text="Loading"><line id="line" at="4">INIT</line></step>
+<step id="splash" at="2" until="6" preset="linux" maker="PESA" text="Loading"><line id="line" at="4">INIT</line><line id="early" until="4">BOOT</line></step>
 <step id="cursor" at="6" preset="cursor"></step>
 <step id="unknown" at="8" preset="nothing"></step>
 </start>
@@ -261,11 +261,19 @@ function luaDataCheck(document)
         and d.train.number == "61120" and d.eng.speed == 12.5 and d.eng.doors == true and d.eng.mode == "eco"
         and d.params.tex == "a/b" and d.car.name == "x|y" and d.device.on == true and #d.train.cars == 1
         and d.train.cars[1].eng.speed == 12.5 and d.hours == 12 and d.minutes == 5
+        and d.train.cars[1].length == 21.5 and d.train.cars[1].doors[1].position == 1.5
+        and d.train.cars[1].doors[1].side == "left" and d.train.reversed == true
+        and d.train.cars[1].maxSpeed == 40 and d.car.maxSpeed == 40 and d.car.flipped == true
     -- TSRE's document functions, the expressions' own (tsre.document).
     local f = require "tsre.document"
     ok = ok and f.minutes_until("10:01", 36030, "up") == 1 and f.minutes_until("10:01", 36030) == 0
         and f.pad(5, 2) == "05" and f.cycle(4, 3, "a", "b") == "b" and f.seven_segment(12, 1, 3) == "seg-b seg-c"
         and f.seven_segment(12, 0, 3) == "" and f.default("", "-") == "-" and f.bit(5, 4) == true
+    -- A value counting as on (displays.common): the text a vehicle
+    -- publishes ("closed", "up") on, other text ("open", "down") off.
+    local c = require "displays.common"
+    ok = ok and c.on(d.eng.circuitBreaker) and not c.on(d.eng.pantographs) and c.on(" Up ") and c.on(true)
+        and c.on(2) and not c.on(0) and not c.on("") and not c.on(nil) and not c.on("eco")
     document.style["background-color"] = ok and "#00ff00" or "#0000ff"
 end
 </script>
@@ -298,6 +306,83 @@ img, div { position: absolute; }
 </head>
 <body data-model="display" ondisplayupdate="document:GetElementById('value').style['background-color'] = event.parameters.time >= 43200 and '#ff00ff' or '#00ff00'"><img id="corner" src="blue.png"/><div id="value"></div></body>
 </rml>)";
+
+// Lua environments (task scripting 13): two documents defining the same
+// global function, each handler calling its document's; one sharing a value
+// through _G; a handler written later by inner_rml in its document's too.
+const char *EnvironmentDocumentA = R"RML(<rml>
+<head>
+<script>
+function whoAmI() return "a" end
+_G.sharedFromA = 42
+</script>
+</head>
+<body onload="document:GetElementById('later').inner_rml = '&lt;div id=&quot;written&quot; onenvcheck=&quot;element:SetClass(whoAmI(), true)&quot;&gt;&lt;/div&gt;'" onenvcheck="document:GetElementById('mark'):SetClass(whoAmI(), true)"><div id="mark"></div><div id="later"></div></body>
+</rml>)RML";
+const char *EnvironmentDocumentB = R"RML(<rml>
+<head>
+<script>
+function whoAmI() return "b" end
+</script>
+</head>
+<body onenvcheck="local mark = document:GetElementById('mark'); mark:SetClass(whoAmI(), true); if sharedFromA == 42 then mark:SetClass('shared', true) end"><div id="mark"></div></body>
+</rml>)RML";
+
+// Clip masks (task scripting 12), 64 x 64 on black: a rounded box (green),
+// a box turned 45 degrees (red), and a turned box inside a rounded one
+// (blue: RmlUi intersects the two masks). Each box's content is larger than
+// it, so only a mask keeps it inside.
+const char *ClipDocument = R"(<rml>
+<head>
+<style>
+body { width: 64px; height: 64px; background-color: #000000; }
+div { display: block; }
+#round { position: absolute; left: 0px; top: 0px; width: 16px; height: 16px; border-radius: 8px; overflow: hidden; }
+#round div { width: 48px; height: 48px; background-color: #00ff00; }
+#turned { position: absolute; left: 24px; top: 24px; width: 24px; height: 24px; overflow: hidden; transform: rotate(45deg); }
+#turned div { width: 48px; height: 48px; margin-left: -12px; margin-top: -12px; background-color: #ff0000; }
+#outer { position: absolute; left: 40px; top: 0px; width: 24px; height: 20px; border-radius: 10px; overflow: hidden; }
+#inner { position: absolute; left: 0px; top: 4px; width: 12px; height: 12px; overflow: hidden; transform: rotate(45deg); }
+#inner div { width: 48px; height: 48px; margin-left: -18px; margin-top: -18px; background-color: #0000ff; }
+</style>
+</head>
+<body><div id="round"><div></div></div><div id="turned"><div></div></div><div id="outer"><div id="inner"><div></div></div></div></body>
+</rml>)";
+
+// More clip masks than a stencil's values (task scripting 12): 320 rounded
+// boxes, 8 x 8 on a 20 x 16 grid (160 x 128), each with larger green
+// content; past the 255th mask the stencil is cleared and counted again.
+QByteArray manyMasksDocument() {
+    QByteArray rml = "<rml><head><style>body { width: 160px; height: 128px; background-color: #000000; }"
+                     "div { display: block; } .box { position: absolute; width: 8px; height: 8px; "
+                     "border-radius: 4px; overflow: hidden; } .box div { width: 16px; height: 16px; "
+                     "margin-left: -4px; margin-top: -4px; background-color: #00ff00; }</style></head><body>";
+    for (int i = 0; i < 320; ++i)
+        rml += QString("<div class=\"box\" style=\"left: %1px; top: %2px;\"><div></div></div>")
+                       .arg(i % 20 * 8).arg(i / 20 * 8).toUtf8();
+    return rml + "</body></rml>";
+}
+
+// The many boxes' first, the 257th (the stencil cleared before it) and the
+// last: corners outside, middles green.
+bool manyMasksClipped(const QByteArray &rows, QString &seen) {
+    seen.clear();
+    bool ok = rows.size() == 160 * 128 * 4;
+    for (int box : {0, 256, 319}) {
+        const int x = box % 20 * 8, y = box / 20 * 8;
+        if (!ok)
+            break;
+        const auto *p = reinterpret_cast<const unsigned char *>(rows.constData());
+        const auto pixel = [&](int px, int py) {
+            const unsigned char *q = p + (size_t(py) * 160 + px) * 4;
+            return std::array<int, 4>{q[0], q[1], q[2], q[3]};
+        };
+        const auto c = pixel(x, y), m = pixel(x + 4, y + 4);
+        seen += QString("%1: (%2 %3 %4) (%5 %6 %7) ").arg(box).arg(c[0]).arg(c[1]).arg(c[2]).arg(m[0]).arg(m[1]).arg(m[2]);
+        ok = ok && c[0] < 40 && c[1] < 40 && c[2] < 40 && m[1] > 215 && m[0] < 40 && m[2] < 40;
+    }
+    return ok;
+}
 
 using Pixel = std::array<int, 4>;
 
@@ -519,16 +604,18 @@ void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const Q
     const bool readyEarly = start.apply(true, 1.0 * scale);
     const bool before = !shown("splash") && !shown("app") && document->IsClassSet("tsre-starting");
     start.apply(true, 3.0 * scale);
-    const bool splashOnly = shown("splash") && !shown("line") && !shown("cursor") && std::abs(value() - 0.25f) < 0.01f;
+    const bool splashOnly = shown("splash") && !shown("line") && !shown("cursor") && shown("early")
+            && std::abs(value() - 0.25f) < 0.01f;
     start.apply(true, 5.0 * scale);
-    const bool line = shown("splash") && shown("line") && std::abs(value() - 0.75f) < 0.01f;
+    // A line with only `until` goes then (it was never hidden).
+    const bool line = shown("splash") && shown("line") && !shown("early") && std::abs(value() - 0.75f) < 0.01f;
     start.apply(true, 6.5 * scale);
     const bool cursor = !shown("splash") && shown("cursor") && !shown("app");
     const bool ready = start.apply(true, 10.0 * scale);
     const bool app = shown("app") && !shown("cursor") && document->IsClassSet("tsre-ready");
     const bool off = !start.apply(false, 0.0) && !shown("app") && !shown("splash") && document->IsClassSet("tsre-off");
     test.check(!readyEarly && before && splashOnly && line && cursor && ready && app && off,
-               QString("its steps in their times, a line in its own, the progress bar over its step, the app at the "
+               QString("its steps in their times, a line in its own (one with only until too), the progress bar over its step, the app at the "
                        "end, off neither: %1 %2 %3 %4 %5 %6 %7").arg(before).arg(splashOnly).arg(line).arg(cursor)
                        .arg(ready && app).arg(off).arg(value()));
     test.check(states.seen == QStringList({"starting", "ready", "off"}),
@@ -857,9 +944,16 @@ void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QStrin
     data.eng.insert("speed", 12.5);
     data.eng.insert("doors", true);
     data.eng.insert("mode", QString("eco"));
+    data.eng.insert("circuitBreaker", QString("closed"));
+    data.eng.insert("pantographs", QString("down"));
     Ui::DisplayDocument::Car car;
     car.name = "x|y";
     car.eng = data.eng;
+    car.length = 21.5f;
+    car.doors = {{1.5f, 1.3f, "left"}};
+    car.maxSpeed = 40.0f;
+    car.flipped = true;
+    data.train.reversed = true;
     data.train.cars = {car};
     data.car = car;
     data.params.insert("tex", "a/b");
@@ -867,8 +961,8 @@ void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QStrin
     const QByteArray rows = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
     test.check(!rows.isEmpty() && looks(at(rows, 64, 32, 16), 0, 255, 0),
                "a document's Lua reads its data as `display` (stops, cars and their values, its car, values, "
-               "parameters, device, clock) and calls TSRE's document functions (tsre.document; minutes_until "
-               "rounding up): " + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 32, 16))));
+               "parameters, device, clock), calls TSRE's document functions (tsre.document; minutes_until "
+               "rounding up) and reads published text as on (displays.common: \"closed\" on, \"down\" off): " + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 32, 16))));
     document.release(renderer);
 }
 
@@ -1012,6 +1106,12 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         Ui::DisplayDocument::Data data;
         data.train.cars = {{0, "", "", "engine", "E1"}, {1, "7", "B bike", "carriage", "W1"},
                            {2, "8", "WR", "carriage", "W2"}};
+        // Its length and doors (task maszyna 08), its train reversed.
+        data.train.cars[1].length = 21.5f;
+        data.train.cars[1].doors = {{1.5f, 1.3f, "left"}, {20.0f, 1.3f, "right"}};
+        data.train.cars[1].maxSpeed = 40.0f;
+        data.train.cars[1].flipped = true;
+        data.train.reversed = true;
         data.car = data.train.cars[1];
         const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
         document.draw(renderer, now, data);
@@ -1022,7 +1122,8 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         const bool fewer = document.texture() != 0
                 && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 255, 0, 255, seenAgain);
         test.check(own && fewer, "OpenGL: a car's own display draws its car and its train's cars (car.number, "
-                                 "car.tags | has, train.cars[car.index]): " + seen + " | " + seenAgain);
+                                 "car.tags | has, train.cars[car.index], a car's length, doors, "
+                                 "top speed and facing, train.reversed): " + seen + " | " + seenAgain);
         document.release(renderer);
     }
     {
@@ -1223,7 +1324,206 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
     context.doneCurrent();
 }
 
-void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPath) {
+// Each document's Lua in an environment of its own (task scripting 13): both
+// loaded before either handler runs, A's handlers (its body's, and one on an
+// element its onload wrote) call A's whoAmI, B's B's; B reads A's _G value.
+void checkLuaEnvironments(TokenTest::Suite &test, const QString &pathA, const QString &pathB) {
+    Ui::Display a(16, 16), b(16, 16);
+    const bool loaded = a.load(pathA) && b.load(pathB);
+    a.update();
+    b.update();
+    const auto check = [](Ui::Display &display, const char *id) {
+        Rml::Element *element = display.document() != nullptr ? display.document()->GetElementById(id) : nullptr;
+        if (element != nullptr)
+            element->DispatchEvent("envcheck", Rml::Dictionary());
+        return element;
+    };
+    Rml::Element *markA = loaded ? a.document()->GetElementById("mark") : nullptr;
+    if (loaded)
+        a.document()->DispatchEvent("envcheck", Rml::Dictionary());
+    Rml::Element *written = loaded ? check(a, "written") : nullptr;
+    if (loaded)
+        b.document()->DispatchEvent("envcheck", Rml::Dictionary());
+    Rml::Element *markB = loaded ? b.document()->GetElementById("mark") : nullptr;
+    const auto classes = [](Rml::Element *element) {
+        return element != nullptr ? QString::fromStdString(element->GetClassNames()) : QString("none");
+    };
+    test.check(loaded && markA != nullptr && markA->IsClassSet("a") && !markA->IsClassSet("b"),
+               "Lua environments: a document's handler calls its own function of a name another document defines "
+               "too: " + classes(markA));
+    test.check(written != nullptr && written->IsClassSet("a") && !written->IsClassSet("b"),
+               "Lua environments: a handler written later by inner_rml runs in its document's: " + classes(written));
+    test.check(markB != nullptr && markB->IsClassSet("b") && !markB->IsClassSet("a") && markB->IsClassSet("shared"),
+               "Lua environments: the other document's its own, and a value shared through _G read: "
+                       + classes(markB));
+}
+
+// Clip masks drawn by OpenGL (task scripting 12): a display's texture gets a
+// stencil with the first list holding them; content kept inside its rounded
+// or turned box, and inside both.
+void checkOpenGlClipMasks(TokenTest::Suite &test, const QString &clipPath, const QString &manyPath) {
+    QOpenGLContext context;
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CompatibilityProfile);
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create()) {
+        test.check(false, "OpenGL: an offscreen context (clip masks)");
+        return;
+    }
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface)) {
+        test.check(false, "OpenGL: an offscreen context (clip masks)");
+        return;
+    }
+    QOpenGLExtraFunctions *f = context.extraFunctions();
+    {
+        OpenGL3Renderer renderer;
+        Ui::Display display(64, 64);
+        const bool loaded = display.load(clipPath);
+        display.update();
+        const unsigned int texture = display.draw(renderer);
+        const QByteArray rows = texture != 0 ? readGl(f, texture, 0, 64, 64) : QByteArray();
+        const bool ok = loaded && rows.size() == 64 * 64 * 4 && looks(at(rows, 64, 1, 1), 0, 0, 0)
+                && looks(at(rows, 64, 26, 26), 0, 0, 0) && looks(at(rows, 64, 56, 10), 0, 0, 0)
+                && looks(at(rows, 64, 8, 8), 0, 255, 0) && looks(at(rows, 64, 36, 36), 255, 0, 0)
+                && looks(at(rows, 64, 46, 10), 0, 0, 255);
+        Ui::Display many(160, 128);
+        const bool manyLoaded = many.load(manyPath);
+        many.update();
+        const unsigned int manyTexture = many.draw(renderer);
+        QString manySeen;
+        const bool manyClipped = manyLoaded && manyTexture != 0
+                && manyMasksClipped(readGl(f, manyTexture, 0, 160, 128), manySeen);
+        test.check(manyClipped, "OpenGL: 320 clip masks, past the stencil's 255 values (cleared, counted again): "
+                                        + manySeen);
+        many.release(renderer);
+        test.check(ok, "OpenGL: clip masks, content kept inside a rounded box, a turned box and a turned box in a "
+                       "rounded one (outside, then the middles): "
+                               + (rows.isEmpty() ? QString("no texture")
+                                                 : text(at(rows, 64, 1, 1)) + " " + text(at(rows, 64, 26, 26)) + " "
+                                                           + text(at(rows, 64, 56, 10)) + " | "
+                                                           + text(at(rows, 64, 8, 8)) + " "
+                                                           + text(at(rows, 64, 36, 36)) + " "
+                                                           + text(at(rows, 64, 46, 10))));
+        display.release(renderer);
+    }
+    context.doneCurrent();
+}
+
+// Clip masks drawn by QRhi (task scripting 12): with a stencil the content
+// stays inside its rounded or turned box (and inside both, nested); without
+// one, as before the task, it does not (the check tells the two apart).
+void checkRhiClipMasks(TokenTest::Suite &test, QRhi *rhi, const QString &clipPath, const QString &manyPath) {
+    const QString backend = QString::fromLatin1(rhi->backendName());
+    Ui::Display display(64, 64);
+    const bool loaded = display.load(clipPath);
+    const QSize size(64, 64);
+    const unsigned int handle = RhiTextures::createTarget(64, 64);
+    QRhiTexture *texture = RhiTextures::texture(handle);
+    std::unique_ptr<QRhiRenderBuffer> depthStencil(rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, size));
+    depthStencil->create();
+    std::unique_ptr<QRhiTextureRenderTarget> target(
+            texture != nullptr ? rhi->newTextureRenderTarget(QRhiTextureRenderTargetDescription(
+                                         QRhiColorAttachment(texture), depthStencil.get()))
+                               : nullptr);
+    std::unique_ptr<QRhiRenderPassDescriptor> pass(target ? target->newCompatibleRenderPassDescriptor() : nullptr);
+    if (target) {
+        target->setRenderPassDescriptor(pass.get());
+        target->create();
+    }
+    auto drawer = std::make_unique<RhiUiDrawer>(rhi);
+    const auto draw = [&](bool stencil, QByteArray &rows) {
+        display.update();
+        UiDrawList &list = display.render();
+        QRhiCommandBuffer *cb = nullptr;
+        if (!target || rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess)
+            return false;
+        QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+        drawer->prepare(list, batch, pass.get(), size, [](int, bool &) { return nullptr; }, true, stencil);
+        cb->beginPass(target.get(), QColor::fromRgbF(0.0f, 0.0f, 0.0f, 0.0f), {1.0f, 0}, batch);
+        drawer->record(cb);
+        cb->endPass();
+        rhi->endOffscreenFrame();
+        return RhiTextures::readBack(handle, rows) == RhiTextures::Contents::Rgba8 && list.clipMasks;
+    };
+    // Outside the rounded corner; outside the turned box (inside its
+    // unturned square); inside the outer box, outside the inner turned one;
+    // and the middles.
+    const auto describe = [](const QByteArray &rows) {
+        return text(at(rows, 64, 1, 1)) + " " + text(at(rows, 64, 26, 26)) + " " + text(at(rows, 64, 56, 10)) + " | "
+                + text(at(rows, 64, 8, 8)) + " " + text(at(rows, 64, 36, 36)) + " " + text(at(rows, 64, 46, 10));
+    };
+    QByteArray rows;
+    const bool masked = draw(true, rows);
+    const bool middles = looks(at(rows, 64, 8, 8), 0, 255, 0) && looks(at(rows, 64, 36, 36), 255, 0, 0)
+            && looks(at(rows, 64, 46, 10), 0, 0, 255);
+    const bool clipped = looks(at(rows, 64, 1, 1), 0, 0, 0) && looks(at(rows, 64, 26, 26), 0, 0, 0)
+            && looks(at(rows, 64, 56, 10), 0, 0, 0);
+    test.check(loaded && masked && middles && clipped,
+               "QRhi " + backend + ": clip masks, content kept inside a rounded box, a turned box and a turned box "
+                                   "in a rounded one (outside, then the middles): " + describe(rows));
+    QByteArray plain;
+    const bool unmasked = draw(false, plain) && looks(at(plain, 64, 1, 1), 0, 255, 0)
+            && looks(at(plain, 64, 26, 26), 255, 0, 0) && looks(at(plain, 64, 56, 10), 0, 0, 255);
+    test.check(unmasked, "QRhi " + backend + ": the same without a stencil, unclipped (as before task 12): "
+                                 + describe(plain));
+    drawer.reset();
+    target.reset();
+    pass.reset();
+    depthStencil.reset();
+    RhiTextures::release(handle);
+    {
+        // More masks than the stencil's values.
+        Ui::Display many(160, 128);
+        const bool manyLoaded = many.load(manyPath);
+        const QSize manySize(160, 128);
+        const unsigned int manyHandle = RhiTextures::createTarget(160, 128);
+        QRhiTexture *manyTexture = RhiTextures::texture(manyHandle);
+        std::unique_ptr<QRhiRenderBuffer> manyStencil(rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, manySize));
+        manyStencil->create();
+        std::unique_ptr<QRhiTextureRenderTarget> manyTarget(
+                manyTexture != nullptr ? rhi->newTextureRenderTarget(QRhiTextureRenderTargetDescription(
+                                                 QRhiColorAttachment(manyTexture), manyStencil.get()))
+                                       : nullptr);
+        std::unique_ptr<QRhiRenderPassDescriptor> manyPass(manyTarget ? manyTarget->newCompatibleRenderPassDescriptor()
+                                                                      : nullptr);
+        bool drawn = false;
+        QByteArray manyRows;
+        auto manyDrawer = std::make_unique<RhiUiDrawer>(rhi);
+        if (manyTarget) {
+            manyTarget->setRenderPassDescriptor(manyPass.get());
+            manyTarget->create();
+            many.update();
+            UiDrawList &list = many.render();
+            QRhiCommandBuffer *cb = nullptr;
+            if (rhi->beginOffscreenFrame(&cb) == QRhi::FrameOpSuccess) {
+                QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+                manyDrawer->prepare(list, batch, manyPass.get(), manySize, [](int, bool &) { return nullptr; }, true,
+                                    true);
+                cb->beginPass(manyTarget.get(), QColor::fromRgbF(0.0f, 0.0f, 0.0f, 0.0f), {1.0f, 0}, batch);
+                manyDrawer->record(cb);
+                cb->endPass();
+                rhi->endOffscreenFrame();
+                drawn = RhiTextures::readBack(manyHandle, manyRows) == RhiTextures::Contents::Rgba8;
+            }
+        }
+        QString manySeen;
+        const bool manyClipped = manyLoaded && drawn && manyMasksClipped(manyRows, manySeen);
+        test.check(manyClipped, "QRhi " + backend + ": 320 clip masks, past the stencil's 255 values (cleared, "
+                                                     "counted again): " + manySeen);
+        manyDrawer.reset();
+        manyTarget.reset();
+        manyPass.reset();
+        manyStencil.reset();
+        RhiTextures::release(manyHandle);
+    }
+}
+
+void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPath, const QString &clipPath,
+              const QString &manyPath) {
     // On OpenGL (core.rendering.rhiApi=opengl) QRhi takes GLSL 330 shaders,
     // TSRE's, only from a core profile context; the default format the app
     // sets asks for none.
@@ -1339,6 +1639,7 @@ void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPa
     target.reset();
     pass.reset();
     RhiTextures::release(handle);
+    checkRhiClipMasks(test, rhi, clipPath, manyPath);
 }
 
 // Cameras and mirrors (task scripting 11): their .sd blocks (both readers),
@@ -1727,8 +2028,10 @@ void checkDisplayFocus(TokenTest::Suite &test) {
                            .arg(view.tanUp).arg(view.tanAcross));
     }
     {
-        // The way: in (0.35 s), out with E held (half way in 0.75 s),
-        // stopped where let go, back on Esc; the yaw the short way round.
+        // The way: in (0.35 s), out with E held (half way in 0.75 s held,
+        // however long the frames); let go
+        // past OutCommit (0.3) of the way, on out to the head; let go before,
+        // back to the display; back on Esc; the yaw the short way round.
         DisplayFocus focus;
         DisplayFocus::Pose head, target, pose;
         head.look[0] = 3.0f;
@@ -1740,18 +2043,33 @@ void checkDisplayFocus(TokenTest::Suite &test) {
         const bool in = focus.step(0.2f, pose) && focus.on() && std::fabs(pose.position[2] + 1.0f) < 1e-5f
                 && std::fabs(pose.look[0] - head.look[0] - std::remainder(-6.0f, float(2.0 * M_PI))) < 1e-4f;
         focus.out(true);
-        const bool out = focus.goingOut() && focus.step(0.75f, pose) && std::fabs(pose.position[2] + 0.5f) < 1e-4f
+        focus.outHeld(0.75f);
+        const bool out = focus.goingOut() && focus.step(5.0f, pose) && std::fabs(pose.position[2] + 0.5f) < 1e-4f
                 && std::fabs(pose.zoom - 0.75f) < 1e-4f;
+        // Let go half way: on out to the head (as Esc), none of it resting.
         focus.out(false);
-        DisplayFocus::Pose stopped;
-        const bool rests = focus.step(1.0f, stopped) && std::fabs(stopped.position[2] + 0.5f) < 1e-4f && !focus.on();
-        focus.back();
-        const bool back = focus.step(0.1f, pose) && !focus.step(0.1f, pose) && !focus.active()
+        const bool onOut = focus.active() && !focus.goingOut() && focus.step(0.1f, pose)
+                && pose.position[2] > -0.5f && !focus.step(0.1f, pose) && !focus.active()
                 && pose.position[2] == 0.0f && pose.look[0] == head.look[0] && pose.zoom == 1.0f;
-        test.check(going && in && out && rests && back,
-                   QString("looking at a display: in, eased, the short way round; out while E is held, stopped "
-                           "where let go; back on Esc to the head's place and look: %1%2%3%4%5")
-                           .arg(going).arg(in).arg(out).arg(rests).arg(back));
+        // Let go a fifth of the way out (0.3 s of 1.5): back to the display.
+        focus.begin(head, head, target);
+        focus.step(0.4f, pose);
+        focus.out(true);
+        // A slow frame (2 s) does not carry it further: out by E's time.
+        focus.outHeld(0.3f);
+        focus.step(2.0f, pose);
+        const bool fifth = pose.position[2] > -0.999f && pose.position[2] < -0.5f && !focus.on();
+        focus.out(false);
+        const bool returns = fifth && focus.step(0.1f, pose) && focus.on() && std::fabs(pose.position[2] + 1.0f) < 1e-5f
+                && std::fabs(pose.zoom - 0.5f) < 1e-5f;
+        focus.back();
+        const bool back = focus.step(0.2f, pose) && !focus.step(0.2f, pose) && !focus.active()
+                && pose.position[2] == 0.0f && pose.look[0] == head.look[0] && pose.zoom == 1.0f;
+        test.check(going && in && out && onOut && returns && back,
+                   QString("looking at a display: in, eased, the short way round; out while E is held; let go half "
+                           "way, on out to the head; let go a fifth of the way, back to the display; back on Esc to "
+                           "the head's place and look: %1%2%3%4%5%6")
+                           .arg(going).arg(in).arg(out).arg(onOut).arg(returns).arg(back));
     }
     {
         // The camera's own place and look for a place and a direction in
@@ -2000,6 +2318,26 @@ struct Tracks {
 // its track, within its reach; the departures and arrivals at a station
 // from the trains' plans, a stop passed left out by its booked time or by
 // the train's state, the delays; a platform's trains (task 03).
+// A car's doors as documents get them (task maszyna 08): from its end that
+// leads, its sides as the driver's; a car turned round (or its train
+// reversed) mirrored, ordered from the leading end.
+void checkCarDoors(TokenTest::Suite &test) {
+    const std::vector<float> z{9.0f, -9.0f}, x{1.4f, -1.4f}, width{1.3f, 1.2f};
+    const auto ahead = Ui::RouteDisplays::doorsOnCar(z, x, width, 20.0f, 1);
+    const auto turned = Ui::RouteDisplays::doorsOnCar(z, x, width, 20.0f, -1);
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 1e-4f; };
+    const bool aheadOk = ahead.size() == 2 && near(ahead[0].position, 1.0f) && ahead[0].side == "left"
+            && near(ahead[0].width, 1.3f) && near(ahead[1].position, 19.0f) && ahead[1].side == "right";
+    const bool turnedOk = turned.size() == 2 && near(turned[0].position, 1.0f) && turned[0].side == "left"
+            && near(turned[0].width, 1.2f) && near(turned[1].position, 19.0f) && turned[1].side == "right";
+    test.check(aheadOk && turnedOk,
+               QString("a car's doors from its leading end, the driver's sides; turned round mirrored: %1 %2 %3, "
+                       "turned %4 %5 %6")
+                       .arg(ahead.isEmpty() ? -1.0f : ahead[0].position).arg(ahead.isEmpty() ? QString() : ahead[0].side)
+                       .arg(ahead.size()).arg(turned.isEmpty() ? -1.0f : turned[0].position)
+                       .arg(turned.isEmpty() ? QString() : turned[0].side).arg(turned.size()));
+}
+
 void checkRouteData(TokenTest::Suite &test) {
     Tracks tracks;
     Ui::RouteDisplays &displays = Ui::RouteDisplays::instance();
@@ -2472,6 +2810,11 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     const QString luaDataPath = write("lua-data.rml", LuaDataDocument);
     const QString presetPath = write("preset.rml", PresetDocument);
     const QString gamePath = write("game.rml", GameDocument);
+    const QString clipPath = write("clip.rml", ClipDocument);
+    const QString environmentPathA = write("environment-a.rml", EnvironmentDocumentA);
+    const QString environmentPathB = write("environment-b.rml", EnvironmentDocumentB);
+    const QByteArray manyDocument = manyMasksDocument();
+    const QString manyPath = write("clip-many.rml", manyDocument.constData());
     write("impostor.rml", ImpostorTemplate);
     const QString impostorPath = write("own-template.rml", ImpostorDocument);
     // A route's document and its picture, in their folders.
@@ -2491,16 +2834,19 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkViewSurfaces(test, temporary.path());
     checkPaths(test, temporary.path());
     checkRouteData(test);
+    checkCarDoors(test);
     checkRedraws(test);
     checkEngValues(test);
     checkPowerValues(test);
     checkSquareHits(test);
     checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath, keysPath,
                 viewPath, luaDataPath);
+    checkLuaEnvironments(test, environmentPathA, environmentPathB);
+    checkOpenGlClipMasks(test, clipPath, manyPath);
     checkDisplayFocus(test);
     checkDeviceStart(test, presetPath, impostorPath);
     checkDeviceGame(test, gamePath);
-    checkRhi(test, path, viewPath);
+    checkRhi(test, path, viewPath, clipPath, manyPath);
 
     Ui::Runtime::stop();
     RhiContext::shutdown();

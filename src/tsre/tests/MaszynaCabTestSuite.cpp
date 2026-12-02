@@ -10,6 +10,7 @@
 
 #include <tsre/tests/MaszynaCabTestSuite.h>
 #include <tsre/trains/CabPicker.h>
+#include <tsre/trains/Eng.h>
 #include <tsre/tests/TokenTestSupport.h>
 #include <tsre/maszyna/E3dFile.h>
 #include <tsre/maszyna/MaszynaCab.h>
@@ -133,7 +134,31 @@ void checkScreenPick(TokenTest::Suite &test) {
     test.check(plain.control == 3 && plain.part == 1 && screen.control == -1 && screen.part == 0,
                QString("a screen in front of a control: the mouse's pick the control (%1), a display's the screen "
                        "(part %2)").arg(plain.control).arg(screen.part));
+    // A display's key of its own (task maszyna 08: no control, the .sd's
+    // alias) in front of both: the mouse's pick takes it as a control, a
+    // display's passes over it.
+    CabPicker::Part key = square(2, -1, 0.99f);
+    key.key = true;
+    picker.add(key);
+    const CabPicker::Hit keyed = picker.pick(origin, direction, identity);
+    const CabPicker::Hit behind = picker.pick(origin, direction, identity,
+                                              [](const CabPicker::Part &p) { return p.control < 0 && !p.key; });
+    test.check(keyed.part == 2 && keyed.control == -1 && behind.part == 0,
+               QString("a display's key of its own in front: the mouse's pick the key (part %1), a display's the "
+                       "screen behind (part %2)").arg(keyed.part).arg(behind.part));
 }
+
+// A cab shape with the .sd alias lines a test gives.
+class AliasedCab : public E3dShape {
+  public:
+    using E3dShape::E3dShape;
+    QVector<ShapeControls::Alias> aliases;
+    const QVector<ShapeControls::Alias> &controlAliases() const override { return aliases; }
+    const QStringList &controlAliasProblems() const override {
+        static const QStringList none;
+        return none;
+    }
+};
 
 void checkScreenDisplays(TokenTest::Suite &test) {
     // In a game folder (ShapeDisplays::documentFile: a vehicle's DISPLAYS
@@ -155,6 +180,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
               "pyscreen: { dynamic/pkp/other/atm target: radio }\n"
               "pyscreen: { dynamic/pkp/other/en76ks_renderer target: ekran_ente }\n"
               "pyscreen: { scripts/pixel target: pixel }\n"
+              "pyscreen: { dynamic/pkp/v/timetable_ep07p target: book }\n"
               "pyscreenupdatetime: 250\n"
               "universal3: tft_up rot -30 0 0\n");
     mmd.close();
@@ -177,6 +203,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
     cab.images.insert("ekrany", folder.filePath("ekrany.png"));
     cab.images.insert("radio", folder.filePath("ekrany.png"));
     cab.written.insert("pixel", "pixel_tlo");
+    cab.images.insert("book", folder.filePath("ekrany.png"));
     const MaszynaCabControls controls(vehicle, 1);
     // A frame key's alias by the model's part: the control's submodel, or
     // its _off or _on part (a model with only those).
@@ -199,7 +226,7 @@ void checkScreenDisplays(TokenTest::Suite &test) {
                         .arg(double(d.refreshSeconds)).arg(params(d));
     // A dynamic/ line: the named folder's document (atm), else by its
     // file name the vehicle's own (en76ks_renderer).
-    test.check(displays.size() == 5 && displays[2].name == "atm"
+    test.check(displays.size() == 6 && displays[2].name == "atm"
                        && QFileInfo(displays[2].document)
                                   == QFileInfo(root.filePath("TRAINS/TRAINSET/pkp/other/DISPLAYS/atm.rml"))
                        && displays[3].name == "en76ks_renderer"
@@ -218,9 +245,14 @@ void checkScreenDisplays(TokenTest::Suite &test) {
                "without a document here, in the assets or TSRE's (no_such_screen) or a target's image (brak): " + seen.join(" | "));
     // A target whose texture's file was not found (the Pixel XC4's, in
     // MaSzyna's scripts/): its written name, a 512 x 512 canvas.
-    test.check(displays.size() == 5 && displays[4].name == "pixel" && displays[4].image == "pixel_tlo"
+    test.check(displays.size() == 6 && displays[4].name == "pixel" && displays[4].image == "pixel_tlo"
                        && displays[4].resolution[0] == 512 && displays[4].resolution[1] == 512,
                "a target whose texture's file was not found: its written name, 512 x 512: " + seen.join(" | "));
+    // A MaSzyna script a TSRE document stands for (the EP07P's book: TSRE's
+    // timetable book), none of its own name.
+    test.check(displays.size() == 6 && displays[5].name == "timetable_ep07p"
+                       && QFileInfo(displays[5].document).fileName() == "timetable.rml",
+               "the EP07P's timetable_ep07p: TSRE's timetable book: " + (displays.size() == 6 ? displays[5].document : QString()));
 }
 
 }
@@ -706,6 +738,66 @@ int TsreTests::runMmdCabScriptSuite(bool verbose) {
                 picked.insert(part.control);
         test.check(shape.isLoaded() && loaded.picker != nullptr && picked.size() > 30,
                    QString("the mouse's parts: %1 controls").arg(picked.size()));
+    }
+    // A cab's .sd aliases resolved (task maszyna 08, the user, 2026-12-02):
+    // a `<display>.<key>` on a part no control uses a key of its own
+    // (MaSzyna's screen buttons without an .mmd entry: the EN57AL's al-km
+    // cabs, the 34WE), taken by the mouse's parts; one on a control's part
+    // the control's name; one on a missing part, or not a display's key, or
+    // naming a control, told.
+    {
+        const QFileInfo model(front.shape);
+        AliasedCab shape(model.filePath(), model.fileName(), model.path());
+        shape.load();
+        const std::unique_ptr<CabPose> pose = shape.isLoaded() ? controls->bind(shape, front.shape) : nullptr;
+        // A part no control uses, with triangles: of those the mouse's parts
+        // take as keys, the first.
+        std::vector<int> bareParts;
+        for (int part = 0; part < shape.partCount(); ++part)
+            if (!shape.partName(part).isEmpty() && controls->controlOfPart(shape.partName(part), QString()) == -1)
+                bareParts.push_back(part);
+        int bare = -1;
+        const CabPicker::Loaded all = pose ? pose->pickerJob(bareParts)() : CabPicker::Loaded();
+        if (all.picker)
+            for (const CabPicker::Part &part : all.picker->parts())
+                if (bare < 0 && part.key && part.control == -1 && !part.points.empty())
+                    bare = part.part;
+        int universal = -1;
+        for (int i = 0; i < end.controls.size() && universal < 0; ++i)
+            if (end.controls[i].label.startsWith("universal") && !end.controls[i].submodel.isEmpty()
+                    && controls->controlOfPart(end.controls[i].submodel, QString()) == i)
+                universal = i;
+        bool resolved = false, picked = false;
+        QStringList problems;
+        if (pose && bare >= 0 && universal >= 0) {
+            const QString bareName = shape.partName(bare);
+            shape.aliases = {{"screen.key1", bareName.toUpper(), QString()},
+                             {"screen.key2", end.controls[universal].submodel, QString()},
+                             {"screen.key3", "no_such_part", QString()},
+                             {"notakey", bareName, QString()},
+                             {"screen.key4", bareName, "mainctrl"}};
+            std::vector<QString> names;
+            std::vector<std::pair<int, QString>> keyParts;
+            Eng::resolveCabAliases(*controls, shape, model.fileName(), names, keyParts, problems);
+            bool allBare = !keyParts.empty();
+            for (const auto &[part, name] : keyParts)
+                allBare = allBare && name == "screen.key1"
+                          && shape.partName(part).compare(bareName, Qt::CaseInsensitive) == 0;
+            resolved = allBare && size_t(universal) < names.size() && names[size_t(universal)] == "screen.key2"
+                    && problems.size() == 3;
+            std::vector<int> parts;
+            for (const auto &[part, name] : keyParts)
+                parts.push_back(part);
+            const CabPicker::Loaded loaded = pose->pickerJob(parts)();
+            if (loaded.picker)
+                for (const CabPicker::Part &part : loaded.picker->parts())
+                    picked = picked || (part.key && part.control == -1 && part.part == bare && !part.points.empty());
+        }
+        test.check(resolved && picked,
+                   QString("a display's key on a part no control uses (%1): its own key %2, the mouse's part %3; a "
+                           "control's part its name; %4 problems told (a missing part, not a key, a control named)")
+                           .arg(bare >= 0 ? shape.partName(bare) : QString("none")).arg(resolved).arg(picked)
+                           .arg(problems.size()));
     }
     test.check(MaszynaCabControls::worked("mainctrl") && MaszynaCabControls::worked("compressor_sw")
                        && MaszynaCabControls::worked("universal3") && !MaszynaCabControls::worked("pipepress")

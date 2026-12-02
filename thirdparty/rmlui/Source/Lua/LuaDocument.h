@@ -10,6 +10,7 @@ namespace Lua {
 class LuaDocument : public ::Rml::ElementDocument {
 public:
 	LuaDocument(const String& tag);
+	~LuaDocument(); // TSRE (task scripting 13)
 	void LoadInlineScript(const String& content, const String& source_path, int source_line) override;
 	void LoadExternalScript(const String& source_path) override;
 };

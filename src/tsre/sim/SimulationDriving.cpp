@@ -869,6 +869,13 @@ void SimulationCore::stepVehicles(int train, Driven &d, double dt) {
             out.values.insert("tractiveEffort", out.motiveForce * sign);
             out.values.insert("tractivePower", out.motiveForce * input.speed);
         }
+        // The cab's end its driver sits at, on the driven cab's vehicle (task
+        // maszyna 08: a cab display's Kabina A or B, MaSzyna's cab 1 or -1): 1
+        // its front cab, -1 its rear.
+        if (input.cab)
+            out.values.insert(QStringLiteral("cabFacing"), double(face));
+        else
+            out.values.remove(QStringLiteral("cabFacing"));
         for (const Message &m : out.events)
             d.messages.push_back({int(v), m});
         d.pipe.pressure[r] = std::max(0.0, d.pipe.pressure[r] + out.brakePipeAir / d.pipe.volume[r]);

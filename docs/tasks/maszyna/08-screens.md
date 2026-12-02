@@ -1018,6 +1018,357 @@ the Impuls's review from it and the Elf's.
       gives such a screen a 512 x 512 canvas (logged). The document draws
       the pages in CSS: the status bar, the menu's tiles (their pictures as
       a few shapes), the route page's header, stops and keys.
+  - **Small screens** (2026-12-01, the user: "continue with next
+    displays"; the scripts finishing the most vehicles first, the logbook
+    and ETCS left for their own tasks; `~/maszyna-displays/status.md`
+    ranks them). Each checked with display-render against MaSzyna's own
+    frames from the harness (`~/maszyna-displays/small-screens`:
+    scenarios, harness runs; vehicle documents in its `pack`, shared ones
+    in the user's assets):
+    - `ente_ep09` (the EP09's locked Ente, 9 `.mmd`, shared): the
+      terminal's texture, the information bar with the clock and "the
+      system's functions are locked" while powered.
+    - `screen_tablet` (the EP07's tablet, 9 `.mmd`, `303e_v1/DISPLAYS`):
+      the KM tablet's portrait sibling (the app's bar picture, the timetable
+      in pages, the zoom and page keys drawn only). MaSzyna's black page
+      number and white "Brak rozkładu!" (gone at night and by day) take the
+      page's text colour.
+    - `sod_ekran` (the EN57-2000's door control panel, 8 `.mmd`,
+      `en57-2000_v1/DISPLAYS`): a lamp panel, each unit's green lamp, each
+      car's red lamps where its doors are open (the train's doors, the
+      driver's sides).
+    - `centralka_pozarowa_csp1` (the Impuls's fire alarm panel, 6 `.mmd`,
+      `impuls_v1/DISPLAYS`): its unlit and lit LCD pictures, "AKTYWNY",
+      the date and time, its mark drawn in CSS.
+    - `woltomierz_nn` (the EN57KM's and AKL's low voltage meter, 3
+      `.mmd`, `en57km_v1/DISPLAYS`): `eng.lowVoltage` in TSRE's
+      `seven_segment` digits, slanted.
+    - `hasler_teloc_12xx` (the ST44-12xx's speed recorder, shared): the
+      time and the speed on its green LCD.
+    - `sterownik_macrosystem_km` (the KM variant of the Macrosystem
+      controller, 4 `.mmd`, shared): black, dark blue from 1 s, the page
+      from 60 s (the template's start): the time, the train's number and
+      destination, "KONIEC PRZEWOZÓW" without a timetable, its keys drawn
+      only.
+    - `rozklad_macrosystem` (the EN57AL's Macrosystem timetable terminal,
+      shared): the Aksel's start, then the terminal's picture with the
+      weekday, date, time and MaSzyna's fixed "RJ pobrany" line.
+    - `rozklad_macrosystem_pomorze` (its Pomorze variant on two Impulses'
+      left screen, shared): the train number's entry page without a
+      timetable; with one the header (number, route, next stop, the
+      minutes from its departure) and the timetable from the next stop on
+      (the generator in GPS mode, `displays.maszyna_table`). MaSzyna's own
+      script fails on that page (`journeyTimeSecs` is not defined: it
+      never shows there); its random "RJ pobrany" date is the run's day
+      before at 21:00 here.
+    - `polgard` (the EN71KM's CCTV recorder, shared): a recorder that
+      never finishes starting, as MaSzyna's: its start's steps, the
+      timeout's message from 60 s.
+    - `sod_en71` (the EN71KM's door control panel, shared): its lamps
+      drawn over the plate as MaSzyna's (each unit of 3 or 4 cars, the
+      orange lamp for a 3-car unit, each car's door lamps; dimmer at
+      night). MaSzyna draws on the 256 x 256 `sod_blaszka.png`, TSRE's
+      part has the 1024 x 1024 DDS: the places 4 times.
+    - `srg3000p` (the EN57KM's SRG-3000P radio, shared): its green LCD,
+      the greeting for 20 s, then the train's line and destination or
+      "R&G" with the date.
+    - **MaSzyna's table generator's title row** is now one function,
+      `displays.maszyna_table`'s `header(X, y)`, for the KM tablet and the
+      EP07's (the KM tablet's own copy gone). Checked against the
+      generator, its lines are now MaSzyna's: none through "Godzina", one
+      between V_P and V_L, the load and length columns halved with "Vmax"
+      and "%" under the line (the KM tablet had them wrong).
+    - `timetable_ep07p` (the EP07P's backlit book, MaSzyna's generator on
+      its own paper, 6 lines on its book and its backlit part): TSRE's own
+      timetable book stands for it, as for MaSzyna's book (the user,
+      2026-12-01: "I guess tsre timetable?"). The binding has a short list
+      of MaSzyna scripts a TSRE document stands for, used where no
+      document of the script's own name is found (a pack may still bring
+      one).
+    - `rg_sti4` (the EP07P's R&G STI-4 radio, `4e_v1/DISPLAYS`): two
+      lines of 16 characters; without a train "R&G STI-4" and the date
+      and time, with one the route text (">" the channel, the train's
+      number, its destination in capitals) running a character every
+      half second, the channel under it. MaSzyna picks the channel at
+      random (1 to 15); here it comes from the train's number.
+    - `vo67` (the EP09's VO67 radio, `ep09_v1/DISPLAYS`): with the radio
+      on (`eng.cabRadio`) the T-CZ start 35 s, then the train's number,
+      channel, volume step and frequency; switched off, MaSzyna's train
+      driving off 15 s and "Systém vypnut" 5 s, then dark. Its Lua keeps
+      MaSzyna's two counters (seconds on, seconds off); the radio on when
+      first drawn is working at once. MaSzyna's slips not copied: the
+      volume's V5 and V6 overlap (both drawn from 0.8 to 0.9), and the
+      train's counter is never reset (a second switching off draws it off
+      the screen).
+    - `gsp_ft95` (the EU47's GSP FT95 display, `e186_v2/DISPLAYS`):
+      "ID:" with the train's number, "GPS", its destination, the station
+      it stands at or its next stop, the date and the time.
+    - `macrosystem_skm` (the EN57AKM's SKM Macrosystem display, shared):
+      the time for its 20 s start, then the train's number and destination
+      or the time and dots. MaSzyna's colon after the minutes before 10
+      past is a slip, not copied.
+    - `screen_en57km` (the EN57KM's traction screen, `en57km_v1/DISPLAYS`):
+      the state line by MaSzyna's rules (choppers off, charging, ready,
+      the drive working or not), the 24 V, 3x400 V and 110 V lines, the
+      choppers' charge, the force, line voltage and current bars with
+      MaSzyna's fixed-width numbers, ALARM! on an overload.
+    - `radiotelefon_gsmr` (the GSM-R radio of the EU47 and the BR285,
+      `e186_v2` and `br285_v1/DISPLAYS`): MaSzyna's `2011plus` variant,
+      the only one any `.mmd` uses, drawn in CSS (its lines, icons and
+      the volume's triangle); always lit, as MaSzyna's; night colours by
+      the cab's knob `universal3` (`cab.universal3`); the first car's name
+      its skin (`car.name` after "|"), as MaSzyna's `car_name1`.
+    - `srg6000p` (the Elf's SRG-6000P terminal, `elf_v1/DISPLAYS`, on
+      the Impuls's `terminal4` texture as MaSzyna's): its 33 s start on
+      the device template (dark, Toradex, its middle cut out, the boot
+      picture over a timed `<progress>` filling 117 px a second, the
+      test and start texts), then the online page: the time, the
+      minutes to the departure from the first stop not passed, the
+      station it stands at or its next stop, the train's number and
+      MaSzyna's table (`displays.maszyna_table` on its full columns, the
+      blue dot where it stands), light grey by day, black at night; the
+      offline page without a timetable.
+    - `rozklad_ente_lok` (the EP09's Ente, shared): the Elf's Ente's start
+      (its `<start>` block written from `rozklad_ente.rml` by
+      `make-copies.py` in the work folder, which now also splices starts),
+      the search for 10 s, then MaSzyna's locomotive page (light by day,
+      dark at night: the train's details, clock, date, delay, the table on
+      its short columns with the green fill or line, the keys' names) or
+      the login page (clock, date, speed, the vehicle's name). MaSzyna's
+      own script fails while it searches (its header reads a table row not
+      drawn yet). Its made-up values (order number, braking %, engine
+      series and load) are left out, as the other Entes'. TSRE has no
+      italic face: Liberation Sans Italic is Noto Sans slanted.
+    - `st45_renderer` (the ST45's display, `st45_v2/DISPLAYS`): the
+      Medcom start, then the engine's RPM, current, power and water
+      temperature bars, the demand's dial and digits, the speed, the
+      direction, Start or Stop and the marks; field shunting, wheel slip
+      and the spring brake have no value yet (dark).
+    - `et22_2000_renderer` (the ET22-2000's screen, `et22-2000_v2`): the
+      login picture with the main switch open, else the JAZDA page (dial
+      with set speed, bars, NJ and NB, messages). Its NJ follows what
+      MaSzyna's script means (Python's `&` makes it position - 3
+      throughout); "Kabina A/B" is blank: TSRE gives documents no cab
+      end. Speeds from m/s get a hair before truncating (80 km/h set
+      showed 79).
+    - `dragon_renderer` (the E6ACT Dragon, `e6act_v1`): its three areas
+      in one texture (the driver's screen, the Koliber radio strip, the
+      measurements page). Blank where TSRE has no value: the realised
+      force's share (MR), the cab end, the auxiliary compressor, spring
+      brake and resistors' cooling, MaSzyna's made-up bearing, inverter
+      and chopper temperatures, the motors' moment and current.
+    - `traxx_renderer` (the TRAXX's screens on the BR285 and the EU47,
+      both packs): the 80 s start on the device template, then the
+      diagnostics screen (date, train, fuel, analog clock, bars, status)
+      and the TDD driver's screen (speedometer, set speed, RPM,
+      temperature, force, demand arrow, fuel, main reservoir, status,
+      marks); its CCD page is switched off in the script. MaSzyna's
+      fixed fuel (2169 l) is TSRE's `eng.fuel`, its fixed range (853 km)
+      left out; the vehicle's three digits are the skin's (MaSzyna's
+      name parsing gives "285" twice).
+    - **The Elf's TFT and PESA panel on every KS and KM cab**: the
+      squares for the other seven cab models (`kabina_b_ks`,
+      `kabina_a/b_ks_006`, `kabina_a/b_ks_p4`, `kabina_a/b_km`) computed
+      by `squares.py` as `kabina_a_ks`'s (the B cabs the A cabs turned
+      round, every square flat on its quad); MaSzyna's `en76km_renderer`
+      draws the TFT and PESA as `en76ks_renderer` (it differs in the
+      camera box only). Rendered, not yet checked live in a KM or B cab.
+      The work folder's status list now counts a script done when all its
+      `.mmd`'s cab models have squares.
+    - **The cab's end for documents** (the user, 2026-12-01: "Publish the
+      cab end"): the driven cab's vehicle publishes `cabFacing` (1: the
+      driver at its front cab, MaSzyna's cab 1, "Kabina A"; -1 its rear,
+      "Kabina B"; the simulation's own `facing`, flip against the train's
+      reversal), other vehicles not. The ET22-2000's "Kabina A/B" and the
+      Dragon's cab mark use it.
+    - **The EN57AL TFT** (`screen_en57al`, 34 `.mmd` with includes): its
+      spec `~/maszyna-displays/en57al/spec-screen_en57al.md` (pages, keys,
+      the Impuls's MEDCOM start, every element, 151 values mapped, MaSzyna's
+      slips, reference frames of every page). The user's answers
+      (2026-12-01): the force bars TSRE's real force on the printed ±70 kN
+      scale; the cab's end published (above), the rest TSRE lacks dark;
+      three cars a unit; al-km_ra/rb the status page only.
+      - OPEN, a TSRE fix required: `ESD_TSREControlAlias` names only a
+        control the cab's `.mmd` already has (`Eng::nameCabControls`: "no
+        control of the cab uses that part"). On al-km_ra/rb the screen's
+        own buttons (`bt-ekran_num_1-9`) have no controls (MaSzyna gives
+        `universal1-3` to the blind and the windows), so they cannot be
+        its keys; an alias on a part without a control should make it a
+        key for its display.
+    - **The cars' lengths and doors for documents** (the user,
+      2026-12-01: draw the cars from real lengths and door positions,
+      "if the door routing is safe, go for it"): `train.cars[i].length`
+      (the body, m) and `train.cars[i].doors` (each door's middle from
+      the car's end that leads, its width, its side as the driver sees
+      it), and `train.reversed`. The doors are the people's
+      (`StationPeople::doorsOfVehicle`, now taking a vehicle's definition:
+      its `.sd`'s Door lines, else its door parts, a MaSzyna car's by its
+      `.mmd`), read on the Qt pool behind the people's mutex-guarded
+      caches, so the drawing thread never waits; none until read, none
+      made up. A car turned round or a train driven from its rear cab is
+      mirrored (`RouteDisplays::doorsOnCar`). The Elf's real cars give two
+      doors a side each (A at -5.95 and -0.40 m along it, the middle cars
+      at -3.67 and 3.83 m). Guides (English, Polish, Markdown, HTML).
+    - **The EN57AL TFT built** (`screen_en57al`, in the work folder's
+      `en57al/pack`; one document for all 34 `.mmd`, which name it in
+      `en57al_v1`): MaSzyna's MEDCOM start, the status page (1, 2 or 3
+      units of three cars), alarms, doors, brakes (IPSZ or Knorr) and
+      headlights pages by its `zadajnik` and `ipsz` variants; the screen's
+      keys by `ESD_TSREControlAlias` lines in 16 cab models' `.sd`
+      (al-km_ra/rb: none, the status page only). Rendered page by page
+      against MaSzyna's harness frames (`en57al/render/cmp-*.png`); the
+      force bars on the printed scale, the cab's end from `cabFacing`, door
+      states per car; left dark where TSRE has no value (spec section 11)
+      and MaSzyna's made-up values out. Not yet checked live.
+    - **Device template fix:** in a start, an element with `until` but no
+      `at` was never hidden (`UiDeviceStart` timed only elements with
+      `at`; found by the EN57AL's TFT). It now shows from its span's start
+      until its `until`; the Impuls TFT's first "Starting up ..." no longer
+      stays over Tux.
+    - **Cars drawn from their real data** (the user, 2026-12-01: "ok
+      redraw"; MaSzyna's pictures redrawn in CSS where easy, kept only for
+      icons). The EN57AL TFT's doors page and units strip, and the Elf
+      TFT's car pages (its gauges, keys and car row; `prawy.png` kept only
+      clipped to its pictograms), draw each car scaled from
+      `train.cars[i].length` with its doors at `train.cars[i].doors`,
+      ordered from the driver's end (`cabFacing`, `train.reversed`); a car
+      not read yet at the train's average length without doors. One Elf
+      document now serves KS, KM and KW (the KW's one-door cars come from
+      its models), the KW cab models' `.sd` squares added. The EN57AL's
+      Knorr squares green as MaSzyna's (the user). RmlUi here clips an
+      element's children only with `clip: always` (`overflow: hidden`
+      alone does not). Open: the Elf TFT shows no per-car marks with two
+      units (as before). Rendered against MaSzyna's frames
+      (`en57al/render/cmp-diagrams-*.png`, `elf-22we/render/cmp-cars-*.png`),
+      not yet live.
+    - **The remaining large screens** (the user, 2026-12-01: "I would
+      proceed with this"), each in the work folder with its spec, kit and
+      sheets against MaSzyna's frames, not yet live:
+      - `screen_en57akl` (EN57AKL and the EN57KM's AKM 2011 cabs,
+        `en57akl/`): its own document (same maker's start as the
+        EN57AL's, otherwise its own pages), keys by four cab `.sd`.
+      - `screen_en71aks` (`en71aks/`): one page, no keys, four-car units;
+        the same part also holds a CCTV recorder monitor, drawn too.
+      - The Elf variants (`elf-variants/`): the 34WE (`en96_renderer`) and
+        27WE (`skm_renderer`) on the shared Elf TFT and PESA (their unit
+        sizes from the first car's type), the 22WEc (`en76kp_renderer`,
+        two screens redrawn in CSS), the 21WE (`en62_renderer`) and 27WEb
+        (`web_renderer`, pictures kept, the train diagram from real cars);
+        all bound by `.sd` squares on their cab models; KS/KM/KW renders
+        unchanged.
+      - TSRE limits found on the way: data expressions' `&&`/`||` do not
+        short-circuit (a car index past the train's end logs errors
+        unless guarded), no string-prefix function, no vehicle V max for
+        documents, MaSzyna cars all get two pantographs whatever their
+        `.fiz` layout, small rounded boxes with a border draw square.
+    - **The user's answers on the remaining large screens** (2026-12-02):
+      a cab B's train diagram as each MaSzyna script draws it (the
+      EN57AL's doors page goes to its script's view, the vehicle's);
+      unit strips with a symbol per real door (the EN57AKL's too); the
+      Elf TFT draws each unit's marks with two units and redraws every
+      0.25 s; the Elf's force and current bars sum the driver's unit
+      (only cars A and D are motor cars on the 22WE); the EN71AKS draws
+      this unit's rows with three units and keeps its recorder's timeout
+      line; rounded boxes are RmlUi's (being worked on elsewhere). The
+      user asked whether pressure was already averaged: nothing in TSRE
+      averages a car's values (`train.cars[i].eng` are each car's own);
+      the Elf TFT's pressure mark already looks at every car of the unit,
+      as MaSzyna's does. Two TSRE changes:
+      - **A car's top speed for documents:** `train.cars[i].maxSpeed` and
+        `car.maxSpeed` (m/s, 0 not known), from the vehicle's file (an
+        ENG's or WAG's `MaxVelocity`, a MaSzyna car's `.fiz` `Vmax`);
+        `eng` holds only the simulation's values, so it was not there.
+        For the 22WEc's and 27WEb's "V max".
+      - **A MaSzyna car has only the pantographs its `.fiz` has** (the
+        user: "if car have one pantograph, should have one"): MaSzyna's
+        `PhysicalLayout` (a mask, 1 the front, 2 the rear, 3 both and its
+        default; Mover.cpp's PantographsCheck) decides; `tsre.fiz` gave
+        every car two (`CollectorsNo` clamped to 2 to 4). 150 of the
+        pack's `.fiz` set it: 37 the front only (the 22WE's car A, the
+        EN71's sa), 30 the rear only (the 22WE's car D, the EN71's sb), 1
+        none, 82 both. The missing one (`tsre.pantographs`) is never raised and
+        gives no `pantographN` value; its commands still give their
+        result to the train's other units, so a cab's switch for the
+        unit's other car's pantograph works (the cab's switch shows where
+        it was left, `pantographs.wanted`), and a hot start raises the
+        car's first one it has. Not done: MaSzyna turns front and rear
+        for a car coupled the other way, except in multiple units
+        (`noswap` for EMUs and the ET41) and by the sender's cab end
+        (Mover.cpp `PantValve`); TSRE passes `pantograph1` and `2` as
+        numbered, as Open Rails does.
+      - **The documents** (work folder, kits dated 20261202, the older
+        kept; rendered against MaSzyna's frames, not yet live):
+        - EN57AL: its doors page in cab B now as its script draws it
+          (`screen_en57al.py` 1942-2104: each car's own left on the top
+          row, cars counted from the active cab, never turned by `cab`; so
+          in cab B the top row is the driver's right); a unit turned
+          against unit 1 (by its cars' names) takes the other side; the
+          cars keep their real letters (MaSzyna's picture always prints Ra
+          by the cab). The status strip was already as its script draws it.
+        - EN57AKL: the strip a symbol per real door; with no MaSzyna types
+          on a unit's cars, cab B no longer draws the unit from the driver's
+          end (the spec's view).
+        - Elf TFT (22WE, 34WE, 27WE): each unit's marks with two units at
+          MaSzyna's places (`en76ks_renderer.py` 649-838, `en96`, `skm`),
+          from each car's own values counted from the driver's end, those
+          TSRE lacks dark (spring brakes, earthing, 400 V, faults); the
+          force and current bars the driver's unit summed (each car's
+          `force` times its own `direction`, so a unit coupled the other
+          way pulls +), the lines under them as MaSzyna lays them out
+          (one unit: each motor car's own; two: each unit's); the summed
+          bars peg at full power on MaSzyna's ±100 kN and 700 A scales
+          (22WE 2 × 100 kN, up to 2 × 430 A). MaSzyna's second current
+          line repeats car 1's (1427-1428, taken for a slip): car D's here.
+        - Redraws every 0.25 s (`RefreshRate` in 22 cab `.sd` squares, as
+          their `.mmd`'s `pyscreenupdatetime: 250`; the KW, KW-1P4 and
+          22WEc 0.2, MaSzyna's default 200 ms without one).
+        - V max on the 22WEc's and 27WEb's screens from `car.maxSpeed`,
+          MaSzyna's fixed number while it is 0.
+        - The EN71AKS document copes with one pantograph a car as it was
+          (a missing value reads off); only its comment changed.
+      - **Follow-up** (the user, 2026-12-02: 1a, 1b and 2 "ok as
+        recommended"; no patching RmlUi): the Elf's force and current
+        bars back to MaSzyna's per car (each scale was drawn for one motor
+        car: the 22WE's F0 100 kN, about 470 A at full power; the summing
+        was recommended on a wrong count of motor cars), the current's
+        second line car D's (MaSzyna's repeat of car A's taken for a
+        slip), the two-unit force bar the driver's motor car (MaSzyna's
+        unit total pegs), the 27WE's current as its script sums it.
+        `train.cars[i].flipped` and `car.flipped` for documents (the
+        user: "we already should know the way car is standing"): the
+        EN57AL and EN57AKL take each car's way from it, no longer from
+        the cars' names (a car turned within its unit drawn its own way).
+        A display's key on a part no control uses is a key of its own
+        (`Eng::resolveCabAliases`, `CabPicker::Part::key`; scripting 07's
+        alias rules): the EN57AL's al-km cabs' screen buttons bound by
+        their `.sd` (`cab_km_a/b.sd` in the work folder). The 34WE did not
+        need it: its `.mmd` gives the frame keys controls (`universal1`,
+        `2`, `4`, `5` on `pixy_8`, `pixy_0`, `pixy_dol`, `pixy_f`) and
+        `en96_renderer` reads them; the variants' note that it had none was
+        wrong, its `.sd` now names them as the 27WE's.
+    - **Off is the texture** on screens with the device template whose
+      picture shows while off (`srg3000p`, `macrosystem_skm`): the
+      template hides its content and paints the device black while off,
+      so they show their content again (`#tsre-device-content`) and clear
+      the black; the start and the app stay hidden (`UiDeviceStart`).
+      `srg3000p` was black while off before (its comment said the
+      texture).
+    - **Text values read as flags** (found on the EN57KM's screen): the
+      simulation publishes the main switch as text (`circuitBreaker`
+      "open", "closed", "closing") and the pantographs too (`pantographs`
+      "down", "raising", "up"). A data expression reads text as true only
+      for "true" or "1", so the Impuls's TFT (its status "Gotowy do
+      jazdy", its three-phase mark) and the Elf's TFT (its main switch and
+      pantograph marks) never showed them with the switch closed or the
+      pantographs up; `displays.common`'s `on()` took any text for on, so
+      "open" read as on. Their render tests had given flags and numbers.
+      Fixed: the documents compare the text (`eng.circuitBreaker ==
+      'closed'`, `== 'up'`), their tests give the published text (the
+      renders the same as before with flags, the Impuls's diagram now
+      draws raised pantographs green), and `on()` takes text as on only
+      for TSRE's on words (`Sim::Message::flag`: on, up, close, closed,
+      true, yes, pressed). The user's hardware test kit
+      (`testkit-20261201`) has the Impuls's TFT replaced.
 
 ## Review: claims and duplicates (2026-11-30)
 

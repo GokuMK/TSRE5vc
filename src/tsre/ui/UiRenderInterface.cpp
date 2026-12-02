@@ -14,6 +14,7 @@
 #include <RmlUi/Core/Vertex.h>
 #include <tsre/texture/TexLib.h>
 #include <QDebug>
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 
@@ -35,6 +36,10 @@ void RenderInterface::beginFrame(int width, int height) {
     drawList.width = width;
     drawList.height = height;
     drawList.draws.clear();
+    drawList.clipMasks = false;
+    clipped = false;
+    clipValue = 0;
+    nextClipValue = 1;
 }
 
 Rml::CompiledGeometryHandle RenderInterface::CompileGeometry(Rml::Span<const Rml::Vertex> vertices,
@@ -44,7 +49,83 @@ Rml::CompiledGeometryHandle RenderInterface::CompileGeometry(Rml::Span<const Rml
     geometry.vertices.resize(vertices.size());
     std::memcpy(geometry.vertices.data(), vertices.data(), vertices.size() * sizeof(Rml::Vertex));
     geometry.indices.assign(indices.begin(), indices.end());
+    ++counts.compiles;
+    counts.compiledVertices += (long long)vertices.size();
     return Rml::CompiledGeometryHandle(id);
+}
+
+// Clip masks (task scripting 12) in a stencil, as RmlUi's OpenGL 3 backend
+// makes them but without clearing it for each mask (on a software rasterizer
+// 26 clears of a 1280 x 800 stencil cost 11 ms a redraw): each mask a value of
+// its own, counting up from 1, the draws then pass where the stencil holds
+// it; older masks keep lower values. Cleared when the values run out.
+void RenderInterface::EnableClipMask(bool enable) {
+    if (enable)
+        ++counts.clipMaskEnables;
+    clipped = enable && clipMasksOn();
+}
+
+void RenderInterface::RenderToClipMask(Rml::ClipMaskOperation operation, Rml::CompiledGeometryHandle geometry,
+                                       Rml::Vector2f translation) {
+    ++counts.clipMaskRenders;
+    if (!clipMasksOn())
+        return;
+    UiDrawList::Draw draw;
+    draw.geometry = quint64(geometry);
+    draw.translation[0] = translation.x;
+    draw.translation[1] = translation.y;
+    draw.scissor = scissor;
+    std::copy(scissorRect, scissorRect + 4, draw.scissorRect);
+    draw.transformed = transformed;
+    if (transformed)
+        std::copy(transform, transform + 16, draw.transform);
+    // A new mask (Set, SetInverse) past the last value: the stencil cleared.
+    // An Intersect follows its mask's Set at once (RmlUi applies a mask's list
+    // together), so the value after the mask's is still free.
+    if (operation != Rml::ClipMaskOperation::Intersect && nextClipValue > 255) {
+        draw.clearStencil = true;
+        nextClipValue = 1;
+    }
+    switch (operation) {
+    case Rml::ClipMaskOperation::Set:
+        draw.mask = UiDrawList::Draw::Set;
+        draw.clipValue = quint8(nextClipValue);
+        break;
+    case Rml::ClipMaskOperation::SetInverse:
+        draw.mask = UiDrawList::Draw::SetInverse;
+        draw.clipValue = quint8(nextClipValue);
+        break;
+    case Rml::ClipMaskOperation::Intersect:
+        draw.mask = UiDrawList::Draw::Intersect;
+        // Where the stencil holds the mask's value, one more.
+        draw.clipValue = clipValue;
+        break;
+    }
+    clipValue = quint8(std::min(nextClipValue, 255));
+    ++nextClipValue;
+    drawList.draws.push_back(draw);
+    drawList.clipMasks = true;
+}
+
+bool RenderInterface::clipMasksOn() {
+    // TSRE_UI_CLIP_MASKS=0: none, as before task 12 (comparisons).
+    static const bool on = qEnvironmentVariable("TSRE_UI_CLIP_MASKS") != QLatin1String("0");
+    return on;
+}
+
+Rml::LayerHandle RenderInterface::PushLayer() {
+    ++counts.layers;
+    return {};
+}
+
+Rml::CompiledFilterHandle RenderInterface::CompileFilter(const Rml::String &name, const Rml::Dictionary &) {
+    ++counts.filters[name];
+    return {};
+}
+
+Rml::CompiledShaderHandle RenderInterface::CompileShader(const Rml::String &name, const Rml::Dictionary &) {
+    ++counts.shaders[name];
+    return {};
 }
 
 void RenderInterface::RenderGeometry(Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation,
@@ -59,6 +140,8 @@ void RenderInterface::RenderGeometry(Rml::CompiledGeometryHandle geometry, Rml::
     draw.transformed = transformed;
     if (transformed)
         std::copy(transform, transform + 16, draw.transform);
+    draw.clipped = clipped;
+    draw.clipValue = clipValue;
     drawList.draws.push_back(draw);
 }
 

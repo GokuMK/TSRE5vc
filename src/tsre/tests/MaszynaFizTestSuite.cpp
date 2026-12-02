@@ -857,6 +857,56 @@ int TsreTests::runMaszynaScriptsSuite(bool verbose) {
                            .arg(pulling).arg(stopped).arg(again).arg(unit).arg(run.problem + other.problem));
     }
 
+    // A car's pantographs as its .fiz's PhysicalLayout has them (task maszyna
+    // 08, the user, 2026-12-02: a car with one pantograph has one): the
+    // 22WE's car A only its front (1), car D only its rear (2), each raised
+    // by a hot start. The other is never raised and gives no value; its
+    // command is still given on (its result: up, then a toggle down and up
+    // again, as the cab's switch stands).
+    if (QFileInfo(pack + "/elf_v1/22we-a.fiz").exists()) {
+        LocoRun a(scripts, MaszynaVehicles::definition(pack + "/elf_v1", "22we-a.mmd"));
+        Sim::LocoScripts dScripts(locoFolder);
+        LocoRun d(dScripts, MaszynaVehicles::definition(pack + "/elf_v1", "22we-d.mmd"));
+        d.in.cab = false;
+        a.step(100);
+        d.step(100);
+        const bool hot = a.flag("pantograph1") && d.flag("pantograph2");
+        a.command("pantograph1", "down");
+        d.command("pantograph2", "down");
+        a.command("pantograph2", "up");
+        d.command("pantograph1", "up");
+        a.step(1000);
+        d.step(1000);
+        const bool rearMissing = !a.has("pantograph2") && a.text("pantographs") == "down";
+        const bool frontMissing = !d.has("pantograph1") && d.text("pantographs") == "down";
+        a.command("pantograph1", "up");
+        d.command("pantograph2", "up");
+        a.step(1000);
+        d.step(1000);
+        const bool aFront = a.flag("pantograph1") && !a.has("pantograph2") && a.text("pantographs") == "up";
+        const bool dRear = d.flag("pantograph2") && !d.has("pantograph1") && d.text("pantographs") == "up";
+        // The missing one's command as its switch stands: down, then up.
+        bool toggled = false;
+        if (a.model) {
+            a.out.line.clear();
+            a.command("pantograph2", "toggle");
+            a.step();
+            const bool down = a.out.line.size() == 1 && a.out.line[0].name == "pantograph2"
+                    && !a.out.line[0].flag();
+            a.out.line.clear();
+            a.command("pantograph2", "toggle");
+            a.step();
+            toggled = down && a.out.line.size() == 1 && a.out.line[0].flag();
+        }
+        test.check(hot && rearMissing && frontMissing && aFront && dRear && toggled && a.problem.isEmpty()
+                           && d.problem.isEmpty(),
+                   QString("22WE's pantographs by PhysicalLayout: each car's own up at a hot start %7, car A's rear "
+                           "missing %1, car D's front missing %2, "
+                           "car A's front up %3, car D's rear up %4, the missing one's command given on %5 %6")
+                           .arg(rearMissing).arg(frontMissing).arg(aFront).arg(dRear).arg(toggled)
+                           .arg(a.problem + d.problem).arg(hot));
+    }
+
     // MaSzyna's speed control (maszyna.speedctrl, task maszyna 06), alone as
     // above. Elf (SCPN 1, type 2, OverrideManual): at 4 to 60 km/h, switched
     // on by tempomat_sw it holds the speed it had less Offset (0.5) for a

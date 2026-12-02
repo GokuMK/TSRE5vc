@@ -96,6 +96,9 @@ private:
         unsigned int framebuffer = 0;
         int width = 0;
         int height = 0;
+        // A depth-stencil buffer (task scripting 12), attached the first
+        // time its list holds clip masks; 0 before.
+        unsigned int stencil = 0;
     };
     std::unordered_map<unsigned int, UiTexture> uiTextures;
     QOpenGLContext *uiTextureContext = nullptr;

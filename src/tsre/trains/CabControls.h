@@ -59,8 +59,10 @@ class CabPose {
     virtual void pose(ComplexShape &cab, unsigned int state, const std::vector<double> &values,
                       const Moment &moment) = 0;
     // Reads the interactive parts for the mouse: run on a worker, its
-    // result taken on the main thread (CabPicker::load).
-    virtual std::function<CabPicker::Loaded()> pickerJob() const = 0;
+    // result taken on the main thread (CabPicker::load); `keyParts` taken
+    // too, as display keys of their own (CabPicker::Part::key: the cab's
+    // .sd aliases on parts no control uses, Eng::resolveCabAliases).
+    virtual std::function<CabPicker::Loaded()> pickerJob(const std::vector<int> &keyParts = {}) const = 0;
     // The loco script's stops, for controls whose stops it gives.
     virtual void setStops(const std::shared_ptr<const CabStops> &stops) { (void)stops; }
     // Dragged along its path (levers, switches of several states), not

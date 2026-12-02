@@ -22,9 +22,12 @@ struct UiDrawList;
 
 // The OpenGL renderer's 2D user interface (task scripting 01): a UiDrawList
 // drawn into the bound framebuffer with one small program, premultiplied
-// alpha, no depth, a scissor rectangle per draw. Geometry and textures are
+// alpha, no depth, a scissor rectangle per draw; clip masks (task scripting
+// 12) in the framebuffer's stencil, where it has one. Geometry and textures are
 // kept by their ids until the list releases them. The GL state it changes
 // is put back.
+class QOpenGLExtraFunctions;
+
 class GlUiDrawer {
 public:
     // The GL texture of a TexLib texture, false while it is not loaded (the
@@ -54,7 +57,12 @@ private:
     std::unordered_map<quint64, Geometry> geometries;
     std::unordered_map<quint64, unsigned int> textures;
 
+    // A list with clip masks drawn where there is no stencil: logged once.
+    bool unstencilledLogged = false;
+
     bool ensureProgram();
+    // The bound draw framebuffer has a stencil (task scripting 12).
+    static bool boundStencil(QOpenGLExtraFunctions *f);
     const Geometry *geometryFor(UiDrawList &list, quint64 id);
     unsigned int textureFor(UiDrawList &list, quint64 id);
     void freeReleased(UiDrawList &list);

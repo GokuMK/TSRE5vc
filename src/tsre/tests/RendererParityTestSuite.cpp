@@ -359,7 +359,9 @@ struct ViewSpec {
     // and ["keyup", key] (QKeySequence's names: "E", "Esc"; task scripting
     // 10: E on a display, held, Esc), ["key", key] both with no frame
     // between (a tap: a frame here may take longer than a tap is); a key
-    // with its modifiers ("Alt+R").
+    // with its modifiers ("Alt+R"). ["hold", key, ms]: down, that long with
+    // no frame, up (task scripting 13: E held part way out on a machine
+    // whose frames are longer than the hold).
     QVector<QVariantList> mouse;
     double mouseRunFor = 0.0;
     bool mousePlaying = false;
@@ -1706,6 +1708,15 @@ int TsreTests::runRendererCaptureSuite(const QString &casesFile, const QString &
                 } else if (kind == "list") {
                     for (const QString &line : widget.cabControlsOnScreen())
                         qInfo().noquote() << CaptureLog << spec.name << "cab control" << line;
+                } else if (kind == "hold") {
+                    const QKeySequence sequence(action.value(1).toString());
+                    const int key = sequence.isEmpty() ? 0 : int(sequence[0].key());
+                    const QString typed = key >= Qt::Key_A && key <= Qt::Key_Z ? QString(QChar(key)).toLower() : QString();
+                    QKeyEvent down(QEvent::KeyPress, key, Qt::NoModifier, typed);
+                    QCoreApplication::sendEvent(&widget, &down);
+                    QThread::msleep(action.value(2).toUInt());
+                    QKeyEvent up(QEvent::KeyRelease, key, Qt::NoModifier, typed);
+                    QCoreApplication::sendEvent(&widget, &up);
                 } else if (kind == "keydown" || kind == "keyup" || kind == "key") {
                     const QKeySequence sequence(action.value(1).toString());
                     const int key = sequence.isEmpty() ? 0 : int(sequence[0].key());

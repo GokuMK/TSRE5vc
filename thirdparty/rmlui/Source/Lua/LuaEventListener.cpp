@@ -42,6 +42,9 @@ LuaEventListener::LuaEventListener(const String& code, Element* element) : Event
 		owner_document = element->GetOwnerDocument();
 	else
 		owner_document = nullptr;
+	// TSRE (task scripting 13): run in its document's environment, known
+	// once the element is in a document (ProcessEvent).
+	fromCode = true;
 	strFunc = function;
 	lua_settop(L, top);
 }
@@ -100,6 +103,13 @@ void LuaEventListener::ProcessEvent(Event& event)
 	// push the arguments
 	lua_getglobal(L, "EVENTLISTENERFUNCTIONS");
 	lua_rawgeti(L, -1, luaFuncRef);
+	// TSRE (task scripting 13): a handler written as code runs in its
+	// document's environment, set the first time its element has one.
+	if (fromCode && !environmentSet && owner_document)
+	{
+		Interpreter::SetDocumentEnvironment(owner_document);
+		environmentSet = true;
+	}
 	LuaType<Event>::push(L, &event, false);
 	LuaType<Element>::push(L, attached, false);
 	LuaType<Document>::push(L, owner_document, false);

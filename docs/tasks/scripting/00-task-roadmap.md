@@ -96,6 +96,24 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   OR_PSK's mirrors, mirrors found at load (with shapes task 19's hook),
   route cameras.
 
+- [x] `12-ui-clip-masks.md` (the user's go 2026-12-02, "qrhi first"; built
+  on `feature/ui-clip-masks`, merged into main ea90fc68 2026-12-02): RmlUi's clip masks (content
+  clipped inside a transformed or rounded element), task 01's left-out;
+  found with the user's Nebula desktop, a display stress test. QRhi, then
+  OpenGL; a display's texture gets a stencil only when its document needs
+  one; each mask a stencil value of its own (no clear for each). Our
+  documents' pictures unchanged. With it, `TSRE_DISPLAY_LOG` (a display's
+  redraw cost).
+
+- [x] `13-nebula-route-display.md` (the user's go 2026-12-02; built on
+  `feature/nebula-display`, merged into main 640856ae 2026-12-02): a Lua environment per document
+  (documents' globals their own; `tsre-device.lua` shares its two through
+  `_G`); the mouse on a route display looked at while walking; E typed
+  while looking (held: out); the user's Nebula desktop as TSRE's shared
+  `nebula.rml` (an ad board crashed onto its desktop), shown on EUROPE1 for
+  the test; `displayupdate`'s `real` seconds. Fixed with it: task 12's QRhi
+  display stencil (made after its pass: no masks on Vulkan in the game).
+
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
   messages as one list, `train.messages`, instead of an event each;
@@ -130,5 +148,7 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   vehicle definitions).
 - Advanced signal scripts in Lua (MSTS `sigscr` stays on its own
   interpreter).
-- Game menus and dialogs in RmlUi; RmlUi's clip masks, filters and
-  gradients when a document needs them.
+- Game menus and dialogs in RmlUi; RmlUi's filters (layers) and shader
+  gradients (`linear-gradient` and the like; `vertical-gradient` and
+  `horizontal-gradient` work) when a document needs them; clip masks are
+  task 12.
