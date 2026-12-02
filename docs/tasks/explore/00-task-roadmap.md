@@ -12,7 +12,8 @@ with main brought in first. Task 05 (the Explore window in pages) built
 user: "Captures look good. Let's merge."). Task 06 (waiting) built
 2026-11-27 on `feature/explore`, merged into main the same day. Task 07
 (the track monitor) designed and built 2026-11-30 on `feature/explore`,
-merged into main the same day. The
+merged into main the same day. Task 08 (Multiplayer) designed, built
+and merged into main 2026-12-02. The
 questions at the end
 answered the same day; two left for later (6, pausing; 10, how the intro
 ships).
@@ -200,8 +201,9 @@ places outside the view; its setting goes (question 2: yes).
   displays and loco scripts too; mileposts in the simulation; one
   see-through panel style for the HUD, loco controls, wait and monitor,
   their places saved.
-- [ ] 08 [Multiplayer](08-multiplayer.md) (designed and built 2026-12-02
-  on `feature/explore`, the user's go): the Multiplayer window: the
+- [x] 08 [Multiplayer](08-multiplayer.md) (designed and built 2026-12-02
+  on `feature/explore`, the user's go; merged into main 762745fc the same
+  day): the Multiplayer window: the
   servers remembered (the password in the list, the secrets file by its
   key, or not kept), each server's status (on or off, its run, its
   players: asked before a login), the character by name, Connect; the

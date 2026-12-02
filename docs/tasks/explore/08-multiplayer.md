@@ -2,7 +2,9 @@
 
 Status 2026-12-02: designed and built on `feature/explore` the same day
 (the user's go: "you can implement it yourself based on previous explore
-ui work"). Part of the [explore set](00-task-roadmap.md); builds on the
+ui work"), the servers' status and kicks' own words added on the user's
+word; merged into main 762745fc the same day ("do as you recommend 2 3 1
+merge", main brought in first). Part of the [explore set](00-task-roadmap.md); builds on the
 server set (tasks [05](../server/05-simulation-on-the-server.md),
 [06](../server/06-players.md), [07](../server/07-player-people.md)) and
 the characters' task 04.
