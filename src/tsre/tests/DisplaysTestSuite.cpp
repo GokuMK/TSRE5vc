@@ -307,6 +307,27 @@ img, div { position: absolute; }
 <body data-model="display" ondisplayupdate="document:GetElementById('value').style['background-color'] = event.parameters.time >= 43200 and '#ff00ff' or '#00ff00'"><img id="corner" src="blue.png"/><div id="value"></div></body>
 </rml>)";
 
+// Lua environments (task scripting 13): two documents defining the same
+// global function, each handler calling its document's; one sharing a value
+// through _G; a handler written later by inner_rml in its document's too.
+const char *EnvironmentDocumentA = R"RML(<rml>
+<head>
+<script>
+function whoAmI() return "a" end
+_G.sharedFromA = 42
+</script>
+</head>
+<body onload="document:GetElementById('later').inner_rml = '&lt;div id=&quot;written&quot; onenvcheck=&quot;element:SetClass(whoAmI(), true)&quot;&gt;&lt;/div&gt;'" onenvcheck="document:GetElementById('mark'):SetClass(whoAmI(), true)"><div id="mark"></div><div id="later"></div></body>
+</rml>)RML";
+const char *EnvironmentDocumentB = R"RML(<rml>
+<head>
+<script>
+function whoAmI() return "b" end
+</script>
+</head>
+<body onenvcheck="local mark = document:GetElementById('mark'); mark:SetClass(whoAmI(), true); if sharedFromA == 42 then mark:SetClass('shared', true) end"><div id="mark"></div></body>
+</rml>)RML";
+
 // Clip masks (task scripting 12), 64 x 64 on black: a rounded box (green),
 // a box turned 45 degrees (red), and a turned box inside a rounded one
 // (blue: RmlUi intersects the two masks). Each box's content is larger than
@@ -1301,6 +1322,40 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         document.release(renderer);
     }
     context.doneCurrent();
+}
+
+// Each document's Lua in an environment of its own (task scripting 13): both
+// loaded before either handler runs, A's handlers (its body's, and one on an
+// element its onload wrote) call A's whoAmI, B's B's; B reads A's _G value.
+void checkLuaEnvironments(TokenTest::Suite &test, const QString &pathA, const QString &pathB) {
+    Ui::Display a(16, 16), b(16, 16);
+    const bool loaded = a.load(pathA) && b.load(pathB);
+    a.update();
+    b.update();
+    const auto check = [](Ui::Display &display, const char *id) {
+        Rml::Element *element = display.document() != nullptr ? display.document()->GetElementById(id) : nullptr;
+        if (element != nullptr)
+            element->DispatchEvent("envcheck", Rml::Dictionary());
+        return element;
+    };
+    Rml::Element *markA = loaded ? a.document()->GetElementById("mark") : nullptr;
+    if (loaded)
+        a.document()->DispatchEvent("envcheck", Rml::Dictionary());
+    Rml::Element *written = loaded ? check(a, "written") : nullptr;
+    if (loaded)
+        b.document()->DispatchEvent("envcheck", Rml::Dictionary());
+    Rml::Element *markB = loaded ? b.document()->GetElementById("mark") : nullptr;
+    const auto classes = [](Rml::Element *element) {
+        return element != nullptr ? QString::fromStdString(element->GetClassNames()) : QString("none");
+    };
+    test.check(loaded && markA != nullptr && markA->IsClassSet("a") && !markA->IsClassSet("b"),
+               "Lua environments: a document's handler calls its own function of a name another document defines "
+               "too: " + classes(markA));
+    test.check(written != nullptr && written->IsClassSet("a") && !written->IsClassSet("b"),
+               "Lua environments: a handler written later by inner_rml runs in its document's: " + classes(written));
+    test.check(markB != nullptr && markB->IsClassSet("b") && !markB->IsClassSet("a") && markB->IsClassSet("shared"),
+               "Lua environments: the other document's its own, and a value shared through _G read: "
+                       + classes(markB));
 }
 
 // Clip masks drawn by OpenGL (task scripting 12): a display's texture gets a
@@ -2739,6 +2794,8 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     const QString presetPath = write("preset.rml", PresetDocument);
     const QString gamePath = write("game.rml", GameDocument);
     const QString clipPath = write("clip.rml", ClipDocument);
+    const QString environmentPathA = write("environment-a.rml", EnvironmentDocumentA);
+    const QString environmentPathB = write("environment-b.rml", EnvironmentDocumentB);
     const QByteArray manyDocument = manyMasksDocument();
     const QString manyPath = write("clip-many.rml", manyDocument.constData());
     write("impostor.rml", ImpostorTemplate);
@@ -2767,6 +2824,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkSquareHits(test);
     checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath, keysPath,
                 viewPath, luaDataPath);
+    checkLuaEnvironments(test, environmentPathA, environmentPathB);
     checkOpenGlClipMasks(test, clipPath, manyPath);
     checkDisplayFocus(test);
     checkDeviceStart(test, presetPath, impostorPath);

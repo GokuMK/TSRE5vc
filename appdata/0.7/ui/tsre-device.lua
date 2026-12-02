@@ -421,8 +421,11 @@ local function open(document)
 end
 
 -- Every press on the device's screen (#tsre-device's onmousedown, after the
--- app's own): the game's ways in.
-function tsreDeviceTouch(event, document)
+-- app's own): the game's ways in. In the shared globals (_G): this file runs
+-- once, in the document TSRE loads its templates with, and each document has
+-- its own environment (task scripting 13); the template's markup in every
+-- display's document calls it.
+function _G.tsreDeviceTouch(event, document)
     local holder = document:GetElementById("tsre-game")
     if holder == nil or holder:IsClassSet("open") or document:IsClassSet("tsre-off") then
         return
@@ -459,8 +462,9 @@ function tsreDeviceTouch(event, document)
     end
 end
 
--- The game's own buttons and field.
-function tsreDeviceGame(event, document, action)
+-- The game's own buttons and field (the shared globals too: the game's
+-- markup is written into each display's document).
+function _G.tsreDeviceGame(event, document, action)
     event:StopPropagation()
     local id = idOf(document, false)
     local game = id and games[id]

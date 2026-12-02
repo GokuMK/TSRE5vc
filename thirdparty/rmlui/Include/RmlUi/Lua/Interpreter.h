@@ -6,6 +6,7 @@
 typedef struct lua_State lua_State;
 
 namespace Rml {
+class ElementDocument;
 namespace Lua {
 
 	namespace Interpreter {
@@ -20,16 +21,26 @@ namespace Lua {
 		@param[in] file Fully qualified file name to execute.
 		@remark Somewhat misleading name if you are used to the Lua meaning of "load file". It behaves
 		exactly as luaL_dofile does.            */
-		RMLUILUA_API bool LoadFile(const String& file);
+		RMLUILUA_API bool LoadFile(const String& file, ElementDocument* document = nullptr);
 		/** Calls lua_dostring and reports the errors.
 		@param[in] code String to execute
 		@param[in] name Name for the code that will show up in the Log  */
-		RMLUILUA_API bool DoString(const String& code, const String& name = "");
+		RMLUILUA_API bool DoString(const String& code, const String& name = "", ElementDocument* document = nullptr);
 		/** Same as DoString, except does NOT call pcall on it. It will leave the compiled (but not executed) string
 		on top of the stack. It behaves exactly like luaL_loadstring, but you get to specify the name
 		@param[in] code String to compile
 		@param[in] name Name for the code that will show up in the Log    */
 		RMLUILUA_API bool LoadString(const String& code, const String& name = "");
+
+		/** TSRE (task scripting 13): the function at `index` (its _ENV upvalue) runs in the document's environment:
+		a table of the document's own whose missing names are read from the globals, made the first time and kept
+		until ReleaseDocumentEnvironment. LoadFile and DoString given a document run the chunk so; a null document
+		or a function without _ENV: unchanged (the globals).
+		@param[in] document The document whose environment
+		@param[in] index The function's place on the stack   */
+		RMLUILUA_API void SetDocumentEnvironment(ElementDocument* document, int index = -1);
+		/** TSRE: the document's environment let go (the document going). */
+		RMLUILUA_API void ReleaseDocumentEnvironment(ElementDocument* document);
 
 		/** Clears all of the items on the stack, and pushes the function from funRef on top of the stack. Only use
 		this if you used lua_ref instead of luaL_ref
