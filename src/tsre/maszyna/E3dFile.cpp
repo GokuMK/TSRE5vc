@@ -234,6 +234,19 @@ bool startsHidden(const QString &name) {
     return name.startsWith(QLatin1String("Light_On")) || name.endsWith(QLatin1String("_on"));
 }
 
+// A baked shadow, by its name (task maszyna 01, "Fake shadow planes"; the
+// whole pack, 2026-12-01: every part so named a shadow): `cien` (Polish
+// "shadow") in any case, 1,310 parts, alone or with a digit or a dash
+// after it (`cien001`, `cien-s`), and `cie`, `shadow`. Never a word holding
+// it: `pierscien_lamp01` (a lamp's ring), `napiecienast_on`.
+bool fakeShadow(const QString &name) {
+    if (name.compare(QLatin1String("cie"), Qt::CaseInsensitive) == 0
+            || name.compare(QLatin1String("shadow"), Qt::CaseInsensitive) == 0)
+        return true;
+    return name.startsWith(QLatin1String("cien"), Qt::CaseInsensitive)
+            && (name.size() == 4 || !name.at(4).isLetter());
+}
+
 E3dModel::Kind kindOf(qint32 type) {
     switch (type) {
     case 4:
@@ -468,16 +481,21 @@ void computeBounds(E3dModel &model) {
 }
 
 // The levels are the distances where something changes: each part's range,
-// narrowed by its parents' (a part out of range hides its children).
+// narrowed by its parents' (a part out of range hides its children). A
+// baked shadow is in none, its children as any (a load's under its
+// shadow: rs_v2's rosomak.e3d).
 void computeLevels(E3dModel &model) {
     const int count = int(model.parts.size());
     std::vector<float> low(static_cast<size_t>(count)), high(static_cast<size_t>(count));
     std::vector<float> limits;
+    const auto drawn = [](const E3dModel::Part &part) {
+        return part.kind == E3dModel::Kind::Mesh && part.vertexCount > 0 && !part.fakeShadow;
+    };
     for (int i = 0; i < count; ++i) {
         const E3dModel::Part &part = model.parts[size_t(i)];
         low[size_t(i)] = part.parent >= 0 ? std::max(low[size_t(part.parent)], part.rangeMin) : part.rangeMin;
         high[size_t(i)] = part.parent >= 0 ? std::min(high[size_t(part.parent)], part.rangeMax) : part.rangeMax;
-        if (part.kind != E3dModel::Kind::Mesh || part.vertexCount == 0 || low[size_t(i)] >= high[size_t(i)])
+        if (!drawn(part) || low[size_t(i)] >= high[size_t(i)])
             continue;
         limits.push_back(high[size_t(i)]);
         if (low[size_t(i)] > 0.0f)
@@ -492,7 +510,7 @@ void computeLevels(E3dModel &model) {
         const float to = limits[level];
         for (int i = 0; i < count; ++i) {
             const E3dModel::Part &part = model.parts[size_t(i)];
-            if (part.kind == E3dModel::Kind::Mesh && part.vertexCount > 0 && low[size_t(i)] <= from && to <= high[size_t(i)])
+            if (drawn(part) && low[size_t(i)] <= from && to <= high[size_t(i)])
                 model.levelParts[level].push_back(i);
         }
     }
@@ -593,6 +611,7 @@ std::shared_ptr<E3dModel> parse(const QByteArray &bytes, QString *error) {
         if (part.name >= 0) {
             const QString &name = model->names[part.name];
             part.startsHidden = startsHidden(name);
+            part.fakeShadow = fakeShadow(name);
             if (!name.isEmpty()) {
                 const QString key = name.toLower();
                 if (!model->byName.contains(key))

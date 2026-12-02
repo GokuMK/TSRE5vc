@@ -43,6 +43,9 @@ struct E3dModel {
         unsigned char slotMask = 0; // bit 0 is skin slot 1
         float rangeMin = 0.0f, rangeMax = 0.0f; // metres, min <= d < max
         bool startsHidden = false;  // "_on", "Light_On"
+        // A baked shadow (`cien`): its own triangles in no level (TSRE
+        // draws real shadows), its matrix and children kept.
+        bool fakeShadow = false;
         float diffuse[4] = {1.0f, 1.0f, 1.0f, 1.0f};
         // The light level below which it glows: 2 always, -1 never.
         float lightThreshold = -1.0f;
