@@ -108,7 +108,8 @@ character staying where it stands, and back as in the cab (E held, Esc).
   they need their shapes' triangles with texture coordinates on the CPU,
   as the cab's picker reads the cab's.
 - Reading only (the user's): no touch on them; the keys go to the
-  document as in the cab.
+  document as in the cab. (Task 13, 2026-12-02: the mouse works the one
+  looked at, the pointer let go while looking.)
 
 **Built in this order:** the cab's E (controls, displays), the view and
 its way in and out, the keys to the display, the hint; then walking.
@@ -188,7 +189,8 @@ The parts:
 
 - Walking, the aim is not stopped by walls: a square behind one within
   10 m can be looked at.
-- A text field in a display cannot take `e` (E is the look's).
+- A text field in a display cannot take `e` (E is the look's). Task 13
+  (2026-12-02): E tapped at the display is the document's; held, out.
 - A display on a car moving against the camera's frame (looked at from
   a platform) is not followed: its place is taken once, as the look
   starts.

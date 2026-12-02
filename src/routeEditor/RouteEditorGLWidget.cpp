@@ -4290,8 +4290,23 @@ bool RouteEditorGLWidget::cabViewProjection(const Eng *eng, QMatrix4x4 &out) {
 // plane, as long as to the far one.
 bool RouteEditorGLWidget::cabRay(const Eng *eng, const QPointF &pixel, float *origin, float *direction) {
     QMatrix4x4 viewProjection;
-    if (!cabViewProjection(eng, viewProjection))
+    return cabViewProjection(eng, viewProjection) && rayThrough(viewProjection, pixel, origin, direction);
+}
+
+bool RouteEditorGLWidget::viewRay(const QPointF &pixel, float *origin, float *direction) {
+    if (camera == NULL || this->height() <= 0)
         return false;
+    // As the frame is drawn: the projection, then the camera's matrix.
+    float drawn[16];
+    Mat4::perspective(drawn, viewFov(), float(this->width()) / this->height(), 0.2f, Game::objectLod);
+    Mat4::multiply(drawn, drawn, camera->getMatrix());
+    QMatrix4x4 viewProjection;
+    std::copy(drawn, drawn + 16, viewProjection.data());
+    return rayThrough(viewProjection, pixel, origin, direction);
+}
+
+bool RouteEditorGLWidget::rayThrough(const QMatrix4x4 &viewProjection, const QPointF &pixel, float *origin,
+                                     float *direction) {
     bool invertible = false;
     const QMatrix4x4 inverse = viewProjection.inverted(&invertible);
     const float w = float(this->width()) * Game::PixelRatio, h = float(this->height()) * Game::PixelRatio;
@@ -4781,12 +4796,85 @@ DisplayFocus::View RouteEditorGLWidget::cameraView() {
     return DisplayFocus::viewFrom(eye, target, up, tanUp * aspect, tanUp, 0.2f);
 }
 
-bool RouteEditorGLWidget::useKeyPress() {
+bool RouteEditorGLWidget::walkLookMouse(QEvent::Type type, const QPointF &pixel, float wheel) {
+    if (!displayFocus.active() || !focusWalking)
+        return false;
+    const std::shared_ptr<Ui::DisplayDocument> document = focusedDocument.lock();
+    float origin[3], direction[3], x = 0.0f, y = 0.0f;
+    const bool over = document != nullptr && viewRay(pixel, origin, direction)
+            && Ui::RouteDisplays::instance().touchedAt(document, origin, direction, x, y);
+    using Touch = Ui::DisplayDocument::Touch;
+    switch (type) {
+    case QEvent::MouseButtonPress:
+        if (over) {
+            document->touch(Touch::Press, x, y);
+            walkTouching = true;
+            walkTouchAt = QPointF(x, y);
+        }
+        break;
+    case QEvent::MouseButtonRelease:
+        // Where the press or the last move over it was, as a cab's.
+        if (walkTouching && document != nullptr)
+            document->touch(Touch::Release, float(walkTouchAt.x()), float(walkTouchAt.y()));
+        walkTouching = false;
+        break;
+    case QEvent::Wheel:
+        if (over)
+            document->touch(Touch::Wheel, x, y, wheel);
+        break;
+    default:
+        // A move: its hover; off it, the hover left (not while pressed).
+        if (over) {
+            document->touch(Touch::Move, x, y);
+            walkHovering = true;
+            if (walkTouching)
+                walkTouchAt = QPointF(x, y);
+        } else if (walkHovering && !walkTouching && document != nullptr) {
+            document->touch(Touch::Leave, 0.0f, 0.0f);
+            walkHovering = false;
+        }
+        break;
+    }
+    if (over || walkTouching)
+        update();
+    if (cabLog() && type != QEvent::MouseMove)
+        qInfo().noquote() << "display focus: walking touch" << int(type) << (over ? "on" : "off") << x << y;
+    return true;
+}
+
+bool RouteEditorGLWidget::cabOtherDisplay(const std::shared_ptr<Ui::DisplayDocument> &looked) {
+    if (focusWalking)
+        return false;
+    Eng *eng = cabEng();
+    std::shared_ptr<Ui::DisplayDocument> under;
+    QPointF at;
+    return eng != nullptr && eng->ridingCabControls() != nullptr && cabDisplayAt(eng, cabMouseAt, under, at)
+            && under != looked;
+}
+
+void RouteEditorGLWidget::releaseTypedKey() {
+    useKeyTyping = false;
+    if (const std::shared_ptr<Ui::DisplayDocument> document = focusedDocument.lock())
+        document->keyboard(false, Qt::Key_E, Qt::NoModifier, QString());
+    update();
+}
+
+bool RouteEditorGLWidget::useKeyPress(QKeyEvent *event) {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     // Looking at a display: held past a tap it goes out (stepDisplayFocus),
-    // a tap looks again (useKeyRelease).
+    // a tap looks again (useKeyRelease). At the display (task scripting 13,
+    // the user's: "E tap should be allowed to type when zoomed in, just long
+    // press quits close up"), E is the document's key at once, typed into a
+    // focused field; held, its release goes first and the camera out. In a
+    // cab with the mouse over another display, a tap goes there.
     if (displayFocus.active()) {
         useKeyDown = now;
+        const std::shared_ptr<Ui::DisplayDocument> document = focusedDocument.lock();
+        if (document != nullptr && displayFocus.on() && !cabOtherDisplay(document)) {
+            document->keyboard(true, Qt::Key_E, event->modifiers(), event->text());
+            useKeyTyping = true;
+            update();
+        }
         return true;
     }
     // Walking: a display aimed at, nearer than what the character aims at
@@ -4868,6 +4956,12 @@ bool RouteEditorGLWidget::useKeyRelease() {
     const qint64 held = QDateTime::currentMSecsSinceEpoch() - useKeyDown;
     useKeyDown = 0;
     if (displayFocus.active()) {
+        // A tap typed into the document (task scripting 13): its release,
+        // nothing more.
+        if (useKeyTyping) {
+            releaseTypedKey();
+            return true;
+        }
         displayFocus.out(false);
         // A tap: in to the display under the mouse (another, or the same),
         // else to the one looked at.
@@ -4947,6 +5041,14 @@ bool RouteEditorGLWidget::focusOn(const float *eye, const float *forward, float 
     focusEng = eng;
     focusWalking = walking;
     cabHoverOff();
+    // Walking (task scripting 13): the pointer let go, the mouse works the
+    // display; captured again as the look ends.
+    if (walking) {
+        focusRecapture = pointerCaptured;
+        capturePointer(false);
+        walkTouching = false;
+        walkHovering = false;
+    }
     if (cabLog())
         qInfo().noquote() << "display focus:" << (walking ? "walking" : "cab") << "from" << now.position[0]
                           << now.position[1] << now.position[2] << "to" << target.position[0] << target.position[1]
@@ -4969,8 +5071,12 @@ void RouteEditorGLWidget::stepDisplayFocus(double seconds) {
         endDisplayFocus(cameraFree != nullptr && cameraFree->getCameraObject() != NULL);
         return;
     }
-    if (useKeyDown > 0 && QDateTime::currentMSecsSinceEpoch() - useKeyDown >= TapMs)
+    if (useKeyDown > 0 && QDateTime::currentMSecsSinceEpoch() - useKeyDown >= TapMs) {
+        // Held: the document's E let go first (task scripting 13).
+        if (useKeyTyping)
+            releaseTypedKey();
         displayFocus.out(true);
+    }
     DisplayFocus::Pose pose;
     const bool going = displayFocus.step(float(seconds), pose);
     cameraFree->setOwnPose(pose.position, pose.look);
@@ -4984,6 +5090,23 @@ void RouteEditorGLWidget::endDisplayFocus(bool back) {
     if (back && displayFocus.active() && cameraFree != nullptr) {
         const DisplayFocus::Pose &head = displayFocus.head();
         cameraFree->setOwnPose(head.position, head.look);
+    }
+    if (useKeyTyping)
+        releaseTypedKey();
+    // Walking (task scripting 13): a touch ended, the hover left, the
+    // pointer captured again.
+    if (focusWalking) {
+        if (const std::shared_ptr<Ui::DisplayDocument> document = focusedDocument.lock()) {
+            if (walkTouching)
+                document->touch(Ui::DisplayDocument::Touch::Release, float(walkTouchAt.x()), float(walkTouchAt.y()));
+            if (walkHovering || walkTouching)
+                document->touch(Ui::DisplayDocument::Touch::Leave, 0.0f, 0.0f);
+        }
+        walkTouching = false;
+        walkHovering = false;
+        if (focusRecapture)
+            capturePointer(true);
+        focusRecapture = false;
     }
     displayFocus.end();
     viewZoom = 1.0f;
@@ -5054,7 +5177,7 @@ void RouteEditorGLWidget::keyPressEvent(QKeyEvent * event) {
     // not while a menu has the keys.
     if (!uiScreen || uiScreen->keys() == Ui::Screen::Keys::View) {
         if (event->key() == Qt::Key_E && (event->isAutoRepeat() ? displayFocus.active() || useKeyControl >= 0
-                                                                : useKeyPress())) {
+                                                                : useKeyPress(event))) {
             event->accept();
             return;
         }
@@ -5293,8 +5416,11 @@ void RouteEditorGLWidget::mousePressEvent(QMouseEvent *event) {
     if (uiScreen && uiScreen->mousePress(event))
         return;
     // Walking (task characters 02): a click takes the pointer again; else
-    // the character uses what it aims at (task 03).
+    // the character uses what it aims at (task 03). Looking at a route
+    // display (task scripting 13): the display's.
     if (walker() != nullptr) {
+        if (walkLookMouse(QEvent::MouseButtonPress, event->position() * Game::PixelRatio))
+            return;
         if (!pointerCaptured) {
             capturePointer(true);
         } else if (event->button() == Qt::LeftButton) {
@@ -5445,6 +5571,14 @@ void RouteEditorGLWidget::wheelEvent(QWheelEvent *event) {
         event->accept();
         return;
     }
+    // Looking at a route display while walking (task scripting 13): its
+    // wheel (RmlUi: down positive).
+    if (walker() != nullptr && event->angleDelta().y() != 0
+            && walkLookMouse(QEvent::Wheel, event->position() * Game::PixelRatio,
+                             -float(event->angleDelta().y()) / 120.0f)) {
+        event->accept();
+        return;
+    }
     if (cabWheel(event)) {
         event->accept();
         return;
@@ -5499,6 +5633,9 @@ void RouteEditorGLWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (uiScreen && uiScreen->mouseRelease(event))
         return;
     if (walker() != nullptr) {
+        if (event->button() == Qt::LeftButton
+                && walkLookMouse(QEvent::MouseButtonRelease, event->position() * Game::PixelRatio))
+            return;
         cabRelease(event);
         return;
     }
@@ -5576,8 +5713,11 @@ void RouteEditorGLWidget::mouseMoveEvent(QMouseEvent *event) {
     if (uiScreen && uiScreen->mouseMove(event))
         return;
     // Walking (task characters 02): the captured pointer turns the look and
-    // goes back to the view's middle.
+    // goes back to the view's middle; looking at a route display (task
+    // scripting 13), the free pointer works it.
     if (walker() != nullptr) {
+        if (!pointerCaptured && walkLookMouse(QEvent::MouseMove, event->position() * Game::PixelRatio))
+            return;
         if (pointerCaptured) {
             const QPoint middle(width() / 2, height() / 2);
             // The move: the cursor now against where the last centring put

@@ -415,7 +415,9 @@ do, such as changing elements directly. A document may also run Lua
 (RmlUi&rsquo;s Lua plugin): <code>&lt;script src="file.lua"&gt;&lt;/script&gt;</code> in its head, and
 handlers in its elements. On each redraw TSRE sends the document a
 <code>displayupdate</code> event, <code>event.parameters.time</code> being the clock&rsquo;s seconds
-after midnight:</p>
+after midnight and <code>event.parameters.real</code> seconds of real time (the clock
+RmlUi&rsquo;s animations run on, going on where the world&rsquo;s clock stands: the
+editor, a pause; for a document&rsquo;s own animation):</p>
 
 <div class="code-example" data-language="text"><span class="code-label">text</span><pre><code class="language-text">&lt;body data-model="display" ondisplayupdate="z2DrzwiUpdate(event, document)"&gt;
 </code></pre></div>
@@ -427,8 +429,12 @@ after midnight:</p>
 end
 </code></pre></div>
 
-<p>All documents share one Lua state: give global functions names that cannot
-clash with another document&rsquo;s. Lua runs under a time limit. (This example,
+<p>Each document&rsquo;s Lua runs in an environment of its own: its global
+functions and values are its own, so two documents may use the same names,
+and two copies of a document keep their own state. What it does not define
+is read from the shared globals (Lua&rsquo;s libraries, <code>display</code>, <code>rmlui</code>).
+Documents share on purpose through <code>_G</code> (<code>_G.name = value</code>, read as
+<code>name</code>) or a module (<code>require</code>). Lua runs under a time limit. (This example,
 z2_drzwi_lua.rml, is also there without Lua: z2_drzwi.rml does the same with
 <code>cycle</code>.)</p>
 </section><section id="6-what-a-document-can-read" class="doc-section"><h2><a class="anchor" href="#6-what-a-document-can-read">6. What a document can read</a></h2><p>Every document:</p>
@@ -931,8 +937,8 @@ crossings or other objects with shapes.</li>
 <li>MSTS shapes only for now (glTF shapes later); a text <code>.sd</code> only.</li>
 <li>A display&rsquo;s refresh counts real time: while paused, a clock display is
 still drawn again (the same picture).</li>
-<li>Not yet: displays in cabs (the cab&rsquo;s screens, CVF) and clicking on a
-display; both come later.</li>
+<li>Not yet: CVF cab screens. Walking, only squares are looked at and
+touched (a replaced texture&rsquo;s display later).</li>
 </ul>
 
 </section></main>

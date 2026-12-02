@@ -195,7 +195,10 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   zestawu taboru, TSRE szuka w swoim folderze `assets/displays` (Twoim:
   dokumenty pobrane albo napisane dla wszystkich folderów gry; TSRE go nie
   dostarcza), a potem we własnym `appdata/<wersja>/ui/displays`: książka
-  rozkładu jazdy, `timetable.rml`, i panel radiotelefonu w kabinie,
+  rozkładu jazdy, `timetable.rml`; Nebula, `nebula.rml`, ekran, który się
+  zawiesił i uruchomił ponownie na pulpicie do dotykania (1280 × 800,
+  `RefreshRate ( 0.05 )`; test wyświetlaczy, dotyku i klawiszy); i panel
+  radiotelefonu w kabinie,
   `koliber.rml` (`Input ( Eng )`, 512 × 128: przełącznik radia `cabRadio`,
   jego kanał i głośność; kwadrat 4:1 albo tekstura ekranu, na przykład
   `Document ( "koliber.rml" ) Image ( "radio.ace" ) Resolution ( 512 128 )
@@ -215,8 +218,14 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   porównując `event.parameters.key_identifier` z
   `rmlui.key_identifier.X`) oraz tekst wpisany w aktywne pole tekstowe.
   Klawisz zatrzymany przez obsługę (`event:StopPropagation()`) nie idzie
-  dalej; każdy inny działa jak dotąd (klawisze jazdy). E i Esc nigdy nie
-  trafiają do dokumentu.
+  dalej; każdy inny działa jak dotąd (klawisze jazdy). Krótko naciśnięty E
+  też trafia do dokumentu (wpisany w pole); przytrzymany oddala kamerę. Esc
+  nigdy nie trafia do dokumentu.
+- **Dotyk:** mysz obsługuje wyświetlacz jak ekran dotykowy: w kabinie ten
+  pod myszą, w czasie chodzenia ten, któremu gracz się przygląda (wskaźnik
+  jest wtedy zwalniany, a potem przechwytywany znowu). Zdarzenia myszy
+  RmlUi: `onmousedown`, `onmouseup`, `onclick`, `onmousemove`, najechanie
+  (`:hover`), kółko.
 - **Współdzielenie:** wyświetlacze, które pokazują ten sam dokument z tymi
   samymi danymi wejściowymi (ten sam peron, stacja albo pociąg) w tej samej
   rozdzielczości, dzielą jedną teksturę: tablice jednej stacji, wagony
@@ -276,7 +285,10 @@ bezpośrednie zmienianie elementów. Dokument może też uruchamiać Lua
 (wtyczka Lua do RmlUi): `<script src="plik.lua"></script>` w
 nagłówku i procedury obsługi zdarzeń w elementach. Przy każdym odświeżeniu
 TSRE wysyła do dokumentu zdarzenie `displayupdate`, a
-`event.parameters.time` to liczba sekund zegara od północy:
+`event.parameters.time` to liczba sekund zegara od północy, a
+`event.parameters.real` sekundy czasu rzeczywistego (zegar animacji RmlUi,
+który idzie dalej, gdy zegar świata stoi: w edytorze, podczas pauzy; do
+własnych animacji dokumentu):
 
 ```
 <body data-model="display" ondisplayupdate="z2DrzwiUpdate(event, document)">
@@ -290,9 +302,13 @@ function z2DrzwiUpdate(event, document)
 end
 ```
 
-Wszystkie dokumenty dzielą jeden stan Lua: nadawaj funkcjom globalnym takie
-nazwy, które nie zderzą się z funkcjami innego dokumentu. Lua działa z
-limitem czasu. (Ten przykład, z2_drzwi_lua.rml, jest też w wersji bez Lua:
+Lua każdego dokumentu działa we własnym środowisku: jego globalne funkcje i
+wartości są jego własne, więc dwa dokumenty mogą używać tych samych nazw, a
+dwie kopie dokumentu zachowują osobny stan. Czego nie zdefiniuje, czyta ze
+wspólnych zmiennych globalnych (biblioteki Lua, `display`, `rmlui`).
+Dokumenty dzielą się czymś celowo przez `_G` (`_G.nazwa = wartość`,
+czytane jako `nazwa`) albo moduł (`require`). Lua działa z limitem czasu.
+(Ten przykład, z2_drzwi_lua.rml, jest też w wersji bez Lua:
 z2_drzwi.rml robi to samo funkcją `cycle`.)
 
 Co Lua czyta i wywołuje:
@@ -577,8 +593,9 @@ jego prostokąta, a resztę zostaw.
   `.sd`.
 - Odświeżanie wyświetlacza liczy czas rzeczywisty: podczas pauzy
   wyświetlacz zegara wciąż jest rysowany ponownie (ten sam obraz).
-- Jeszcze nie: wyświetlacze w kabinie (ekrany kabiny, CVF) i klikanie w
-  wyświetlacz; oba przyjdą później.
+- Jeszcze nie: ekrany kabiny CVF. W czasie chodzenia można się przyglądać
+  i dotykać tylko prostokątów (wyświetlacz na podmienionej teksturze
+  później).
 
 ## 12. Kamery i lusterka
 

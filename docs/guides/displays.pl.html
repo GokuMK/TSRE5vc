@@ -420,7 +420,10 @@ bezpośrednie zmienianie elementów. Dokument może też uruchamiać Lua
 (wtyczka Lua do RmlUi): <code>&lt;script src="plik.lua"&gt;&lt;/script&gt;</code> w
 nagłówku i procedury obsługi zdarzeń w elementach. Przy każdym odświeżeniu
 TSRE wysyła do dokumentu zdarzenie <code>displayupdate</code>, a
-<code>event.parameters.time</code> to liczba sekund zegara od północy:</p>
+<code>event.parameters.time</code> to liczba sekund zegara od północy, a
+<code>event.parameters.real</code> sekundy czasu rzeczywistego (zegar animacji RmlUi,
+który idzie dalej, gdy zegar świata stoi: w edytorze, podczas pauzy; do
+własnych animacji dokumentu):</p>
 
 <div class="code-example" data-language="tekst"><span class="code-label">tekst</span><pre><code class="language-text">&lt;body data-model="display" ondisplayupdate="z2DrzwiUpdate(event, document)"&gt;
 </code></pre></div>
@@ -432,9 +435,13 @@ TSRE wysyła do dokumentu zdarzenie <code>displayupdate</code>, a
 end
 </code></pre></div>
 
-<p>Wszystkie dokumenty dzielą jeden stan Lua: nadawaj funkcjom globalnym takie
-nazwy, które nie zderzą się z funkcjami innego dokumentu. Lua działa z
-limitem czasu. (Ten przykład, z2_drzwi_lua.rml, jest też w wersji bez Lua:
+<p>Lua każdego dokumentu działa we własnym środowisku: jego globalne funkcje i
+wartości są jego własne, więc dwa dokumenty mogą używać tych samych nazw, a
+dwie kopie dokumentu zachowują osobny stan. Czego nie zdefiniuje, czyta ze
+wspólnych zmiennych globalnych (biblioteki Lua, <code>display</code>, <code>rmlui</code>).
+Dokumenty dzielą się czymś celowo przez <code>_G</code> (<code>_G.nazwa = wartość</code>,
+czytane jako <code>nazwa</code>) albo moduł (<code>require</code>). Lua działa z limitem czasu.
+(Ten przykład, z2_drzwi_lua.rml, jest też w wersji bez Lua:
 z2_drzwi.rml robi to samo funkcją <code>cycle</code>.)</p>
 </section><section id="6-co-dokument-moze-odczytac" class="doc-section"><h2><a class="anchor" href="#6-co-dokument-moze-odczytac">6. Co dokument może odczytać</a></h2><p>Każdy dokument:</p>
 
@@ -937,8 +944,9 @@ sygnalizatorach, przejazdach kolejowych ani innych obiektach z kształtami.</li>
 <code>.sd</code>.</li>
 <li>Odświeżanie wyświetlacza liczy czas rzeczywisty: podczas pauzy
 wyświetlacz zegara wciąż jest rysowany ponownie (ten sam obraz).</li>
-<li>Jeszcze nie: wyświetlacze w kabinie (ekrany kabiny, CVF) i klikanie w
-wyświetlacz; oba przyjdą później.</li>
+<li>Jeszcze nie: ekrany kabiny CVF. W czasie chodzenia można się przyglądać
+i dotykać tylko prostokątów (wyświetlacz na podmienionej teksturze
+później).</li>
 </ul>
 
 </section></main>

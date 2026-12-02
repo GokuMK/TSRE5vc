@@ -828,6 +828,12 @@ private:
     Eng *drivenCabEng();
     bool cabViewProjection(const Eng *eng, QMatrix4x4 &out);
     bool cabRay(const Eng *eng, const QPointF &pixel, float *origin, float *direction);
+    // The ray through a pixel (device pixels from the top left) of a
+    // view-projection: from the near plane, as long as to the far one.
+    bool rayThrough(const QMatrix4x4 &viewProjection, const QPointF &pixel, float *origin, float *direction);
+    // The ray through a pixel of the view as drawn (its zoom), in the view's
+    // space: the route displays' squares' (task scripting 13).
+    bool viewRay(const QPointF &pixel, float *origin, float *direction);
     bool cabPress(QMouseEvent *event);
     bool cabDrag(QMouseEvent *event);
     bool cabRelease(QMouseEvent *event);
@@ -904,8 +910,24 @@ private:
     // mouse looked at (false for none); the camera taken to look from
     // `eye` along `forward` (the view's space) at `document`, the view
     // zoomed by `zoom`.
-    bool useKeyPress();
+    bool useKeyPress(QKeyEvent *event);
     bool useKeyRelease();
+    // E while at a display (task scripting 13): its press went to the
+    // document looked at; its release still to go there.
+    bool useKeyTyping = false;
+    void releaseTypedKey();
+    // In a cab, the mouse over a display other than `looked`.
+    bool cabOtherDisplay(const std::shared_ptr<Ui::DisplayDocument> &looked);
+    // The mouse while a walking player looks at a route display (task
+    // scripting 13): its document's hover, press, release, wheel (the
+    // cursor's ray met with its squares); true while the look takes the
+    // mouse. The pointer was captured as the look began: captured again
+    // as it ends. The document pressed, where; hovered.
+    bool walkLookMouse(QEvent::Type type, const QPointF &pixel, float wheel = 0.0f);
+    bool focusRecapture = false;
+    bool walkTouching = false;
+    bool walkHovering = false;
+    QPointF walkTouchAt;
     bool focusCabDisplay(Eng *eng, const QPointF &pixel);
     bool focusOn(const float *eye, const float *forward, float zoom,
                  const std::shared_ptr<Ui::DisplayDocument> &document, Eng *eng, bool walking);

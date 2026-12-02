@@ -105,6 +105,15 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   documents' pictures unchanged. With it, `TSRE_DISPLAY_LOG` (a display's
   redraw cost).
 
+- [ ] `13-nebula-route-display.md` (the user's go 2026-12-02; built on
+  `feature/nebula-display`, not merged): a Lua environment per document
+  (documents' globals their own; `tsre-device.lua` shares its two through
+  `_G`); the mouse on a route display looked at while walking; E typed
+  while looking (held: out); the user's Nebula desktop as TSRE's shared
+  `nebula.rml` (an ad board crashed onto its desktop), shown on EUROPE1 for
+  the test; `displayupdate`'s `real` seconds. Fixed with it: task 12's QRhi
+  display stencil (made after its pass: no masks on Vulkan in the game).
+
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
   messages as one list, `train.messages`, instead of an event each;

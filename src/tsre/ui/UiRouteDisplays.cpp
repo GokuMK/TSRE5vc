@@ -239,6 +239,28 @@ RouteDisplays::Looked RouteDisplays::lookedAt(const float *origin, const float *
     return best;
 }
 
+bool RouteDisplays::touchedAt(const std::shared_ptr<DisplayDocument> &document, const float *origin,
+                              const float *direction, float &x, float &y) const {
+    bool found = false;
+    float nearest = 0.0f;
+    for (const Square &square : squaresDrawn) {
+        if (document == nullptr || square.document.lock() != document)
+            continue;
+        QMatrix4x4 m;
+        std::copy(square.matrix, square.matrix + 16, m.data());
+        float distance = 0.0f, px = 0.0f, py = 0.0f;
+        if (!ShapeDisplays::hitSquare(m, square.size, origin, direction, distance, px, py))
+            continue;
+        if (!found || distance < nearest) {
+            found = true;
+            nearest = distance;
+            x = px;
+            y = py;
+        }
+    }
+    return found;
+}
+
 std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned int stateId, int tileX, int tileY,
                                                    const float *matrix, int train, int car, int standing,
                                                    const QVector<::ShapeDisplays::Display> *described) {
