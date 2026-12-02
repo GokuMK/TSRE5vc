@@ -96,6 +96,15 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   OR_PSK's mirrors, mirrors found at load (with shapes task 19's hook),
   route cameras.
 
+- [ ] `12-ui-clip-masks.md` (the user's go 2026-12-02, "qrhi first"; built
+  on `feature/ui-clip-masks`, not merged): RmlUi's clip masks (content
+  clipped inside a transformed or rounded element), task 01's left-out;
+  found with the user's Nebula desktop, a display stress test. QRhi, then
+  OpenGL; a display's texture gets a stencil only when its document needs
+  one; each mask a stencil value of its own (no clear for each). Our
+  documents' pictures unchanged. With it, `TSRE_DISPLAY_LOG` (a display's
+  redraw cost).
+
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
   messages as one list, `train.messages`, instead of an event each;
@@ -130,5 +139,7 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   vehicle definitions).
 - Advanced signal scripts in Lua (MSTS `sigscr` stays on its own
   interpreter).
-- Game menus and dialogs in RmlUi; RmlUi's clip masks, filters and
-  gradients when a document needs them.
+- Game menus and dialogs in RmlUi; RmlUi's filters (layers) and shader
+  gradients (`linear-gradient` and the like; `vertical-gradient` and
+  `horizontal-gradient` work) when a document needs them; clip masks are
+  task 12.

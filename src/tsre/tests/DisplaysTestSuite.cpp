@@ -307,6 +307,62 @@ img, div { position: absolute; }
 <body data-model="display" ondisplayupdate="document:GetElementById('value').style['background-color'] = event.parameters.time >= 43200 and '#ff00ff' or '#00ff00'"><img id="corner" src="blue.png"/><div id="value"></div></body>
 </rml>)";
 
+// Clip masks (task scripting 12), 64 x 64 on black: a rounded box (green),
+// a box turned 45 degrees (red), and a turned box inside a rounded one
+// (blue: RmlUi intersects the two masks). Each box's content is larger than
+// it, so only a mask keeps it inside.
+const char *ClipDocument = R"(<rml>
+<head>
+<style>
+body { width: 64px; height: 64px; background-color: #000000; }
+div { display: block; }
+#round { position: absolute; left: 0px; top: 0px; width: 16px; height: 16px; border-radius: 8px; overflow: hidden; }
+#round div { width: 48px; height: 48px; background-color: #00ff00; }
+#turned { position: absolute; left: 24px; top: 24px; width: 24px; height: 24px; overflow: hidden; transform: rotate(45deg); }
+#turned div { width: 48px; height: 48px; margin-left: -12px; margin-top: -12px; background-color: #ff0000; }
+#outer { position: absolute; left: 40px; top: 0px; width: 24px; height: 20px; border-radius: 10px; overflow: hidden; }
+#inner { position: absolute; left: 0px; top: 4px; width: 12px; height: 12px; overflow: hidden; transform: rotate(45deg); }
+#inner div { width: 48px; height: 48px; margin-left: -18px; margin-top: -18px; background-color: #0000ff; }
+</style>
+</head>
+<body><div id="round"><div></div></div><div id="turned"><div></div></div><div id="outer"><div id="inner"><div></div></div></div></body>
+</rml>)";
+
+// More clip masks than a stencil's values (task scripting 12): 320 rounded
+// boxes, 8 x 8 on a 20 x 16 grid (160 x 128), each with larger green
+// content; past the 255th mask the stencil is cleared and counted again.
+QByteArray manyMasksDocument() {
+    QByteArray rml = "<rml><head><style>body { width: 160px; height: 128px; background-color: #000000; }"
+                     "div { display: block; } .box { position: absolute; width: 8px; height: 8px; "
+                     "border-radius: 4px; overflow: hidden; } .box div { width: 16px; height: 16px; "
+                     "margin-left: -4px; margin-top: -4px; background-color: #00ff00; }</style></head><body>";
+    for (int i = 0; i < 320; ++i)
+        rml += QString("<div class=\"box\" style=\"left: %1px; top: %2px;\"><div></div></div>")
+                       .arg(i % 20 * 8).arg(i / 20 * 8).toUtf8();
+    return rml + "</body></rml>";
+}
+
+// The many boxes' first, the 257th (the stencil cleared before it) and the
+// last: corners outside, middles green.
+bool manyMasksClipped(const QByteArray &rows, QString &seen) {
+    seen.clear();
+    bool ok = rows.size() == 160 * 128 * 4;
+    for (int box : {0, 256, 319}) {
+        const int x = box % 20 * 8, y = box / 20 * 8;
+        if (!ok)
+            break;
+        const auto *p = reinterpret_cast<const unsigned char *>(rows.constData());
+        const auto pixel = [&](int px, int py) {
+            const unsigned char *q = p + (size_t(py) * 160 + px) * 4;
+            return std::array<int, 4>{q[0], q[1], q[2], q[3]};
+        };
+        const auto c = pixel(x, y), m = pixel(x + 4, y + 4);
+        seen += QString("%1: (%2 %3 %4) (%5 %6 %7) ").arg(box).arg(c[0]).arg(c[1]).arg(c[2]).arg(m[0]).arg(m[1]).arg(m[2]);
+        ok = ok && c[0] < 40 && c[1] < 40 && c[2] < 40 && m[1] > 215 && m[0] < 40 && m[2] < 40;
+    }
+    return ok;
+}
+
 using Pixel = std::array<int, 4>;
 
 bool looks(const Pixel &pixel, int r, int g, int b) {
@@ -1247,7 +1303,172 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
     context.doneCurrent();
 }
 
-void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPath) {
+// Clip masks drawn by OpenGL (task scripting 12): a display's texture gets a
+// stencil with the first list holding them; content kept inside its rounded
+// or turned box, and inside both.
+void checkOpenGlClipMasks(TokenTest::Suite &test, const QString &clipPath, const QString &manyPath) {
+    QOpenGLContext context;
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CompatibilityProfile);
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create()) {
+        test.check(false, "OpenGL: an offscreen context (clip masks)");
+        return;
+    }
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface)) {
+        test.check(false, "OpenGL: an offscreen context (clip masks)");
+        return;
+    }
+    QOpenGLExtraFunctions *f = context.extraFunctions();
+    {
+        OpenGL3Renderer renderer;
+        Ui::Display display(64, 64);
+        const bool loaded = display.load(clipPath);
+        display.update();
+        const unsigned int texture = display.draw(renderer);
+        const QByteArray rows = texture != 0 ? readGl(f, texture, 0, 64, 64) : QByteArray();
+        const bool ok = loaded && rows.size() == 64 * 64 * 4 && looks(at(rows, 64, 1, 1), 0, 0, 0)
+                && looks(at(rows, 64, 26, 26), 0, 0, 0) && looks(at(rows, 64, 56, 10), 0, 0, 0)
+                && looks(at(rows, 64, 8, 8), 0, 255, 0) && looks(at(rows, 64, 36, 36), 255, 0, 0)
+                && looks(at(rows, 64, 46, 10), 0, 0, 255);
+        Ui::Display many(160, 128);
+        const bool manyLoaded = many.load(manyPath);
+        many.update();
+        const unsigned int manyTexture = many.draw(renderer);
+        QString manySeen;
+        const bool manyClipped = manyLoaded && manyTexture != 0
+                && manyMasksClipped(readGl(f, manyTexture, 0, 160, 128), manySeen);
+        test.check(manyClipped, "OpenGL: 320 clip masks, past the stencil's 255 values (cleared, counted again): "
+                                        + manySeen);
+        many.release(renderer);
+        test.check(ok, "OpenGL: clip masks, content kept inside a rounded box, a turned box and a turned box in a "
+                       "rounded one (outside, then the middles): "
+                               + (rows.isEmpty() ? QString("no texture")
+                                                 : text(at(rows, 64, 1, 1)) + " " + text(at(rows, 64, 26, 26)) + " "
+                                                           + text(at(rows, 64, 56, 10)) + " | "
+                                                           + text(at(rows, 64, 8, 8)) + " "
+                                                           + text(at(rows, 64, 36, 36)) + " "
+                                                           + text(at(rows, 64, 46, 10))));
+        display.release(renderer);
+    }
+    context.doneCurrent();
+}
+
+// Clip masks drawn by QRhi (task scripting 12): with a stencil the content
+// stays inside its rounded or turned box (and inside both, nested); without
+// one, as before the task, it does not (the check tells the two apart).
+void checkRhiClipMasks(TokenTest::Suite &test, QRhi *rhi, const QString &clipPath, const QString &manyPath) {
+    const QString backend = QString::fromLatin1(rhi->backendName());
+    Ui::Display display(64, 64);
+    const bool loaded = display.load(clipPath);
+    const QSize size(64, 64);
+    const unsigned int handle = RhiTextures::createTarget(64, 64);
+    QRhiTexture *texture = RhiTextures::texture(handle);
+    std::unique_ptr<QRhiRenderBuffer> depthStencil(rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, size));
+    depthStencil->create();
+    std::unique_ptr<QRhiTextureRenderTarget> target(
+            texture != nullptr ? rhi->newTextureRenderTarget(QRhiTextureRenderTargetDescription(
+                                         QRhiColorAttachment(texture), depthStencil.get()))
+                               : nullptr);
+    std::unique_ptr<QRhiRenderPassDescriptor> pass(target ? target->newCompatibleRenderPassDescriptor() : nullptr);
+    if (target) {
+        target->setRenderPassDescriptor(pass.get());
+        target->create();
+    }
+    auto drawer = std::make_unique<RhiUiDrawer>(rhi);
+    const auto draw = [&](bool stencil, QByteArray &rows) {
+        display.update();
+        UiDrawList &list = display.render();
+        QRhiCommandBuffer *cb = nullptr;
+        if (!target || rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess)
+            return false;
+        QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+        drawer->prepare(list, batch, pass.get(), size, [](int, bool &) { return nullptr; }, true, stencil);
+        cb->beginPass(target.get(), QColor::fromRgbF(0.0f, 0.0f, 0.0f, 0.0f), {1.0f, 0}, batch);
+        drawer->record(cb);
+        cb->endPass();
+        rhi->endOffscreenFrame();
+        return RhiTextures::readBack(handle, rows) == RhiTextures::Contents::Rgba8 && list.clipMasks;
+    };
+    // Outside the rounded corner; outside the turned box (inside its
+    // unturned square); inside the outer box, outside the inner turned one;
+    // and the middles.
+    const auto describe = [](const QByteArray &rows) {
+        return text(at(rows, 64, 1, 1)) + " " + text(at(rows, 64, 26, 26)) + " " + text(at(rows, 64, 56, 10)) + " | "
+                + text(at(rows, 64, 8, 8)) + " " + text(at(rows, 64, 36, 36)) + " " + text(at(rows, 64, 46, 10));
+    };
+    QByteArray rows;
+    const bool masked = draw(true, rows);
+    const bool middles = looks(at(rows, 64, 8, 8), 0, 255, 0) && looks(at(rows, 64, 36, 36), 255, 0, 0)
+            && looks(at(rows, 64, 46, 10), 0, 0, 255);
+    const bool clipped = looks(at(rows, 64, 1, 1), 0, 0, 0) && looks(at(rows, 64, 26, 26), 0, 0, 0)
+            && looks(at(rows, 64, 56, 10), 0, 0, 0);
+    test.check(loaded && masked && middles && clipped,
+               "QRhi " + backend + ": clip masks, content kept inside a rounded box, a turned box and a turned box "
+                                   "in a rounded one (outside, then the middles): " + describe(rows));
+    QByteArray plain;
+    const bool unmasked = draw(false, plain) && looks(at(plain, 64, 1, 1), 0, 255, 0)
+            && looks(at(plain, 64, 26, 26), 255, 0, 0) && looks(at(plain, 64, 56, 10), 0, 0, 255);
+    test.check(unmasked, "QRhi " + backend + ": the same without a stencil, unclipped (as before task 12): "
+                                 + describe(plain));
+    drawer.reset();
+    target.reset();
+    pass.reset();
+    depthStencil.reset();
+    RhiTextures::release(handle);
+    {
+        // More masks than the stencil's values.
+        Ui::Display many(160, 128);
+        const bool manyLoaded = many.load(manyPath);
+        const QSize manySize(160, 128);
+        const unsigned int manyHandle = RhiTextures::createTarget(160, 128);
+        QRhiTexture *manyTexture = RhiTextures::texture(manyHandle);
+        std::unique_ptr<QRhiRenderBuffer> manyStencil(rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, manySize));
+        manyStencil->create();
+        std::unique_ptr<QRhiTextureRenderTarget> manyTarget(
+                manyTexture != nullptr ? rhi->newTextureRenderTarget(QRhiTextureRenderTargetDescription(
+                                                 QRhiColorAttachment(manyTexture), manyStencil.get()))
+                                       : nullptr);
+        std::unique_ptr<QRhiRenderPassDescriptor> manyPass(manyTarget ? manyTarget->newCompatibleRenderPassDescriptor()
+                                                                      : nullptr);
+        bool drawn = false;
+        QByteArray manyRows;
+        auto manyDrawer = std::make_unique<RhiUiDrawer>(rhi);
+        if (manyTarget) {
+            manyTarget->setRenderPassDescriptor(manyPass.get());
+            manyTarget->create();
+            many.update();
+            UiDrawList &list = many.render();
+            QRhiCommandBuffer *cb = nullptr;
+            if (rhi->beginOffscreenFrame(&cb) == QRhi::FrameOpSuccess) {
+                QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+                manyDrawer->prepare(list, batch, manyPass.get(), manySize, [](int, bool &) { return nullptr; }, true,
+                                    true);
+                cb->beginPass(manyTarget.get(), QColor::fromRgbF(0.0f, 0.0f, 0.0f, 0.0f), {1.0f, 0}, batch);
+                manyDrawer->record(cb);
+                cb->endPass();
+                rhi->endOffscreenFrame();
+                drawn = RhiTextures::readBack(manyHandle, manyRows) == RhiTextures::Contents::Rgba8;
+            }
+        }
+        QString manySeen;
+        const bool manyClipped = manyLoaded && drawn && manyMasksClipped(manyRows, manySeen);
+        test.check(manyClipped, "QRhi " + backend + ": 320 clip masks, past the stencil's 255 values (cleared, "
+                                                     "counted again): " + manySeen);
+        manyDrawer.reset();
+        manyTarget.reset();
+        manyPass.reset();
+        manyStencil.reset();
+        RhiTextures::release(manyHandle);
+    }
+}
+
+void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPath, const QString &clipPath,
+              const QString &manyPath) {
     // On OpenGL (core.rendering.rhiApi=opengl) QRhi takes GLSL 330 shaders,
     // TSRE's, only from a core profile context; the default format the app
     // sets asks for none.
@@ -1363,6 +1584,7 @@ void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPa
     target.reset();
     pass.reset();
     RhiTextures::release(handle);
+    checkRhiClipMasks(test, rhi, clipPath, manyPath);
 }
 
 // Cameras and mirrors (task scripting 11): their .sd blocks (both readers),
@@ -2516,6 +2738,9 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     const QString luaDataPath = write("lua-data.rml", LuaDataDocument);
     const QString presetPath = write("preset.rml", PresetDocument);
     const QString gamePath = write("game.rml", GameDocument);
+    const QString clipPath = write("clip.rml", ClipDocument);
+    const QByteArray manyDocument = manyMasksDocument();
+    const QString manyPath = write("clip-many.rml", manyDocument.constData());
     write("impostor.rml", ImpostorTemplate);
     const QString impostorPath = write("own-template.rml", ImpostorDocument);
     // A route's document and its picture, in their folders.
@@ -2542,10 +2767,11 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkSquareHits(test);
     checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath, keysPath,
                 viewPath, luaDataPath);
+    checkOpenGlClipMasks(test, clipPath, manyPath);
     checkDisplayFocus(test);
     checkDeviceStart(test, presetPath, impostorPath);
     checkDeviceGame(test, gamePath);
-    checkRhi(test, path, viewPath);
+    checkRhi(test, path, viewPath, clipPath, manyPath);
 
     Ui::Runtime::stop();
     RhiContext::shutdown();

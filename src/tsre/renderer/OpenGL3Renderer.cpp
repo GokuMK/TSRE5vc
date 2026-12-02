@@ -1487,6 +1487,8 @@ void OpenGL3Renderer::renderFrame(){
     Renderer::renderFrame();
 }
 
+// The view's documents (the HUD, menus): clip masks where the bound
+// framebuffer has a stencil (QOpenGLWidget's has a depth-stencil buffer).
 void OpenGL3Renderer::drawUi(UiDrawList &list){
     uiDrawer.draw(list, [](int textureId, unsigned int &texture) {
         return resolveTexLibTexture(textureId, texture);
@@ -1535,6 +1537,21 @@ unsigned int OpenGL3Renderer::drawUiTexture(UiDrawList &list, unsigned int textu
         }
         uiTextureContext = context;
         found = uiTextures.emplace(texture, made).first;
+    }
+    // Clip masks (task scripting 12): a depth-stencil buffer the first time
+    // its list holds them (the drawer clears and uses its stencil).
+    if(list.clipMasks && found->second.stencil == 0){
+        GLint renderbuffer = 0, framebuffer = 0;
+        f->glGetIntegerv(GL_RENDERBUFFER_BINDING, &renderbuffer);
+        f->glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
+        f->glGenRenderbuffers(1, &found->second.stencil);
+        f->glBindRenderbuffer(GL_RENDERBUFFER, found->second.stencil);
+        f->glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, list.width, list.height);
+        f->glBindFramebuffer(GL_FRAMEBUFFER, found->second.framebuffer);
+        f->glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                                     found->second.stencil);
+        f->glBindFramebuffer(GL_FRAMEBUFFER, GLuint(framebuffer));
+        f->glBindRenderbuffer(GL_RENDERBUFFER, GLuint(renderbuffer));
     }
     // Drawn in the middle of a frame: the bindings the drawer changes put
     // back after it (the renderer's vertex array, program and textures).
@@ -1692,6 +1709,8 @@ void OpenGL3Renderer::releaseUiTexture(unsigned int texture){
     QOpenGLContext *context = QOpenGLContext::currentContext();
     if(context != NULL && context == uiTextureContext){
         context->functions()->glDeleteFramebuffers(1, &found->second.framebuffer);
+        if(found->second.stencil != 0)
+            context->functions()->glDeleteRenderbuffers(1, &found->second.stencil);
         context->functions()->glDeleteTextures(1, &texture);
     }
     uiTextures.erase(found);

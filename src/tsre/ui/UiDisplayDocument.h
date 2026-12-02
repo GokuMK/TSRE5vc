@@ -32,6 +32,8 @@ namespace Sim {
 struct TrackAhead;
 }
 
+struct UiDrawList;
+
 namespace Ui {
 
 class Display;
@@ -247,6 +249,9 @@ public:
     void draw(Renderer &renderer, const QDateTime &now, const Data &data);
     // 0 until drawn.
     unsigned int texture() const;
+    // Its document rendered again into its draw list, as its last draw left
+    // it (tools: display-render's QRhi pictures); null before it loads.
+    UiDrawList *drawList();
     // Its device's start (task scripting 08); null until it loads.
     const DeviceStart *deviceStart() const { return start.get(); }
     // The texture freed by the renderer that made it; the document stays
