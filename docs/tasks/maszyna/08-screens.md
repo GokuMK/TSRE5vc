@@ -1296,6 +1296,36 @@ the Impuls's review from it and the Elf's.
         (`noswap` for EMUs and the ET41) and by the sender's cab end
         (Mover.cpp `PantValve`); TSRE passes `pantograph1` and `2` as
         numbered, as Open Rails does.
+      - **The documents** (work folder, kits dated 20261202, the older
+        kept; rendered against MaSzyna's frames, not yet live):
+        - EN57AL: its doors page in cab B now as its script draws it
+          (`screen_en57al.py` 1942-2104: each car's own left on the top
+          row, cars counted from the active cab, never turned by `cab`; so
+          in cab B the top row is the driver's right); a unit turned
+          against unit 1 (by its cars' names) takes the other side; the
+          cars keep their real letters (MaSzyna's picture always prints Ra
+          by the cab). The status strip was already as its script draws it.
+        - EN57AKL: the strip a symbol per real door; with no MaSzyna types
+          on a unit's cars, cab B no longer draws the unit from the driver's
+          end (the spec's view).
+        - Elf TFT (22WE, 34WE, 27WE): each unit's marks with two units at
+          MaSzyna's places (`en76ks_renderer.py` 649-838, `en96`, `skm`),
+          from each car's own values counted from the driver's end, those
+          TSRE lacks dark (spring brakes, earthing, 400 V, faults); the
+          force and current bars the driver's unit summed (each car's
+          `force` times its own `direction`, so a unit coupled the other
+          way pulls +), the lines under them as MaSzyna lays them out
+          (one unit: each motor car's own; two: each unit's); the summed
+          bars peg at full power on MaSzyna's ±100 kN and 700 A scales
+          (22WE 2 × 100 kN, up to 2 × 430 A). MaSzyna's second current
+          line repeats car 1's (1427-1428, taken for a slip): car D's here.
+        - Redraws every 0.25 s (`RefreshRate` in 22 cab `.sd` squares, as
+          their `.mmd`'s `pyscreenupdatetime: 250`; the KW, KW-1P4 and
+          22WEc 0.2, MaSzyna's default 200 ms without one).
+        - V max on the 22WEc's and 27WEb's screens from `car.maxSpeed`,
+          MaSzyna's fixed number while it is 0.
+        - The EN71AKS document copes with one pantograph a car as it was
+          (a missing value reads off); only its comment changed.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,
