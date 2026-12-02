@@ -438,6 +438,11 @@ In task 02 (the user, 2026-11-17). The review (section 6) found:
   and never shipped with a route); users by name, room for each user's
   permissions; plain passwords (the admin hands them out). `--users
   <file>` overrides.
+- **The status before a login** (explore task 08, 2026-12-02): any server
+  tells anyone who asks its route, its run's name, file, time and mode,
+  how many players are in and whether only registered users may log in;
+  no names. A setting for a private server to keep it to itself is for
+  later (the user, 2026-12-02: "for now, a note for the future").
 
 ### Afterwards: the editor over the server
 The user's point 6, a set of its own after task 07:
@@ -524,10 +529,16 @@ The user's point 6, a set of its own after task 07:
   into main 5934a462 (2026-12-02): the Character record, the frames' characters, others drawn with
   their owners' clips and names (grey when left), one connection a
   registered user.
-- [ ] After task 07 works: the interface, Explore mode's Multiplayer (a
+- [x] After task 07 works: the interface, Explore mode's Multiplayer (a
   server's address and login, the server's route and run, Drive, Join,
   Walk; the user, 2026-12-01). Runs still start from the server's
-  console: enough for now (the user, 2026-12-01).
+  console: enough for now (the user, 2026-12-01). Built as
+  [explore task 08](../explore/08-multiplayer.md), merged into main
+  762745fc (2026-12-02), with the server's status before a login and the
+  console's `kick <user> [message]`.
+- [ ] Later (the user, 2026-12-02): **a private server's status.** A
+  setting to answer the status before a login with nothing, or only to
+  logged-in users (see Security, "The status before a login").
 
 Each task's doc is written when it starts, with its design and checks.
 

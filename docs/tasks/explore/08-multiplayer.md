@@ -329,6 +329,9 @@ list but question of the cost to ask every server on the list."
   "Off: Connection refused".
 - `src/explore/ExploreServerStatus.{h,cpp}`: `ServerStatus`,
   `StatusProbe::ask` (4 s without an answer: off).
+- **Later** (the user, 2026-12-02: "for now, a note for the future"): a
+  server setting to keep its status from those not logged in, for
+  private servers; noted in the server roadmap.
 
 ### Checks
 - `explore-window`: 97 (27 new): the Multiplayer item in the menu's keys;
