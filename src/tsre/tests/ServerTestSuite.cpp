@@ -1358,10 +1358,11 @@ int TsreTests::runServerSuite(bool verbose) {
     check(server.waitOutput("Unsaved:", from) && server.output.indexOf("Route: " + RouteName, from) >= 0,
           "console: status");
     from = server.output.size();
-    server.command("kick alice2");
+    server.command("kick alice2 The server restarts at 20:00, back in 5 minutes");
     check(alice2.waitText("kicked") && waitFor([&] { return alice2.closed; }, 5000)
-                  && server.waitOutput("Kicked alice2", from),
-          "console: kick (the user is told)");
+                  && server.waitOutput("Kicked alice2", from)
+                  && alice2.last("kicked").contains("The server restarts at 20:00, back in 5 minutes"),
+          "console: kick with a message (the user is told it): " + alice2.last("kicked"));
 
     // The save: holes closed in the file only.
     from = server.output.size();

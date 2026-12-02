@@ -364,7 +364,7 @@ void RouteEditorServer::printHelp(){
           << "  help          this list\n"
           << "  status        the route, the users, the unsaved changes\n"
           << "  users         the users, where they are and what they did last\n"
-          << "  kick <user>   disconnects a user (who does not reconnect on its own)\n"
+          << "  kick <user> [message]   disconnects a user (who does not reconnect on its own), the message shown to it\n"
           << "  save          saves the route, and says what it wrote\n"
           << "  quit          stops the server (unsaved changes are lost)\n";
     if (simulation != NULL)
@@ -389,11 +389,15 @@ void RouteEditorServer::printStatus(){
         simulation->status();
 }
 
-void RouteEditorServer::kick(const QString &username){
+void RouteEditorServer::kick(const QString &username, const QString &message){
+    // The admin's own words shown to the user (task explore 08), else the
+    // console named.
+    const QString why = message.trimmed().isEmpty() ? QString("kicked from the server's console")
+                                                    : printable(message.trimmed(), 300);
     foreach (ClientInfo *value, clients) {
         if(value == NULL || !value->loggedIn || value->username != username)
             continue;
-        sendUtf16Message(value->socket, "kicked ( \"kicked from the server's console\" )\n");
+        sendUtf16Message(value->socket, "kicked ( \"" + NetworkMessage::quoted(why) + "\" )\n");
         value->socket->flush();
         value->closing = true;
         value->socket->close(QWebSocketProtocol::CloseCodeNormal, "kicked");
@@ -452,7 +456,8 @@ void RouteEditorServer::readCommand(QString val){
     } else if (command == "status") {
         printStatus();
     } else if (command == "kick") {
-        kick(argument);
+        // kick <user> [message]: names are letters and digits only.
+        kick(argument.section(' ', 0, 0), argument.section(' ', 1).trimmed());
     } else if (command == "help" || command == "?") {
         printHelp();
     } else if (simulation != NULL && simulation->console(command, argument)) {

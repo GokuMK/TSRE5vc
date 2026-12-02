@@ -1798,8 +1798,8 @@ Consist with this file name already exist. Overwrite?
     <message id="route.editor.activity.tools.button.simulation.join">
         <location filename="../src/routeEditor/ActivityTools.cpp" line="1147"/>
         <location filename="../src/routeEditor/activity/ActivityTimetableWindow.cpp" line="1145"/>
-        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2471"/>
-        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2491"/>
+        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2472"/>
+        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2492"/>
         <source>Join</source>
         <translation>Join</translation>
     </message>
@@ -19931,7 +19931,7 @@ Missing local elevation files (downloaded automatically when supported):
     </message>
     <message id="ui.explore.mp.connecting">
         <location filename="../src/explore/ExploreMultiplayer.cpp" line="844"/>
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1170"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1191"/>
         <source>Connecting to %1: %2 s</source>
         <translation>Connecting to %1: %2 s</translation>
     </message>
@@ -19981,6 +19981,26 @@ Missing local elevation files (downloaded automatically when supported):
         <location filename="../src/explore/ExploreMultiplayer.cpp" line="1136"/>
         <source>Connected again: the route is read again from the server; choose again.</source>
         <translation>Connected again: the route is read again from the server; choose again.</translation>
+    </message>
+    <message id="ui.explore.mp.kicked">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1152"/>
+        <source>The server disconnected you: %1</source>
+        <translation>The server disconnected you: %1</translation>
+    </message>
+    <message id="ui.explore.mp.refused">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1154"/>
+        <source>The server refused you: %1</source>
+        <translation>The server refused you: %1</translation>
+    </message>
+    <message id="ui.explore.mp.connection.lost">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1169"/>
+        <source>The connection to the server was lost; trying again.</source>
+        <translation>The connection to the server was lost; trying again.</translation>
+    </message>
+    <message id="ui.explore.mp.connection.back">
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1171"/>
+        <source>Connected to the server again.</source>
+        <translation>Connected to the server again.</translation>
     </message>
     <message id="ui.explore.error.activity">
         <location filename="../src/explore/ExploreRun.cpp" line="550"/>

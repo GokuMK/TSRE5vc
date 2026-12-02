@@ -87,6 +87,11 @@ public:
     // after it, no reconnect, the view's run a local session's again now.
     void end();
     State state() const { return currentState; }
+    // Why the server ended this connection, in its own words (a kick's
+    // message, the admin's or "logged in again elsewhere"; a refusal's),
+    // empty for none; whether it was a kick (task explore 08).
+    const QString &reason() const { return serverReason; }
+    bool kicked() const { return kickedOut; }
     bool isConnected() const { return currentState == State::Connected; }
     // A received message is being applied: what applying it changes is not
     // sent back (the receive rule).
@@ -165,6 +170,8 @@ private:
     QString password;
     QString url;
     State currentState = State::Connecting;
+    QString serverReason;
+    bool kickedOut = false;
     bool routeRequested = false;
     bool applying = false;
     bool editPermitted = false;

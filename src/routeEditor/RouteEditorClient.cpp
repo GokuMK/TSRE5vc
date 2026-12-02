@@ -752,7 +752,9 @@ void RouteEditorClient::readUtf16Message(QWebSocket *client, FileBuffer* data) {
             readWelcome(data);
         } else if (sh == ("refused")) {
             // No retry: the server would refuse again.
-            const QString text = "The server " + url + " refused this client: " + ParserX::GetStringInside(data) + ".";
+            serverReason = ParserX::GetStringInside(data);
+            kickedOut = false;
+            const QString text = "The server " + url + " refused this client: " + serverReason + ".";
             currentState = State::Refused;
             if (!routeRequested) {
                 emit loginFailed(text);
@@ -772,7 +774,9 @@ void RouteEditorClient::readUtf16Message(QWebSocket *client, FileBuffer* data) {
             emit loginFailed("The server refused the login: wrong user name or password.");
         } else if (sh == ("kicked")) {
             currentState = State::Refused;
-            const QString text = "The server disconnected you (" + ParserX::GetStringInside(data)
+            serverReason = ParserX::GetStringInside(data);
+            kickedOut = true;
+            const QString text = "The server disconnected you (" + serverReason
                     + "). Edits are refused; the client does not reconnect.";
             ErrorMessagesLib::PushErrorMessage(new ErrorMessage(
                     ErrorMessage::Type_Warning, ErrorMessage::Source_Editor, text));

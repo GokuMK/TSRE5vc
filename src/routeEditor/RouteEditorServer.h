@@ -157,7 +157,9 @@ private:
     void listUsers();
     void printStatus();
     void printHelp();
-    void kick(const QString &username);
+    // `message`: shown to the user (task explore 08); empty: the console
+    // named.
+    void kick(const QString &username, const QString &message = QString());
     void save();
     ConsoleThread *c = NULL;
     QMap<QString, QString> usersAuth;

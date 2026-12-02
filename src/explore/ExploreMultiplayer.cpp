@@ -1143,21 +1143,42 @@ bool Multiplayer::connectNow() {
     });
     connect(client, &RouteEditorClient::connectionChanged, this, [this, client](bool, QString message) {
         Data &m = *d;
-        // A kick, or a refusal after the login: no reconnect.
+        // A kick, or a refusal after the login: no reconnect; the server's
+        // own words shown (not the editor's text).
         if (m.client == client && client->state() == RouteEditorClient::State::Refused) {
-            QTimer::singleShot(0, this, [this, client, message] {
+            QString why = message;
+            if (!client->reason().isEmpty()) {
+                //% "The server disconnected you: %1"
+                const QString kicked = qtTrId("ui.explore.mp.kicked").arg(client->reason());
+                //% "The server refused you: %1"
+                const QString refused = qtTrId("ui.explore.mp.refused").arg(client->reason());
+                why = client->kicked() ? kicked : refused;
+            }
+            QTimer::singleShot(0, this, [this, client, why] {
                 if (d->client == client)
-                    disconnect(message);
+                    disconnect(why);
             });
             return;
         }
-        m.status = message;
+        qInfo().noquote() << "Explore: the connection:" << message;
+        // Explore's own words (the client's are the editor's: edits
+        // refused): lost and trying again, or back (the route then read
+        // again, the run chosen again: routeReplacing says so).
+        const bool lost = client->state() != RouteEditorClient::State::Connected;
+        //% "The connection to the server was lost; trying again."
+        const QString lostText = qtTrId("ui.explore.mp.connection.lost");
+        //% "Connected to the server again."
+        const QString backText = qtTrId("ui.explore.mp.connection.back");
+        const QString text = lost ? lostText : backText;
+        if (lost || m.status.isEmpty())
+            m.status = text;
         m.refresh();
         if (m.handlers.notice)
-            m.handlers.notice(message);
+            m.handlers.notice(text);
     });
     connect(client, &RouteEditorClient::noticeShown, this, [this](QString message) {
         Data &m = *d;
+        qInfo().noquote() << "Explore: the server's notice:" << message;
         if (m.phase != Data::Phase::In)
             m.status = message;
         m.refresh();

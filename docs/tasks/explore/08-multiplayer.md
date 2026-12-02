@@ -287,9 +287,17 @@ On `feature/explore` (worktree `../TSRE5vc-explore`), from main f9475441.
   through the form's rows (the storages one row, Remove and Connect one
   row), text fields too; Left from a button back to the list; Esc back to
   the menu's item.
-- **The client's own texts** are shown as they are: a kick reads "The
-  server disconnected you (logged in again elsewhere). Edits are refused;
-  the client does not reconnect." (the editor's wording).
+- **A kick's own words** (the user, 2026-12-02: "kick should support
+  custom messages"): the console's `kick <user> [message]` sends the
+  message (printable, at most 300 characters; none: "kicked from the
+  server's console"); the client keeps the server's words for a kick or a
+  refusal (`RouteEditorClient::reason()`, `kicked()`), and explore shows
+  them alone: "The server disconnected you: Maintenance at 21:00, back in
+  ten minutes", "The server disconnected you: logged in again elsewhere"
+  (the editor keeps its own text). The connection's news are logged
+  ("Explore: the connection: ...", "Explore: the server's notice: ...").
+  `server`: the console kick's check sends a message and finds it at the
+  client.
 - **The client's game root** must pass explore mode's root check
   (`GLOBAL/tsection.dat`, as any root does); a root of only the heavy
   folders (a test's client copy) opens the Load window.
@@ -357,3 +365,18 @@ list but question of the cost to ask every server on the list."
   before she connected "players: 0" and "On: PRUDNIK, TT PSK 2026 at
   12:10, running; players: 0 (registered users only)"; bea's with ana in
   "players: 1"; the server's log holds the three logins only.
+- Live, the second script (`~/explore-08/live/run2.sh`, the user's
+  "2 3 1 merge"): the server stopped under ana driving and bea walking:
+  both told at the top of the view "The connection to the server was
+  lost; trying again." (explore's own words; the client's say "edits are
+  refused"); the server started again with the run at 12:12: both back
+  after 16 s of tries, the run left, page 2 with "Connected again: the
+  route is read again from the server; choose again." and the new run's
+  trains. The console's `kick bea Maintenance at 21:00, back in ten
+  minutes`: bea's page 1 "The server disconnected you: Maintenance at
+  21:00, back in ten minutes". ana2 (a game root where PRUDNIK also loads
+  locally) on page 2, then Explore, its remembered timetable train, Start:
+  the server left first, the local run of the same train driven 18 s
+  later. After the reconnect the new server refused two leftovers of the
+  old run (ana's Leave of her train, bea's character's last pose): in the
+  logs only. Not tried: the server switching to another route.
