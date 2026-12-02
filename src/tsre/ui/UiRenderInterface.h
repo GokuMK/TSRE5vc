@@ -94,6 +94,7 @@ private:
     // which value.
     bool clipped = false;
     quint8 clipValue = 0;
+    int nextClipValue = 1;
     static bool clipMasksOn();
 };
 

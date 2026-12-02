@@ -135,6 +135,20 @@ const GlUiDrawer::Geometry *GlUiDrawer::geometryFor(UiDrawList &list, quint64 id
     return &(geometries[id] = geometry);
 }
 
+bool GlUiDrawer::boundStencil(QOpenGLExtraFunctions *f) {
+    GLint framebuffer = 0;
+    f->glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);
+    const GLenum attachment = framebuffer == 0 ? GL_STENCIL : GL_STENCIL_ATTACHMENT;
+    GLint type = GL_NONE, bits = 0;
+    f->glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, attachment,
+                                             GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &type);
+    if (type == GL_NONE)
+        return false;
+    f->glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, attachment,
+                                             GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE, &bits);
+    return bits > 0;
+}
+
 unsigned int GlUiDrawer::textureFor(UiDrawList &list, quint64 id) {
     if (id == 0)
         return white;
@@ -208,6 +222,34 @@ void GlUiDrawer::draw(UiDrawList &list, const LibraryTexture &library, bool topR
     const GLboolean blend = f->glIsEnabled(GL_BLEND);
     const GLboolean cull = f->glIsEnabled(GL_CULL_FACE);
     const GLboolean scissor = f->glIsEnabled(GL_SCISSOR_TEST);
+    // Clip masks (task scripting 12) in the bound framebuffer's stencil,
+    // cleared first; without one they are left out (drawn unclipped).
+    const bool masks = list.clipMasks && boundStencil(f);
+    if (list.clipMasks && !masks && !unstencilledLogged) {
+        unstencilledLogged = true;
+        qWarning().noquote() << "[ui] a document's clip masks left out: its framebuffer has no stencil";
+    }
+    GLint stencilState[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    const GLboolean stencilTest = f->glIsEnabled(GL_STENCIL_TEST);
+    if (masks) {
+        f->glGetIntegerv(GL_STENCIL_FUNC, &stencilState[0]);
+        f->glGetIntegerv(GL_STENCIL_REF, &stencilState[1]);
+        f->glGetIntegerv(GL_STENCIL_VALUE_MASK, &stencilState[2]);
+        f->glGetIntegerv(GL_STENCIL_FAIL, &stencilState[3]);
+        f->glGetIntegerv(GL_STENCIL_PASS_DEPTH_FAIL, &stencilState[4]);
+        f->glGetIntegerv(GL_STENCIL_PASS_DEPTH_PASS, &stencilState[5]);
+        f->glGetIntegerv(GL_STENCIL_WRITEMASK, &stencilState[6]);
+        f->glGetIntegerv(GL_STENCIL_CLEAR_VALUE, &stencilState[7]);
+        f->glClearStencil(0);
+    }
+    // The stencil cleared to 0, the whole framebuffer.
+    const auto clearStencil = [f]() {
+        f->glDisable(GL_SCISSOR_TEST);
+        f->glStencilMask(0xFF);
+        f->glClear(GL_STENCIL_BUFFER_BIT);
+    };
+    if (masks)
+        clearStencil();
 
     f->glViewport(0, 0, list.width, list.height);
     f->glDisable(GL_DEPTH_TEST);
@@ -224,18 +266,52 @@ void GlUiDrawer::draw(UiDrawList &list, const LibraryTexture &library, bool topR
         projection[13] = -projection[13];
     }
     for (const UiDrawList::Draw &draw : list.draws) {
-        // Clip masks (task scripting 12): QRhi's for now; drawn unclipped here.
-        if (draw.mask != UiDrawList::Draw::None)
+        if (draw.mask != UiDrawList::Draw::None && !masks)
             continue;
         const Geometry *geometry = geometryFor(list, draw.geometry);
         if (geometry == nullptr || geometry->count == 0)
             continue;
+        // A mask (UiDrawList::Draw::Mask): Set writes its value under the
+        // geometry; SetInverse its value over the whole framebuffer, then 0
+        // under the geometry; Intersect adds 1 where the stencil holds the
+        // mask before it. No colour. A draw clipped passes where the stencil
+        // holds its mask's value.
+        if (draw.mask != UiDrawList::Draw::None) {
+            if (draw.clearStencil)
+                clearStencil();
+            if (draw.mask == UiDrawList::Draw::SetInverse) {
+                f->glDisable(GL_SCISSOR_TEST);
+                f->glClearStencil(draw.clipValue);
+                f->glStencilMask(0xFF);
+                f->glClear(GL_STENCIL_BUFFER_BIT);
+                f->glClearStencil(0);
+            }
+            f->glEnable(GL_STENCIL_TEST);
+            f->glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+            f->glStencilMask(0xFF);
+            if (draw.mask == UiDrawList::Draw::Intersect) {
+                f->glStencilFunc(GL_EQUAL, draw.clipValue, 0xFF);
+                f->glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
+            } else {
+                f->glStencilFunc(GL_ALWAYS, draw.mask == UiDrawList::Draw::Set ? draw.clipValue : 0, 0xFF);
+                f->glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+            }
+        } else if (masks && draw.clipped) {
+            f->glEnable(GL_STENCIL_TEST);
+            f->glStencilMask(0);
+            f->glStencilFunc(GL_EQUAL, draw.clipValue, 0xFF);
+            f->glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        } else if (masks) {
+            f->glDisable(GL_STENCIL_TEST);
+        }
         // A TexLib texture: drawn once loaded, its alpha straight.
         unsigned int texture = 0;
         const auto fromLibrary = list.libraryTextures.find(draw.texture);
         // A renderer's texture object (a view's): the OpenGL texture itself.
         const auto object = list.objectTextures.find(draw.texture);
-        if (fromLibrary != list.libraryTextures.end()) {
+        if (draw.mask != UiDrawList::Draw::None) {
+            texture = textureFor(list, 0);
+        } else if (fromLibrary != list.libraryTextures.end()) {
             if (!library || !library(fromLibrary->second, texture))
                 continue;
         } else if (object != list.objectTextures.end()) {
@@ -263,6 +339,18 @@ void GlUiDrawer::draw(UiDrawList &list, const LibraryTexture &library, bool topR
         f->glBindTexture(GL_TEXTURE_2D, texture);
         f->glBindVertexArray(geometry->array);
         f->glDrawElements(GL_TRIANGLES, geometry->count, GL_UNSIGNED_INT, nullptr);
+        if (draw.mask != UiDrawList::Draw::None)
+            f->glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    }
+    if (masks) {
+        if (stencilTest)
+            f->glEnable(GL_STENCIL_TEST);
+        else
+            f->glDisable(GL_STENCIL_TEST);
+        f->glStencilFunc(GLenum(stencilState[0]), stencilState[1], GLuint(stencilState[2]));
+        f->glStencilOp(GLenum(stencilState[3]), GLenum(stencilState[4]), GLenum(stencilState[5]));
+        f->glStencilMask(GLuint(stencilState[6]));
+        f->glClearStencil(stencilState[7]);
     }
     f->glBindVertexArray(0);
     f->glBindTexture(GL_TEXTURE_2D, 0);

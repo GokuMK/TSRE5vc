@@ -60,8 +60,9 @@ private:
         quint32 count = 0;
     };
     // A command's pipeline: a draw, a draw tested against the stencil, the
-    // stencil written (replaced; a mask set or cleared) or added to (a mask
-    // intersected). The last three only for lists with clip masks.
+    // stencil written (replaced; a mask set or cleared) or added to where it
+    // holds a value (a mask intersected). The last three only for lists with
+    // clip masks.
     enum Kind : quint8 { Plain = 0, Tested, MaskReplace, MaskAdd, Kinds };
     struct Command {
         const Geometry *geometry = nullptr;
@@ -76,8 +77,9 @@ private:
     QRhi *rhi;
     QRhiGraphicsPipeline *pipelines[Kinds] = {nullptr, nullptr, nullptr, nullptr};
     QRhiRenderPassDescriptor *pipelinePass = nullptr;
-    // A unit square, scaled to the target: the stencil cleared midway (a
-    // pass cannot be cleared but as it begins).
+    // A unit square, scaled to the target: a value written over the whole
+    // stencil midway (cleared; a mask set inverse), as a pass cannot be
+    // cleared but as it begins.
     Geometry quad;
     // A list with clip masks drawn where there is no stencil: logged once.
     bool unstencilledLogged = false;

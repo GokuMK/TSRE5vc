@@ -14,6 +14,7 @@
 #include <RmlUi/Core/Vertex.h>
 #include <tsre/texture/TexLib.h>
 #include <QDebug>
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 
@@ -38,6 +39,7 @@ void RenderInterface::beginFrame(int width, int height) {
     drawList.clipMasks = false;
     clipped = false;
     clipValue = 0;
+    nextClipValue = 1;
 }
 
 Rml::CompiledGeometryHandle RenderInterface::CompileGeometry(Rml::Span<const Rml::Vertex> vertices,
@@ -52,10 +54,11 @@ Rml::CompiledGeometryHandle RenderInterface::CompileGeometry(Rml::Span<const Rml
     return Rml::CompiledGeometryHandle(id);
 }
 
-// Clip masks (task scripting 12) as RmlUi's OpenGL 3 backend makes them with
-// a stencil: Set and SetInverse clear it and write 1 under the geometry, the
-// draws then pass where it is 1 (or 0); Intersect adds 1 under the geometry,
-// the draws then pass where it is one more than before.
+// Clip masks (task scripting 12) in a stencil, as RmlUi's OpenGL 3 backend
+// makes them but without clearing it for each mask (on a software rasterizer
+// 26 clears of a 1280 x 800 stencil cost 11 ms a redraw): each mask a value of
+// its own, counting up from 1, the draws then pass where the stencil holds
+// it; older masks keep lower values. Cleared when the values run out.
 void RenderInterface::EnableClipMask(bool enable) {
     if (enable)
         ++counts.clipMaskEnables;
@@ -76,20 +79,30 @@ void RenderInterface::RenderToClipMask(Rml::ClipMaskOperation operation, Rml::Co
     draw.transformed = transformed;
     if (transformed)
         std::copy(transform, transform + 16, draw.transform);
+    // A new mask (Set, SetInverse) past the last value: the stencil cleared.
+    // An Intersect follows its mask's Set at once (RmlUi applies a mask's list
+    // together), so the value after the mask's is still free.
+    if (operation != Rml::ClipMaskOperation::Intersect && nextClipValue > 255) {
+        draw.clearStencil = true;
+        nextClipValue = 1;
+    }
     switch (operation) {
     case Rml::ClipMaskOperation::Set:
         draw.mask = UiDrawList::Draw::Set;
-        clipValue = 1;
+        draw.clipValue = quint8(nextClipValue);
         break;
     case Rml::ClipMaskOperation::SetInverse:
         draw.mask = UiDrawList::Draw::SetInverse;
-        clipValue = 0;
+        draw.clipValue = quint8(nextClipValue);
         break;
     case Rml::ClipMaskOperation::Intersect:
         draw.mask = UiDrawList::Draw::Intersect;
-        clipValue = quint8(clipValue + 1);
+        // Where the stencil holds the mask's value, one more.
+        draw.clipValue = clipValue;
         break;
     }
+    clipValue = quint8(std::min(nextClipValue, 255));
+    ++nextClipValue;
     drawList.draws.push_back(draw);
     drawList.clipMasks = true;
 }

@@ -138,7 +138,10 @@ QRhiGraphicsPipeline *RhiUiDrawer::makePipeline(Kind kind, QRhiRenderPassDescrip
         // Both faces: a mask's or a draw's triangles may be turned over
         // (a transform mirroring them).
         QRhiGraphicsPipeline::StencilOpState state;
-        state.compareOp = kind == Tested ? QRhiGraphicsPipeline::Equal : QRhiGraphicsPipeline::Always;
+        // A mask set writes its value anywhere; one intersected adds 1
+        // where the stencil holds the mask before it; a draw passes where
+        // it holds its mask's value.
+        state.compareOp = kind == MaskReplace ? QRhiGraphicsPipeline::Always : QRhiGraphicsPipeline::Equal;
         state.passOp = kind == MaskReplace ? QRhiGraphicsPipeline::Replace
                 : kind == MaskAdd ? QRhiGraphicsPipeline::IncrementAndClamp : QRhiGraphicsPipeline::Keep;
         made->setStencilTest(true);
@@ -374,8 +377,9 @@ void RhiUiDrawer::prepare(UiDrawList &list, QRhiResourceUpdateBatch *batch, QRhi
     freeReleased(list);
     if (list.draws.empty())
         return;
-    // Clip masks (task scripting 12): a mask set (or set inverse) clears the
-    // stencil first, a command more.
+    // Clip masks (task scripting 12): a stencil cleared (the values ran out)
+    // or a mask set inverse (its value over the whole target) is a command
+    // more.
     const bool masks = list.clipMasks && stencil;
     if (list.clipMasks && !stencil && !unstencilledLogged) {
         unstencilledLogged = true;
@@ -384,8 +388,7 @@ void RhiUiDrawer::prepare(UiDrawList &list, QRhiResourceUpdateBatch *batch, QRhi
     quint32 entries = quint32(list.draws.size());
     if (masks)
         for (const UiDrawList::Draw &draw : list.draws)
-            if (draw.mask == UiDrawList::Draw::Set || draw.mask == UiDrawList::Draw::SetInverse)
-                ++entries;
+            entries += (draw.clearStencil ? 1 : 0) + (draw.mask == UiDrawList::Draw::SetInverse ? 1 : 0);
     if (!ensureUniforms(entries) || !ensurePipeline(pass, batch, masks))
         return;
 
@@ -408,17 +411,23 @@ void RhiUiDrawer::prepare(UiDrawList &list, QRhiResourceUpdateBatch *batch, QRhi
         const Geometry *geometry = geometryFor(list, draw.geometry, batch);
         if (geometry == nullptr)
             continue;
-        if (draw.mask == UiDrawList::Draw::Set || draw.mask == UiDrawList::Draw::SetInverse) {
-            // The stencil cleared to 0 over the whole target.
-            Command clear;
-            clear.geometry = &quad;
-            clear.bindings = makeBindings(0, white);
-            clear.uniformOffset = quint32(commands.size()) * uniformStride;
-            clear.kind = MaskReplace;
-            clear.stencilValue = 0;
-            UiProjection::multiply(reinterpret_cast<float *>(block.data() + clear.uniformOffset), projection, whole);
-            commands.push_back(clear);
-        }
+        // A value written over the whole target: 0 (the stencil cleared),
+        // or a mask set inverse's (its geometry then writes 0).
+        const auto overWhole = [&](quint8 value) {
+            Command quadCommand;
+            quadCommand.geometry = &quad;
+            quadCommand.bindings = makeBindings(0, white);
+            quadCommand.uniformOffset = quint32(commands.size()) * uniformStride;
+            quadCommand.kind = MaskReplace;
+            quadCommand.stencilValue = value;
+            UiProjection::multiply(reinterpret_cast<float *>(block.data() + quadCommand.uniformOffset), projection,
+                                   whole);
+            commands.push_back(quadCommand);
+        };
+        if (draw.clearStencil)
+            overWhole(0);
+        if (draw.mask == UiDrawList::Draw::SetInverse)
+            overWhole(draw.clipValue);
         Command command;
         command.geometry = geometry;
         command.bindings = draw.mask != UiDrawList::Draw::None ? makeBindings(0, white)
@@ -428,13 +437,15 @@ void RhiUiDrawer::prepare(UiDrawList &list, QRhiResourceUpdateBatch *batch, QRhi
         command.uniformOffset = quint32(commands.size()) * uniformStride;
         command.scissor = draw.scissor;
         std::copy(draw.scissorRect, draw.scissorRect + 4, command.scissorRect);
-        // A mask writes 1 under its geometry (set, set inverse) or adds 1
-        // (intersect); a draw clipped passes where the stencil holds its value.
+        // A mask set writes its value under its geometry, one set inverse 0;
+        // one intersected adds 1 where the stencil holds the mask before it;
+        // a draw clipped passes where the stencil holds its mask's value.
         if (draw.mask == UiDrawList::Draw::Intersect) {
             command.kind = MaskAdd;
+            command.stencilValue = draw.clipValue;
         } else if (draw.mask != UiDrawList::Draw::None) {
             command.kind = MaskReplace;
-            command.stencilValue = 1;
+            command.stencilValue = draw.mask == UiDrawList::Draw::Set ? draw.clipValue : 0;
         } else if (masks && draw.clipped) {
             command.kind = Tested;
             command.stencilValue = draw.clipValue;

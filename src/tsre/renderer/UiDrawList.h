@@ -49,9 +49,16 @@ struct UiDrawList {
         // translation, transform and scissor makes the mask (Set), the rest
         // of the frame the mask (SetInverse) or the mask only where it was
         // and the geometry is (Intersect). RmlUi's ClipMaskOperation + 1.
+        // In a stencil, cleared to 0 as the list begins: each mask a value
+        // of its own, so none is cleared before it. Set writes `clipValue`
+        // under the geometry; SetInverse writes it over the whole frame and
+        // 0 under the geometry; Intersect adds 1 where the stencil holds
+        // `clipValue` (the mask before) under the geometry. `clearStencil`:
+        // the values ran out, the stencil cleared to 0 first.
         enum Mask : quint8 { None = 0, Set, SetInverse, Intersect };
         Mask mask = None;
-        // A draw: only where the mask's value (a stencil's) equals `clipValue`.
+        bool clearStencil = false;
+        // A draw: only where the stencil holds `clipValue` (the mask's).
         bool clipped = false;
         quint8 clipValue = 0;
     };
