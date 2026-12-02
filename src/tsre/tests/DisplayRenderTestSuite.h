@@ -15,7 +15,9 @@ namespace TsreTests {
 // pixels) before the frame is drawn, a frame's own `eng` and `cab` values
 // over the document's, `sun` its own, `cars` (the document's or a frame's) a list of the
 // train's cars' values (train.cars[i].eng). The PNGs go to `out` (relative to the JSON's folder;
-// default: its folder), named `<document>-<frame>.png`. Exit 1 when a
-// document does not load or a frame is not drawn.
+// default: its folder), named `<document>-<frame>.png`. A frame's `repeat`
+// draws it that many more times first, its clock `step` seconds on at each
+// (default 0.05), not saved: with TSRE_DISPLAY_LOG, a document's cost per
+// redraw. Exit 1 when a document does not load or a frame is not drawn.
 int runDisplayRenderSuite(const QString &casesFile, bool verbose);
 }

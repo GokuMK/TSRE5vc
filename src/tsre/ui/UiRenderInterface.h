@@ -17,6 +17,8 @@
 #include <QStringList>
 #include <functional>
 #include <unordered_map>
+#include <map>
+#include <string>
 
 namespace Ui {
 
@@ -58,6 +60,24 @@ public:
     void EnableScissorRegion(bool enable) override;
     void SetScissorRegion(Rml::Rectanglei region) override;
     void SetTransform(const Rml::Matrix4f *transform) override;
+
+    // What RmlUi asks for that TSRE does not draw, counted for the display
+    // log (TSRE_DISPLAY_LOG); the same results as RmlUi's defaults.
+    void EnableClipMask(bool enable) override;
+    void RenderToClipMask(Rml::ClipMaskOperation operation, Rml::CompiledGeometryHandle geometry,
+                          Rml::Vector2f translation) override;
+    Rml::LayerHandle PushLayer() override;
+    Rml::CompiledFilterHandle CompileFilter(const Rml::String &name, const Rml::Dictionary &parameters) override;
+    Rml::CompiledShaderHandle CompileShader(const Rml::String &name, const Rml::Dictionary &parameters) override;
+    struct Counts {
+        int clipMaskEnables = 0, clipMaskRenders = 0, layers = 0, compiles = 0;
+        long long compiledVertices = 0;
+        std::map<std::string, int> filters, shaders; // kept, not reset
+    } counts;
+    void resetCounts() {
+        counts.clipMaskEnables = counts.clipMaskRenders = counts.layers = counts.compiles = 0;
+        counts.compiledVertices = 0;
+    }
 
 private:
     UiDrawList drawList;

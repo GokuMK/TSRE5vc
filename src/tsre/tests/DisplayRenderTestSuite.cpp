@@ -19,6 +19,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QThread>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -211,6 +212,20 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
                     const float x = float(p[0].toDouble()), y = float(p[1].toDouble());
                     document.touch(Ui::DisplayDocument::Touch::Press, x, y);
                     document.touch(Ui::DisplayDocument::Touch::Release, x, y);
+                }
+                // A frame's `repeat` redraws, the clock `step` seconds on at
+                // each (a document's cost: TSRE_DISPLAY_LOG), each timed with
+                // OpenGL's finish; none of them saved.
+                for (int r = 0; r < frame.value("repeat").toInt(0); ++r) {
+                    now = now.addMSecs(qint64(frame.value("step").toDouble(0.05) * 1000.0));
+                    QElapsedTimer timer;
+                    timer.start();
+                    document.draw(renderer, now, shown);
+                    const double drawMs = double(timer.nsecsElapsed()) * 1e-6;
+                    timer.restart();
+                    f->glFinish();
+                    qInfo().noquote() << QString("display-render repeat draw %1 finish %2 ms")
+                                                 .arg(drawMs, 0, 'f', 3).arg(double(timer.nsecsElapsed()) * 1e-6, 0, 'f', 3);
                 }
                 // Drawn again while its pictures load (TexLib, in the
                 // background), and once more: a layout a touch or a key

@@ -44,7 +44,33 @@ Rml::CompiledGeometryHandle RenderInterface::CompileGeometry(Rml::Span<const Rml
     geometry.vertices.resize(vertices.size());
     std::memcpy(geometry.vertices.data(), vertices.data(), vertices.size() * sizeof(Rml::Vertex));
     geometry.indices.assign(indices.begin(), indices.end());
+    ++counts.compiles;
+    counts.compiledVertices += (long long)vertices.size();
     return Rml::CompiledGeometryHandle(id);
+}
+
+void RenderInterface::EnableClipMask(bool enable) {
+    if (enable)
+        ++counts.clipMaskEnables;
+}
+
+void RenderInterface::RenderToClipMask(Rml::ClipMaskOperation, Rml::CompiledGeometryHandle, Rml::Vector2f) {
+    ++counts.clipMaskRenders;
+}
+
+Rml::LayerHandle RenderInterface::PushLayer() {
+    ++counts.layers;
+    return {};
+}
+
+Rml::CompiledFilterHandle RenderInterface::CompileFilter(const Rml::String &name, const Rml::Dictionary &) {
+    ++counts.filters[name];
+    return {};
+}
+
+Rml::CompiledShaderHandle RenderInterface::CompileShader(const Rml::String &name, const Rml::Dictionary &) {
+    ++counts.shaders[name];
+    return {};
 }
 
 void RenderInterface::RenderGeometry(Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation,

@@ -11,6 +11,10 @@
 #include <tsre/ui/UiDisplayDocument.h>
 #include <tsre/ui/UiKeys.h>
 #include <tsre/ui/UiDisplay.h>
+#include <tsre/ui/UiRenderInterface.h>
+#include <QElapsedTimer>
+#include <QFileInfo>
+#include <functional>
 #include <tsre/ui/UiDeviceStart.h>
 #include <tsre/ui/UiDocumentFunctions.h>
 #include <tsre/ui/UiRuntime.h>
@@ -850,6 +854,10 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         }
     }
     const Runtime::Reporting reporting(file);
+    static const bool timingLog = qEnvironmentVariableIsSet("TSRE_DISPLAY_LOG");
+    QElapsedTimer timing;
+    timing.start();
+    display->resetCounts();
     fill(now, data);
     {
         // Its start's state change runs its Lua (devicestate): its own
@@ -863,6 +871,8 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
     // Its Lua's `display`: the data model's values as tables.
     storeLuaData();
     useLuaData();
+    const double fillMs = double(timing.nsecsElapsed()) * 1e-6;
+    timing.restart();
     if (Rml::ElementDocument *document = display->document()) {
         // Its Lua, under a deadline of its own.
         Script::State::Deadline deadline(Runtime::get()->lua());
@@ -870,8 +880,41 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         parameters["time"] = double(now.time().msecsSinceStartOfDay()) / 1000.0;
         document->DispatchEvent("displayupdate", parameters);
     }
+    const double luaMs = double(timing.nsecsElapsed()) * 1e-6;
+    timing.restart();
     display->update();
+    const double updateMs = double(timing.nsecsElapsed()) * 1e-6;
     display->draw(renderer);
+    if (timingLog) {
+        RenderInterface *ri = display->counts();
+        long long vertices = 0;
+        for (const UiDrawList::Draw &d : ri->list().draws) {
+            const auto g = ri->list().geometries.find(d.geometry);
+            if (g != ri->list().geometries.end())
+                vertices += (long long)g->second.vertices.size();
+        }
+        int elements = 0;
+        std::function<void(Rml::Element *)> count = [&](Rml::Element *e) {
+            ++elements;
+            for (int i = 0; i < e->GetNumChildren(); ++i)
+                count(e->GetChild(i));
+        };
+        if (display->document())
+            count(display->document());
+        QString shaders, filters;
+        for (const auto &s : ri->counts.shaders)
+            shaders += QString("%1x%2 ").arg(QString::fromStdString(s.first)).arg(s.second);
+        for (const auto &f : ri->counts.filters)
+            filters += QString("%1x%2 ").arg(QString::fromStdString(f.first)).arg(f.second);
+        qInfo().noquote() << QString("display-time %1 fill %2 lua %3 update %4 render %5 gl %6 ms | draws %7 "
+                                     "vertices %8 compiled %9 (%10 v) elements %11 | clipmask %12 (renders %13) "
+                                     "layers %14 | shaders %15| filters %16")
+                .arg(QFileInfo(file).fileName()).arg(fillMs, 0, 'f', 3).arg(luaMs, 0, 'f', 3)
+                .arg(updateMs, 0, 'f', 3).arg(display->renderMs, 0, 'f', 3).arg(display->glMs, 0, 'f', 3)
+                .arg(ri->list().draws.size()).arg(vertices).arg(ri->counts.compiles).arg(ri->counts.compiledVertices)
+                .arg(elements).arg(ri->counts.clipMaskEnables).arg(ri->counts.clipMaskRenders)
+                .arg(ri->counts.layers).arg(shaders).arg(filters);
+    }
     picturesPending = display->picturesPending();
     views = display->viewNames();
     viewVersions.clear();
