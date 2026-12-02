@@ -200,6 +200,12 @@ places outside the view; its setting goes (question 2: yes).
   displays and loco scripts too; mileposts in the simulation; one
   see-through panel style for the HUD, loco controls, wait and monitor,
   their places saved.
+- [ ] 08 [Multiplayer](08-multiplayer.md) (designed and built 2026-12-02
+  on `feature/explore`, the user's go): the Multiplayer window: the
+  servers remembered (the password in the list, the secrets file by its
+  key, or not kept), the character by name, Connect; the server's route
+  behind the menu, its run's trains and players, Drive, Join or Walk;
+  Leave disconnects. Page 2 in a run: later (its key).
 
 Later, not designed yet:
 - **Options** in RmlUi: pages made from the settings registry (names,
@@ -210,9 +216,9 @@ Later, not designed yet:
   explore mode and in the editor; the user, 2026-11-26) sits in System →
   Explore mode, as a temporary place. The editor's other mouse moves keep
   `core.camera.mouseSensitivity`.
-- **Multiplayer:** a server's address and login, then joining a run's
-  train (server tasks 06 and 07). After the server's task 07 works (the
-  user, 2026-12-01).
+- **The server's run's page in a run** (task 08's page 2, to switch
+  train or station), its key not chosen yet; the same for local
+  timetables (the user, 2026-12-02).
 - **`--explore` with an activity or timetable file** (the user: later); it
   replaces `--play --file` (question 2).
 - **Map layers in a run:** RmlUi toggles for them (the editor's are in its
