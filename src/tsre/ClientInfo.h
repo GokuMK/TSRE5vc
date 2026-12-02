@@ -34,6 +34,12 @@ public:
     bool closing = false;
     // The route's files sent on this connection (once).
     bool routeFilesSent = false;
+    // The player's character's human (task server 07): the namespace and
+    // file its hello asked for, then the server's choice at the login
+    // (the asked one when it is one of appdata's, else one picked for its
+    // name), given to its characters.
+    QString characterSpace;
+    QString characterHuman;
     // The server's, for the login (task server 02): the name the hello
     // asked for, its TSRE version, the challenge's nonce until it is
     // answered.

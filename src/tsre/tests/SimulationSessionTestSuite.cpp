@@ -20,6 +20,7 @@
 #include <vector>
 #include <tsre/Game.h>
 #include <tsre/shape/ShapeLib.h>
+#include <tsre/sim/SimulationCharacters.h>
 #include <tsre/sim/SimulationController.h>
 #include <tsre/sim/SimulationFrame.h>
 #include <tsre/sim/SimulationInput.h>
@@ -229,6 +230,18 @@ struct Recorder {
     // whose Eng is another file's.
     int copiedVehicles = 0;
     QStringList copyProblems;
+    // Task characters 04: each car's middle as the keeper of characters
+    // reads it from the frame (MSTS's poses turned into the editor's space)
+    // where the view draws the car, and on a real route on the track's line
+    // as the keeper indexes it.
+    bool realRoute = false;
+    int carsPlaced = 0;
+    float carsMostApart = 0.0f;
+    int carsOnLines = 0;
+    float carsMostOffLine = 0.0f;
+    QStringList carProblems;
+    std::unique_ptr<Sim::SimulationCharacters> keeper;
+    std::shared_ptr<const Sim::SimulationInput> keeperInput;
 
     void acknowledged(const Sim::SimulationFrame &frame) {
         if (frame.runId != ackRun) {
@@ -267,10 +280,35 @@ struct Recorder {
             Consist *copy = simulation->consistOf(int(t));
             if (copy == nullptr || train.vehicles == nullptr || train.fronts.empty())
                 continue;
+            if (realRoute && keeperInput != simulation->input()) {
+                keeperInput = simulation->input();
+                keeper = std::make_unique<Sim::SimulationCharacters>(keeperInput);
+            }
             for (int v = 0; v < copy->engItems.size() && size_t(v) < train.vehicles->size(); ++v) {
                 const Sim::Vehicle &vehicle = (*train.vehicles)[size_t(v)];
-                const Eng *eng = copy->engItems[v].engPointer;
+                Eng *eng = copy->engItems[v].engPointer;
                 ++copiedVehicles;
+                int tile[2];
+                float at[3], matrix[16];
+                if (eng != nullptr && Sim::CarMiddle(*f, int(t), v, tile, at)) {
+                    const float tileAt[2] = {float(tile[0]), float(tile[1])};
+                    if (eng->placedMatrix(tileAt, matrix)) {
+                        ++carsPlaced;
+                        const float apart = std::hypot(matrix[12] - at[0], matrix[14] - at[2]);
+                        carsMostApart = std::max(carsMostApart, apart);
+                        if (apart > 1.0f)
+                            carProblems << QString("%1: train %2 car %3's middle %4 m from where it is drawn")
+                                                   .arg(name).arg(t).arg(v).arg(double(apart), 0, 'f', 2);
+                    }
+                    if (keeper != nullptr) {
+                        ++carsOnLines;
+                        const float off = keeper->trackDistance(tile, at);
+                        carsMostOffLine = std::max(carsMostOffLine, off);
+                        if (off > 0.5f)
+                            carProblems << QString("%1: train %2 car %3's middle %4 m off the track's lines")
+                                                   .arg(name).arg(t).arg(v).arg(double(off), 0, 'f', 2);
+                    }
+                }
                 if (vehicle.file.isEmpty() || eng == nullptr
                         || eng->hashid != ContentPath::key(Sim::VehicleFilePath(vehicle.file)))
                     copyProblems << QString("%1: train %2 vehicle %3 (%4) drawn by %5").arg(name).arg(t).arg(v)
@@ -436,6 +474,9 @@ int TsreTests::runSimulationSessionSuite(bool verbose) {
     // The run's first day, as the world's date gives it (the outside air).
     const QScopedValueRollback<QString> day(Game::timeOfDayDate, "2026-10-15");
     Recorder recorder;
+    // A route's own content: its track's lines real (the built-in layout's
+    // sections zigzag).
+    recorder.realRoute = !qEnvironmentVariable("TSRE_SIM_BASELINE_ACTIVITY").isEmpty();
     // A session alone (no view) runs the same; its input made again has the
     // same digest. That digest.
     const auto sessionChecks = [&](Activity *activity, const QString &name, const std::vector<double> &after) {
@@ -684,6 +725,14 @@ int TsreTests::runSimulationSessionSuite(bool verbose) {
                       .arg(next.get() == address ? "at its very address" : "elsewhere this time"));
     }
     check(recorder.ackBack == 0, QString("the commands acknowledged in order (%1 frames went back)").arg(recorder.ackBack));
+    check(recorder.carsPlaced > 0 && (!recorder.realRoute || recorder.carsOnLines > 0) && recorder.carProblems.isEmpty(),
+          QString("characters' space (task characters 04): %1 cars' middles from the frame where the view draws them "
+                  "(at most %2 m apart)%3%4")
+                  .arg(recorder.carsPlaced).arg(double(recorder.carsMostApart), 0, 'f', 3)
+                  .arg(recorder.realRoute ? QString(", %1 on the track's lines as the keeper reads them (at most %2 m off)")
+                                                    .arg(recorder.carsOnLines).arg(double(recorder.carsMostOffLine), 0, 'f', 3)
+                                          : QString())
+                  .arg(recorder.carProblems.isEmpty() ? QString() : ": " + recorder.carProblems.mid(0, 3).join("; ")));
     check(recorder.copiedVehicles > 0 && recorder.copyProblems.isEmpty(),
           QString("the view's consist copies: each vehicle drawn by its file's Eng (%1 vehicles)%2")
                   .arg(recorder.copiedVehicles).arg(recorder.copyProblems.isEmpty() ? QString()

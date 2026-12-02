@@ -79,6 +79,10 @@ int switchOr(const char *name, int fallback, int least) {
     const int value = qEnvironmentVariableIntValue(name, &ok);
     return ok ? std::max(least, value) : fallback;
 }
+// The players' characters a station's crowd walks round (the player's own
+// and others', task server 07).
+constexpr int MostCharacters = 16;
+
 int mostAtStation() {
     static const int value = switchOr("TSRE_PEOPLE_MOST", 1000, 10);
     return value;
@@ -378,9 +382,9 @@ struct StationPeople::Impl {
         int people = 0;
         // Just come near: its people due made at once.
         bool fresh = false;
-        // A walking player's character among its people (task characters
-        // 02): its agent, -1 none.
-        int playerAgent = -1;
+        // Walking players' characters among its people (task characters 02;
+        // other players' too, task server 07): their agents.
+        std::map<const Characters::Character *, int> playerAgents;
         // Its people walking (an agent with a move target) and those waiting
         // to (task humans 13), counted each step.
         int walking = 0;
@@ -591,11 +595,27 @@ struct StationPeople::Impl {
     // its car's table (PlayerMark: never a rider's, every check of a seat
     // taken counts it), whenever that car is made.
     static constexpr int PlayerMark = std::numeric_limits<int>::max();
-    int playerTrain = -1, playerCar = -1, playerSeat = -1;
+    // The player's own (train, car, seat) and other players' (task server
+    // 07).
+    std::array<int, 3> playerSeat = {-1, -1, -1};
+    std::vector<std::array<int, 3>> otherSeats;
     void markPlayerSeat(Car &car) {
-        if (car.train == playerTrain && car.car == playerCar && playerSeat >= 0
-                && size_t(playerSeat) < car.taken.size() && car.taken[size_t(playerSeat)] < 0)
-            car.taken[size_t(playerSeat)] = PlayerMark;
+        const auto mark = [&car](const std::array<int, 3> &seat) {
+            if (car.train == seat[0] && car.car == seat[1] && seat[2] >= 0 && size_t(seat[2]) < car.taken.size()
+                    && car.taken[size_t(seat[2])] < 0)
+                car.taken[size_t(seat[2])] = PlayerMark;
+        };
+        mark(playerSeat);
+        for (const std::array<int, 3> &seat : otherSeats)
+            mark(seat);
+    }
+    void markPlayerSeats() {
+        for (Car &c : cars)
+            for (int &taken : c.taken)
+                if (taken == PlayerMark)
+                    taken = -1;
+        for (Car &c : cars)
+            markPlayerSeat(c);
     }
     // People stood on the floor under the walk area's mesh (WalkArea::
     // floorAt): how far the mesh stood above it since the last log line
@@ -686,15 +706,15 @@ struct StationPeople::Impl {
 };
 
 void StationPeople::setPlayerSeat(int train, int car, int seat) {
-    for (Impl::Car &c : d->cars)
-        for (int &taken : c.taken)
-            if (taken == Impl::PlayerMark)
-                taken = -1;
-    d->playerTrain = seat >= 0 ? train : -1;
-    d->playerCar = seat >= 0 ? car : -1;
-    d->playerSeat = seat;
-    for (Impl::Car &c : d->cars)
-        d->markPlayerSeat(c);
+    d->playerSeat = seat >= 0 ? std::array<int, 3>{train, car, seat} : std::array<int, 3>{-1, -1, -1};
+    d->markPlayerSeats();
+}
+
+void StationPeople::setOtherSeats(const std::vector<std::array<int, 3>> &seats) {
+    if (seats == d->otherSeats)
+        return;
+    d->otherSeats = seats;
+    d->markPlayerSeats();
 }
 
 bool StationPeople::seatFree(int train, int car, int seat) const {
@@ -809,7 +829,7 @@ void StationPeople::Impl::reset() {
     stands.clear();
     for (Place &place : places) {
         place.crowd.reset();
-        place.playerAgent = -1;
+        place.playerAgents.clear();
         place.people = 0;
         place.active = false;
     }
@@ -962,7 +982,7 @@ void StationPeople::Impl::updatePlaces() {
             stands.erase(std::remove_if(stands.begin(), stands.end(), [&](const Stand &st) { return st.place == int(s); }),
                          stands.end());
             place.crowd.reset();
-            place.playerAgent = -1;
+            place.playerAgents.clear();
             place.active = false;
             continue;
         }
@@ -975,9 +995,9 @@ void StationPeople::Impl::updatePlaces() {
         if (!place.query || dtStatusFailed(place.query->init(mesh, 2048)))
             continue;
         place.crowd.reset(dtAllocCrowd());
-        place.playerAgent = -1;
-        // Its people and the player's character.
-        if (!place.crowd || !place.crowd->init(mostAtStation() + 1, 0.6f, mesh))
+        place.playerAgents.clear();
+        // Its people and the players' characters.
+        if (!place.crowd || !place.crowd->init(mostAtStation() + 1 + MostCharacters, 0.6f, mesh))
             continue;
         // Filter 0, waiting and walking about: the edge zone avoided;
         // filter 1, to and from the doors: the edge zone like the rest.
@@ -2300,53 +2320,65 @@ void StationPeople::Impl::makePeople() {
 // put again where it is when they part by over a metre.
 void StationPeople::Impl::placePlayer() {
     const Characters::Cast &cast = Characters::Cast::instance();
-    const Characters::Character *walker = cast.count() > 0 ? cast.at(0) : nullptr;
-    // In a car (task 03): not on the platform's floor.
-    if (walker != nullptr && walker->inCar())
-        walker = nullptr;
+    // The player's own and other players' on the ground (task server 07);
+    // in a car (task 03) not on the platform's floor.
+    std::vector<const Characters::Character *> walkers;
+    if (const Characters::Character *own = cast.own(); own != nullptr && !own->inCar())
+        walkers.push_back(own);
+    for (const Characters::Character *other : cast.shownOthers())
+        if (!other->inCar() && !other->resting() && walkers.size() < size_t(MostCharacters))
+            walkers.push_back(other);
     for (Place &place : places) {
         if (!place.crowd)
             continue;
-        float at[3] = {0.0f, 0.0f, 0.0f};
-        bool near = walker != nullptr && place.active;
-        if (near) {
-            at[0] = float(double(walker->tile()[0]) * 2048.0 + walker->feet()[0] - place.origin[0]);
-            at[1] = float(double(walker->feet()[1]) - place.origin[1]);
-            at[2] = float(double(walker->tile()[1]) * 2048.0 + walker->feet()[2] - place.origin[2]);
-            near = std::fabs(at[0]) < 400.0f && std::fabs(at[2]) < 400.0f;
+        std::map<const Characters::Character *, int> kept;
+        for (const Characters::Character *walker : walkers) {
+            float at[3] = {0.0f, 0.0f, 0.0f};
+            bool near = place.active;
+            if (near) {
+                at[0] = float(double(walker->tile()[0]) * 2048.0 + walker->feet()[0] - place.origin[0]);
+                at[1] = float(double(walker->feet()[1]) - place.origin[1]);
+                at[2] = float(double(walker->tile()[1]) * 2048.0 + walker->feet()[2] - place.origin[2]);
+                near = std::fabs(at[0]) < 400.0f && std::fabs(at[2]) < 400.0f;
+            }
+            if (!near)
+                continue;
+            const auto had = place.playerAgents.find(walker);
+            int agentIndex = had != place.playerAgents.end() ? had->second : -1;
+            const dtCrowdAgent *agent = agentIndex >= 0 ? place.crowd->getAgent(agentIndex) : nullptr;
+            const bool apart = agent == nullptr || !agent->active
+                    || std::hypot(agent->npos[0] - at[0], agent->npos[2] - at[2]) > 1.0f
+                    || std::fabs(agent->npos[1] - at[1]) > 1.5f;
+            if (apart) {
+                if (agentIndex >= 0)
+                    place.crowd->removeAgent(agentIndex);
+                dtCrowdAgentParams params{};
+                params.radius = 0.35f;
+                params.height = 1.8f;
+                params.maxAcceleration = 100.0f;
+                params.maxSpeed = 10.0f;
+                params.collisionQueryRange = 2.0f;
+                params.pathOptimizationRange = 15.0f;
+                params.updateFlags = 0;
+                params.queryFilterType = 1;
+                agentIndex = place.crowd->addAgent(at, &params);
+                static const bool log = qEnvironmentVariable("TSRE_PEOPLE_LOG") == "1";
+                if (log)
+                    qInfo().noquote() << QString("People: a player's character at station %1's people (%2, %3, %4), agent %5")
+                                         .arg(place.station).arg(double(at[0]), 0, 'f', 1).arg(double(at[1]), 0, 'f', 1)
+                                         .arg(double(at[2]), 0, 'f', 1).arg(agentIndex);
+            }
+            if (agentIndex >= 0) {
+                const float velocity[3] = {walker->velocityOverGround()[0], 0.0f, walker->velocityOverGround()[1]};
+                place.crowd->requestMoveVelocity(agentIndex, velocity);
+                kept[walker] = agentIndex;
+            }
         }
-        if (!near) {
-            if (place.playerAgent >= 0)
-                place.crowd->removeAgent(place.playerAgent);
-            place.playerAgent = -1;
-            continue;
-        }
-        const dtCrowdAgent *agent = place.playerAgent >= 0 ? place.crowd->getAgent(place.playerAgent) : nullptr;
-        const bool apart = agent == nullptr || !agent->active
-                || std::hypot(agent->npos[0] - at[0], agent->npos[2] - at[2]) > 1.0f || std::fabs(agent->npos[1] - at[1]) > 1.5f;
-        if (apart) {
-            if (place.playerAgent >= 0)
-                place.crowd->removeAgent(place.playerAgent);
-            dtCrowdAgentParams params{};
-            params.radius = 0.35f;
-            params.height = 1.8f;
-            params.maxAcceleration = 100.0f;
-            params.maxSpeed = 10.0f;
-            params.collisionQueryRange = 2.0f;
-            params.pathOptimizationRange = 15.0f;
-            params.updateFlags = 0;
-            params.queryFilterType = 1;
-            place.playerAgent = place.crowd->addAgent(at, &params);
-            static const bool log = qEnvironmentVariable("TSRE_PEOPLE_LOG") == "1";
-            if (log)
-                qInfo().noquote() << QString("People: the player's character at station %1's people (%2, %3, %4), agent %5")
-                                     .arg(place.station).arg(double(at[0]), 0, 'f', 1).arg(double(at[1]), 0, 'f', 1)
-                                     .arg(double(at[2]), 0, 'f', 1).arg(place.playerAgent);
-        }
-        if (place.playerAgent >= 0) {
-            const float velocity[3] = {walker->velocityOverGround()[0], 0.0f, walker->velocityOverGround()[1]};
-            place.crowd->requestMoveVelocity(place.playerAgent, velocity);
-        }
+        // Those no longer near (or gone) out of its crowd.
+        for (const auto &[walker, agentIndex] : place.playerAgents)
+            if (kept.count(walker) == 0 && agentIndex >= 0)
+                place.crowd->removeAgent(agentIndex);
+        place.playerAgents = std::move(kept);
     }
 }
 

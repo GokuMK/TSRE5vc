@@ -142,4 +142,24 @@ QString HumanSet::basicHumansFolder() {
     return QStringLiteral("appdata/") + Game::AppDataVersion + QStringLiteral("/humans");
 }
 
+QString HumanSet::appdataHuman(const QString &wanted, const QString &forName) {
+    HumanSet set;
+    if (!read(basicHumansFolder() + QStringLiteral("/humans.dat"), basicHumansFolder(), set) || set.empty())
+        return QString();
+    const std::vector<Human> &humans = set.lists.front().humans;
+    for (const Human &human : humans)
+        if (!wanted.isEmpty() && QFileInfo(human.path).fileName() == wanted)
+            return wanted;
+    float total = 0.0f;
+    for (const Human &human : humans)
+        total += human.weight;
+    float pick = float(qHash(forName) % 1000u) / 1000.0f * total;
+    for (const Human &human : humans) {
+        pick -= human.weight;
+        if (pick <= 0.0f)
+            return QFileInfo(human.path).fileName();
+    }
+    return QFileInfo(humans.back().path).fileName();
+}
+
 }

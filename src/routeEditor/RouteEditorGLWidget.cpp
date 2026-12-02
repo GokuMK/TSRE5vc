@@ -1013,27 +1013,50 @@ void RouteEditorGLWidget::walk() {
         const int vehicle = ridden->cab3DVehicleRidden();
         const int train = simulation->driven();
         const int tile[2] = {int(std::lround(camera->pozT[0])), int(std::lround(camera->pozT[1]))};
-        Characters::Character *seated = cast.count() > 0 && cast.run() == simulation->shownRun()
-                ? cast.at(0) : cast.add(simulation->shownRun());
+        Characters::Character *seated = cast.own() != nullptr && cast.run() == simulation->shownRun()
+                ? cast.own() : cast.add(simulation->shownRun());
         if (seated->sitAtDriverPlace(tile, train, vehicle, ridden->cab3DViewpointRidden()))
             cabDriverSeenDriving = true;
         emit walkingChanged();
         return;
     }
     // At the driver's place, the camera elsewhere: back in its cab.
-    if (Characters::Character *driver = cast.count() > 0 ? cast.at(0) : nullptr;
+    if (Characters::Character *driver = cast.own();
             driver != nullptr && driver->atDriverPlace() && simulation->driven() == driver->train()) {
         simulation->follow(driver->train());
         rideTrain(driver->train(), RideView::Cab, 0);
         return;
     }
-    if (cast.count() > 0 && cast.run() == simulation->shownRun()) {
-        Characters::Character *left = cast.at(0);
+    if (cast.own() != nullptr && cast.run() == simulation->shownRun()) {
+        Characters::Character *left = cast.own();
         left->lookItsWay();
         qInfo().noquote() << QString("Character: walking again at tile %1 %2 (%3, %4, %5)")
                              .arg(left->tile()[0]).arg(left->tile()[1]).arg(double(left->feet()[0]), 0, 'f', 2)
                              .arg(double(left->feet()[1]), 0, 'f', 2).arg(double(left->feet()[2]), 0, 'f', 2);
         takeCharacter(left);
+        return;
+    }
+    // Its character kept by the simulation, none here (task server 07: the
+    // player back after logging in again): taken where it is.
+    Sim::CharacterState kept;
+    if (simulation->characterState(0, kept) && kept.placed) {
+        Characters::Character::Place place;
+        place.tile[0] = kept.place.tile[0];
+        place.tile[1] = kept.place.tile[1];
+        std::copy(kept.place.feet, kept.place.feet + 3, place.feet);
+        const std::shared_ptr<const Sim::SimulationFrame> frame = simulation->viewFrame();
+        int train = -1, car = -1;
+        if (kept.place.inTrain() && frame && Sim::FindCar(*frame, kept.place.car, train, car, kept.place.train)) {
+            place.train = train;
+            place.car = car;
+            std::copy(kept.place.inCar, kept.place.inCar + 3, place.inCar);
+        }
+        Characters::Character *taken = cast.add(simulation->shownRun());
+        taken->start(place, camera->getRotX(), 0.0f);
+        qInfo().noquote() << QString("Character: taken again where the simulation kept it (tile %1 %2%3)")
+                             .arg(kept.place.tile[0]).arg(kept.place.tile[1])
+                             .arg(place.train >= 0 ? QString(", train %1's car %2").arg(place.train).arg(place.car) : QString());
+        takeCharacter(taken);
         return;
     }
     walkHere();
@@ -1065,8 +1088,8 @@ void RouteEditorGLWidget::walkHere() {
         return;
     }
     Characters::Cast &cast = Characters::Cast::instance();
-    Characters::Character *taken = cast.count() > 0 && cast.run() == simulation->shownRun()
-            ? cast.at(0) : cast.add(simulation->shownRun());
+    Characters::Character *taken = cast.own() != nullptr && cast.run() == simulation->shownRun()
+            ? cast.own() : cast.add(simulation->shownRun());
     taken->start(place, camera->getRotX(), camera->getRotY());
     takeCharacter(taken);
 }
@@ -1082,8 +1105,8 @@ bool RouteEditorGLWidget::exploreWalkFrom(const int *tile, const float *at, floa
     if (walker() != nullptr)
         endWalking();
     Characters::Cast &cast = Characters::Cast::instance();
-    Characters::Character *taken = cast.count() > 0 && cast.run() == simulation->shownRun()
-            ? cast.at(0) : cast.add(simulation->shownRun());
+    Characters::Character *taken = cast.own() != nullptr && cast.run() == simulation->shownRun()
+            ? cast.own() : cast.add(simulation->shownRun());
     taken->start(place, yaw, 0.0f);
     takeCharacter(taken);
     return true;
@@ -1291,11 +1314,18 @@ void RouteEditorGLWidget::stepCharacter(double seconds) {
                 if (item.engPointer != nullptr)
                     Eng::viewerTrain.push_back(item.engPointer);
     Characters::Cast &cast = Characters::Cast::instance();
+    Sim::SimulationController *simulation = Sim::SimulationController::instance();
+    // Other players' characters (task server 07), as the frames have them.
+    if (camera != NULL) {
+        Game::currentShapeLib = currentShapeLib;
+        const int tileNow[2] = {int(std::lround(camera->pozT[0])), int(std::lround(camera->pozT[1]))};
+        cast.showOthers(simulation->exists() ? simulation->shownRun() : 0, float(seconds), camera->getRotX(), tileNow,
+                        camera->getPos());
+    }
     if (cast.count() == 0)
         return;
     // The route's shapes (its objects' collision) are this view's library.
     Game::currentShapeLib = currentShapeLib;
-    Sim::SimulationController *simulation = Sim::SimulationController::instance();
     if (!simulation->exists() || simulation->shownRun() != cast.run()) {
         leaveCharacters();
         return;

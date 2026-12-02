@@ -38,10 +38,13 @@ struct Vehicle {
     // for one not found (and the tests' vehicles). The core does not read
     // it.
     QString file;
-    // As the activity's wagon lists name it (Open Rails' car id): its
-    // consist's number × 65536 + its UiD in the consist, the player's train
-    // being consist 0 and a loose consist its object's id; NoCar for an AI
-    // train's.
+    // Its id, unique in the run and kept through every split and join (task
+    // characters 04, the user's 2026-12-01): its consist's number × 65536 +
+    // its UiD in the consist, as the activity's wagon lists name cars (Open
+    // Rails' car id): the player's train consist 0, a loose consist its
+    // object's id (from 32768), another train its number in the run + 1
+    // (CarId; UniqueCarIds gives a repeated one another). NoCar: none (the
+    // tests' vehicles).
     unsigned int id = NoCar;
     // Its number as passengers see it and its tags (task scripting 03): its
     // consist's UiD, else a timetable's #tsre.cars; the tags words
@@ -510,6 +513,9 @@ struct SimulationInput {
     // The route's milepost units are kilometres, else miles (task explore
     // 07: the track monitor's distances and posts).
     bool metricRoute = true;
+    // How far from the nearest track a character may walk (task characters
+    // 04: the TRK's TsreCharacterReach, else 100 m), m.
+    float characterReach = 100.0f;
     // The outside air (task driving 06): its temperature over the run; its
     // date the run's first day.
     OutsideAir air;
@@ -612,6 +618,16 @@ QString VehicleFilePath(const QString &file);
 // has that was not (as the consist draws it), else read now (a run made in
 // another process); its number there in `id`; null for none.
 Eng *EngOfFile(const QString &file, int *id = nullptr);
+
+// A car's id: its consist's number and its UiD (Vehicle::id).
+unsigned int CarId(unsigned int consist, int uid);
+// Every car's id made unique (task characters 04), the activity's own (the
+// player's train's, the loose consists') kept as its events name them: a
+// train whose consist's number is one of theirs moved whole to the lowest
+// number nobody has; a car after the first with an id given the lowest of
+// its consist's numbers no car has; a loose consist's repeated UiD told in
+// the warnings. MakeInput does it.
+void UniqueCarIds(SimulationInput &input);
 
 // The input for an activity, made on the main thread from the editor's data
 // (the activity's player and AI trains, their services, paths, consists and

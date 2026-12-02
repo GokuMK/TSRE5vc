@@ -90,6 +90,11 @@ struct HumanSet {
     // (appdata/<version>/humans).
     static QString assetsHumansFolder();
     static QString basicHumansFolder();
+    // A player's character's human (task server 07): `wanted` (a human's
+    // file in TSRE's own basic set, appdata: the only namespace for now)
+    // when it is one of its humans; else one picked by their weights from
+    // `forName` (the same on every machine). Empty when the set has none.
+    static QString appdataHuman(const QString &wanted, const QString &forName);
 };
 
 }
