@@ -2,8 +2,8 @@
 
 Status: the user's go 2026-12-02 ("Then I would go with 2-4"; the Lua
 environments: "ok, go for it. Fix existing documents then"); built on
-`feature/nebula-display` (worktree `../TSRE5vc-nebula`), 2026-12-02; not
-merged.
+`feature/nebula-display` (worktree `../TSRE5vc-nebula`), 2026-12-02; merged
+into main 640856ae (2026-12-02, the user: "Ok, worth to merge").
 
 ## Why
 

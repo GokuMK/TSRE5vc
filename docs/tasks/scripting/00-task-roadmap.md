@@ -105,8 +105,8 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   documents' pictures unchanged. With it, `TSRE_DISPLAY_LOG` (a display's
   redraw cost).
 
-- [ ] `13-nebula-route-display.md` (the user's go 2026-12-02; built on
-  `feature/nebula-display`, not merged): a Lua environment per document
+- [x] `13-nebula-route-display.md` (the user's go 2026-12-02; built on
+  `feature/nebula-display`, merged into main 640856ae 2026-12-02): a Lua environment per document
   (documents' globals their own; `tsre-device.lua` shares its two through
   `_G`); the mouse on a route display looked at while walking; E typed
   while looking (held: out); the user's Nebula desktop as TSRE's shared
