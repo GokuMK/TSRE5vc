@@ -96,8 +96,8 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   OR_PSK's mirrors, mirrors found at load (with shapes task 19's hook),
   route cameras.
 
-- [ ] `12-ui-clip-masks.md` (the user's go 2026-12-02, "qrhi first"; built
-  on `feature/ui-clip-masks`, not merged): RmlUi's clip masks (content
+- [x] `12-ui-clip-masks.md` (the user's go 2026-12-02, "qrhi first"; built
+  on `feature/ui-clip-masks`, merged into main ea90fc68 2026-12-02): RmlUi's clip masks (content
   clipped inside a transformed or rounded element), task 01's left-out;
   found with the user's Nebula desktop, a display stress test. QRhi, then
   OpenGL; a display's texture gets a stencil only when its document needs

@@ -2,7 +2,8 @@
 
 Status: the user's go 2026-12-02 ("Ok, but qrhi first"); built on
 `feature/ui-clip-masks` (worktree `../TSRE5vc-display-timing`), QRhi then
-OpenGL, 2026-12-02; not merged.
+OpenGL, 2026-12-02; merged into main ea90fc68 (2026-12-02, the user: "I
+would merge with main first").
 
 ## Why
 
