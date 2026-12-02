@@ -53,6 +53,10 @@ void TextObj::setOColor(int r, int g, int b){
     isOutline = true;
 }
 
+void TextObj::setBackground(const QColor &value){
+    background = value;
+}
+
 void TextObj::setFontName(QString val){
     fontName = val;
 }
@@ -73,7 +77,7 @@ constexpr int LabelHeight = 32;
 }
 
 bool TextObj::initDigits(){
-    if (text.isEmpty() || isOutline || !fontName.isEmpty() || resMult != 1)
+    if (text.isEmpty() || isOutline || !fontName.isEmpty() || resMult != 1 || background.isValid())
         return false;
     for (const QChar c : std::as_const(text))
         if (c < QLatin1Char('0') || c > QLatin1Char('9'))
@@ -121,7 +125,9 @@ void TextObj::init(){
     int ptr = 0;
     int i = 0;
 
-    float alpha = -gluu->alphaTest;
+    // With a box behind it: its texels' own alpha, drawn blended (the box
+    // half transparent); else alpha tested.
+    float alpha = background.isValid() ? -0.01f : -gluu->alphaTest;
     
     punkty[ptr++] = (-size / 2)*scale;
     punkty[ptr++] = 1*scale;
@@ -173,8 +179,12 @@ void TextObj::init(){
         args += ".ocolor:"+ocolor.name();
     args += ".size:"+QString::number((int)size);
     args += ".color:"+color.name();
+    if(background.isValid())
+        args += ".bg:"+background.name(QColor::HexArgb);
     this->setMaterial(new QString(text+args+".:paintTex"));
     OglObj::init(punkty, ptr, RenderItem::VT, GL_TRIANGLES);
+    if(background.isValid())
+        setSurface(RenderItem::SURFACE_BLENDED);
     delete[] punkty;
     isInit = true;
 }

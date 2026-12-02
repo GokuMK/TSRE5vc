@@ -630,7 +630,11 @@ wyświetlacz peronowy:</p>
 </tr>
 <tr>
 <td> <code>train.cars</code> </td>
-<td> Jego wagony od czoła, takie, jakie są teraz (po doczepieniu lub odczepieniu wagonów), lista: <code>index</code> (od 0), <code>number</code>, <code>tags</code> (rozdział 7), <code>kind</code> (<code>engine</code>, <code>carriage</code>, <code>freight</code>, <code>tender</code>), <code>name</code> (nazwa pliku pojazdu). </td>
+<td> Jego wagony od czoła, takie, jakie są teraz (po doczepieniu lub odczepieniu wagonów), lista: <code>index</code> (od 0), <code>number</code>, <code>tags</code> (rozdział 7), <code>kind</code> (<code>engine</code>, <code>carriage</code>, <code>freight</code>, <code>tender</code>), <code>name</code> (nazwa pliku pojazdu), <code>length</code> (długość pudła w m; 0, gdy nieznana), <code>doors</code> (drzwi z modelu wagonu, puste, dopóki model nie zostanie wczytany: każde <code>position</code>, odległość ich środka w m od końca wagonu, który jedzie przodem; <code>width</code> (m); <code>side</code>, <code>left</code> lub <code>right</code> tak, jak widzi to maszynista, jak <code>doorsLeft</code> i <code>doorsRight</code> pojazdu), <code>maxSpeed</code> (jego prędkość maksymalna, m/s; 0, gdy nieznana: <code>MaxVelocity</code> z jego pliku, <code>Vmax</code> z <code>.fiz</code> wagonu MaSzyny), <code>flipped</code> (stoi w składzie odwrócony: przodem do końca składu; razem z <code>train.reversed</code> patrzy w stronę jazdy, gdy oba są równe). </td>
+</tr>
+<tr>
+<td> <code>train.reversed</code> </td>
+<td> Jedzie w stronę ostatniego wagonu (maszynista w tylnej kabinie, nieparzysta liczba zmian kierunku); <code>train.cars</code> są nadal wymienione od czoła składu. </td>
 </tr>
 <tr>
 <td> <code>train.ahead</code> </td>

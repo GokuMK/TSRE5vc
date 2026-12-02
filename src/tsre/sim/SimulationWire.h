@@ -108,7 +108,9 @@ enum class Kind : quint8 {
     // hears, Drive, Leave, a command to the train it drives.
     Ready = 10, Hear = 11, Drive = 12, Leave = 13, Command = 14,
     // Its cab shared or not, set by a crew's first player (task server 06).
-    Share = 15
+    Share = 15,
+    // A command for one of its player's characters (task server 07).
+    Character = 16
 };
 // A record as a binary payload (the network token's envelope, the kind,
 // the body), and back: false for a payload that is not one.
@@ -146,6 +148,10 @@ bool DecodeShare(const QByteArray &bytes, unsigned int &runId, int &train, bool 
 // (task server 06: several driven).
 QByteArray EncodeCommand(unsigned int runId, int train, int vehicle, const Message &message);
 bool DecodeCommand(const QByteArray &bytes, unsigned int &runId, int &train, int &vehicle, Message &message);
+// A command for a character of the client's player (task server 07): its
+// slot and what it does; the owner is the server's, never in it.
+QByteArray EncodeCharacter(unsigned int runId, const CharacterCommand &command);
+bool DecodeCharacter(const QByteArray &bytes, unsigned int &runId, CharacterCommand &command);
 // The run's end, and a command taken.
 QByteArray EncodeEnd(unsigned int runId, const QString &why);
 bool DecodeEnd(const QByteArray &bytes, unsigned int &runId, QString &why);

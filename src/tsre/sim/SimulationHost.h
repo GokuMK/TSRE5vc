@@ -67,6 +67,9 @@ public:
     // The trains heard (task sound 02): their shadows run while the run
     // runs or is paused, not while running to a time.
     void hear(const std::vector<int> &trains, unsigned long long seq);
+    // A command for one of `owner`'s characters (task characters 04: the
+    // keeper's, beside the core; real time, the run's mode whatever it is).
+    void character(const QString &owner, const CharacterCommand &command, unsigned long long seq);
     // Level crossings' warning times and minimum distances (task traffic
     // 01), from their loaded world objects; kept for any core started after.
     void setCrossings(const std::vector<SimulationCore::CrossingParameters> &list, unsigned long long seq);
@@ -77,6 +80,10 @@ public:
 
 private:
     std::unique_ptr<SimulationCore> core;
+    // The run's characters (task characters 04), made with each core, and
+    // their real time.
+    std::unique_ptr<SimulationCharacters> characters;
+    QElapsedTimer characterClock;
     QTimer *timer = nullptr;
     QElapsedTimer wall;
     RunMode mode = RunMode::Paused;

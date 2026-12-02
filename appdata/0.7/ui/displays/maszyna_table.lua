@@ -28,6 +28,48 @@ function M.text(class, x, y, width, value, centred)
     return string.format('<div class="t %s" style="left: %dpx; top: %dpx;">%s</div>', class, x, y, value)
 end
 
+-- MaSzyna's title row (its generator's, HEADER px), as the tablets show it
+-- (the KM tablet, the EP07's): the columns' names from `y`, in the classes
+-- head, head tiny and head sub; as RML. Its lines as the generator draws
+-- them for its title row: none at the times' middle (the column "Godzina"
+-- spans), one between the line speeds V_P and V_L, the last two columns
+-- halved.
+M.HEADER = 40
+function M.header(X, y)
+    local h = M.HEADER
+    local out = { M.hline(X[1], X[10], y) }
+    for i, x in ipairs(X) do
+        if i ~= 6 then
+            out[#out + 1] = M.vline(x, y, y + h, i == 3 and 3 or 1)
+        end
+    end
+    out[#out + 1] = M.vline(math.floor((X[3] + X[4]) / 2), y, y + h)
+    local function label(class, x1, x2, dy, value)
+        out[#out + 1] = M.text("head " .. class, x1, y + dy, x2 - x1, value, true)
+    end
+    -- Lok I, II, III stacked in the traction's first column; the load and
+    -- length columns halved.
+    out[#out + 1] = M.hline(X[7], X[8] - 1, y + 13)
+    out[#out + 1] = M.hline(X[7], X[8] - 1, y + 26)
+    out[#out + 1] = M.hline(X[8], X[10], y + h // 2)
+    label("tiny", X[7], X[8], 1, "Lok I")
+    label("tiny", X[7], X[8], 14, "Lok II")
+    label("tiny", X[7], X[8], 27, "Lok III")
+    label("sub", X[1], X[2], 5, "Nr<br/>linii")
+    label("", X[2], X[3], 9, "Km")
+    local q1, q3 = math.floor((X[3] * 3 + X[4]) / 4), math.floor((X[3] + X[4] * 3) / 4)
+    label("", q1 - 20, q1 + 20, 9, "V<span class=\"head sub\">P</span>")
+    label("", q3 - 20, q3 + 20, 9, "V<span class=\"head sub\">L</span>")
+    label("", X[4], X[5], 9, "Stacja")
+    label("", X[5], X[7], 9, "Godzina")
+    -- Their names over the halving line, their units under it.
+    label("sub", X[8], X[9], 3, "Obc. Lok.")
+    label("", X[8], X[9], 19, "Vmax")
+    label("sub", X[9], X[10], 3, "Dł. Poc.")
+    label("", X[9], X[10], 19, "%")
+    return table.concat(out)
+end
+
 -- MaSzyna's rule for a station (bold): not a stop ("po") nor a junction
 -- ("podg") by its name.
 function M.isStation(name)

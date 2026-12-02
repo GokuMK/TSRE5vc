@@ -98,6 +98,9 @@ std::shared_ptr<const SimulationInput> MakeRunInput(Activity *activity, const Ru
         input->lineVoltage = route->trk->maxLineVoltage;
     if (route != nullptr && route->trk != nullptr)
         input->metricRoute = route->trk->milepostUnitsKilometers;
+    // How far characters walk from the track (task characters 04).
+    if (route != nullptr && route->trk != nullptr && route->trk->tsreCharacterReach > 0.0f)
+        input->characterReach = route->trk->tsreCharacterReach;
     input->locoScripts = QDir::current().filePath(QString("appdata/") + Game::AppDataVersion + "/scripts/loco");
     // The outside air (task driving 06): the env file's own weather (a
     // derived one's presets say nothing of the place), else the climate at
@@ -328,6 +331,15 @@ void SimulationSession::command(int train, int vehicle, const Message &message) 
     const unsigned long long seq = ++sequence;
     SimulationHost *h = host;
     QMetaObject::invokeMethod(host, [h, train, vehicle, message, seq] { h->command(train, vehicle, message, seq); },
+                              Qt::QueuedConnection);
+}
+
+void SimulationSession::character(const QString &owner, const CharacterCommand &command) {
+    if (!exists())
+        return;
+    const unsigned long long seq = ++sequence;
+    SimulationHost *h = host;
+    QMetaObject::invokeMethod(host, [h, owner, command, seq] { h->character(owner, command, seq); },
                               Qt::QueuedConnection);
 }
 

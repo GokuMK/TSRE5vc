@@ -30,6 +30,9 @@ public:
     void pushRenderItem(RenderQueue &queue, float rot);
     void setColor(int r, int g, int b);
     void setOColor(int r, int g, int b);
+    // A rounded box behind the text in this colour (its alpha: half
+    // transparent), the label then drawn blended (task server 07).
+    void setBackground(const QColor &value);
     void setFontName(QString val);
     void setRotOffset(float val);
 private:
@@ -41,6 +44,7 @@ private:
     bool initDigits();
     QColor color;
     QColor ocolor;
+    QColor background;
     bool isOutline = false;
     bool isInit = false;
     float size = 4;

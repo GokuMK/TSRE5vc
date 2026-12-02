@@ -117,6 +117,9 @@ private:
     void sendCrews(ClientInfo *only = nullptr);
     // Nothing driven: a new run, a stop.
     void clearCrews();
+    // Its player's characters left as they are (task server 07): gone, or
+    // no longer showing the run.
+    void letCharactersGo(ClientInfo *client);
     std::vector<int> heardSent;
     unsigned long long crossingsSent = ~0ull;
     QElapsedTimer rates;

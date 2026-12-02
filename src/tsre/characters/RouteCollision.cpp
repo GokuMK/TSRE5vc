@@ -186,7 +186,10 @@ void RouteCollision::placeCars(const float *position) {
     const qint64 now = WorldObj::clock();
     for (int train = 0; train < int(frame->trains.size()); ++train) {
         Consist *consist = simulation->consistOf(train);
-        if (consist == nullptr)
+        // A train off the track (its run ended): no floors, though its cars
+        // were drawn last there (task characters 04: as the simulation has
+        // it, Sim::FindCar).
+        if (consist == nullptr || frame->trains[size_t(train)].fronts.empty())
             continue;
         // A moving train's cars only as drawn within the last second (one
         // not drawn, behind the camera, would be where it was); a standing

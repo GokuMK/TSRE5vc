@@ -211,10 +211,13 @@ void DeviceStart::readStart(Rml::Element *start) {
         for (int i = 0; i < e->GetNumChildren(); ++i) {
             Rml::Element *c = e->GetChild(i);
             const double at = number(c, "at");
+            const double own = number(c, "until");
             double f = from, u = until;
-            if (!std::isnan(at)) {
-                const double own = number(c, "until");
-                f = at;
+            // Its own times: from its `at` (else the span's start) until its
+            // `until` (else the span's end); one with only `until` was
+            // never hidden (found by the EN57AL's TFT, 2026-12-01).
+            if (!std::isnan(at) || !std::isnan(own)) {
+                f = std::isnan(at) ? from : at;
                 u = std::isnan(own) ? until : own;
                 timed.push_back({c->GetObserverPtr(), f, u, false, -1});
             }
@@ -232,7 +235,7 @@ void DeviceStart::readStart(Rml::Element *start) {
             const double own = number(c, "until");
             const double f = std::isnan(at) ? 0.0 : at;
             const double u = std::isnan(own) ? block.end : own;
-            if (!std::isnan(at))
+            if (!std::isnan(at) || !std::isnan(own))
                 timed.push_back({c->GetObserverPtr(), f, u, false, -1});
             if (c->GetTagName() == "progress")
                 timed.push_back({c->GetObserverPtr(), f, u, true, -1});

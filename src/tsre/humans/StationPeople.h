@@ -14,12 +14,14 @@
 #include <tsre/humans/CarDoors.h>
 #include <tsre/shape/ShapeSeats.h>
 #include <QString>
+#include <array>
 #include <memory>
 #include <vector>
 
 class Activity;
 class Eng;
 class RenderQueue;
+struct VehicleDefinition;
 
 namespace Humans {
 
@@ -72,9 +74,17 @@ public:
     // car that carries people one near each end on both sides (group -1,
     // its threshold not known: NaN). False while being read.
     static bool doorsOfCar(const Eng &eng, std::vector<CarDoors::Door> &out);
+    // The same for a vehicle's definition (task maszyna 08: a display's
+    // cars), `texPath` its shape's texture folder; the made-up doors only
+    // with `madeUp` (a display shows only a car's real doors).
+    static bool doorsOfVehicle(const VehicleDefinition &definition, const QString &texPath,
+                               std::vector<CarDoors::Door> &out, bool madeUp = true);
     // The player's character's seat (task characters 03): taken in its
     // car's table, so no rider sits there or walks to it (-1: none).
     void setPlayerSeat(int train, int car, int seat);
+    // Other players' characters' seats (task server 07): each (train, car,
+    // seat), taken as the player's.
+    void setOtherSeats(const std::vector<std::array<int, 3>> &seats);
     // A seat no rider has (on it or walking to it), nor the player.
     bool seatFree(int train, int car, int seat) const;
 

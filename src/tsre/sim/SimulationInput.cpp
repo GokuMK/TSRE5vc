@@ -11,7 +11,12 @@
 #include <atomic>
 #include <cmath>
 #include <limits>
+#include <functional>
 #include <unordered_map>
+#include <map>
+#include <set>
+#include <unordered_set>
+#include <QSet>
 #include <tsre/Game.h>
 #include <tsre/fileFunctions/ContentPath.h>
 #include <tsre/fileFunctions/FileBuffer.h>
@@ -452,6 +457,7 @@ QByteArray SimulationInput::digestOf(QString *text) const {
     d.add(step);
     d.add(driven);
     d.add(lineVoltage);
+    d.add(characterReach);
     // The outside air: its day and place, and its temperature and what falls
     // each hour of the first day (the route's weather, as the run reads it).
     d.add(air.latitude);
@@ -950,10 +956,21 @@ void vehiclesOf(SimulationInput &input, TrainPlan &plan, const std::vector<Consi
     QStringList missing;
     for (const ConsistPart &part : parts) {
         std::vector<Vehicle> vehicles;
+        QSet<int> uids;
+        QStringList repeated;
         for (const Consist::EngItem &item : part.consist->engItems) {
             Vehicle vehicle = VehicleOf(item);
-            if (player)
-                vehicle.id = unsigned(item.uid);
+            // Its id (task characters 04, the user's 2026-12-01: every car
+            // one, unique in the run, as MSTS makes it of its train and its
+            // UiD): the player's train consist 0, as the activity's wagon
+            // lists name its cars; another its number in the run + 1 (the
+            // activity's objects, its loose consists, are numbered from
+            // 32768). A UiD its consist repeats: told, its id made unique
+            // by UniqueCarIds.
+            vehicle.id = player ? unsigned(item.uid) : CarId(unsigned(plan.id) + 1u, item.uid);
+            if (uids.contains(item.uid) && !repeated.contains(QString::number(item.uid)))
+                repeated << QString::number(item.uid);
+            uids.insert(item.uid);
             if (vehicle.maxSpeed() > 0.0f)
                 engineSpeed = engineSpeed > 0.0f ? std::min(engineSpeed, vehicle.maxSpeed()) : vehicle.maxSpeed();
             if (vehicle.mass() <= 0.0) {
@@ -964,6 +981,10 @@ void vehiclesOf(SimulationInput &input, TrainPlan &plan, const std::vector<Consi
             }
             vehicles.push_back(vehicle);
         }
+        if (!repeated.isEmpty())
+            input.warnings << QString("%1: its consist %2 repeats the UiD %3; given other ids")
+                                  .arg(name, part.consist->showName.isEmpty() ? part.consist->name : part.consist->showName,
+                                       repeated.join(", "));
         if (part.reverse) {
             std::reverse(vehicles.begin(), vehicles.end());
             for (Vehicle &vehicle : vehicles)
@@ -2607,6 +2628,85 @@ void ShuntingRanges(TrainPlan &plan) {
     }
 }
 
+unsigned int CarId(unsigned int consist, int uid) {
+    return (consist & 0xFFFFu) * 65536u + (unsigned(uid) & 0xFFFFu);
+}
+
+void UniqueCarIds(SimulationInput &input) {
+    // The activity's own ids first, as its events name them: the player's
+    // train's and the loose consists'. Another train whose consist's number
+    // is one of theirs (an activity numbering its objects below 32768) is
+    // moved whole to the lowest number nobody has.
+    std::set<unsigned int> reserved, used;
+    for (const TrainPlan &plan : input.trains)
+        for (const Vehicle &vehicle : plan.vehicles)
+            if (vehicle.id != NoCar)
+                (plan.player ? reserved : used).insert(vehicle.id / 65536u);
+    for (const StaticConsist &consist : input.staticConsists)
+        for (const Vehicle &vehicle : consist.vehicles)
+            if (vehicle.id != NoCar)
+                reserved.insert(vehicle.id / 65536u);
+    for (TrainPlan &plan : input.trains) {
+        if (plan.player)
+            continue;
+        std::map<unsigned int, unsigned int> moved;
+        for (Vehicle &vehicle : plan.vehicles) {
+            if (vehicle.id == NoCar || reserved.count(vehicle.id / 65536u) == 0)
+                continue;
+            const unsigned int from = vehicle.id / 65536u;
+            auto to = moved.find(from);
+            if (to == moved.end()) {
+                unsigned int fresh = 1;
+                while (fresh < 65536u && (reserved.count(fresh) != 0 || used.count(fresh) != 0))
+                    ++fresh;
+                used.insert(fresh);
+                to = moved.emplace(from, fresh).first;
+            }
+            vehicle.id = CarId(to->second, int(vehicle.id % 65536u));
+        }
+    }
+    // Every id there, then each one after its first (the activity's own
+    // first) given the lowest number of its consist that no car has.
+    std::unordered_map<unsigned int, int> count;
+    const auto each = [&input](const std::function<void(Vehicle &, const QString &)> &visit) {
+        for (TrainPlan &plan : input.trains)
+            if (plan.player)
+                for (Vehicle &vehicle : plan.vehicles)
+                    visit(vehicle, QString());
+        for (StaticConsist &consist : input.staticConsists)
+            for (Vehicle &vehicle : consist.vehicles)
+                visit(vehicle, consist.name);
+        for (TrainPlan &plan : input.trains)
+            if (!plan.player)
+                for (Vehicle &vehicle : plan.vehicles)
+                    visit(vehicle, QString());
+    };
+    each([&count](Vehicle &vehicle, const QString &) {
+        if (vehicle.id != NoCar)
+            ++count[vehicle.id];
+    });
+    std::unordered_set<unsigned int> seen;
+    QStringList told;
+    each([&](Vehicle &vehicle, const QString &loose) {
+        if (vehicle.id == NoCar || seen.insert(vehicle.id).second)
+            return;
+        // A loose consist is one consist file: a UiD it repeats is told
+        // (a train's are told as it is made).
+        if (!loose.isEmpty() && !told.contains(loose)) {
+            told << loose;
+            input.warnings << QString("loose consist %1: a UiD repeated (%2); given another id")
+                                  .arg(loose).arg(vehicle.id % 65536u);
+        }
+        const unsigned int consist = vehicle.id / 65536u;
+        unsigned int low = 0;
+        while (low <= 0xFFFFu && (count.count(CarId(consist, int(low))) != 0 || seen.count(CarId(consist, int(low))) != 0))
+            ++low;
+        vehicle.id = low <= 0xFFFFu ? CarId(consist, int(low)) : NoCar;
+        if (vehicle.id != NoCar)
+            seen.insert(vehicle.id);
+    });
+}
+
 std::shared_ptr<SimulationInput> MakeInput(Activity *activity, TDB *tdb, float routeSpeedLimit,
                                                  std::shared_ptr<const TrackGeometry> geometry,
                                                  std::shared_ptr<const TrackNetwork> network, float restrictedSpeed,
@@ -2636,6 +2736,7 @@ std::shared_ptr<SimulationInput> MakeInput(Activity *activity, TDB *tdb, float r
     // player's (its start the run's); no events, zones or work orders yet.
     if (activity->isTimetables()) {
         TimetableTrains(*input, activity, tdb);
+        UniqueCarIds(*input);
         for (const TrainPlan &plan : input->trains)
             if (plan.player)
                 input->startTime = plan.startTime;
@@ -2757,6 +2858,7 @@ std::shared_ptr<SimulationInput> MakeInput(Activity *activity, TDB *tdb, float r
         input->trains.push_back(std::move(plan));
     }
     input->staticConsists = StaticConsists(activity, tdb);
+    UniqueCarIds(*input);
     input->events = Events(activity, tdb, *input, input->warnings);
     // The player's work orders, planned and run by the autopilot (task 07,
     // part B).

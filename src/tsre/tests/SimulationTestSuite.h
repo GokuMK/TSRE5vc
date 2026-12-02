@@ -55,6 +55,10 @@ int runSimulationEventsSuite(bool verbose);
 // joined, cuts at waiting points, reversing short of cut-off cars,
 // attaching again to them.
 int runSimulationCouplingSuite(bool verbose);
+// Characters on the simulation's side (task characters 04): the keeper's
+// places, poses and checks, doors, seats, cars, splits and gone cars, the
+// host's frames.
+int runSimulationCharactersSuite(bool verbose);
 // The autopilot's work orders planned (task simulation 07, phase B0):
 // pickups, set-outs and assembles on two small yards.
 int runSimulationWorkSuite(bool verbose);

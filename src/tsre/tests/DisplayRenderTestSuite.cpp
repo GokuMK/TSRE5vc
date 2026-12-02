@@ -239,21 +239,46 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
             data.train.delay = train.value("delay").toString();
             data.train.platform = train.value("platform").toString();
             // Its cars: a count (engines, numbered from 1), their numbers, or
-            // each one's number, name and kind.
+            // each one's number, name and kind, its length and doors
+            // (`position`, `width`, `side`, as RouteDisplays gives them), its
+            // top speed (`maxSpeed`, m/s), whether it stands turned round
+            // (`flipped`).
+            data.train.reversed = train.value("reversed").toBool();
             if (train.value("cars").isArray()) {
                 const QJsonArray cars = train.value("cars").toArray();
                 for (int i = 0; i < cars.size(); ++i) {
                     const QJsonObject c = cars[i].toObject();
-                    if (cars[i].isObject())
+                    if (cars[i].isObject()) {
                         data.train.cars.push_back({i, c.value("number").toString(), c.value("tags").toString(),
                                                    c.value("kind").toString("engine"), c.value("name").toString()});
-                    else
+                        data.train.cars.back().length = float(c.value("length").toDouble());
+                        data.train.cars.back().maxSpeed = float(c.value("maxSpeed").toDouble());
+                        data.train.cars.back().flipped = c.value("flipped").toBool();
+                        for (const QJsonValue &doorValue : c.value("doors").toArray()) {
+                            const QJsonObject door = doorValue.toObject();
+                            data.train.cars.back().doors.push_back({float(door.value("position").toDouble()),
+                                                                    float(door.value("width").toDouble()),
+                                                                    door.value("side").toString()});
+                        }
+                    } else
                         data.train.cars.push_back({i, cars[i].toString(), QString(), "engine", QString()});
                 }
             } else {
                 for (int i = 0; i < train.value("cars").toInt(); ++i)
                     data.train.cars.push_back({i, QString::number(i + 1), QString(), "engine", QString()});
             }
+            // The display's car's length, doors and top speed: its own where
+            // given (`maxSpeed`, m/s), else its train's car's (an Eng display's
+            // car is its train's, RouteDisplays).
+            if (data.car.index >= 0 && data.car.index < data.train.cars.size()) {
+                const Ui::DisplayDocument::Car &own = data.train.cars[data.car.index];
+                data.car.length = own.length;
+                data.car.doors = own.doors;
+                data.car.maxSpeed = own.maxSpeed;
+                data.car.flipped = own.flipped;
+            }
+            if (car.contains("maxSpeed"))
+                data.car.maxSpeed = float(car.value("maxSpeed").toDouble());
             // Its stops: station, platform, arrives, departs, passed.
             for (const QJsonValue &stopValue : train.value("stops").toArray()) {
                 const QJsonObject stop = stopValue.toObject();

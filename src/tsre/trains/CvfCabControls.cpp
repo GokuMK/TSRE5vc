@@ -96,9 +96,9 @@ class CvfCabPose : public CabPose {
         }
     }
 
-    std::function<CabPicker::Loaded()> pickerJob() const override {
-        return [path = path, view = view, parts = std::shared_ptr<const CabParts>(parts)] {
-            return CabPicker::load(path, *view, *parts);
+    std::function<CabPicker::Loaded()> pickerJob(const std::vector<int> &keyParts) const override {
+        return [path = path, view = view, parts = std::shared_ptr<const CabParts>(parts), keyParts] {
+            return CabPicker::load(path, *view, *parts, keyParts);
         };
     }
 

@@ -58,6 +58,12 @@ public:
     void leave(int train) override;
     void command(int train, int vehicle, const Message &message) override;
     void hear(const std::vector<int> &trains) override;
+    // Its player's character's command (task server 07), no reply asked;
+    // the player as the server's welcome named it (its characters' owner in
+    // the frames).
+    void character(const CharacterCommand &command) override;
+    QString player() const override { return playerName; }
+    void setPlayer(const QString &name) { playerName = name; }
     // The server's own crossings are the run's.
     void setCrossings(const std::vector<SimulationCore::CrossingParameters> &) override {}
 
@@ -78,6 +84,7 @@ public:
 private:
     Send send;
     Notice notice;
+    QString playerName;
     // The run announced, until its input is made (the route loaded first).
     Wire::Announcement pending;
     bool hasPending = false;

@@ -4727,6 +4727,7 @@ QStringList TsreTests::listSuites() {
         "simulation-scaling",
         "simulation-events",
         "simulation-coupling",
+        "simulation-characters",
         "simulation-work",
         "level-crossings",
         "road-cars",
@@ -5042,6 +5043,8 @@ int TsreTests::run(const TestRunOptions &opts) {
         return runSimulationEventsSuite(opts.verbose);
     if (suite == "simulation-coupling")
         return runSimulationCouplingSuite(opts.verbose);
+    if (suite == "simulation-characters")
+        return runSimulationCharactersSuite(opts.verbose);
     if (suite == "simulation-work")
         return runSimulationWorkSuite(opts.verbose);
     if (suite == "level-crossings")

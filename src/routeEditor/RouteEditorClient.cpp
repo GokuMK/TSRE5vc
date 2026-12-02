@@ -181,8 +181,13 @@ void RouteEditorClient::onConnected() {
     currentState = State::Connected;
     editPermitted = false;
     welcomed = false;
+    // The human its player chose for its character (task server 07: TSRE's
+    // own, appdata, the only namespace now); the server gives it out.
+    const QString human = Settings::string("core.explore.character").trimmed();
     sendUtf16Message("hello ( protocol ( " + QString::number(NetworkMessage::Protocol) + " ) tsre ( \""
-                     + NetworkMessage::quoted(Game::AppVersion) + "\" ) user ( \"" + loginName + "\" ) )\n");
+                     + NetworkMessage::quoted(Game::AppVersion) + "\" ) user ( \"" + loginName + "\" )"
+                     + (human.isEmpty() ? QString() : " character ( \"appdata\" \"" + NetworkMessage::quoted(human) + "\" )")
+                     + " )\n");
 }
 
 quint32 RouteEditorClient::send(const QByteArray &payload, bool request) {
@@ -229,6 +234,9 @@ void RouteEditorClient::readWelcome(FileBuffer *data) {
         }
         ParserX::SkipToken(data);
     }
+    // The player this client is: its characters' owner (task server 07).
+    if (simulationLink != NULL)
+        simulationLink->setPlayer(username);
     reconnectDelayMs = 2000;
     if (routeRequested) {
         // The server started again with another route: nothing of this one

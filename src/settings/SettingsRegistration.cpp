@@ -449,6 +449,13 @@ bool registerCoreDefinitions(SettingsRegistry &registry, QString *error) {
                 //% "How fast the mouse turns the walking person's head, in explore mode and in the Route Editor. 1: the default."
                 QT_TRID_NOOP("settings.core.explore.mouse.sensitivity.description")).withRange(0.01, 10, 0.05).inGroup("system").inSubgroup("explore"),
         "", "", "RouteEditorGLWidget", false, "hot-cache");
+    ADD(SettingsDefinition::string("core.explore.character", "")
+            .withNameId(
+                //% "Your character"
+                QT_TRID_NOOP("settings.core.explore.character.name")).withDescriptionId(
+                //% "The person you walk as: a human of TSRE's own (its file in appdata's humans, for example woman2.glb); empty: picked for you. On a server it is sent at the login and the server shows it to the others."
+                QT_TRID_NOOP("settings.core.explore.character.description")).inGroup("system").inSubgroup("explore"),
+        "", "", "Character", false, "hot-cache");
 
     order = 0;
     ADD(SettingsDefinition::string("core.paths.gameRoot", "", SettingType::Directory)

@@ -16,11 +16,18 @@ function M.minutesOf(time)
     return tonumber(h) * 60 + tonumber(m)
 end
 
--- Whether a value counts as on, as a data expression has it: true, a
--- number not 0, text not empty (a value not published: nil, off).
+-- Text a vehicle publishes for on (as the simulation reads a flag,
+-- Sim::Message::flag): circuitBreaker "closed", pantographs "up"...; any
+-- other text ("open", "down", "raising") is off.
+local ON_WORDS = { on = true, up = true, close = true, closed = true, ["true"] = true, yes = true, pressed = true }
+
+-- Whether a value counts as on: true, a number not 0, one of the on words
+-- (a value not published: nil, off). A data expression reads text as on
+-- only for "true" or "1": compare text there (eng.circuitBreaker ==
+-- 'closed').
 function M.on(value)
     if type(value) == "number" then return value ~= 0 end
-    if type(value) == "string" then return value ~= "" end
+    if type(value) == "string" then return ON_WORDS[value:match("^%s*(.-)%s*$"):lower()] == true end
     return value == true
 end
 

@@ -433,8 +433,14 @@ server's task 06; 01-03 on the renderer's side.
   click, E); MaSzyna cars' interiors and cabs in their collision (the
   user, 2026-11-20: the complex cabs are in that format); `.sd` Passages
   walked through (saloons; classic carriages' compartments later).
-- [ ] `04-in-the-simulation.md`: the character's state in the core, local
-  first; then the server's task 07 over the network.
+- [x] [`04-in-the-simulation.md`](04-in-the-simulation.md) (built
+  2026-12-01 on `feature/server`, merged into main 5934a462 with server
+  task 07): the character's state on
+  the simulation's side, local first; then the server's task 07 over the
+  network. Built in the server session with the server in mind (the user,
+  2026-12-01): one character a player as now, nothing that blocks several
+  a player or the activity's characters later. Every car a unique id
+  (MSTS's train and UiD) on the way.
 - [x] [`05-walking-between-cars.md`](05-walking-between-cars.md) (built
   2026-11-23, merged into main): end passages in the `.sd` (the seats
   tool), open where coupled to a matching one, each car's own floor plate
