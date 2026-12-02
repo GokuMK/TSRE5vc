@@ -576,6 +576,7 @@ DisplayDocument::Car RouteDisplays::carOf(const Sim::Vehicle &vehicle, int index
     const VehicleDefinition &def = *vehicle.definition;
     car.length = def.size[2] > 0.0f ? def.size[2] : 0.0f;
     car.maxSpeed = def.maxSpeedMps > 0.0 ? float(def.maxSpeedMps) : 0.0f;
+    car.flipped = vehicle.flip;
     std::vector<Humans::CarDoors::Door> doors;
     if (!def.shapePath.isEmpty()
             && Humans::StationPeople::doorsOfVehicle(def, QFileInfo(def.shapePath).absolutePath() + QLatin1Char('/'),

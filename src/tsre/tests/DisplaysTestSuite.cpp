@@ -119,7 +119,7 @@ div { position: absolute; }
 #value { left: 48px; top: 24px; width: 16px; height: 8px; }
 </style>
 </head>
-<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; (car.tags | has('bike')) &amp;&amp; !(car.tags | has('bik')) ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="train.cars.size == 3 &amp;&amp; train.cars[car.index].number == car.number &amp;&amp; train.cars[0].kind == 'engine' &amp;&amp; train.cars[1].length == 21.5 &amp;&amp; train.cars[1].doors.size == 2 &amp;&amp; train.cars[1].doors[1].side == 'right' &amp;&amp; train.cars[1].doors[0].position == 1.5 &amp;&amp; train.cars[1].maxSpeed == 40 &amp;&amp; train.reversed ? '#00ff00' : '#ff00ff'"></div></body>
+<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; (car.tags | has('bike')) &amp;&amp; !(car.tags | has('bik')) ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="train.cars.size == 3 &amp;&amp; train.cars[car.index].number == car.number &amp;&amp; train.cars[0].kind == 'engine' &amp;&amp; train.cars[1].length == 21.5 &amp;&amp; train.cars[1].doors.size == 2 &amp;&amp; train.cars[1].doors[1].side == 'right' &amp;&amp; train.cars[1].doors[0].position == 1.5 &amp;&amp; train.cars[1].maxSpeed == 40 &amp;&amp; train.cars[1].flipped &amp;&amp; !train.cars[0].flipped &amp;&amp; train.reversed ? '#00ff00' : '#ff00ff'"></div></body>
 </rml>)";
 
 // The same for a cab's display (Eng, task scripting 07): the corner blue
@@ -259,7 +259,7 @@ function luaDataCheck(document)
         and d.train.cars[1].eng.speed == 12.5 and d.hours == 12 and d.minutes == 5
         and d.train.cars[1].length == 21.5 and d.train.cars[1].doors[1].position == 1.5
         and d.train.cars[1].doors[1].side == "left" and d.train.reversed == true
-        and d.train.cars[1].maxSpeed == 40 and d.car.maxSpeed == 40
+        and d.train.cars[1].maxSpeed == 40 and d.car.maxSpeed == 40 and d.car.flipped == true
     -- TSRE's document functions, the expressions' own (tsre.document).
     local f = require "tsre.document"
     ok = ok and f.minutes_until("10:01", 36030, "up") == 1 and f.minutes_until("10:01", 36030) == 0
@@ -739,6 +739,7 @@ void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QStrin
     car.length = 21.5f;
     car.doors = {{1.5f, 1.3f, "left"}};
     car.maxSpeed = 40.0f;
+    car.flipped = true;
     data.train.reversed = true;
     data.train.cars = {car};
     data.car = car;
@@ -895,6 +896,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         data.train.cars[1].length = 21.5f;
         data.train.cars[1].doors = {{1.5f, 1.3f, "left"}, {20.0f, 1.3f, "right"}};
         data.train.cars[1].maxSpeed = 40.0f;
+        data.train.cars[1].flipped = true;
         data.train.reversed = true;
         data.car = data.train.cars[1];
         const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
@@ -906,8 +908,8 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         const bool fewer = document.texture() != 0
                 && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 255, 0, 255, seenAgain);
         test.check(own && fewer, "OpenGL: a car's own display draws its car and its train's cars (car.number, "
-                                 "car.tags | has, train.cars[car.index], a car's length, doors and "
-                                 "top speed, train.reversed): " + seen + " | " + seenAgain);
+                                 "car.tags | has, train.cars[car.index], a car's length, doors, "
+                                 "top speed and facing, train.reversed): " + seen + " | " + seenAgain);
         document.release(renderer);
     }
     {

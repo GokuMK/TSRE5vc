@@ -110,6 +110,9 @@ public:
         // Its top speed (m/s; 0 not known): its file's (an ENG's or WAG's
         // MaxVelocity, a MaSzyna car's .fiz Vmax).
         float maxSpeed = 0.0f;
+        // It stands turned round in its consist (its front toward the
+        // consist's rear; the consist's Flip).
+        bool flipped = false;
     };
     // A stop of a train: its station, platform, booked arrival and
     // departure, whether the train has left it.

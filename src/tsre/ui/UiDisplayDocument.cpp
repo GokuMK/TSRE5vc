@@ -147,6 +147,7 @@ struct ModelCar {
     double length = 0.0;
     std::vector<ModelDoor> doors;
     double maxSpeed = 0.0;
+    bool flipped = false;
 };
 
 // A stop of the data model's train or row.
@@ -292,6 +293,7 @@ ModelCar modelCar(const DisplayDocument::Car &car) {
                   car.name.toStdString(), modelEng(car.eng)};
     out.length = car.length;
     out.maxSpeed = car.maxSpeed;
+    out.flipped = car.flipped;
     for (const DisplayDocument::Car::Door &door : car.doors)
         out.doors.push_back({door.position, door.width, door.side.toStdString()});
     return out;
@@ -419,6 +421,8 @@ void pushCarTable(lua_State *L, const ModelCar &c) {
     lua_setfield(L, -2, "length");
     lua_pushnumber(L, c.maxSpeed);
     lua_setfield(L, -2, "maxSpeed");
+    lua_pushboolean(L, c.flipped);
+    lua_setfield(L, -2, "flipped");
     lua_createtable(L, int(c.doors.size()), 0);
     for (size_t i = 0; i < c.doors.size(); ++i) {
         lua_createtable(L, 0, 3);
@@ -752,6 +756,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             car.RegisterMember("length", &ModelCar::length);
             car.RegisterMember("doors", &ModelCar::doors);
             car.RegisterMember("maxSpeed", &ModelCar::maxSpeed);
+            car.RegisterMember("flipped", &ModelCar::flipped);
         }
         constructor.RegisterArray<std::vector<ModelCar>>();
         if (auto stop = constructor.RegisterStruct<ModelStop>()) {
