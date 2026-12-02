@@ -470,10 +470,16 @@ struct ScriptedClient {
         return QByteArray();
     }
     // hello, then the challenge's answer: the welcome.
+    // The human its player chose (task server 07): "<namespace> <file>",
+    // none when empty.
+    QString character;
     bool hello(int port, const QString &user) {
         if (!open(port))
             return false;
-        send("hello ( protocol ( " + QString::number(NetworkMessage::Protocol) + " ) tsre ( \"suite\" ) user ( \"" + user + "\" ) )\n");
+        const QStringList chosen = character.split(' ', Qt::SkipEmptyParts);
+        send("hello ( protocol ( " + QString::number(NetworkMessage::Protocol) + " ) tsre ( \"suite\" ) user ( \"" + user
+             + "\" )" + (chosen.size() == 2 ? " character ( \"" + chosen[0] + "\" \"" + chosen[1] + "\" )" : QString())
+             + " )\n");
         return waitText("challenge");
     }
     QByteArray nonce() const {
@@ -1836,9 +1842,9 @@ int TsreTests::runServerSuite(bool verbose) {
         check(bob.waitText("error") && bob.last("error").contains("is not in the route's tsection")
                       && bob.waitText("update_trnode_tdb") && bob.last("update_trnode_tdb").contains("remove ( )"),
               "a vector node on a route section the server has not got: refused, put right");
-        // A user renamed at its login (its name in use) logs in again by
-        // its own name (the review: it logged in by the shown name and was
-        // refused).
+        // A registered user logged in elsewhere: the client's login takes
+        // its place (task server 07, the user: no two connections of a
+        // registered user; renaming is for guests), by its own name.
         {
             ScriptedClient holder;
             check(holder.login(second.port, "real", "realpw"), "the client's user logged in elsewhere");
@@ -1847,8 +1853,10 @@ int TsreTests::runServerSuite(bool verbose) {
                     QObject::connect(client, &RouteEditorClient::loginFailed, [&](QString why) { failed = why; });
             int refreshed = routeRefreshed;
             client->connectNow();
-            check(waitFor([&] { return routeRefreshed > refreshed; }, 20000) && client->username == "real2",
-                  "the client logs in: shown as real2");
+            check(waitFor([&] { return routeRefreshed > refreshed; }, 20000) && client->username == "real"
+                          && waitFor([&] { return holder.closed; }, 5000)
+                          && holder.last("kicked").contains("logged in again elsewhere"),
+                  "the client logs in as real: the other connection of real kicked");
             client->disconnectNow();
             settle(300);
             // A tile asked for while the link was down (its answer lost):
@@ -1883,6 +1891,11 @@ int TsreTests::runServerSuite(bool verbose) {
         ScriptedClient next;
         check(next.login(second.port, "alice", "secret") && next.ids("tdb_item").value(0) == bobItems.value(1),
               "the next user gets his unused item IDs first");
+        // A registered user logging in again (task server 07: its name owns
+        // its characters): the earlier connection kicked, not "alice2".
+        check(waitFor([&] { return a2.closed; }, 5000) && a2.last("kicked").contains("logged in again elsewhere")
+                      && next.last("welcome").contains("\"alice\""),
+              "a registered user logging in again: its earlier connection kicked, the new one is alice");
     }
     second.stop();
 
@@ -2499,6 +2512,106 @@ int TsreTests::runServerSimulationSuite(bool verbose) {
         check(server.waitOutput("jan gone: its train given back to the AI", from, 10000)
                   && waitFor([&] { return !view->frame()->isDriven(other) && view->crews().empty(); }, 10000),
               "a player's disconnect leaves its crew (the last: the AI's again)");
+    }
+
+    // The players' characters over the network (task server 07): a
+    // client's command taken as its user's (never its say), in every
+    // client's frames; a pose too fast refused, told in its owner's frames;
+    // a player gone leaves its character not controlled, back takes it
+    // again; this view's own found as its player's; a guest asking for a
+    // name taken renamed.
+    {
+        const unsigned int run = link->runId();
+        const std::shared_ptr<const Sim::SimulationFrame> now = view->frame();
+        Sim::CharacterPlace near;
+        bool haveNear = false;
+        for (size_t t = 0; !haveNear && now != nullptr && t < now->trains.size(); ++t)
+            if (!now->trains[t].fronts.empty() && Sim::CarMiddle(*now, int(t), 0, near.tile, near.feet)) {
+                near.feet[0] += 2.5f;
+                haveNear = true;
+            }
+        const auto stateOf = [&](const QString &owner, Sim::CharacterState &out) {
+            const std::shared_ptr<const Sim::SimulationFrame> f = view->frame();
+            const Sim::CharacterState *c = f != nullptr ? f->characterOf(owner, 0) : nullptr;
+            if (c != nullptr)
+                out = *c;
+            return c != nullptr;
+        };
+        const auto record = [&](Sim::CharacterCommand::Kind kind, const Sim::CharacterPlace &place, double clock) {
+            Sim::CharacterCommand c;
+            c.kind = kind;
+            c.place = place;
+            c.clock = clock;
+            c.human = "man.glb";
+            c.plays = {{"idle", 0.5f, 1.0f}};
+            return Sim::Wire::Record(Sim::Wire::Kind::Character, Sim::Wire::EncodeCharacter(run, c));
+        };
+        Sim::CharacterState mia;
+        ScriptedClient first;
+        // Its player's human chosen: given to its character by the server
+        // (task server 07, the user: a skin in the player's settings, sent
+        // at the login).
+        first.character = "appdata woman2.glb";
+        const bool firstIn = first.login(port, "mia");
+        first.sendBinary(Sim::Wire::Record(Sim::Wire::Kind::Ready, Sim::Wire::EncodeReady(run, true, QString())));
+        settle(300);
+        first.sendBinary(record(Sim::CharacterCommand::Kind::Place, near, 10.0));
+        check(haveNear && firstIn && waitFor([&] { return stateOf("mia", mia) && mia.placed && mia.controlled; }, 5000)
+                  && mia.plays.size() == 1 && mia.plays[0].clip == "idle",
+              "a client's character placed: in this client's frames, owned by its user, its clips with it");
+        check(mia.humanSpace == "appdata" && mia.human == "woman2.glb",
+              "its human the one its player chose at the login, the server's to give (appdata woman2.glb; the command "
+              "said man.glb): " + mia.humanSpace + " " + mia.human);
+        Sim::CharacterPlace far = near;
+        far.feet[0] += 20.0f;
+        first.sendBinary(record(Sim::CharacterCommand::Kind::Pose, far, 10.1));
+        check(waitFor([&] { return stateOf("mia", mia) && mia.refusals == 1 && mia.why.contains("too fast"); }, 5000)
+                  && std::fabs(mia.place.feet[0] - near.feet[0]) < 0.01f,
+              "a pose 20 m on in 0.1 s: refused (too fast), told in the frames, its place kept");
+        const int miaId = mia.id;
+        first.socket.close();
+        check(waitFor([&] { return stateOf("mia", mia) && !mia.controlled && mia.placed; }, 5000),
+              "its player gone: the character left where it was, not controlled");
+        ScriptedClient back;
+        const bool backIn = back.login(port, "mia") && back.last("welcome").contains("\"mia\"");
+        back.sendBinary(Sim::Wire::Record(Sim::Wire::Kind::Ready, Sim::Wire::EncodeReady(run, true, QString())));
+        settle(300);
+        Sim::CharacterPlace step = near;
+        step.feet[0] += 0.3f;
+        back.sendBinary(record(Sim::CharacterCommand::Kind::Pose, step, 1.0));
+        check(backIn && waitFor([&] { return stateOf("mia", mia) && mia.controlled && mia.id == miaId
+                                             && std::fabs(mia.place.feet[0] - step.feet[0]) < 0.01f; }, 5000),
+              "its player back (its clock started again): the same character taken, moved again");
+        // A guest asking for a name taken: another name, a character of its
+        // own (the user: renaming is for guests). A human not one of
+        // appdata's: one picked for its name instead, appdata's.
+        ScriptedClient twin;
+        twin.character = "appdata ../../secret.glb";
+        check(twin.login(port, "mia") && twin.last("welcome").contains("\"mia2\""),
+              "a guest asking for a name logged in: renamed mia2");
+        twin.sendBinary(Sim::Wire::Record(Sim::Wire::Kind::Ready, Sim::Wire::EncodeReady(run, true, QString())));
+        settle(300);
+        Sim::CharacterPlace other = near;
+        other.feet[2] -= 1.5f;
+        twin.sendBinary(record(Sim::CharacterCommand::Kind::Place, other, 1.0));
+        Sim::CharacterState twinState;
+        check(waitFor([&] { return stateOf("mia2", twinState) && twinState.placed; }, 5000) && twinState.humanSpace == "appdata"
+                  && twinState.human.endsWith(".glb") && !twinState.human.contains('/') && twinState.human != "people_clips.glb",
+              "a human asked for that is not appdata's: one of appdata's picked for the player instead (" + twinState.human + ")");
+        // This view's own: its player's (the welcome's name).
+        Sim::CharacterCommand own;
+        own.kind = Sim::CharacterCommand::Kind::Place;
+        own.place = near;
+        own.place.feet[2] += 1.5f;
+        own.clock = 5.0;
+        view->character(own);
+        Sim::CharacterState mine;
+        check(waitFor([&] { return view->characterState(0, mine) && mine.placed; }, 5000)
+                  && mine.owner == link->player() && !link->player().isEmpty() && mine.id != miaId,
+              "this view's own character: its player's (" + link->player() + "), found by it in the frames");
+        back.socket.close();
+        twin.socket.close();
+        settle(300);
     }
 
     // The bytes a second while it plays in real time.

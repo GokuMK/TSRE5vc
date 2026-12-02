@@ -18,6 +18,7 @@
 #include <tsre/humans/Locomotion.h>
 #include <tsre/sim/SimulationCharacters.h>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QString>
 #include <memory>
 #include <vector>
@@ -88,6 +89,19 @@ public:
     // Its slot among its player's characters (task characters 04: one a
     // player now, 0), the keeper's name for it with its player.
     int slot() const { return keeperSlot; }
+    // Another player's character (task server 07): shown as the
+    // simulation keeps it (its owner's view moves it): its human, its place
+    // (on the ground, or in its car by the car's id, riding as the car is
+    // drawn), its way, its owner's clips (their times `clipsAhead` seconds
+    // on). Then each frame placed and posed; where its name goes (its
+    // head's height over its feet, in the camera tile's space), false when
+    // not drawn.
+    static constexpr float NameHeight = 2.05f;
+    static constexpr float NameOverHead = 0.25f;
+    void show(const Sim::CharacterState &state, double clipsAhead);
+    void updateShown(float seconds, const int *cameraTile, const float *cameraAt);
+    bool shown() const { return shownMode; }
+    bool nameAt(float *where) const;
     bool controlled() const { return playerOwn; }
     // Taken again where it stands (Walk): the camera taking it looks the
     // way it faces, level.
@@ -339,6 +353,23 @@ private:
     Sim::CharacterDoing toldDoing = Sim::CharacterDoing::Stand;
     unsigned int refusalsHeeded = 0;
     QString humanFile;
+    // The clips it plays as told last (task server 07: by name and weight,
+    // a change tells a pose).
+    std::vector<Sim::CharacterPlay> toldPlays;
+    std::vector<Sim::CharacterPlay> playsNow() const;
+    // Another player's (task server 07): its owner's human's file, its
+    // clips as told (and their numbers here by name).
+    bool shownMode = false;
+    qint64 shownLogged = -1;
+    // The human wanted (its namespace, appdata, and file; task server 07)
+    // and the one loaded (an empty namespace: the route's set's).
+    QString wantedSpace;
+    QString wantedHuman;
+    QString humanSpace;
+    // Another human: loaded again on its next update.
+    void changeHuman(const QString &space, const QString &file);
+    std::vector<Humans::Crowd::Play> shownPlays;
+    QHash<QString, int> clipIndex;
     void tell(Sim::CharacterCommand::Kind kind, int index = -1);
     // A pose told when it changed (15 a second at most) or a second passed.
     void tellPose();

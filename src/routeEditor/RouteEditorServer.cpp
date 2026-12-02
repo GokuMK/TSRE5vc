@@ -14,6 +14,7 @@
 #include <QtWebSockets/QWebSocket>
 #include <tsre/Game.h>
 #include <settings/SettingsAccess.h>
+#include <tsre/humans/HumanSet.h>
 #include <tsre/shape/ShapeLib.h>
 #include <tsre/world/Route.h>
 #include <tsre/trains/EngLib.h>
@@ -168,8 +169,8 @@ bool RouteEditorServer::listening() const {
     return m_pWebSocketServer != NULL && m_pWebSocketServer->isListening();
 }
 
-// The authentication setting, read one way: empty is anyone, "file" is
-// users.txt (beside the route, or the --users file).
+// The authentication setting, read one way: empty is anyone (guests), "file"
+// is users.json (in the profile's folder, or the --users file).
 void RouteEditorServer::usersAuthInit(){
     const QString authentication = Settings::string(
                 "core.network.serverAuthenticationMode", SettingType::Enum).trimmed();
@@ -595,6 +596,12 @@ bool RouteEditorServer::hello(ClientInfo *client, FileBuffer *data){
             tsre = ParserX::GetStringInside(data);
         else if(sh == "user")
             user = ParserX::GetStringInside(data);
+        else if(sh == "character"){
+            // The human its player chose (task server 07): its namespace and
+            // file.
+            client->characterSpace = ParserX::GetStringInside(data);
+            client->characterHuman = ParserX::GetStringInside(data);
+        }
         ParserX::SkipToken(data);
     }
     if(client->loggedIn){
@@ -643,21 +650,47 @@ bool RouteEditorServer::login(ClientInfo *client, FileBuffer *data){
         closeClient(client, "auth_fail ( )\n", "authentication failed");
         return false;
     }
-    // The name shown to others: unique among the logged-in users.
     QString name = requested;
-    for(int n = 2; ; n++){
-        bool taken = false;
-        foreach (ClientInfo *value, clients)
-            if(value != NULL && value != client && value->loggedIn && value->username == name)
-                taken = true;
-        if(!taken)
-            break;
-        name = requested + QString::number(n);
+    if(authenticateWithFile){
+        // A registered user is logged in once (task server 07: its name owns
+        // its characters): a second connection takes its place, the first
+        // kicked (it does not reconnect), its crews and characters let go
+        // now, before this one may take them.
+        foreach (ClientInfo *value, clients){
+            if(value == NULL || value == client || !value->loggedIn || value->closing || value->username != requested)
+                continue;
+            S_OUT << timeNow() << " " << requested << " logged in again: the earlier connection closed\n";
+            if(simulation != NULL)
+                simulation->disconnected(value);
+            sendUtf16Message(value->socket, "kicked ( \"logged in again elsewhere\" )\n");
+            value->socket->flush();
+            value->closing = true;
+            value->socket->close(QWebSocketProtocol::CloseCodeNormal, "logged in again elsewhere");
+        }
+    } else {
+        // A guest (no users file): the name shown to others made unique
+        // among the logged-in users (the user's rule for guests).
+        for(int n = 2; ; n++){
+            bool taken = false;
+            foreach (ClientInfo *value, clients)
+                if(value != NULL && value != client && value->loggedIn && value->username == name)
+                    taken = true;
+            if(!taken)
+                break;
+            name = requested + QString::number(n);
+        }
     }
     client->username = name;
     client->loggedIn = true;
+    // Its characters' human, the server's to give (task server 07): the one
+    // it asked for when it is one of appdata's (the only namespace now),
+    // else one picked for its name.
+    client->characterHuman = Humans::HumanSet::appdataHuman(
+            client->characterSpace == "appdata" ? client->characterHuman : QString(), name);
+    client->characterSpace = "appdata";
     client->lastAction = "Logged in";
-    S_OUT << timeNow() << " " << name << " logged in" << (client->tsre.isEmpty() ? QString() : " (TSRE " + client->tsre + ")") << "\n";
+    S_OUT << timeNow() << " " << name << " logged in" << (client->tsre.isEmpty() ? QString() : " (TSRE " + client->tsre + ")")
+          << (client->characterHuman.isEmpty() ? QString() : ", its character appdata " + client->characterHuman) << "\n";
     QString allowedActions;
     if(allowed(client, Action::View))
         allowedActions += " view";
@@ -1309,8 +1342,10 @@ void RouteEditorServer::readBinaryMessage(ClientInfo *client, const QByteArray &
             refuse(client, "simulation record", "malformed");
             return;
         }
+        // Driving and walking (task server 07: a character): taking part.
         const bool drives = kind == Sim::Wire::Kind::Drive || kind == Sim::Wire::Kind::Leave
-                || kind == Sim::Wire::Kind::Command || kind == Sim::Wire::Kind::Share;
+                || kind == Sim::Wire::Kind::Command || kind == Sim::Wire::Kind::Share
+                || kind == Sim::Wire::Kind::Character;
         if (!allowed(client, drives ? Action::Drive : Action::Watch)) {
             refuse(client, "simulation record", "not allowed");
             return;

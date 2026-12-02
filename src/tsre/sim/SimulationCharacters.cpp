@@ -253,6 +253,20 @@ QString SimulationCharacters::placeAllowed(const CharacterPlace &place, const Si
 bool SimulationCharacters::apply(const QString &owner, const CharacterCommand &command, const SimulationFrame &frame,
                                  double now) {
     using Kind = CharacterCommand::Kind;
+    // Every character of its owner let go (its player gone).
+    if (command.kind == Kind::LetGo && command.slot < 0) {
+        bool any = false;
+        for (Kept &k : kept)
+            if (k.state.owner == owner && k.state.controlled) {
+                k.state.controlled = false;
+                k.state.velocity[0] = k.state.velocity[1] = 0.0f;
+                changed(k);
+                any = true;
+            }
+        if (any)
+            publish();
+        return any;
+    }
     Kept *found = find(owner, command.slot);
     // Its car's train as the frame has it.
     CharacterPlace place = command.place;
@@ -274,14 +288,18 @@ bool SimulationCharacters::apply(const QString &owner, const CharacterCommand &c
             found = &kept.back();
         }
         Kept &k = *found;
+        if (!command.human.isEmpty()) {
+            k.state.humanSpace = command.humanSpace;
+            k.state.human = command.human;
+        }
         const QString why = placeAllowed(place, frame);
         if (!why.isEmpty())
             return refuse(k, why);
         k.state.place = place;
-        k.state.human = command.human.isEmpty() ? k.state.human : command.human;
         k.state.heading = command.heading;
         k.state.velocity[0] = k.state.velocity[1] = 0.0f;
         k.state.doing = CharacterDoing::Stand;
+        k.state.plays = command.plays;
         k.state.seat = -1;
         k.state.viewpoint = -1;
         k.state.carGone = false;
@@ -320,6 +338,12 @@ bool SimulationCharacters::apply(const QString &owner, const CharacterCommand &c
             k.wallStart = now;
             k.lastClock = command.clock;
         } else {
+            // Its owner's clock started again (a new connection, a view made
+            // anew): from this pose on, its moves still checked.
+            if (command.clock < k.lastClock) {
+                k.clockStart = k.lastClock = command.clock;
+                k.wallStart = now;
+            }
             const double dt = since(k, command.clock, now, false);
             const double most = double(MostSpeed) * dt + double(Slack);
             QString why;
@@ -385,6 +409,11 @@ bool SimulationCharacters::apply(const QString &owner, const CharacterCommand &c
         s.velocity[0] = command.velocity[0];
         s.velocity[1] = command.velocity[1];
         s.doing = command.doing;
+        s.plays = command.plays;
+        if (!command.human.isEmpty()) {
+            s.humanSpace = command.humanSpace;
+            s.human = command.human;
+        }
         s.controlled = true;
         s.carGone = false;
         s.placed = true;

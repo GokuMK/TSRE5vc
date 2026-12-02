@@ -301,6 +301,7 @@ void Game::applyRuntimeSettings(const QStringList &changedKeys) {
     claim("core.explore.fillScreen", SettingType::Bool);
     // RouteEditorGLWidget keeps it for the walking character's mouse look.
     claim("core.explore.mouseSensitivity", SettingType::Float);
+    claim("core.explore.character", SettingType::String);
     string("core.interface.routeEditor.mapPalette", mapPalette);
     integer("core.system.fpsLimit", fpsLimit);
     boolean("core.system.soundEnabled", soundEnabled);

@@ -135,6 +135,9 @@ public:
     // task server 07).
     void character(const CharacterCommand &command);
     bool characterState(int slot, CharacterState &out) const;
+    // The player this view is (its characters' owner in the frames): alone
+    // the local player, empty; a server's client its user (task server 07).
+    QString player() const;
     // Task 10: the player's shunting path: the driven train (standing) to a
     // place on a vector node, planned and run by the simulation (its answer
     // shown on the map); ended, back on its own route where it is on it.

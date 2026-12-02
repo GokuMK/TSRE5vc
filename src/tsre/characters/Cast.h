@@ -10,10 +10,14 @@
 #ifndef CHARACTERS_CAST_H
 #define CHARACTERS_CAST_H
 
+#include <deque>
+#include <map>
 #include <memory>
 #include <vector>
+#include <tsre/sim/SimulationCharacters.h>
 
 class RenderQueue;
+class TextObj;
 
 namespace Characters {
 
@@ -50,10 +54,40 @@ public:
     // All let go of (their shapes' states: before the shapes go).
     void clear();
 
+    // Other players' characters (task server 07), shown as the frames
+    // have them, ShowBehind seconds behind (between the two states around
+    // that time), their names over them within NameReach (greyed while
+    // nobody moves one). Each frame with the run's (run: its id).
+    static constexpr double ShowBehind = 0.1;
+    static constexpr float NameReach = 30.0f;
+    void showOthers(unsigned int run, float seconds, float yaw, const int *cameraTile, const float *cameraAt);
+    int othersShown() const { return int(others.size()); }
+    std::vector<const Character *> shownOthers() const;
+    // Another player's character by the keeper's id, null none.
+    const Character *other(int id) const;
+
 private:
     std::vector<std::unique_ptr<Character>> characters;
     Character *playing = nullptr;
     unsigned int ofRun = 0;
+    struct Other {
+        std::unique_ptr<Character> character;
+        std::unique_ptr<TextObj> name;
+        bool controlled = true;
+        QString owner;
+    };
+    std::map<int, Other> others;
+    // The frames' characters lately: their time on this view's clock.
+    struct Seen {
+        long long ns = 0;
+        std::shared_ptr<const std::vector<Sim::CharacterState>> list;
+    };
+    std::deque<Seen> seen;
+    unsigned int othersRun = 0;
+    float cameraYaw = 0.0f;
+    int cameraTileNow[2] = {0, 0};
+    float cameraAt[3] = {0.0f, 0.0f, 0.0f};
+    void clearOthers();
 };
 
 }

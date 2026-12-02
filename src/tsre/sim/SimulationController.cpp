@@ -404,6 +404,10 @@ void SimulationController::character(const CharacterCommand &command) {
         link->character(command);
 }
 
+QString SimulationController::player() const {
+    return link != nullptr ? link->player() : QString();
+}
+
 bool SimulationController::characterState(int slot, CharacterState &out) const {
     const std::shared_ptr<const SimulationFrame> frame = viewFrame();
     const CharacterState *state = frame != nullptr && link != nullptr ? frame->characterOf(link->player(), slot) : nullptr;

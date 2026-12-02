@@ -24,8 +24,9 @@ constexpr quint32 EventsMark = 0x45535254; // "TRSE"
 constexpr quint32 MessagesMark = 0x4D535254; // "TRSM"
 // 2: task server 06 (the frame's driven trains a list, their values apart,
 // commands naming their train). 3: task explore 07 (a driven train's track
-// ahead with its values).
-constexpr quint8 Version = 3;
+// ahead with its values). 4: task server 07 (the frame's characters, a
+// client's Character record).
+constexpr quint8 Version = 4;
 
 // Little-endian bytes out.
 class Out {
@@ -600,6 +601,131 @@ QByteArray FrameEncoder::changes() {
     return changesBytes;
 }
 
+// The characters (task server 07): a place, the clips played, a state,
+// a command.
+static void putCharacterPlace(Out &out, const CharacterPlace &p) {
+    out.i32(p.tile[0]);
+    out.i32(p.tile[1]);
+    for (float v : p.feet)
+        out.f32(v);
+    out.i32(p.train);
+    out.u32(p.car);
+    for (float v : p.inCar)
+        out.f32(v);
+}
+
+static void getCharacterPlace(In &r, CharacterPlace &p) {
+    p.tile[0] = r.i32();
+    p.tile[1] = r.i32();
+    for (float &v : p.feet)
+        v = r.f32();
+    p.train = r.i32();
+    p.car = r.u32();
+    for (float &v : p.inCar)
+        v = r.f32();
+}
+
+static void putCharacterPlays(Out &out, const std::vector<CharacterPlay> &plays) {
+    out.u32(quint32(plays.size()));
+    for (const CharacterPlay &play : plays) {
+        out.str(play.clip);
+        out.f32(play.time);
+        out.f32(play.weight);
+    }
+}
+
+static void getCharacterPlays(In &r, std::vector<CharacterPlay> &plays) {
+    plays.resize(r.count(12));
+    for (CharacterPlay &play : plays) {
+        play.clip = r.str();
+        play.time = r.f32();
+        play.weight = r.f32();
+    }
+}
+
+static void putCharacter(Out &out, const CharacterState &c) {
+    out.i32(c.id);
+    out.str(c.owner);
+    out.i32(c.slot);
+    out.flag(c.controlled);
+    out.str(c.humanSpace);
+    out.str(c.human);
+    putCharacterPlace(out, c.place);
+    out.f32(c.heading);
+    out.f32(c.velocity[0]);
+    out.f32(c.velocity[1]);
+    out.u8(quint8(c.doing));
+    putCharacterPlays(out, c.plays);
+    out.i32(c.seat);
+    out.i32(c.viewpoint);
+    out.flag(c.carGone);
+    out.flag(c.placed);
+    out.u64(c.serial);
+    out.u32(c.refusals);
+    out.str(c.why);
+}
+
+static void getCharacter(In &r, CharacterState &c) {
+    c.id = r.i32();
+    c.owner = r.str();
+    c.slot = r.i32();
+    c.controlled = r.flag();
+    c.humanSpace = r.str();
+    c.human = r.str();
+    getCharacterPlace(r, c.place);
+    c.heading = r.f32();
+    c.velocity[0] = r.f32();
+    c.velocity[1] = r.f32();
+    c.doing = CharacterDoing(std::min<quint8>(r.u8(), quint8(CharacterDoing::Drive)));
+    getCharacterPlays(r, c.plays);
+    c.seat = r.i32();
+    c.viewpoint = r.i32();
+    c.carGone = r.flag();
+    c.placed = r.flag();
+    c.serial = r.u64();
+    c.refusals = r.u32();
+    c.why = r.str();
+}
+
+QByteArray EncodeCharacter(unsigned int runId, const CharacterCommand &c) {
+    Out out;
+    out.u32(runId);
+    out.u8(quint8(c.kind));
+    out.i32(c.slot);
+    putCharacterPlace(out, c.place);
+    out.f32(c.heading);
+    out.f32(c.velocity[0]);
+    out.f32(c.velocity[1]);
+    out.u8(quint8(c.doing));
+    putCharacterPlays(out, c.plays);
+    out.i32(c.index);
+    out.f64(c.clock);
+    out.str(c.humanSpace);
+    out.str(c.human);
+    return out.bytes;
+}
+
+bool DecodeCharacter(const QByteArray &bytes, unsigned int &runId, CharacterCommand &c) {
+    In r(bytes);
+    runId = r.u32();
+    const quint8 kind = r.u8();
+    if (kind > quint8(CharacterCommand::Kind::LetGo))
+        return false;
+    c.kind = CharacterCommand::Kind(kind);
+    c.slot = r.i32();
+    getCharacterPlace(r, c.place);
+    c.heading = r.f32();
+    c.velocity[0] = r.f32();
+    c.velocity[1] = r.f32();
+    c.doing = CharacterDoing(std::min<quint8>(r.u8(), quint8(CharacterDoing::Drive)));
+    getCharacterPlays(r, c.plays);
+    c.index = r.i32();
+    c.clock = r.f64();
+    c.humanSpace = r.str();
+    c.human = r.str();
+    return r.done();
+}
+
 QByteArray FrameEncoder::encode(bool all) {
     if (now == nullptr)
         return QByteArray();
@@ -807,6 +933,34 @@ QByteArray FrameEncoder::encode(bool all) {
             for (size_t v = 0; v < h.values.size(); ++v)
                 putValueChanges(out, bh != nullptr && v < bh->values.size() ? &bh->values[v] : nullptr, h.values[v]);
         }
+    }
+
+    // The characters (task server 07): none, as before, whole, or those
+    // changed since the frame before (none goes in a run: by their place
+    // in the list).
+    out.u64(f.characterSerial);
+    if (f.characters == nullptr) {
+        out.u8(None);
+    } else if (b != nullptr && b->characters == f.characters) {
+        out.u8(Same);
+    } else if (b != nullptr && b->runId == f.runId && b->characters != nullptr
+               && b->characters->size() <= f.characters->size()) {
+        out.u8(Entries);
+        out.u32(quint32(f.characters->size()));
+        std::vector<quint32> changed;
+        for (size_t k = 0; k < f.characters->size(); ++k)
+            if (k >= b->characters->size() || (*f.characters)[k].serial > b->characterSerial)
+                changed.push_back(quint32(k));
+        out.u32(quint32(changed.size()));
+        for (quint32 k : changed) {
+            out.u32(k);
+            putCharacter(out, (*f.characters)[k]);
+        }
+    } else {
+        out.u8(Whole);
+        out.u32(quint32(f.characters->size()));
+        for (const CharacterState &c : *f.characters)
+            putCharacter(out, c);
     }
     return out.bytes;
 }
@@ -1145,6 +1299,45 @@ std::shared_ptr<const SimulationFrame> FrameDecoder::decode(const QByteArray &by
                 return fail("a heard train's values as before, none before");
             h.values = bh->values;
         }
+    }
+
+    // The characters (task server 07).
+    f->characterSerial = r.u64();
+    switch (r.u8()) {
+    case None:
+        break;
+    case Same:
+        if (b == nullptr)
+            return fail("the characters as before, no frame before");
+        f->characters = b->characters;
+        break;
+    case Whole: {
+        auto list = std::make_shared<std::vector<CharacterState>>(r.count(60));
+        for (CharacterState &c : *list)
+            getCharacter(r, c);
+        f->characters = std::move(list);
+        break;
+    }
+    case Entries: {
+        if (b == nullptr || b->characters == nullptr)
+            return fail("characters changed, none before");
+        auto list = std::make_shared<std::vector<CharacterState>>(*b->characters);
+        const quint32 size = r.u32();
+        if (size < list->size() || size > 100000)
+            return fail("characters fewer than before");
+        list->resize(size);
+        const quint32 changed = r.count(64);
+        for (quint32 k = 0; k < changed && r.ok; ++k) {
+            const quint32 at = r.u32();
+            if (at >= size)
+                return fail("a character changed past the list");
+            getCharacter(r, (*list)[at]);
+        }
+        f->characters = std::move(list);
+        break;
+    }
+    default:
+        return fail("the characters of no kind");
     }
     if (!r.done())
         return fail(r.ok ? "a frame with bytes left over" : "a frame cut short");

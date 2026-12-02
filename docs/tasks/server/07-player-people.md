@@ -1,7 +1,7 @@
 # Task 07: The Players' Characters over the Network
 
-Status 2026-12-01: design (the user: "Ok, proceed with 7"), its
-questions answered the same day (below); not a go to build. On `feature/server` (worktree `../TSRE5vc-server`) after
+Status 2026-12-01: built on the user's go ("Ok, all seems clear.
+Proceed."), on `feature/server`, not merged; see "Built" at the end. On `feature/server` (worktree `../TSRE5vc-server`) after
 [characters task 04](../characters/04-in-the-simulation.md) (0da17eac).
 After this task: Explore mode's Multiplayer (the user, 2026-12-01).
 
@@ -179,3 +179,119 @@ Answered by the user (2026-12-01); answers, not a go:
    registered users replacing is the right choice"); guests are renamed
    as now ("I made this rule only for guests"). Guest logins are still
    there: the default mode, anyone may log in.
+
+## Built (2026-12-01)
+On `feature/server` (worktree `../TSRE5vc-server`), after characters task
+04 (0da17eac).
+
+### What changed while building
+- **A registered user's second connection** kicks the first ("kicked (
+  logged in again elsewhere )": the client does not reconnect, so two
+  machines never take turns), its crews and characters let go at once,
+  before the new connection may take them. The server suite's check of a
+  user renamed "real2" (task 02's review) now checks the replacement.
+- **A player back on a new connection** starts its pose clock afresh: the
+  keeper takes a pose whose clock went back as a new start of the clock
+  (its moves still checked from there).
+- **Each player another person:** on a server a player who chose no
+  human gets one picked by its user name (the server's pick, the same
+  for everyone), so players do not all look the same.
+- **Names:** white with a black outline, grey while nobody moves the
+  character; within 30 m, just over its head's joint (seated too: under
+  a car's ceiling); 0.8 by 0.1 m (the user: half the first size), painted
+  at four times the size; white (grey when left) on a darker
+  half-transparent rounded box (the user, 2026-12-02). `TextObj` as the
+  editor's other users' names (the user, 2026-12-01: the map's labels are
+  its own atlas, painted for its flat projection), given a background:
+  `TextObj::setBackground` and the painted texture's `bg:#AARRGGBB` (a
+  rounded box the text's width), such a label drawn in the blended pass;
+  other labels as before.
+- **The character's human chosen by its player, given by the server**
+  (the user, 2026-12-01: "the server gives character shape name and its
+  namespace, for now only appdata; a player could choose in its settings
+  its preferred skin, sent on login"): the setting
+  `core.explore.character` (System, Explore mode: a human's file in
+  appdata's humans, empty: picked); the hello's `character ( "appdata"
+  "<file>" )`; the server takes it when it is one of appdata's humans,
+  else picks one of them by the player's name (`HumanSet::appdataHuman`),
+  logs it ("its character appdata woman2.glb") and puts it on every
+  command of that player's characters (never the client's own say); every
+  client draws that human (`humanSpace`, `human` in the state). Alone,
+  the setting picks the player's own (appdata), else the route's set as
+  before.
+- **The station people** walk round up to 16 characters (the player's own
+  and others'); others' seats are taken for them as the player's is.
+
+### The code
+- **The wire** (`SimulationWire`): `Kind::Character` (16),
+  `EncodeCharacter`/`DecodeCharacter`; the frame's characters part after
+  the heard trains (none, same, whole, those changed since the frame
+  before by their serials); version 4; `NetworkMessage::Protocol` 3.
+- **The keeper:** `CharacterPlay` (a clip by name, time, weight) in the
+  state and the commands; LetGo with slot -1 for all of an owner's; a
+  pose's clock going back restarts it.
+- **The server** (`SimulationServer`): the Character record from a ready
+  client of the current run, its owner the client's user; its characters
+  let go on a disconnect and on Ready(false); the permission check counts
+  it as driving (`RouteEditorServer`). One connection a registered user;
+  guests renamed as before.
+- **The client:** `RemoteSimulationLink::character()` and `player()` (the
+  welcome's user, `RouteEditorClient::readWelcome`).
+- **The view:** `Character` tells its clips with each pose (`playsNow`,
+  a pose when they change); a shown mode for others (`show`,
+  `updateShown`, `nameAt`); Walk takes the kept character back
+  (`RouteEditorGLWidget::walk`); `Cast::showOthers` (the frames' history,
+  0.1 s behind, interpolated in the car's frame or on the ground, names);
+  `StationPeople::setOtherSeats` and several characters' agents.
+
+### Checks
+- `simulation-wire` 17: a client's command and the frames' characters
+  (whole, the same, only the two changed: 525 bytes against 663 whole)
+  read back the same; a client joining late gets all.
+- `server` 173: a registered user logging in again kicks its earlier
+  connection (and the client's user in use elsewhere: the other kicked).
+- `server-simulation` 67 EUROPE1 (8 new): a scripted client's
+  character placed (owned by its user, its clips with it), a pose 20 m on
+  in 0.1 s refused and told in the frames, its player gone (not
+  controlled), back on a new connection (its clock afresh: the same
+  character moved again), a guest asking for a taken name renamed "mia2",
+  this view's own found by its player's name; the human its player chose
+  at the login on its character (the command's own said another), a
+  human asked for that is not appdata's ("../../secret.glb") replaced by
+  one picked from appdata.
+- `settings` 306 (the new setting).
+- **Live** (`~/server-07/live/run.sh`, PRUDNIK PSK_2026, the server
+  paused at 12:11 with train 10 standing at Raszowa; three capture
+  clients, the console lining them up by `simulateTo`):
+  - **cia** walks on the platform with `TSRE_CHARACTER_TELEPORT=20`: the
+    pose 20 m ahead refused by the server ("too fast (17.99 m in 0.74
+    s)") and the character put back. Its walk also had one refusal of
+    its own (1.97 m in 0.07 s): the capture harness walks 2 s in a
+    fraction of a second (its pace is not real), which the server's real
+    time does not allow; a player's character never moves faster than
+    real time (a frame's step at most 0.1 s).
+  - **ana** (`--set core.explore.character=woman2.glb`) steps into car 1
+    (Here) and sits on seat 42; the server: "ana logged in, its character
+    appdata woman2.glb", cia (none chosen) "appdata man2.glb".
+  - **bea** sees ana's character, woman2 as ana chose, in that seat from
+    the aisle and through the window, its name over its head in white
+    while ana is there, grey after ana left, and riding with the train
+    700 m on (12:12:40).
+  - Found and fixed on the way: a clip its owner held at its end ran on
+    and started over on others' screens (ana sat, bea saw her getting
+    up); the name's outline (3 px) covered its letters (painted at four
+    times the size now); the name over the feet was above a car's ceiling
+    for a seated character (now over the head's joint).
+  - Images in `~/server-07/live/out/PRUDNIK` (`bea/bea-inside-a.png`,
+    `bea-inside-left-a.png`, `bea-riding-a.png`, `bea-window.png`,
+    `ana/ana-sit-third.png`).
+- **TextObj's other users unchanged** (the user, 2026-12-02: "you changed
+  a core object, check other usage examples"): captures from this branch
+  built without the background and with it, both run from the same folder
+  (a binary reads its settings and appdata beside it: the first
+  comparison, with a copy elsewhere, differed by its profile alone), are
+  byte for byte the same in 15 views: EUROPE1's winterun yard (its loose
+  consists), its speed zone and Settle's markers; PRUDNIK's TDB and road
+  lines at Raszowa and the names of its markers mostek, przejazd and
+  droga1 (`~/server-07/textobj`). `paint-text` 13 (a box behind the text:
+  half transparent round it, the text opaque, beyond it transparent).

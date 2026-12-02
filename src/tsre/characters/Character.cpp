@@ -10,6 +10,7 @@
 #include "Character.h"
 
 #include <tsre/Game.h>
+#include <settings/SettingsAccess.h>
 #include <tsre/KeyTaker.h>
 #include <tsre/camera/CameraMount.h>
 #include <tsre/characters/Gangways.h>
@@ -288,7 +289,8 @@ bool Character::placeCar() {
     if (eng == nullptr || eng != ride.eng || (ride.carId != Sim::NoCar && (train != ride.train || car != ride.car))) {
         // Its train split or joined, its cars made again (task characters
         // 04): its car found again by its id, in whatever train it is now.
-        if (ride.carId == Sim::NoCar)
+        // Another player's is set by its state each frame.
+        if (ride.carId == Sim::NoCar || shownMode)
             return false;
         Eng *found = carOf(train, car);
         if (found == nullptr)
@@ -523,27 +525,63 @@ bool Character::changeCar(int car) {
 void Character::loadHuman() {
     if (person >= 0 || Game::currentShapeLib == nullptr)
         return;
-    const QString routeFolder = Game::root + "/ROUTES/" + Game::route;
-    const Humans::HumanSet humans = Humans::HumanSet::forRoute(routeFolder, Humans::HumanSet::Always,
-                                                               Humans::HumanSet::assetsHumansFolder(),
-                                                               Humans::HumanSet::basicHumansFolder());
+    // Its human: as given (another player's, or the server's choice for this
+    // player: task server 07), else this player's setting; a namespace's
+    // (appdata: TSRE's own basic set, the only one now), else the route's
+    // humans set.
+    QString space = wantedSpace, file = wantedHuman;
+    if (!shownMode && file.isEmpty()) {
+        const QString chosen = Settings::string("core.explore.character").trimmed();
+        if (!chosen.isEmpty()) {
+            space = QStringLiteral("appdata");
+            file = chosen;
+        }
+    }
+    Humans::HumanSet humans;
+    bool inSpace = false;
+    if (space == QLatin1String("appdata") && !file.isEmpty()) {
+        Humans::HumanSet basic;
+        const QString folder = Humans::HumanSet::basicHumansFolder();
+        if (Humans::HumanSet::read(folder + QStringLiteral("/humans.dat"), folder, basic) && !basic.empty())
+            for (const Humans::HumanSet::Human &human : basic.lists.front().humans)
+                if (QFileInfo(human.path).fileName() == file) {
+                    humans = basic;
+                    inSpace = true;
+                }
+    }
+    if (!inSpace) {
+        const QString routeFolder = Game::root + "/ROUTES/" + Game::route;
+        humans = Humans::HumanSet::forRoute(routeFolder, Humans::HumanSet::Always, Humans::HumanSet::assetsHumansFolder(),
+                                            Humans::HumanSet::basicHumansFolder());
+    }
     if (humans.empty()) {
         person = -2;
         qInfo().noquote() << "Character: no humans for" << Game::route;
         return;
     }
     const Humans::HumanSet::List &list = humans.lists.front();
-    // By their weights, from the route's name.
-    float total = 0.0f;
-    for (const Humans::HumanSet::Human &human : list.humans)
-        total += human.weight;
-    float pick = float(qHash(Game::route) % 1000u) / 1000.0f * total;
-    size_t chosen = 0;
-    for (size_t i = 0; i < list.humans.size(); ++i) {
-        pick -= list.humans[i].weight;
-        if (pick <= 0.0f) {
-            chosen = i;
-            break;
+    // That file when the set has it; else by their weights, from the
+    // player's name on a server (each player another person), the route's
+    // alone.
+    size_t chosen = list.humans.size();
+    if (!file.isEmpty())
+        for (size_t i = 0; i < list.humans.size(); ++i)
+            if (QFileInfo(list.humans[i].path).fileName() == file)
+                chosen = i;
+    if (chosen == list.humans.size()) {
+        float total = 0.0f;
+        for (const Humans::HumanSet::Human &human : list.humans)
+            total += human.weight;
+        Sim::SimulationController *simulation = Sim::SimulationController::instance();
+        const QString player = simulation != nullptr ? simulation->player() : QString();
+        float pick = float(qHash(player.isEmpty() ? Game::route : player) % 1000u) / 1000.0f * total;
+        chosen = 0;
+        for (size_t i = 0; i < list.humans.size(); ++i) {
+            pick -= list.humans[i].weight;
+            if (pick <= 0.0f) {
+                chosen = i;
+                break;
+            }
         }
     }
     ShapeLoadOptions options;
@@ -563,7 +601,25 @@ void Character::loadHuman() {
     spec.seed = 1;
     person = crowd.addPerson(spec);
     humanFile = QFileInfo(list.humans[chosen].path).fileName();
+    humanSpace = inSpace ? QStringLiteral("appdata") : QString();
     qInfo().noquote() << "Character:" << list.humans[chosen].path;
+}
+
+void Character::changeHuman(const QString &space, const QString &file) {
+    if (file.isEmpty() || (person >= 0 && space == humanSpace && file == humanFile))
+        return;
+    if (person < 0 && space == wantedSpace && file == wantedHuman)
+        return;
+    wantedSpace = space;
+    wantedHuman = file;
+    if (person < 0)
+        return;
+    crowd.clear();
+    person = -1;
+    head = -1;
+    clipsSet = false;
+    clipIndex.clear();
+    qInfo().noquote() << QString("Character: its human now %1 %2").arg(space, file);
 }
 
 // Into the tile its feet are in: the frame goes with it (in a car, only
@@ -592,9 +648,17 @@ void Character::update(float seconds, float yaw, float pitch, const int *cameraT
     seconds = std::clamp(seconds, 0.0f, 0.1f);
     if (person == -1)
         loadHuman();
-    // The keeper's refusal (task characters 04): back where it has it.
-    if (playerOwn)
+    // The keeper's refusal (task characters 04): back where it has it; its
+    // human the server's choice for its player (task server 07).
+    if (playerOwn) {
         heedKeeper();
+        Sim::CharacterState kept;
+        Sim::SimulationController *simulation = Sim::SimulationController::instance();
+        if (simulation != nullptr && simulation->characterState(keeperSlot, kept) && !kept.human.isEmpty())
+            changeHuman(kept.humanSpace, kept.human);
+        if (person == -1)
+            loadHuman();
+    }
     // Its car's place now; its car gone: on the ground where it was.
     if (inCar() && !placeCar())
         leaveCar();
@@ -1769,8 +1833,11 @@ void Character::tell(Sim::CharacterCommand::Kind kind, int index) {
     command.doing = doingNow();
     command.index = index;
     command.clock = double(clock.nsecsElapsed()) * 1e-9;
-    if (kind == Sim::CharacterCommand::Kind::Place)
+    command.plays = playsNow();
+    if (kind == Sim::CharacterCommand::Kind::Place) {
+        command.humanSpace = humanSpace;
         command.human = humanFile;
+    }
     // A check of a refusal (TSRE_CHARACTER_TELEPORT=<metres>): one pose,
     // a second after its place, claimed that far ahead; the keeper refuses
     // it and the character is put back.
@@ -1788,6 +1855,7 @@ void Character::tell(Sim::CharacterCommand::Kind kind, int index) {
     toldPlace = command.place;
     toldWay = way;
     toldDoing = command.doing;
+    toldPlays = command.plays;
     static const bool log = qEnvironmentVariable("TSRE_CHARACTER_LOG") == "1";
     if (log && kind != Sim::CharacterCommand::Kind::Pose)
         qInfo().noquote() << QString("Character: told the simulation %1 (%2), %3")
@@ -1815,8 +1883,34 @@ void Character::tellPose() {
             || (!place.inTrain() && (place.tile[0] != toldPlace.tile[0] || place.tile[1] != toldPlace.tile[1]))
             || std::fabs(a[0] - b[0]) + std::fabs(a[1] - b[1]) + std::fabs(a[2] - b[2]) > 0.01f
             || std::fabs(std::remainder(way - toldWay, TwoPi)) > 0.01f || doingNow() != toldDoing;
-    if ((moved && now - toldAt >= 1.0 / 15.0) || now - toldAt >= 1.0)
+    // Its clips changed (task server 07): others see them; their times alone
+    // run on by themselves.
+    bool clips = false;
+    if (!moved) {
+        const std::vector<Sim::CharacterPlay> plays = playsNow();
+        clips = plays.size() != toldPlays.size();
+        for (size_t i = 0; i < plays.size() && !clips; ++i)
+            clips = plays[i].clip != toldPlays[i].clip || std::fabs(plays[i].weight - toldPlays[i].weight) > 0.05f;
+    }
+    if (((moved || clips) && now - toldAt >= 1.0 / 15.0) || now - toldAt >= 1.0)
         tell(Sim::CharacterCommand::Kind::Pose);
+}
+
+std::vector<Sim::CharacterPlay> Character::playsNow() const {
+    std::vector<Sim::CharacterPlay> plays;
+    if (person < 0)
+        return plays;
+    for (const Humans::Crowd::Play &play : locomotion.plays()) {
+        QString name = crowd.clipName(0, play.clip);
+        // Without the shared file's " (...)": the same clip whatever file a
+        // client's human has it from (Crowd::clipNamed).
+        const int file = name.indexOf(QStringLiteral(" ("));
+        if (file > 0)
+            name.truncate(file);
+        if (!name.isEmpty() && play.weight > 0.001f)
+            plays.push_back({name, play.time, play.weight});
+    }
+    return plays;
 }
 
 void Character::heedKeeper() {
@@ -1845,6 +1939,115 @@ void Character::heedKeeper() {
     toldPlace = keeperPlace();
     toldWay = way;
     toldDoing = doingNow();
+}
+
+void Character::show(const Sim::CharacterState &state, double clipsAhead) {
+    shownMode = true;
+    playerOwn = false;
+    changeHuman(state.humanSpace, state.human);
+    Sim::SimulationController *simulation = Sim::SimulationController::instance();
+    const std::shared_ptr<const Sim::SimulationFrame> frame = simulation != nullptr ? simulation->viewFrame() : nullptr;
+    int train = -1, car = -1;
+    if (state.place.inTrain() && frame && Sim::FindCar(*frame, state.place.car, train, car, state.place.train)
+            && carOf(train, car) != nullptr) {
+        // In its car (by its id), its feet in the car's frame: it rides as
+        // the car is drawn.
+        if (ride.carId != state.place.car || ride.train != train || ride.car != car || ride.eng != carOf(train, car)) {
+            ride = Ride();
+            ride.train = train;
+            ride.car = car;
+            ride.carId = state.place.car;
+            ride.eng = carOf(train, car);
+            at[0] = state.place.tile[0];
+            at[1] = state.place.tile[1];
+        }
+        body.setPosition(state.place.inCar);
+    } else {
+        ride = Ride();
+        at[0] = state.place.tile[0];
+        at[1] = state.place.tile[1];
+        body.setPosition(state.place.feet);
+    }
+    way = state.heading;
+    moved[0] = velocity[0] = state.velocity[0];
+    moved[1] = velocity[1] = state.velocity[1];
+    seated = state.seat;
+    driving = false;
+    // Its owner's clips (names in the shared clips file), their times run on
+    // by the time since the state's frame.
+    shownPlays.clear();
+    if (person >= 0 && crowd.kindReady(0))
+        for (const Sim::CharacterPlay &play : state.plays) {
+            auto known = clipIndex.constFind(play.clip);
+            if (known == clipIndex.constEnd())
+                known = clipIndex.insert(play.clip, crowd.clipNamed(0, play.clip));
+            if (known.value() < 0)
+                continue;
+            Humans::Crowd::Play p;
+            p.clip = known.value();
+            // Its time run on since the state, but a clip its owner holds at
+            // its end (sat down, stood up) stays there (run on, it started
+            // over: the owner sat, the others saw it getting up).
+            const float length = crowd.clipLength(0, p.clip);
+            const bool held = length > 0.0f && play.time >= length - 0.05f;
+            p.time = held ? play.time : play.time + float(clipsAhead);
+            p.weight = play.weight;
+            shownPlays.push_back(p);
+        }
+}
+
+void Character::updateShown(float seconds, const int *cameraTile, const float *cameraAt) {
+    if (person == -1)
+        loadHuman();
+    if (inCar() && !placeCar())
+        ride = Ride();
+    toWorld(body.position(), worldFeet);
+    worldMoved[0] = moved[0];
+    worldMoved[1] = moved[1];
+    turnBy(worldMoved, ride.yaw);
+    const float offset[2] = {float(at[0] - cameraTile[0]) * 2048.0f, float(at[1] - cameraTile[1]) * 2048.0f};
+    rest = std::hypot(worldFeet[0] + offset[0] - cameraAt[0], worldFeet[2] + offset[1] - cameraAt[2]) > RestDistance;
+    if (rest)
+        return;
+    drawnAt[0] = worldFeet[0] + offset[0];
+    drawnAt[1] = worldFeet[1];
+    drawnAt[2] = worldFeet[2] + offset[1];
+    static const bool log = qEnvironmentVariable("TSRE_CHARACTER_LOG") == "1";
+    if (log && (shownLogged < 0 || clock.elapsed() - shownLogged > 2000)) {
+        shownLogged = clock.elapsed();
+        qInfo().noquote() << QString("Character: another player's shown at tile %1 %2 (%3, %4, %5)%6, camera %7 m away, "
+                                     "%8 clips, person %9")
+                             .arg(at[0]).arg(at[1]).arg(double(worldFeet[0]), 0, 'f', 2).arg(double(worldFeet[1]), 0, 'f', 2)
+                             .arg(double(worldFeet[2]), 0, 'f', 2)
+                             .arg(inCar() ? QString(" in train %1's car %2").arg(ride.train).arg(ride.car) : QString())
+                             .arg(double(std::hypot(drawnAt[0] - cameraAt[0], drawnAt[2] - cameraAt[2])), 0, 'f', 1)
+                             .arg(shownPlays.size()).arg(person);
+    }
+    if (person >= 0) {
+        crowd.control(person, drawnAt, facing(), shownPlays.data(), int(shownPlays.size()));
+        Humans::Crowd::View view;
+        std::copy(cameraAt, cameraAt + 3, view.camera);
+        view.fieldOfView = Game::cameraFov;
+        crowd.update(seconds, view);
+    }
+}
+
+bool Character::nameAt(float *where) const {
+    if (rest || person < 0)
+        return false;
+    where[0] = drawnAt[0];
+    where[2] = drawnAt[2];
+    // Just over its head as posed (sitting too: under a car's ceiling),
+    // else NameHeight over its feet.
+    float m[16];
+    const int headNode = crowd.kindReady(0) ? crowd.nodeNamed(0, QStringLiteral("head")) : -1;
+    if (headNode >= 0 && crowd.nodeMatrixOf(person, headNode, m)) {
+        where[0] = m[12];
+        where[1] = m[13] + NameOverHead;
+        where[2] = m[14];
+    } else
+        where[1] = drawnAt[1] + NameHeight;
+    return true;
 }
 
 void Character::getCameraPosition(float *out) {

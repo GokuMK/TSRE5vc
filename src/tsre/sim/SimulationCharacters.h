@@ -29,6 +29,18 @@ struct CharacterPlace {
     bool operator==(const CharacterPlace &other) const;
 };
 
+// A clip a character plays as its owner's view plays it (task server 07:
+// others play the same): its name in the shared clips file (without the
+// file's " (...)"), its time (s) and weight.
+struct CharacterPlay {
+    QString clip;
+    float time = 0.0f;
+    float weight = 1.0f;
+    bool operator==(const CharacterPlay &other) const {
+        return clip == other.clip && time == other.time && weight == other.weight;
+    }
+};
+
 // A character as the simulation keeps it (task characters 04): plain
 // values, the same on every side (a server's frames carry them in task
 // server 07).
@@ -42,7 +54,10 @@ struct CharacterState {
     // Moved by its owner now (walking); else left as it is (Fly, a
     // disconnect): standing, seated, riding, holding its cab.
     bool controlled = false;
-    // Its body: the human's file in the run's humans set.
+    // Its body: a human's namespace and file (task server 07: on a server
+    // the server's choice, "appdata" the only namespace now; alone the
+    // player's, empty namespace: the route's humans set).
+    QString humanSpace;
     QString human;
     CharacterPlace place;
     // Its way (radians, as the camera's yaw) and its velocity over its
@@ -50,6 +65,8 @@ struct CharacterState {
     float heading = 0.0f;
     float velocity[2] = {0.0f, 0.0f};
     CharacterDoing doing = CharacterDoing::Stand;
+    // The clips it plays (task server 07), as its last pose said.
+    std::vector<CharacterPlay> plays;
     // Its seat in its car (-1 none); the cab's viewpoint it sits at
     // driving (-1 none).
     int seat = -1;
@@ -91,7 +108,8 @@ struct CharacterCommand {
         // At its car's driver's place (`index`: the cab's viewpoint), or
         // standing in the cab (-1).
         Cab,
-        // Left by its owner (Fly): as it is, not controlled.
+        // Left by its owner (Fly): as it is, not controlled. Slot -1: all
+        // its owner's (its player gone, task server 07).
         LetGo,
     };
     Kind kind = Kind::Pose;
@@ -100,10 +118,13 @@ struct CharacterCommand {
     float heading = 0.0f;
     float velocity[2] = {0.0f, 0.0f};
     CharacterDoing doing = CharacterDoing::Stand;
+    // The clips it plays (Place and Pose: task server 07).
+    std::vector<CharacterPlay> plays;
     int index = -1;
     // The view's own clock (s): the time between two poses.
     double clock = 0.0;
-    // Place: its body.
+    // Its body (a server sets it: its choice for the player).
+    QString humanSpace;
     QString human;
 };
 

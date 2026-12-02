@@ -407,9 +407,21 @@ void SimulationServer::loggedIn(ClientInfo *client) {
 void SimulationServer::disconnected(ClientInfo *client) {
     if (!clients.contains(client))
         return;
+    // Its characters left as they are (task server 07), its name greyed for
+    // the others.
+    letCharactersGo(client);
     clients.remove(client);
     leaveCrew(client, true);
     hearing();
+}
+
+void SimulationServer::letCharactersGo(ClientInfo *client) {
+    if (!session.exists())
+        return;
+    Sim::CharacterCommand command;
+    command.kind = Sim::CharacterCommand::Kind::LetGo;
+    command.slot = -1;
+    session.character(name(client), command);
 }
 
 void SimulationServer::hearing() {
@@ -465,12 +477,15 @@ void SimulationServer::received(ClientInfo *client, Sim::Wire::Kind kind, const 
         c.ready = same;
         c.hasFrame = false;
         c.drivenTicks.clear();
-        if (same)
+        if (same) {
             sendCrews(client);
-        else
+        } else {
             // The run no longer shown (another input, the view letting it
-            // go): its cab left (task server 06's review).
+            // go): its cab left (task server 06's review), its characters
+            // left as they are (task server 07).
             leaveCrew(client, false);
+            letCharactersGo(client);
+        }
         if (!same) {
             out() << stamp() << " " << name(client) << " cannot show the run: " << why << "\n";
             out().flush();
@@ -618,6 +633,26 @@ void SimulationServer::received(ClientInfo *client, Sim::Wire::Kind kind, const 
                 held[{vehicle, message.name}] = message.value;
         }
         sendTo(client, Kind::Taken, Sim::Wire::EncodeTaken(session.lastCommand()), request);
+        return;
+    }
+    case Kind::Character: {
+        // A command for one of its player's characters (task server 07):
+        // the owner is the client's user, never its say.
+        unsigned int run = 0;
+        Sim::CharacterCommand command;
+        if (!Sim::Wire::DecodeCharacter(body, run, command) || run != announcedRun || !session.exists()
+                || session.runId() != announcedRun) {
+            refuse(client, "character", "no such run");
+            return;
+        }
+        if (!c.ready) {
+            refuse(client, "character", "the run not shown (its input not the server's)");
+            return;
+        }
+        // Its human the server's choice for its player (at its login).
+        command.humanSpace = client->characterSpace;
+        command.human = client->characterHuman;
+        session.character(name(client), command);
         return;
     }
     default:
