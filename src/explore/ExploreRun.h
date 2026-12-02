@@ -53,9 +53,24 @@ public:
     // the loading screen was drawn.
     void frame(Ui::Screen &screen);
     // The run chosen: the loading screen now, the route at the next frames.
+    // A server's run (task explore 08): its route in already; Drive or
+    // Join the chosen train, or walk at the station, the run going on.
     void start(const RunChoice &choice);
-    // The run left (Main menu): the simulation stopped, the route left.
+    // The run left (Main menu): the simulation stopped, the route left. A
+    // server's: its train given back, the character let go; the route
+    // stays (the Multiplayer window leaves it with the connection).
     void leave();
+    // A server's run (task explore 08): the game menu's Leave (the
+    // connection closed after the run), and its players' line.
+    void setServerHandlers(std::function<void()> leave, std::function<QString()> players);
+    bool onServer() const;
+    // A line at the top of the view for a while (the connection's news);
+    // only while a run is on.
+    void notice(const QString &text);
+    QString noticeShown() const;
+    // A route entered elsewhere (the server's): a local run of it reads its
+    // files again.
+    void routeEnteredElsewhere(const QString &route);
     State state() const { return now; }
     // Running, its train on the track (the loading screen gone); walking,
     // the character on its platform.
@@ -105,6 +120,8 @@ private:
     // the run on to its start; each frame then until the character stands.
     bool startWalking(Activity *activity, QString &why);
     void walkFrame();
+    // A server's run (task explore 08).
+    void startOnServer();
 };
 
 }

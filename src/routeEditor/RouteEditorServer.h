@@ -143,6 +143,9 @@ private:
     void readBinaryMessage(ClientInfo *client, const QByteArray &message, FileBuffer* data);
     // Whether the client is still connected after it.
     bool hello(ClientInfo *client, FileBuffer* data);
+    // Before a login: the server's status, the socket closed (task explore
+    // 08).
+    bool status(ClientInfo *client, FileBuffer* data);
     // Whether the client is logged in after it.
     bool login(ClientInfo *client, FileBuffer* data);
     void sendUsersInfo(bool always);
@@ -154,7 +157,9 @@ private:
     void listUsers();
     void printStatus();
     void printHelp();
-    void kick(const QString &username);
+    // `message`: shown to the user (task explore 08); empty: the console
+    // named.
+    void kick(const QString &username, const QString &message = QString());
     void save();
     ConsoleThread *c = NULL;
     QMap<QString, QString> usersAuth;

@@ -138,9 +138,30 @@ void RouteEditorClient::init() {
 }
 
 RouteEditorClient::~RouteEditorClient() {
-    // The view's link sends through this client: a local session's again.
     if (simulationLink != NULL)
         Sim::SimulationController::instance()->useLink(nullptr);
+    if (reconnectTimer != NULL)
+        reconnectTimer->stop();
+    if (m_webSocket != NULL) {
+        // Its signals no longer reach this client (close() would run on it).
+        QObject::disconnect(m_webSocket, nullptr, this, nullptr);
+        m_webSocket->abort();
+        delete m_webSocket;
+        m_webSocket = NULL;
+    }
+    qDeleteAll(clientUsersList);
+    clientUsersList.clear();
+}
+
+void RouteEditorClient::end() {
+    disconnectNow();
+    if (m_webSocket != NULL)
+        QObject::disconnect(m_webSocket, nullptr, this, nullptr);
+    // The view's link sends through this client: a local session's again.
+    if (simulationLink != NULL) {
+        simulationLink = NULL;
+        Sim::SimulationController::instance()->useLink(nullptr);
+    }
 }
 
 void RouteEditorClient::linkSimulation() {
@@ -731,7 +752,9 @@ void RouteEditorClient::readUtf16Message(QWebSocket *client, FileBuffer* data) {
             readWelcome(data);
         } else if (sh == ("refused")) {
             // No retry: the server would refuse again.
-            const QString text = "The server " + url + " refused this client: " + ParserX::GetStringInside(data) + ".";
+            serverReason = ParserX::GetStringInside(data);
+            kickedOut = false;
+            const QString text = "The server " + url + " refused this client: " + serverReason + ".";
             currentState = State::Refused;
             if (!routeRequested) {
                 emit loginFailed(text);
@@ -751,7 +774,9 @@ void RouteEditorClient::readUtf16Message(QWebSocket *client, FileBuffer* data) {
             emit loginFailed("The server refused the login: wrong user name or password.");
         } else if (sh == ("kicked")) {
             currentState = State::Refused;
-            const QString text = "The server disconnected you (" + ParserX::GetStringInside(data)
+            serverReason = ParserX::GetStringInside(data);
+            kickedOut = true;
+            const QString text = "The server disconnected you (" + serverReason
                     + "). Edits are refused; the client does not reconnect.";
             ErrorMessagesLib::PushErrorMessage(new ErrorMessage(
                     ErrorMessage::Type_Warning, ErrorMessage::Source_Editor, text));

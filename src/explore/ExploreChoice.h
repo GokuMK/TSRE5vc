@@ -19,7 +19,10 @@ namespace Explore {
 // A run chosen in the Explore window (task explore 02): what Run::start
 // loads and drives.
 struct RunChoice {
-    enum class Kind { Explore, Activity, Timetable };
+    // Server: a server's run (task explore 08), its route in the view
+    // already; `serverTrain` the train driven or joined (its number in the
+    // run), or walking at `station`.
+    enum class Kind { Explore, Activity, Timetable, Server };
     Kind kind = Kind::Explore;
     // The route's folder under ROUTES, its name and loading screen (an
     // absolute path, empty for none).
@@ -51,6 +54,7 @@ struct RunChoice {
     // empty. A timetable with no train: `train` empty.
     bool walk = false;
     QString station;
+    int serverTrain = -1;
 };
 
 }

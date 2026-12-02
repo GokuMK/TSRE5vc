@@ -12,6 +12,8 @@
 #include <tsre/tests/ExploreWindowTestSuite.h>
 
 #include <explore/ExploreMenu.h>
+#include <explore/ExploreMultiplayer.h>
+#include <explore/ExploreServers.h>
 #include <explore/ExplorePanel.h>
 #include <explore/ExploreWindow.h>
 #include <routeEditor/LoadWindow.h>
@@ -19,9 +21,13 @@
 #include <settings/SettingsManager.h>
 #include <tsre/Game.h>
 #include <tsre/map/TrackItemMapLayer.h>
+#include <tsre/fileFunctions/RouteFiles.h>
 
 #include <QApplication>
+#include <QDateTime>
 #include <QDebug>
+#include <QFileInfo>
+#include <QTcpServer>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -251,9 +257,13 @@ int TsreTests::runExploreWindowSuite(bool verbose) {
           QString("a frame drawn without a route: the menu on the left, black on the right (%1, %2 bright)")
               .arg(left).arg(right));
 
-    // The keys: Multiplayer and Options are not built, the arrows pass them.
+    // The keys: Options is not built, the arrows pass it (Multiplayer is,
+    // task explore 08).
+    key(view, Qt::Key_Down);
+    check(menu->focused() == "multiplayer", "Down: Multiplayer (" + menu->focused() + ")");
     key(view, Qt::Key_Down);
     check(menu->focused() == "exit", "Down: Exit (" + menu->focused() + ")");
+    key(view, Qt::Key_Up);
     key(view, Qt::Key_Up);
     check(menu->focused() == "explore", "Up: Explore (" + menu->focused() + ")");
     // The Explore window as a tab: the menu stays beside it.
@@ -343,7 +353,8 @@ int TsreTests::runExploreWindowSuite(bool verbose) {
     settle(200);
     check(menu->focused() == "explore", "Esc in the main menu: it stays (" + menu->focused() + ")");
     key(view, Qt::Key_Down);
-    check(menu->focused() == "exit", "Down from Explore with the window shown: Exit (" + menu->focused() + ")");
+    check(menu->focused() == "multiplayer" && menu->page() == Explore::Menu::Page::Explore,
+          "Down from Explore with the window shown: Multiplayer, the window still Explore's (" + menu->focused() + ")");
     key(view, Qt::Key_Up);
 
     // Narrow and wide views (task explore 05): the window at most 1450 dp
@@ -438,9 +449,153 @@ int TsreTests::runExploreWindowSuite(bool verbose) {
     menu->open(Explore::Menu::Page::Main);
     settle(200);
     key(view, Qt::Key_Down);
+    key(view, Qt::Key_Down);
     key(view, Qt::Key_Return);
     settleUntil([&exited] { return exited; }, 1000);
     check(exited, "Exit quits");
+
+    // The Multiplayer window (task explore 08): the servers remembered in a
+    // file of the test's, the character only for the session.
+    {
+        const QString serversFile = workspace.filePath("servers.json");
+        Explore::Servers::setFile(serversFile);
+        settings.setSessionValue("core.explore.character", "");
+        const QString secretsFile = QDir(settings.profileDirectory()).filePath("secrets.json");
+        const QDateTime secretsWere = QFileInfo(secretsFile).lastModified();
+        menu->open(Explore::Menu::Page::Main);
+        settle(200);
+        key(view, Qt::Key_Down);
+        key(view, Qt::Key_Return);
+        settleUntil([menu] { return menu->focused() == "mp-add"; }, 1000);
+        Explore::Multiplayer *mp = menu->multiplayer();
+        check(mp != nullptr && menu->page() == Explore::Menu::Page::Multiplayer && menu->windowShown()
+                      && mp->page() == "servers" && mp->serverNames().isEmpty() && menu->focused() == "mp-add",
+              "Enter on Multiplayer: its window beside the menu, no server yet, the keys on Add (" + menu->focused() + ")");
+        if (mp != nullptr) {
+            mp->setSettingsSaved(false);
+            check(menu->shows("mp-servers") && !menu->shows("routes") && menu->box("multiplayer-window").left() > 400,
+                  "one window shown at a time, right of the menu");
+            key(view, Qt::Key_Return);
+            settleUntil([menu] { return menu->focused() == "mp-name"; }, 1000);
+            check(mp->serverNames() == QStringList({"Server"}) && mp->chosenServer() == "Server"
+                          && menu->focused() == "mp-name" && mp->text("mp-name") == "Server",
+                  "Add: a server named Server, the keys on its name (" + menu->focused() + ")");
+            // Typed into the field: the entry follows.
+            key(view, Qt::Key_End);
+            key(view, Qt::Key_A, " A");
+            settle(100);
+            check(mp->field("name") == "Server A" && mp->serverNames() == QStringList({"Server A"}),
+                  "a name typed: the server renamed (" + mp->field("name") + ")");
+            // The form's rows by Up and Down (a text field's too).
+            QStringList walked;
+            for (int i = 0; i < 6; ++i) {
+                key(view, Qt::Key_Down);
+                walked << menu->focused();
+            }
+            check(walked == QStringList({"mp-address", "mp-user", "mp-store-list", "mp-password", "mp-character", "mp-connect"}),
+                  "Down through the form: " + walked.join(", "));
+            key(view, Qt::Key_Up);
+            check(menu->focused() == "mp-character", "Up: the character (" + menu->focused() + ")");
+            // The character: by the player's name at first; a picker of
+            // the basic set's humans by name.
+            check(mp->text("mp-character") == qtTrId("ui.explore.mp.by.name") && mp->character().isEmpty(),
+                  "the character: by your name (" + mp->text("mp-character") + ")");
+            const QStringList humans = mp->characterFiles();
+            check(humans.size() > 10 && humans.first().isEmpty() && humans.contains("woman2_jacket.glb"),
+                  QString("the characters offered: by your name, then %1 humans").arg(humans.size() - 1));
+            key(view, Qt::Key_Return);
+            settleUntil([mp] { return mp->picking(); }, 1000);
+            check(mp->picking() && menu->focused() == "mp-picker-options:item", "Enter: the picker (" + menu->focused() + ")");
+            key(view, Qt::Key_Down);
+            key(view, Qt::Key_Return);
+            settle(150);
+            check(!mp->picking() && mp->character() == humans.at(1)
+                          && mp->text("mp-character") == Explore::Multiplayer::humanName(humans.at(1))
+                          && menu->focused() == "mp-character",
+                  "the second row chosen: " + mp->character() + " shown as " + mp->text("mp-character"));
+            check(Explore::Multiplayer::humanName("woman2_jacket.glb") == "Woman 2 (jacket)"
+                          && Explore::Multiplayer::humanName("man.glb") == "Man"
+                          && Explore::Multiplayer::humanName("young_long.glb") == "Young (long)",
+                  "the humans' readable names");
+            // Where the password is (the user's answer 2).
+            mp->setField("address", "127.0.0.1:1");
+            mp->setField("user", "jan");
+            mp->setField("password", "pw-list");
+            mp->setStorage(Explore::ServerEntry::Storage::List);
+            const auto fileText = [&serversFile] {
+                QFile f(serversFile);
+                return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+            };
+            check(fileText().contains("\"password\": \"pw-list\"") && fileText().contains("\"storage\": \"list\""),
+                  "Server list (the default): the password kept in servers.json");
+            mp->setStorage(Explore::ServerEntry::Storage::None);
+            check(!fileText().contains("pw-list") && fileText().contains("\"storage\": \"none\"")
+                          && mp->field("password") == "pw-list",
+                  "Don't keep: not written, kept typed for this connection");
+            mp->setStorage(Explore::ServerEntry::Storage::Secrets);
+            settle(100);
+            check(menu->shows("mp-secret") && !menu->shows("mp-password"), "Secrets file: the secret's key asked, no password");
+            mp->setField("secret", "tsre.test.no.such.secret");
+            check(!mp->connectNow() && !mp->connected()
+                          && mp->status() == qtTrId("ui.explore.mp.error.no.secret").arg("tsre.test.no.such.secret"),
+                  "a secret's key not in the secrets file: no connection (" + mp->status() + ")");
+            check(QFileInfo(secretsFile).lastModified() == secretsWere, "the secrets file not written");
+            // A server that is not there: why, back on the servers.
+            int closedPort = 0;
+            {
+                QTcpServer probe;
+                if (probe.listen(QHostAddress::LocalHost, 0))
+                    closedPort = probe.serverPort();
+            }
+            mp->setStorage(Explore::ServerEntry::Storage::List);
+            mp->setField("address", QString("127.0.0.1:%1").arg(closedPort));
+            check(mp->connectNow() && mp->connected() && Game::serverClient != nullptr, "Connect: a client made");
+            settleUntil([mp] { return !mp->connected(); }, 10000);
+            check(!mp->connected() && Game::serverClient == nullptr && mp->page() == "servers"
+                          && mp->status().contains(QString::number(closedPort)) && !RouteFiles::serving(),
+                  "no server there: the client gone, why shown (" + mp->status() + ")");
+            // Its status asked while the window shows it (the user's
+            // 2026-12-02): off, red, why under its address.
+            settleUntil([mp] {
+                return mp->statusOf("Server A").state == Explore::ServerStatus::State::Offline;
+            }, 12000);
+            settle(100);
+            check(mp->statusOf("Server A").state == Explore::ServerStatus::State::Offline
+                          && mp->text("mp-server-status").contains(mp->statusOf("Server A").why)
+                          && !mp->statusOf("Server A").why.isEmpty(),
+                  "the server's status: off (" + mp->statusOf("Server A").why + ")");
+            // Kept: read again as the next window opening reads it.
+            Explore::Servers kept;
+            kept.load();
+            check(kept.entries.size() == 1 && kept.entries.first().name == "Server A"
+                          && kept.entries.first().user == "jan" && kept.last == "Server A"
+                          && kept.entries.first().storage == Explore::ServerEntry::Storage::List
+                          && kept.entries.first().password == "pw-list",
+                  "the list kept: its server, user, password and the last one connected to");
+            mp->addServer();
+            check(mp->serverNames() == QStringList({"Server A", "Server"}) && mp->chosenServer() == "Server",
+                  "another server added");
+            mp->removeServer();
+            check(mp->serverNames() == QStringList({"Server A"}) && mp->chosenServer() == "Server A",
+                  "Remove: the chosen one gone");
+            check(Explore::Servers::url("host:47011") == "ws://host:47011"
+                          && Explore::Servers::url("wss://host") == "wss://host",
+                  "an address without its scheme is ws://");
+            // Left from the form's buttons to the list, Left again to the
+            // menu's item; Esc from the window too.
+            settleUntil([menu] { return menu->focused() == "mp-connect"; }, 1000);
+            key(view, Qt::Key_Escape);
+            check(menu->focused() == "multiplayer" && menu->page() == Explore::Menu::Page::Multiplayer,
+                  "Esc in the window: back to its item (" + menu->focused() + ")");
+            key(view, Qt::Key_Right);
+            settleUntil([menu] { return menu->focused() == "mp-servers:item"; }, 1000);
+            check(menu->focused() == "mp-servers:item", "Right: in again, on the chosen server (" + menu->focused() + ")");
+            key(view, Qt::Key_Left);
+            check(menu->focused() == "multiplayer", "Left from the servers: the item (" + menu->focused() + ")");
+        }
+        Explore::Servers::setFile(QString());
+        settings.clearSessionValue("core.explore.character");
+    }
 
     // Fill screen, and the resolution changed while it runs.
     window->setFillScreen(true);

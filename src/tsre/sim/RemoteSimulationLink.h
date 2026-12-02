@@ -71,6 +71,9 @@ public:
     Taken take() override;
     std::vector<TrainMessage> takeMessages() override;
 
+    // A run announced and its input being made here (task explore 08: the
+    // Multiplayer window says so).
+    bool preparing() const { return hasPending && !ready; }
     // The run's options, as the server made its input with them.
     const RunOptions &runOptions() const { return options; }
     // What the run's messages and frames cost (the measurements): bytes

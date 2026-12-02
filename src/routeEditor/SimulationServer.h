@@ -47,6 +47,10 @@ public:
     // stop, trains); false for another command.
     bool console(const QString &command, const QString &argument);
     void status() const;
+    // The run for a status asked before a login (task explore 08): run (
+    // "<name>" ) file ( "<file>" ) mode ( running | paused | runningto )
+    // time ( <seconds> ), or run ( ) without one.
+    QString statusFields() const;
     void help() const;
 
     // A client logged in (it gets the run's announcement), gone.

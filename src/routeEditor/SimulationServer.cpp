@@ -176,6 +176,24 @@ bool SimulationServer::console(const QString &command, const QString &argument) 
     return true;
 }
 
+QString SimulationServer::statusFields() const {
+    if (!session.exists())
+        return QStringLiteral("run ( )");
+    const std::shared_ptr<const Sim::SimulationFrame> frame = session.frame();
+    const Activity *activity = session.activity();
+    const QString file = activity != nullptr ? QFileInfo(activity->pathid).fileName() : QString();
+    QString name = activity != nullptr && activity->header != nullptr ? activity->header->name.trimmed() : QString();
+    if (name.isEmpty() && activity != nullptr)
+        name = activity->name.trimmed();
+    if (name.isEmpty())
+        name = file;
+    const char *mode = session.mode() == Sim::RunMode::Running ? "running"
+            : session.mode() == Sim::RunMode::RunningTo ? "runningto" : "paused";
+    return QString("run ( \"%1\" ) file ( \"%2\" ) mode ( %3 ) time ( %4 )")
+            .arg(NetworkMessage::quoted(name), NetworkMessage::quoted(file), QString::fromLatin1(mode))
+            .arg(frame != nullptr ? qint64(std::floor(frame->time)) : qint64(-1));
+}
+
 void SimulationServer::status() const {
     if (!session.exists()) {
         out() << "Run: none\n";
