@@ -111,6 +111,11 @@ As designed, with one change found by measuring:
 
 ## Left
 
+- **Found by task 13 (2026-12-02):** on QRhi a display's stencil buffer was
+  made after the pass describing it, so on Vulkan no mask worked in the game
+  (the suite and display-render made theirs first; the live picture above
+  was too small to show it). Fixed on `feature/nebula-display`.
+
 - `SetInverse` not reached (`box-shadow` needs layers).
 - The screen's documents (HUD, menus) on OpenGL: clipped where the view's
   framebuffer has a stencil; none of ours uses masks today.

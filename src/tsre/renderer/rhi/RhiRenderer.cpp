@@ -4357,13 +4357,17 @@ void RhiRenderer::drawUiTextures() {
         // holds them, the target and its pass made again with it (the
         // drawer's pipelines follow the pass).
         if (list.clipMasks && !ui.depthStencil) {
+            // The buffer made before the pass that describes it: Vulkan
+            // picks its format as it is made (made after, the pass had no
+            // stencil and the masks did nothing; task scripting 13 found it).
             std::unique_ptr<QRhiRenderBuffer> depthStencil(
                     rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, ui.size));
+            const bool made = depthStencil->create();
             QRhiTextureRenderTargetDescription description(QRhiColorAttachment(texture), depthStencil.get());
             std::unique_ptr<QRhiTextureRenderTarget> target(rhi->newTextureRenderTarget(description));
             std::unique_ptr<QRhiRenderPassDescriptor> pass(target->newCompatibleRenderPassDescriptor());
             target->setRenderPassDescriptor(pass.get());
-            if (depthStencil->create() && target->create()) {
+            if (made && target->create()) {
                 ui.target.release()->deleteLater();
                 ui.pass.release()->deleteLater();
                 ui.target = std::move(target);
