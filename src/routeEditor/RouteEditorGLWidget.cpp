@@ -4957,12 +4957,23 @@ bool RouteEditorGLWidget::useKeyRelease() {
     useKeyDown = 0;
     if (displayFocus.active()) {
         // A tap typed into the document (task scripting 13): its release,
-        // nothing more.
+        // nothing more. Held longer with no frame between (a slow one): the
+        // release, then as held.
         if (useKeyTyping) {
             releaseTypedKey();
-            return true;
+            if (held < TapMs)
+                return true;
+            displayFocus.out(true);
         }
+        // Let go on the way out: how far by the time held, then back to the
+        // display or on out (task scripting 13, the user's 30 %).
+        const bool wasOut = displayFocus.goingOut();
+        if (wasOut)
+            displayFocus.outHeld(float(held - TapMs) / 1000.0f);
         displayFocus.out(false);
+        if (cabLog() && wasOut)
+            qInfo().noquote() << "display focus: E let go after" << held << "ms," << displayFocus.outShare()
+                              << "of the way out:" << (displayFocus.outShare() < DisplayFocus::OutCommit ? "back" : "on out");
         // A tap: in to the display under the mouse (another, or the same),
         // else to the one looked at.
         if (held < TapMs && (focusWalking || !focusCabDisplay(cabEng(), cabMouseAt))) {
@@ -5071,11 +5082,14 @@ void RouteEditorGLWidget::stepDisplayFocus(double seconds) {
         endDisplayFocus(cameraFree != nullptr && cameraFree->getCameraObject() != NULL);
         return;
     }
-    if (useKeyDown > 0 && QDateTime::currentMSecsSinceEpoch() - useKeyDown >= TapMs) {
-        // Held: the document's E let go first (task scripting 13).
+    const qint64 heldMs = useKeyDown > 0 ? QDateTime::currentMSecsSinceEpoch() - useKeyDown : 0;
+    if (useKeyDown > 0 && heldMs >= TapMs) {
+        // Held: the document's E let go first (task scripting 13); out by
+        // the time held past the tap.
         if (useKeyTyping)
             releaseTypedKey();
         displayFocus.out(true);
+        displayFocus.outHeld(float(heldMs - TapMs) / 1000.0f);
     }
     DisplayFocus::Pose pose;
     const bool going = displayFocus.step(float(seconds), pose);
@@ -5087,6 +5101,8 @@ void RouteEditorGLWidget::stepDisplayFocus(double seconds) {
 }
 
 void RouteEditorGLWidget::endDisplayFocus(bool back) {
+    if (cabLog())
+        qInfo().noquote() << "display focus: over" << (back ? "(back at the head)" : "");
     if (back && displayFocus.active() && cameraFree != nullptr) {
         const DisplayFocus::Pose &head = displayFocus.head();
         cameraFree->setOwnPose(head.position, head.look);

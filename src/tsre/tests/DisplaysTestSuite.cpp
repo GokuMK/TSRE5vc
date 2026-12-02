@@ -2028,8 +2028,10 @@ void checkDisplayFocus(TokenTest::Suite &test) {
                            .arg(view.tanUp).arg(view.tanAcross));
     }
     {
-        // The way: in (0.35 s), out with E held (half way in 0.75 s),
-        // stopped where let go, back on Esc; the yaw the short way round.
+        // The way: in (0.35 s), out with E held (half way in 0.75 s held,
+        // however long the frames); let go
+        // past OutCommit (0.3) of the way, on out to the head; let go before,
+        // back to the display; back on Esc; the yaw the short way round.
         DisplayFocus focus;
         DisplayFocus::Pose head, target, pose;
         head.look[0] = 3.0f;
@@ -2041,18 +2043,33 @@ void checkDisplayFocus(TokenTest::Suite &test) {
         const bool in = focus.step(0.2f, pose) && focus.on() && std::fabs(pose.position[2] + 1.0f) < 1e-5f
                 && std::fabs(pose.look[0] - head.look[0] - std::remainder(-6.0f, float(2.0 * M_PI))) < 1e-4f;
         focus.out(true);
-        const bool out = focus.goingOut() && focus.step(0.75f, pose) && std::fabs(pose.position[2] + 0.5f) < 1e-4f
+        focus.outHeld(0.75f);
+        const bool out = focus.goingOut() && focus.step(5.0f, pose) && std::fabs(pose.position[2] + 0.5f) < 1e-4f
                 && std::fabs(pose.zoom - 0.75f) < 1e-4f;
+        // Let go half way: on out to the head (as Esc), none of it resting.
         focus.out(false);
-        DisplayFocus::Pose stopped;
-        const bool rests = focus.step(1.0f, stopped) && std::fabs(stopped.position[2] + 0.5f) < 1e-4f && !focus.on();
-        focus.back();
-        const bool back = focus.step(0.1f, pose) && !focus.step(0.1f, pose) && !focus.active()
+        const bool onOut = focus.active() && !focus.goingOut() && focus.step(0.1f, pose)
+                && pose.position[2] > -0.5f && !focus.step(0.1f, pose) && !focus.active()
                 && pose.position[2] == 0.0f && pose.look[0] == head.look[0] && pose.zoom == 1.0f;
-        test.check(going && in && out && rests && back,
-                   QString("looking at a display: in, eased, the short way round; out while E is held, stopped "
-                           "where let go; back on Esc to the head's place and look: %1%2%3%4%5")
-                           .arg(going).arg(in).arg(out).arg(rests).arg(back));
+        // Let go a fifth of the way out (0.3 s of 1.5): back to the display.
+        focus.begin(head, head, target);
+        focus.step(0.4f, pose);
+        focus.out(true);
+        // A slow frame (2 s) does not carry it further: out by E's time.
+        focus.outHeld(0.3f);
+        focus.step(2.0f, pose);
+        const bool fifth = pose.position[2] > -0.999f && pose.position[2] < -0.5f && !focus.on();
+        focus.out(false);
+        const bool returns = fifth && focus.step(0.1f, pose) && focus.on() && std::fabs(pose.position[2] + 1.0f) < 1e-5f
+                && std::fabs(pose.zoom - 0.5f) < 1e-5f;
+        focus.back();
+        const bool back = focus.step(0.2f, pose) && !focus.step(0.2f, pose) && !focus.active()
+                && pose.position[2] == 0.0f && pose.look[0] == head.look[0] && pose.zoom == 1.0f;
+        test.check(going && in && out && onOut && returns && back,
+                   QString("looking at a display: in, eased, the short way round; out while E is held; let go half "
+                           "way, on out to the head; let go a fifth of the way, back to the display; back on Esc to "
+                           "the head's place and look: %1%2%3%4%5%6")
+                           .arg(going).arg(in).arg(out).arg(onOut).arg(returns).arg(back));
     }
     {
         // The camera's own place and look for a place and a direction in

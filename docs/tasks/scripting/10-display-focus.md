@@ -80,7 +80,8 @@ look keys and mouse look are set aside (the view stays on the display).
 - **E held:** the camera moves out along its way back while E is held
   (about 1.5 s from the display to the head), stopping where E is let
   go; at the head it is the normal view again. Never stands the player
-  up while on a display.
+  up while on a display. (Task 13, the user's, 2026-12-02: no stop part
+  way; let go under 30 % of the way, back to the display, else on out.)
 - **E tapped** over a display (the same or another, the camera on one or
   part way out): in to that display.
 - **Esc:** back to the head at once (eased); the game view takes it

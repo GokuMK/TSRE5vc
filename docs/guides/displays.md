@@ -209,8 +209,9 @@ model's left) can be written as they are, with one line
   cab the one under the mouse, walking a square within 10 m that the
   view's middle aims at. The camera goes in front of it, the display 60 %
   of the view's width (85 % of its height for a tall one); a display too
-  small for that from 0.25 m is zoomed. E held takes the camera out, Esc
-  back. While looked at, the document gets the keys first: RmlUi's
+  small for that from 0.25 m is zoomed. E held takes the camera out: let
+  go before 30 % of the way it goes back to the display, after that on out
+  (as Esc); Esc back. While looked at, the document gets the keys first: RmlUi's
   `keydown` and `keyup` on its body (`onkeydown`, comparing
   `event.parameters.key_identifier` with `rmlui.key_identifier.X`), and
   text typed into a focused text field. A key its handler stops

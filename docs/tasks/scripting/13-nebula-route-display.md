@@ -139,6 +139,25 @@ As designed:
   live picture was too small to show it). The buffer is now made first
   (`RhiRenderer::drawUiTextures`).
 
+### 5. E let go on the way out (the user's, 2026-12-02)
+
+"If he stops before animation finishes, he ends with a 'broken' state. Not
+at the display, not out ... if stopped [under] 30 % of the animation,
+camera goes back to display, of above, goes to out (like esc does)."
+- Let go under `DisplayFocus::OutCommit` (0.3) of the way out: back to the
+  display (`Return`, eased); at or over it: on out to the head (`Back`, as
+  Esc). No more resting part way.
+- How far out follows E's time held past the tap (`outHeld`), not the
+  frames: on this machine a frame took 0.9 s and carried a 0.4 s hold past
+  30 %. Held with no frame between (a slow one), the release decides by the
+  time held, not as a tap typed.
+- The capture harness: `["hold", key, ms]`, a key held that long with no
+  frame between.
+- Checked: displays 103 (the way out, let go half way: on out; a fifth of
+  the way, under a 2 s frame: back); live on EUROPE1 (`hold` E 400 ms: 0.1
+  of the way, back at the display; 1,000 ms: 0.5, on out to the walking
+  view; `TSRE_CAB_LOG` logs each let-go's share and choice).
+
 ## Checked (2026-12-02)
 
 - displays 103 (+3: the environments), on QRhi's OpenGL (offscreen) and

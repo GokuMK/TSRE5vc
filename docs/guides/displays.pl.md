@@ -212,7 +212,9 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   temu pod myszą, w czasie chodzenia prostokątowi w odległości do 10 m, w
   który celuje środek widoku. Kamera staje przed nim, wyświetlacz zajmuje
   60 % szerokości widoku (85 % wysokości dla wysokiego); za mały na to z
-  0,25 m jest przybliżany. Przytrzymany E oddala kamerę, Esc ją cofa. Gdy
+  0,25 m jest przybliżany. Przytrzymany E oddala kamerę: puszczony przed
+  30 % drogi wraca do wyświetlacza, później oddala ją do końca (jak Esc);
+  Esc ją cofa. Gdy
   gracz mu się przygląda, dokument dostaje klawisze jako pierwszy:
   zdarzenia RmlUi `keydown` i `keyup` na swoim body (`onkeydown`,
   porównując `event.parameters.key_identifier` z
