@@ -428,6 +428,108 @@ int TsreTests::runSimulationWireSuite(bool verbose) {
                 && run == 5 && train == 3 && shared;
         check(crewsBack && shareBack, "the crews and a cab shared: encoded and read back the same");
     }
+    // The players' characters (task server 07): a client's command, and the
+    // frames' characters part (whole, the same, only those changed).
+    {
+        const auto same = [](const Sim::CharacterState &a, const Sim::CharacterState &b) {
+            return a.id == b.id && a.owner == b.owner && a.slot == b.slot && a.controlled == b.controlled
+                    && a.humanSpace == b.humanSpace && a.human == b.human && a.place == b.place && a.heading == b.heading
+                    && a.velocity[0] == b.velocity[0] && a.velocity[1] == b.velocity[1] && a.doing == b.doing
+                    && a.plays == b.plays && a.seat == b.seat && a.viewpoint == b.viewpoint && a.carGone == b.carGone
+                    && a.placed == b.placed && a.serial == b.serial && a.refusals == b.refusals && a.why == b.why;
+        };
+        const auto character = [](int id, const QString &owner, unsigned long long serial) {
+            Sim::CharacterState c;
+            c.id = id;
+            c.owner = owner;
+            c.controlled = true;
+            c.placed = true;
+            c.humanSpace = "appdata";
+            c.human = "man.glb";
+            c.place.tile[0] = -5420;
+            c.place.tile[1] = -14869;
+            c.place.feet[0] = 648.25f;
+            c.place.feet[1] = 160.8f;
+            c.place.feet[2] = 259.5f;
+            c.heading = 1.25f;
+            c.velocity[0] = 1.4f;
+            c.doing = Sim::CharacterDoing::Walk;
+            c.plays = {{"walk_fwd", 0.4f, 0.75f}, {"idle", 1.2f, 0.25f}};
+            c.serial = serial;
+            return c;
+        };
+        Sim::CharacterCommand command;
+        command.kind = Sim::CharacterCommand::Kind::Board;
+        command.slot = 0;
+        command.place.train = 4;
+        command.place.car = 5 * 65536 + 2;
+        command.place.inCar[0] = 1.5f;
+        command.heading = 0.5f;
+        command.doing = Sim::CharacterDoing::Board;
+        command.plays = {{"steps_up_2", 0.3f, 1.0f}};
+        command.index = 3;
+        command.clock = 12.5;
+        command.humanSpace = "appdata";
+        command.human = "woman.glb";
+        unsigned int run = 0;
+        Sim::CharacterCommand back;
+        const bool commandBack = Sim::Wire::DecodeCharacter(Sim::Wire::EncodeCharacter(9, command), run, back) && run == 9
+                && back.kind == command.kind && back.slot == 0 && back.place == command.place && back.heading == 0.5f
+                && back.doing == command.doing && back.plays == command.plays && back.index == 3 && back.clock == 12.5
+                && back.humanSpace == "appdata" && back.human == "woman.glb";
+        auto input = std::make_shared<Sim::SimulationInput>();
+        input->runId = 9;
+        const auto frameOf = [&](unsigned long long tick, std::shared_ptr<const std::vector<Sim::CharacterState>> list,
+                                 unsigned long long serial) {
+            auto f = std::make_shared<Sim::SimulationFrame>();
+            f->runId = 9;
+            f->tick = tick;
+            f->publishedNs = Sim::SteadyNs();
+            f->characters = std::move(list);
+            f->characterSerial = serial;
+            return std::shared_ptr<const Sim::SimulationFrame>(f);
+        };
+        auto first = std::make_shared<const std::vector<Sim::CharacterState>>(
+                std::vector<Sim::CharacterState>{character(0, "jan", 1), character(1, "ola", 2)});
+        std::vector<Sim::CharacterState> third = *first;
+        third[0].place.feet[0] += 0.1f;
+        third[0].serial = 3;
+        third.push_back(character(2, "kim", 4));
+        auto thirdList = std::make_shared<const std::vector<Sim::CharacterState>>(third);
+        const std::vector<std::shared_ptr<const Sim::SimulationFrame>> frames = {
+            frameOf(1, first, 2), frameOf(2, first, 2), frameOf(3, thirdList, 4)};
+        Sim::Wire::FrameEncoder encoder;
+        Sim::Wire::FrameDecoder client;
+        client.setInput(input);
+        bool allSame = true;
+        qint64 changesThird = 0, wholeThird = 0;
+        for (size_t i = 0; i < frames.size(); ++i) {
+            encoder.next(frames[i]);
+            const QByteArray bytes = i == 0 ? encoder.whole() : encoder.changes();
+            if (i == 2) {
+                changesThird = bytes.size();
+                wholeThird = encoder.whole().size();
+            }
+            QString error;
+            const std::shared_ptr<const Sim::SimulationFrame> got = client.decode(bytes, Sim::SteadyNs(), &error);
+            bool equal = got != nullptr && got->characters != nullptr && got->characterSerial == frames[i]->characterSerial
+                    && got->characters->size() == frames[i]->characters->size();
+            for (size_t k = 0; equal && k < got->characters->size(); ++k)
+                equal = same((*got->characters)[k], (*frames[i]->characters)[k]);
+            if (!equal)
+                qInfo().noquote() << "[tests:simulation-wire] characters' frame" << i << "differs" << error;
+            allSame = allSame && equal;
+        }
+        Sim::Wire::FrameDecoder late;
+        late.setInput(input);
+        const std::shared_ptr<const Sim::SimulationFrame> joined = late.decode(encoder.whole(), Sim::SteadyNs());
+        const bool lateSame = joined != nullptr && joined->characters != nullptr && joined->characters->size() == 3
+                && same((*joined->characters)[2], third[2]);
+        check(commandBack && allSame && lateSame && changesThird > 0 && changesThird < wholeThird,
+              QString("characters (task server 07): a client's command read back the same; frames whole, the same, and "
+                      "only the two changed (%1 bytes, whole %2) read back the same; a client joining late gets all")
+                  .arg(changesThird).arg(wholeThird));
+    }
     const QScopedValueRollback<QString> day(Game::timeOfDayDate, "2026-10-15");
     const QStringList named = qEnvironmentVariable("TSRE_SIM_BASELINE_ACTIVITY").split(',', Qt::SkipEmptyParts);
 

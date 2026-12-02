@@ -14,6 +14,7 @@
 #include <tsre/humans/CarDoors.h>
 #include <tsre/shape/ShapeSeats.h>
 #include <QString>
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -81,6 +82,9 @@ public:
     // The player's character's seat (task characters 03): taken in its
     // car's table, so no rider sits there or walks to it (-1: none).
     void setPlayerSeat(int train, int car, int seat);
+    // Other players' characters' seats (task server 07): each (train, car,
+    // seat), taken as the player's.
+    void setOtherSeats(const std::vector<std::array<int, 3>> &seats);
     // A seat no rider has (on it or walking to it), nor the player.
     bool seatFree(int train, int car, int seat) const;
 

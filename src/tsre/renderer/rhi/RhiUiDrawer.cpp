@@ -68,22 +68,30 @@ const auto UniformStages = QRhiShaderResourceBinding::VertexStage | QRhiShaderRe
 RhiUiDrawer::RhiUiDrawer(QRhi *rhi) : rhi(rhi) {
 }
 
-// Called with the frames done (the renderer's resources going).
+// With the renderer's resources going, or in a frame (a UI texture released:
+// a view's placeholder once the view is drawn): a pass of this frame may hold
+// its buffers and sets, QRhi's resource tracking reads them at the frame's
+// end (deleted, a barrier on a freed buffer crashed the driver: renderer task
+// 53). deleteLater waits for the frame's end; outside a frame it deletes.
 RhiUiDrawer::~RhiUiDrawer() {
+    const auto drop = [](QRhiResource *resource) {
+        if (resource != nullptr)
+            resource->deleteLater();
+    };
     for (auto &entry : bindings)
-        delete entry.second.bindings;
+        drop(entry.second.bindings);
     for (auto &entry : geometries) {
-        delete entry.second.vertices;
-        delete entry.second.indices;
+        drop(entry.second.vertices);
+        drop(entry.second.indices);
     }
     for (auto &entry : textures)
-        delete entry.second;
-    delete pipeline;
-    delete layout;
-    delete uniforms;
-    delete sampler;
-    delete mipmapSampler;
-    delete white;
+        drop(entry.second);
+    drop(pipeline);
+    drop(layout);
+    drop(uniforms);
+    drop(sampler);
+    drop(mipmapSampler);
+    drop(white);
 }
 
 bool RhiUiDrawer::ensurePipeline(QRhiRenderPassDescriptor *pass, QRhiResourceUpdateBatch *batch) {

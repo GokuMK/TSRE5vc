@@ -1243,7 +1243,7 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
     </message>
     <message id="route.editor.about.window.button.browse">
         <location filename="../src/routeEditor/AboutWindow.cpp" line="123"/>
-        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="227"/>
+        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="242"/>
         <source>Close</source>
         <translation>Zamknij</translation>
     </message>
@@ -1777,12 +1777,12 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
         <translation>%1 jest przed startem przebiegu (%2). Symulować dalej do %1 następnego dnia, %3 h %4 min naprzód?</translation>
     </message>
     <message id="simulation.state.driven.by.shared">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="975"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="992"/>
         <source>driven by %1 (shared)</source>
         <translation>prowadzi %1 (wspólna kabina)</translation>
     </message>
     <message id="simulation.state.driven.by">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="977"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="994"/>
         <source>driven by %1</source>
         <translation>prowadzi %1</translation>
     </message>
@@ -1799,8 +1799,8 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
     <message id="route.editor.activity.tools.button.simulation.join">
         <location filename="../src/routeEditor/ActivityTools.cpp" line="1147"/>
         <location filename="../src/routeEditor/activity/ActivityTimetableWindow.cpp" line="1145"/>
-        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2411"/>
-        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2431"/>
+        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2418"/>
+        <location filename="../src/tsre/tests/ServerTestSuite.cpp" line="2438"/>
         <source>Join</source>
         <translation>Dołącz</translation>
     </message>
@@ -2929,153 +2929,153 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
         <translation>Teren proceduralny</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.undo">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8566"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8621"/>
         <source>&amp;Undo</source>
         <translation>&amp;Cofnij</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5694"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5749"/>
         <source>OSM Data</source>
         <translation>Dane OSM</translation>
     </message>
     <message id="route.editor.glwidget.walk.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1060"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1083"/>
         <source>Walk</source>
         <translation>Idź</translation>
     </message>
     <message id="route.editor.glwidget.walk.no.place">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1062"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1085"/>
         <source>No place to stand near the camera: within the route&apos;s reach of a track, on a floor where a person fits. Fly nearer to a track.</source>
         <translation>Brak miejsca, w którym można stanąć przy kamerze: w zasięgu toru wyznaczonym przez trasę, na podłożu, na którym zmieści się człowiek. Podleć bliżej toru.</translation>
     </message>
     <message id="displays.focus.hint">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4558"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4613"/>
         <source>E: look closer</source>
         <translation>E: przyjrzyj się</translation>
     </message>
     <message id="displays.focus.look">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4652"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4707"/>
         <source>Look closer</source>
         <translation>Przyjrzyj się</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.no.directory">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5699"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5754"/>
         <source>Set the OpenStreetMap data directory first, in Settings &gt; Maps and geodata &gt; Geodata. It holds the .osm.pbf files downloaded for your area, for example from Geofabrik.</source>
         <translation>Najpierw ustaw katalog danych OpenStreetMap w Ustawienia &gt; Mapy i geodane &gt; Geodane. Znajdują się w nim pliki .osm.pbf pobrane dla twojego obszaru, na przykład z Geofabrik.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.no.reference">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5705"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5760"/>
         <source>This route has no geographic reference, so OSM data cannot be placed on it.</source>
         <translation>Ta trasa nie ma odniesienia geograficznego, więc nie można na niej umieścić danych OSM.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6202"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6257"/>
         <source>Imagery</source>
         <translation>Zobrazowanie</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.no.reference">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6205"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6260"/>
         <source>This route has no geographic reference, so imagery cannot be placed on it.</source>
         <translation>Ta trasa nie ma odniesienia geograficznego, więc nie można na niej umieścić zobrazowania.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.no.source">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6207"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6262"/>
         <source>No imagery source can be shown: %1</source>
         <translation>Nie można wyświetlić żadnego źródła zobrazowania: %1</translation>
     </message>
     <message id="route.editor.map.measure.distance">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6259"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6314"/>
         <source>Measure Distance</source>
         <translation>Zmierz odległość</translation>
     </message>
     <message id="route.editor.map.shunting.to.here">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6283"/>
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6309"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6338"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6364"/>
         <source>Shunting Path to Here</source>
         <translation>Droga manewrowa tutaj</translation>
     </message>
     <message id="route.editor.map.shunting.end">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6288"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6343"/>
         <source>End Shunting</source>
         <translation>Zakończ manewry</translation>
     </message>
     <message id="route.editor.map.shunting.no.track">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6311"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6366"/>
         <source>No track at the pointer: right-click on a track.</source>
         <translation>Brak toru pod wskaźnikiem: kliknij prawym przyciskiem na torze.</translation>
     </message>
     <message id="route.editor.glwidget.undo.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8495"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8550"/>
         <source>Undo</source>
         <translation>Cofnij</translation>
     </message>
     <message id="route.editor.glwidget.undo.activity.locked">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8497"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8552"/>
         <source>The last change is to the activity: it can be undone when the simulation stops.</source>
         <translation>Ostatnia zmiana dotyczy scenariusza: można ją cofnąć po zatrzymaniu symulacji.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.copy">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8572"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8627"/>
         <source>&amp;Copy</source>
         <translation>&amp;Kopiuj</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.paste">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8578"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8633"/>
         <source>&amp;Paste</source>
         <translation>&amp;Wklej</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.similar.1x1">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8584"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8639"/>
         <source>&amp;Select Similar 1x1</source>
         <translation>&amp;Zaznacz podobne 1×1</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.similar.3x3">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8590"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8645"/>
         <source>&amp;Select Similar 3x3</source>
         <translation>&amp;Zaznacz podobne 3×3</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.tool">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8596"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8651"/>
         <source>&amp;Select Tool</source>
         <translation>Narzędzie &amp;zaznaczania</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.terrain.object">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8602"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8657"/>
         <source>&amp;Set Terrain to Object</source>
         <translation>&amp;Dopasuj teren do obiektu</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.position.terrain">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8608"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8663"/>
         <source>&amp;Set position to Terrain</source>
         <translation>&amp;Dopasuj położenie do terenu</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.rotation.terrain">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8614"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8669"/>
         <source>&amp;Set rotation to Terrain</source>
         <translation>&amp;Dopasuj obrót do terenu</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8620"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8675"/>
         <source>&amp;Pick for placement</source>
         <translation>&amp;Pobierz do umieszczenia</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.rotation.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8626"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8681"/>
         <source>&amp;Pick rotation for placement</source>
         <translation>&amp;Pobierz obrót do umieszczenia</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.elevation.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8632"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8687"/>
         <source>&amp;Pick elevation for placement</source>
         <translation>&amp;Pobierz wysokość do umieszczenia</translation>
     </message>
     <message id="route.editor.context.object">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8644"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8699"/>
         <source>Object: %1</source>
         <translation>Obiekt: %1</translation>
     </message>
     <message id="route.editor.context.no.tool">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8662"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8717"/>
         <source>No Tool</source>
         <translation>Brak narzędzia</translation>
     </message>
@@ -3253,7 +3253,7 @@ Wybierz Nie, aby zamiast tego wypełnić cały kafel wybranym materiałem.</tran
         <translation>&amp;Najbliższy wektor TDB/RDB</translation>
     </message>
     <message id="route.editor.context.edit">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8680"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8735"/>
         <source>Edit</source>
         <translation>Edytuj</translation>
     </message>
@@ -9675,62 +9675,62 @@ All includes Base, Snow and seasonal directories present in TERRTEX.</source>
         <translation>Światło lamp i świecących powierzchni w scenie (renderer QRhi).</translation>
     </message>
     <message id="settings.core.rendering.local.lights.enabled.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1187"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1194"/>
         <source>Local lights</source>
         <translation>Światła lokalne</translation>
     </message>
     <message id="settings.core.rendering.local.lights.enabled.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1189"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1196"/>
         <source>glTF lamps and emissive surfaces light the scene around them. QRhi renderer only.</source>
         <translation>Lampy glTF i powierzchnie emisyjne oświetlają otoczenie. Tylko renderer QRhi.</translation>
     </message>
     <message id="settings.core.rendering.local.lights.exposure.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1323"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1330"/>
         <source>Lamp brightness</source>
         <translation>Jasność lamp</translation>
     </message>
     <message id="settings.core.rendering.local.lights.exposure.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1325"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1332"/>
         <source>Scale of glTF lamp intensities. At 1 a lamp of 1 candela lights a white surface 1 m away to 1/pi of the sun&apos;s light, as in the Khronos sample viewer.</source>
         <translation>Skala natężenia lamp glTF. Przy 1 lampa o natężeniu 1 kandeli oświetla białą powierzchnię oddaloną o 1 m do 1/pi światła słońca, jak w przeglądarce Khronos.</translation>
     </message>
     <message id="settings.core.rendering.local.lights.emissive.gain.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1330"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1337"/>
         <source>Glow brightness</source>
         <translation>Jasność poświaty</translation>
     </message>
     <message id="settings.core.rendering.local.lights.emissive.gain.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1332"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1339"/>
         <source>Scale of the light emissive surfaces cast. At 1 a surface lights its surroundings as a lamp of its brightness and size would.</source>
         <translation>Skala światła rzucanego przez powierzchnie emisyjne. Przy 1 powierzchnia oświetla otoczenie jak lampa o jej jasności i rozmiarze.</translation>
     </message>
     <message id="settings.core.rendering.ambient.occlusion.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1240"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1247"/>
         <source>Ambient occlusion</source>
         <translation>Okluzja otoczenia</translation>
     </message>
     <message id="settings.core.rendering.ambient.occlusion.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1242"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1249"/>
         <source>Darkens ambient light in corners, under objects and where surfaces meet, computed from the view&apos;s depth (QRhi renderer). Higher quality costs more time per frame.</source>
         <translation>Przyciemnia światło otoczenia w narożnikach, pod obiektami i na styku powierzchni, na podstawie głębi widoku (renderer QRhi). Wyższa jakość kosztuje więcej czasu na klatkę.</translation>
     </message>
     <message id="settings.core.rendering.ambient.occlusion.option.off">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1245"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1252"/>
         <source>Off</source>
         <translation>Wyłączona</translation>
     </message>
     <message id="settings.core.rendering.ambient.occlusion.option.low">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1247"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1254"/>
         <source>Low</source>
         <translation>Niska</translation>
     </message>
     <message id="settings.core.rendering.ambient.occlusion.option.medium">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1249"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1256"/>
         <source>Medium</source>
         <translation>Średnia</translation>
     </message>
     <message id="settings.core.rendering.ambient.occlusion.option.high">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1251"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1258"/>
         <source>High</source>
         <translation>Wysoka</translation>
     </message>
@@ -9745,52 +9745,52 @@ All includes Base, Snow and seasonal directories present in TERRTEX.</source>
         <translation>Ekspozycja, mapowanie tonów i poświata obrazu końcowego (renderer QRhi).</translation>
     </message>
     <message id="settings.core.rendering.tone.mapping.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1256"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1263"/>
         <source>Tone mapping</source>
         <translation>Mapowanie tonów</translation>
     </message>
     <message id="settings.core.rendering.tone.mapping.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1258"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1265"/>
         <source>How light brighter than white (lamps, glowing surfaces, sun glints) is fitted to the screen. Off clips it as before; Soft shoulder keeps the usual look and only rolls off highlights; ACES and AgX are filmic curves that also change mid-tones. QRhi renderer.</source>
         <translation>Jak światło jaśniejsze od bieli (lampy, świecące powierzchnie, odblaski słońca) jest dopasowywane do ekranu. Wyłączone obcina je jak dotąd; Miękkie ramię zachowuje zwykły wygląd i łagodzi tylko światła; ACES i AgX to krzywe filmowe, które zmieniają też półtony. Renderer QRhi.</translation>
     </message>
     <message id="settings.core.rendering.tone.mapping.option.off">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1261"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1268"/>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.rendering.tone.mapping.option.soft">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1263"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1270"/>
         <source>Soft shoulder</source>
         <translation>Miękkie ramię</translation>
     </message>
     <message id="settings.core.rendering.tone.mapping.option.aces">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1265"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1272"/>
         <source>ACES</source>
         <translation>ACES</translation>
     </message>
     <message id="settings.core.rendering.tone.mapping.option.agx">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1267"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1274"/>
         <source>AgX</source>
         <translation>AgX</translation>
     </message>
     <message id="settings.core.rendering.exposure.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1272"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1279"/>
         <source>Exposure</source>
         <translation>Ekspozycja</translation>
     </message>
     <message id="settings.core.rendering.exposure.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1274"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1281"/>
         <source>Brightens (positive) or darkens (negative) the final image, in stops: +1 doubles the light. QRhi renderer.</source>
         <translation>Rozjaśnia (dodatnia) lub przyciemnia (ujemna) obraz końcowy, w stopniach: +1 podwaja światło. Renderer QRhi.</translation>
     </message>
     <message id="settings.core.rendering.bloom.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1286"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1293"/>
         <source>Glow (bloom)</source>
         <translation>Poświata (bloom)</translation>
     </message>
     <message id="settings.core.rendering.bloom.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1288"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1295"/>
         <source>Strength of the halo around light-emitting surfaces such as lamps and signal or train lights. Only emitted light glows, never surfaces that are merely bright. 0 turns it off. QRhi renderer.</source>
         <translation>Siła poświaty wokół powierzchni emitujących światło, takich jak lampy oraz światła sygnałów i pociągów. Świeci tylko światło emitowane, nigdy powierzchnie po prostu jasne. 0 wyłącza. Renderer QRhi.</translation>
     </message>
@@ -10132,928 +10132,928 @@ All includes Base, Snow and seasonal directories present in TERRTEX.</source>
         <translation>Wczytuj i aktualizuj dźwięki trasy, taboru i otoczenia w Edytorze tras.</translation>
     </message>
     <message id="settings.core.paths.game.root.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="457"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="464"/>
         <source>Train Simulator root</source>
         <translation>Katalog główny Train Simulator</translation>
     </message>
     <message id="settings.core.paths.game.root.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="459"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="466"/>
         <source>Root directory containing GLOBAL, ROUTES, and TRAINS. Editors can replace it while selecting content.</source>
         <translation>Katalog główny zawierający GLOBAL, ROUTES i TRAINS. Edytory mogą go zmienić podczas wybierania zawartości.</translation>
     </message>
     <message id="settings.core.paths.geo.data.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="464"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="471"/>
         <source>Geodata and elevation cache directory</source>
         <translation>Katalog geodanych i pamięci podręcznej wysokości</translation>
     </message>
     <message id="settings.core.paths.geo.data.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="466"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="473"/>
         <source>Geodata root: user-managed elevation products in their catalogue directories; downloaded elevation and imagery data in cache/.</source>
         <translation>Katalog geodanych: produkty wysokościowe użytkownika w katalogach określonych w katalogu źródeł; pobrane dane wysokościowe i zobrazowania w cache/.</translation>
     </message>
     <message id="settings.core.paths.osm.data.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="471"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="478"/>
         <source>OpenStreetMap data directory</source>
         <translation>Katalog danych OpenStreetMap</translation>
     </message>
     <message id="settings.core.paths.osm.data.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="473"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="480"/>
         <source>Downloaded .osm.pbf extracts, for example from Geofabrik. TSRE converts each file once into a spatially sorted copy (.tsre.osm.pbf) next to it. Subdirectories are not read.</source>
         <translation>Pobrane wycinki .osm.pbf, na przykład z Geofabrik. TSRE jednorazowo przekształca każdy plik w uporządkowaną przestrzennie kopię (.tsre.osm.pbf) obok niego. Podkatalogi nie są odczytywane.</translation>
     </message>
     <message id="settings.geo.osm.original.after.conversion.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="478"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="485"/>
         <source>Downloaded OSM file after conversion</source>
         <translation>Pobrany plik OSM po przekształceniu</translation>
     </message>
     <message id="settings.geo.osm.original.after.conversion.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="480"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="487"/>
         <source>Keep the downloaded .osm.pbf next to its converted copy, or delete it once the conversion has finished. The converted copy has the same content and is used for everything; deleting saves about half of the space.</source>
         <translation>Zachowaj pobrany plik .osm.pbf obok jego przekształconej kopii albo usuń go po zakończeniu przekształcania. Kopia ma tę samą treść i jest używana do wszystkiego; usunięcie oszczędza około połowy miejsca.</translation>
     </message>
     <message id="settings.geo.osm.original.after.conversion.option.keep">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="483"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="490"/>
         <source>Keep both files</source>
         <translation>Zachowaj oba pliki</translation>
     </message>
     <message id="settings.geo.osm.original.after.conversion.option.delete">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="485"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="492"/>
         <source>Delete the download</source>
         <translation>Usuń pobrany plik</translation>
     </message>
     <message id="settings.core.startup.route.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="549"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="556"/>
         <source>Startup route</source>
         <translation>Trasa startowa</translation>
     </message>
     <message id="settings.core.startup.route.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="551"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="558"/>
         <source>Default route directory opened at startup; route selection can replace it for the current session.</source>
         <translation>Domyślny katalog trasy otwierany przy starcie; wybór trasy może go zastąpić w bieżącej sesji.</translation>
     </message>
     <message id="settings.core.startup.use.tile.position.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="556"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="563"/>
         <source>Use startup tile position</source>
         <translation>Użyj położenia kafla startowego</translation>
     </message>
     <message id="settings.core.startup.use.tile.position.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="558"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="565"/>
         <source>Start the Route Editor camera at the configured tile coordinates. When disabled, use the route&apos;s normal starting position.</source>
         <translation>Uruchamiaj kamerę Edytora tras na skonfigurowanych współrzędnych kafla. Po wyłączeniu używane jest normalne położenie początkowe trasy.</translation>
     </message>
     <message id="settings.core.startup.tile.x.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="563"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="570"/>
         <source>Startup tile X</source>
         <translation>Kafel startowy X</translation>
     </message>
     <message id="settings.core.startup.tile.x.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="565"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="572"/>
         <source>World tile X coordinate used for the initial Route Editor camera position when both startup tile coordinates are provided.</source>
         <translation>Współrzędna X kafla świata używana dla początkowego położenia kamery Edytora tras, gdy podano obie współrzędne kafla startowego.</translation>
     </message>
     <message id="settings.core.startup.tile.z.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="570"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="577"/>
         <source>Startup tile Z</source>
         <translation>Kafel startowy Z</translation>
     </message>
     <message id="settings.core.startup.tile.z.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="572"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="579"/>
         <source>World tile Z coordinate used for the initial Route Editor camera position; the legacy file calls it startTileY.</source>
         <translation>Współrzędna Z kafla świata używana dla początkowego położenia kamery Edytora tras; w starszym pliku nosi nazwę startTileY.</translation>
     </message>
     <message id="settings.core.startup.camera.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="577"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="584"/>
         <source>Startup camera</source>
         <translation>Kamera startowa</translation>
     </message>
     <message id="settings.core.startup.camera.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="579"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="586"/>
         <source>Initial Route Editor camera as tileX,tileZ,x,y,z,yaw,pitch: tile and position as in the navigation window, angles in degrees (yaw and pitch may be left out). Tools &gt; Copy Camera Position copies the current one. Overrides the startup tile and the route&apos;s starting position; empty to leave them.</source>
         <translation>Początkowa kamera Edytora tras jako tileX,tileZ,x,y,z,yaw,pitch: kafel i położenie jak w oknie nawigacji, kąty w stopniach (yaw i pitch można pominąć). Narzędzia &gt; Kopiuj położenie kamery kopiuje bieżącą. Zastępuje kafel startowy i początkowe położenie trasy; puste, aby ich nie zmieniać.</translation>
     </message>
     <message id="settings.core.startup.season.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="584"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="591"/>
         <source>Content season</source>
         <translation>Pora roku zawartości</translation>
     </message>
     <message id="settings.core.startup.season.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="586"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="593"/>
         <source>Static/procedural terrain and transfers share seasonal texture fallback, including rain and snow-free Winter. Shapes retain their existing alternative-texture flags; rain textures for shapes are not implemented. Reload the route after changing season.</source>
         <translation>Teren statyczny/proceduralny i obiekty typu Transfer współdzielą sezonowy mechanizm zastępczych tekstur, w tym deszcz i zimę bez śniegu. Modele 3D zachowują istniejące flagi tekstur alternatywnych; tekstury deszczowe dla modeli 3D nie są zaimplementowane. Po zmianie pory roku wczytaj trasę ponownie.</translation>
     </message>
     <message id="settings.core.startup.season.option.default">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="589"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="596"/>
         <source>Default</source>
         <translation>Domyślne</translation>
     </message>
     <message id="settings.core.startup.season.option.spring.clear">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="592"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="599"/>
         <source>Spring Clear</source>
         <translation>Wiosna — bezchmurnie</translation>
     </message>
     <message id="settings.core.startup.season.option.spring.rain">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="594"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="601"/>
         <source>Spring Rain</source>
         <translation>Wiosna — deszcz</translation>
     </message>
     <message id="settings.core.startup.season.option.spring.snow">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="596"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="603"/>
         <source>Spring Snow</source>
         <translation>Wiosna — śnieg</translation>
     </message>
     <message id="settings.core.startup.season.option.summer.clear">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="599"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="606"/>
         <source>Summer Clear</source>
         <translation>Lato — bezchmurnie</translation>
     </message>
     <message id="settings.core.startup.season.option.summer.rain">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="601"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="608"/>
         <source>Summer Rain</source>
         <translation>Lato — deszcz</translation>
     </message>
     <message id="settings.core.startup.season.option.summer.snow">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="603"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="610"/>
         <source>Summer Snow</source>
         <translation>Lato — śnieg</translation>
     </message>
     <message id="settings.core.startup.season.option.autumn.clear">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="606"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="613"/>
         <source>Autumn Clear</source>
         <translation>Jesień — bezchmurnie</translation>
     </message>
     <message id="settings.core.startup.season.option.autumn.rain">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="608"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="615"/>
         <source>Autumn Rain</source>
         <translation>Jesień — deszcz</translation>
     </message>
     <message id="settings.core.startup.season.option.autumn.snow">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="610"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="617"/>
         <source>Autumn Snow</source>
         <translation>Jesień — śnieg</translation>
     </message>
     <message id="settings.core.startup.season.option.winter.clear">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="613"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="620"/>
         <source>Winter Clear</source>
         <translation>Zima — bezchmurnie</translation>
     </message>
     <message id="settings.core.startup.season.option.winter.rain">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="615"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="622"/>
         <source>Winter Rain</source>
         <translation>Zima — deszcz</translation>
     </message>
     <message id="settings.core.startup.season.option.winter.snow">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="617"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="624"/>
         <source>Winter Snow</source>
         <translation>Zima — śnieg</translation>
     </message>
     <message id="settings.core.startup.create.missing.route.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="625"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="632"/>
         <source>Create missing startup route</source>
         <translation>Utwórz brakującą trasę startową</translation>
     </message>
     <message id="settings.core.startup.create.missing.route.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="627"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="634"/>
         <source>Create a new route when the configured startup route directory does not exist.</source>
         <translation>Utwórz nową trasę, jeśli skonfigurowany katalog trasy startowej nie istnieje.</translation>
     </message>
     <message id="settings.core.route.saving.enabled.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="632"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="639"/>
         <source>Enable route writes</source>
         <translation>Włącz zapis trasy</translation>
     </message>
     <message id="settings.core.route.saving.enabled.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="634"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="641"/>
         <source>Master permission for saving route, terrain, world, and related files.</source>
         <translation>Główne zezwolenie na zapis trasy, terenu, plików World i plików powiązanych.</translation>
     </message>
     <message id="settings.core.route.saving.track.database.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="639"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="646"/>
         <source>Write track databases</source>
         <translation>Zapisuj bazy torów</translation>
     </message>
     <message id="settings.core.route.saving.track.database.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="641"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="648"/>
         <source>Recommended: enabled. Disabling TrackDB and RoadDB writes is intended only for special recovery or inspection work and is unsafe during normal editing: other route files may still be saved, leaving the route databases inconsistent with them. Route validation can temporarily suspend database writes after a serious error.</source>
         <translation>Zalecane: włączone. Wyłączenie zapisu TrackDB i RoadDB jest przeznaczone wyłącznie do specjalnych prac odzyskiwania lub inspekcji i jest niebezpieczne podczas zwykłej edycji: inne pliki trasy mogą nadal zostać zapisane, przez co bazy trasy staną się z nimi niespójne. Walidacja trasy może tymczasowo wstrzymać zapis baz po poważnym błędzie.</translation>
     </message>
     <message id="settings.core.editing.delete.track.watermarks.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="646"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="653"/>
         <source>Omit track watermarks when saving</source>
         <translation>Pomijaj watermarki torów podczas zapisu</translation>
     </message>
     <message id="settings.core.editing.delete.track.watermarks.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="648"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="655"/>
         <source>Do not serialize legacy track watermark objects into world files. Intended only for route diagnostics or recovery.</source>
         <translation>Nie zapisuj starszych obiektów watermark toru do plików World. Opcja przeznaczona wyłącznie do diagnostyki lub odzyskiwania trasy.</translation>
     </message>
     <message id="settings.core.editing.delete.view.db.spheres.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="653"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="660"/>
         <source>Omit ViewDB spheres when saving</source>
         <translation>Pomijaj sfery ViewDB podczas zapisu</translation>
     </message>
     <message id="settings.core.editing.delete.view.db.spheres.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="655"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="662"/>
         <source>Do not serialize legacy ViewDB sphere records into world files. Intended only for route diagnostics or recovery.</source>
         <translation>Nie zapisuj starszych rekordów sfer ViewDB do plików World. Opcja przeznaczona wyłącznie do diagnostyki lub odzyskiwania trasy.</translation>
     </message>
     <message id="settings.core.editing.leave.track.shape.after.delete.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="660"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="667"/>
         <source>Keep track shape after deleting database item</source>
         <translation>Zachowaj układ torowy po usunięciu elementu bazy danych</translation>
     </message>
     <message id="settings.core.editing.leave.track.shape.after.delete.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="662"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="669"/>
         <source>Leave the visible world track object after deleting its TrackDB entry.</source>
         <translation>Pozostaw widoczny obiekt torowy świata po usunięciu jego wpisu z TrackDB.</translation>
     </message>
     <message id="settings.core.route.validation.auto.fix.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="667"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="674"/>
         <source>Automatically fix supported errors</source>
         <translation>Automatycznie naprawiaj obsługiwane błędy</translation>
     </message>
     <message id="settings.core.route.validation.auto.fix.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="669"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="676"/>
         <source>Permit Tile and TrackDB validation to apply supported repairs while loading route data.</source>
         <translation>Zezwalaj walidacji kafli i TrackDB na wykonywanie obsługiwanych napraw podczas wczytywania danych trasy.</translation>
     </message>
     <message id="settings.core.interface.route.editor.recent.item.limit.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="681"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="688"/>
         <source>Recent placement item limit</source>
         <translation>Limit ostatnio umieszczanych elementów</translation>
     </message>
     <message id="settings.core.interface.route.editor.recent.item.limit.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="683"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="690"/>
         <source>Maximum number of recently used object-placement items shown by Route Editor object tools.</source>
         <translation>Maksymalna liczba ostatnio używanych elementów umieszczania obiektów pokazywanych przez narzędzia obiektów Edytora tras.</translation>
     </message>
     <message id="settings.core.editing.sort.tile.objects.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="688"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="695"/>
         <source>Sort tile objects when saving</source>
         <translation>Sortuj obiekty kafla podczas zapisu</translation>
     </message>
     <message id="settings.core.editing.sort.tile.objects.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="690"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="697"/>
         <source>Write world objects grouped by detail level. Disabling this is intended only for diagnostics or examination of old route files.</source>
         <translation>Zapisuj obiekty World pogrupowane według poziomu szczegółowości. Wyłączenie tej opcji jest przeznaczone wyłącznie do diagnostyki lub analizy starych plików tras.</translation>
     </message>
     <message id="settings.core.editing.objects.to.remove.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="695"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="702"/>
         <source>Object types to remove while validating</source>
         <translation>Typy obiektów usuwane podczas walidacji</translation>
     </message>
     <message id="settings.core.editing.objects.to.remove.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="697"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="704"/>
         <source>Colon-separated legacy world-object type names removed by Tile error checking. This is destructive and intended only for controlled route recovery work.</source>
         <translation>Rozdzielona dwukropkami lista starszych nazw typów obiektów World usuwanych podczas sprawdzania błędów kafla. Operacja jest destrukcyjna i przeznaczona wyłącznie do kontrolowanego odzyskiwania trasy.</translation>
     </message>
     <message id="settings.core.camera.field.of.view.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="704"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="711"/>
         <source>Field of view</source>
         <translation>Pole widzenia</translation>
     </message>
     <message id="settings.core.camera.field.of.view.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="706"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="713"/>
         <source>Vertical perspective field of view used by Route Editor cameras.</source>
         <translation>Pionowe perspektywiczne pole widzenia używane przez kamery Edytora tras.</translation>
     </message>
     <message id="settings.core.camera.speed.minimum.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="711"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="718"/>
         <source>Slow movement speed</source>
         <translation>Wolna prędkość ruchu</translation>
     </message>
     <message id="settings.core.camera.speed.minimum.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="713"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="720"/>
         <source>Camera translation speed selected while the slow-movement modifier is held.</source>
         <translation>Prędkość przesuwania kamery używana podczas przytrzymywania modyfikatora wolnego ruchu.</translation>
     </message>
     <message id="settings.core.camera.speed.standard.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="718"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="725"/>
         <source>Standard movement speed</source>
         <translation>Standardowa prędkość ruchu</translation>
     </message>
     <message id="settings.core.camera.speed.standard.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="720"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="727"/>
         <source>Normal camera translation speed.</source>
         <translation>Normalna prędkość przesuwania kamery.</translation>
     </message>
     <message id="settings.core.camera.speed.maximum.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="725"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="732"/>
         <source>Fast movement speed</source>
         <translation>Szybka prędkość ruchu</translation>
     </message>
     <message id="settings.core.camera.speed.maximum.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="727"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="734"/>
         <source>Camera translation speed selected while the fast-movement modifier is held.</source>
         <translation>Prędkość przesuwania kamery używana podczas przytrzymywania modyfikatora szybkiego ruchu.</translation>
     </message>
     <message id="settings.core.camera.mouse.sensitivity.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="732"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="739"/>
         <source>Mouse look sensitivity</source>
         <translation>Czułość rozglądania myszą</translation>
     </message>
     <message id="settings.core.camera.mouse.sensitivity.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="734"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="741"/>
         <source>Multiplier applied to mouse-driven camera rotation.</source>
         <translation>Mnożnik stosowany do obrotu kamery sterowanego myszą.</translation>
     </message>
     <message id="settings.core.camera.stick.to.terrain.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="739"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="746"/>
         <source>Stick camera to terrain</source>
         <translation>Przyciągaj kamerę do terenu</translation>
     </message>
     <message id="settings.core.camera.stick.to.terrain.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="741"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="748"/>
         <source>Keep the free camera above the terrain surface while it moves.</source>
         <translation>Podczas ruchu utrzymuj swobodną kamerę nad powierzchnią terenu.</translation>
     </message>
     <message id="settings.core.camera.use.numeric.keypad.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="746"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="753"/>
         <source>Use numeric keypad controls</source>
         <translation>Używaj sterowania klawiaturą numeryczną</translation>
     </message>
     <message id="settings.core.camera.use.numeric.keypad.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="748"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="755"/>
         <source>Enable the Route Editor&apos;s numeric-keypad camera bindings.</source>
         <translation>Włącz sterowanie kamerą Edytora tras za pomocą klawiatury numerycznej.</translation>
     </message>
     <message id="settings.core.rendering.tile.radius.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="755"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="762"/>
         <source>Tile rendering radius</source>
         <translation>Promień renderowania kafli</translation>
     </message>
     <message id="settings.core.rendering.tile.radius.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="757"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="764"/>
         <source>Number of full 2048 m world tiles loaded and rendered outward from the camera tile. The visible square is (2 x radius + 1) tiles wide; very large debug values can require extreme memory and processing time.</source>
         <translation>Liczba pełnych kafli świata 2048 m wczytywanych i renderowanych od kafla kamery na zewnątrz. Widoczny kwadrat ma szerokość (2 × promień + 1) kafli; bardzo duże wartości diagnostyczne mogą wymagać ogromnej ilości pamięci i czasu przetwarzania.</translation>
     </message>
     <message id="settings.core.rendering.object.lod.distance.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="762"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="769"/>
         <source>Object visibility distance</source>
         <translation>Odległość widoczności obiektów</translation>
     </message>
     <message id="settings.core.rendering.object.lod.distance.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="764"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="771"/>
         <source>Far clipping and culling distance for ordinary route objects and terrain patches.</source>
         <translation>Odległość dalekiego odcinania i pomijania zwykłych obiektów trasy oraz fragmentów terenu.</translation>
     </message>
     <message id="settings.core.rendering.lod.bias.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="769"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="776"/>
         <source>Level of detail bias</source>
         <translation>Przesunięcie poziomu szczegółów</translation>
     </message>
     <message id="settings.core.rendering.lod.bias.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="771"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="778"/>
         <source>Where shapes change their level of detail, as Open Rails&apos; LOD bias: above 0 more detail farther away, below 0 less detail nearer (for weaker hardware). 100: always the most detailed level; -100: always the least detailed (tree impostors).</source>
         <translation>Gdzie kształty zmieniają poziom szczegółów, jak LOD bias w Open Rails: powyżej 0 więcej szczegółów dalej, poniżej 0 mniej szczegółów bliżej (dla słabszego sprzętu). 100: zawsze najbardziej szczegółowy poziom; -100: zawsze najmniej szczegółowy (impostory drzew).</translation>
     </message>
     <message id="settings.core.rendering.human.quality.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="776"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="783"/>
         <source>People quality</source>
         <translation>Jakość ludzi</translation>
     </message>
     <message id="settings.core.rendering.human.quality.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="778"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="785"/>
         <source>How animated people are drawn: how many of the nearest move on their own every frame, how far their full shapes reach before flat pictures of them (impostors) take over, from how many directions those pictures are made, and whether people farther off cast shadows. Lower quality draws more people as pictures, never fewer people.</source>
         <translation>Jak rysowani są animowani ludzie: ilu najbliższych porusza się samodzielnie w każdej klatce, jak daleko sięgają ich pełne kształty, zanim zastąpią je płaskie obrazy (impostory), z ilu kierunków te obrazy są wykonane i czy ludzie dalej rzucają cienie. Niższa jakość rysuje więcej ludzi jako obrazy, nigdy mniej ludzi.</translation>
     </message>
     <message id="settings.core.rendering.human.quality.option.low">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="781"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="788"/>
         <source>Low</source>
         <translation>Niska</translation>
     </message>
     <message id="settings.core.rendering.human.quality.option.medium">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="783"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="790"/>
         <source>Medium</source>
         <translation>Średnia</translation>
     </message>
     <message id="settings.core.rendering.human.quality.option.high">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="785"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="792"/>
         <source>High</source>
         <translation>Wysoka</translation>
     </message>
     <message id="settings.core.rendering.human.quality.option.ultra">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="787"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="794"/>
         <source>Ultra</source>
         <translation>Najwyższa</translation>
     </message>
     <message id="settings.core.content.people.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1740"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1747"/>
         <source>People at stations</source>
         <translation>Ludzie na stacjach</translation>
     </message>
     <message id="settings.core.content.people.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1742"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1749"/>
         <source>Which animated people wait at stations, board trains and get off them: Always (the route&apos;s own people, listed in its humans.dat, else TSRE&apos;s default people), Route defined (only routes that ship their own people), Never.</source>
         <translation>Którzy animowani ludzie czekają na stacjach, wsiadają do pociągów i z nich wysiadają: Zawsze (własni ludzie trasy, wymienieni w jej humans.dat, a jeśli ich nie ma, domyślni ludzie TSRE), Zdefiniowani przez trasę (tylko trasy, które mają własnych ludzi), Nigdy.</translation>
     </message>
     <message id="settings.core.content.people.option.always">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1745"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1752"/>
         <source>Always</source>
         <translation>Zawsze</translation>
     </message>
     <message id="settings.core.content.people.option.route.defined">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1747"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1754"/>
         <source>Route defined</source>
         <translation>Zdefiniowani przez trasę</translation>
     </message>
     <message id="settings.core.content.people.option.never">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1749"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1756"/>
         <source>Never</source>
         <translation>Nigdy</translation>
     </message>
     <message id="settings.core.simulation.boarding.holds.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1782"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1789"/>
         <source>Trains wait for boarding passengers</source>
         <translation>Pociągi czekają na wsiadających pasażerów</translation>
     </message>
     <message id="settings.core.simulation.boarding.holds.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1784"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1791"/>
         <source>AI trains stand at stations until the passengers waiting there are on, at most 30 s past their time. Off: trains keep Open Rails&apos; stop times (for routes and timetables made for Open Rails); passengers are still counted and drawn.</source>
         <translation>Pociągi AI stoją na stacjach, aż czekający tam pasażerowie wsiądą, najwyżej 30 s dłużej niż ich czas. Wyłączone: pociągi zachowują czasy postojów Open Rails (dla tras i rozkładów robionych dla Open Rails); pasażerowie są nadal liczeni i rysowani.</translation>
     </message>
     <message id="settings.core.rendering.object.loading.target.tokens.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="792"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="799"/>
         <source>Object loading budget target</source>
         <translation>Docelowy budżet wczytywania obiektów</translation>
     </message>
     <message id="settings.core.rendering.object.loading.target.tokens.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="794"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="801"/>
         <source>Pace of loading on the main thread: forests, transfers, and shapes when threaded shape loading is off. Each load takes two tokens; rendering adds two per update up to this level.</source>
         <translation>Tempo wczytywania w wątku głównym: lasy, obiekty typu Transfer oraz modele 3D, gdy wielowątkowe wczytywanie modeli 3D jest wyłączone. Każde wczytanie zużywa dwa tokeny; renderowanie dodaje dwa na aktualizację aż do tego poziomu.</translation>
     </message>
     <message id="settings.core.rendering.threaded.shape.loading.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="799"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="806"/>
         <source>Threaded shape loading</source>
         <translation>Wielowątkowe wczytywanie modeli 3D</translation>
     </message>
     <message id="settings.core.rendering.threaded.shape.loading.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="801"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="808"/>
         <source>Load shapes (MSTS and glTF) on worker threads. Off: shapes load on the main thread, paced by the object loading budget. Either way, the first view of a route and the view after a camera jump are shown with their shapes loaded. Applies after a restart.</source>
         <translation>Wczytuj modele 3D (MSTS i glTF) w wątkach roboczych. Wyłączone: modele 3D wczytują się w wątku głównym, w tempie budżetu wczytywania obiektów. W obu przypadkach pierwszy widok trasy i widok po skoku kamery są pokazywane z wczytanymi modelami 3D. Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.object.loading.parallel.shapes.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="806"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="813"/>
         <source>Shapes loaded at once</source>
         <translation>Modele 3D wczytywane jednocześnie</translation>
     </message>
     <message id="settings.core.rendering.object.loading.parallel.shapes.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="808"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="815"/>
         <source>Shapes loading at once on worker threads when threaded shape loading is on. Applies after a restart.</source>
         <translation>Liczba modeli 3D wczytywanych jednocześnie w wątkach roboczych, gdy wielowątkowe wczytywanie modeli 3D jest włączone. Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.object.loading.upload.budget.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="813"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="820"/>
         <source>GPU upload time per frame (ms)</source>
         <translation>Czas wysyłania do GPU na klatkę (ms)</translation>
     </message>
     <message id="settings.core.rendering.object.loading.upload.budget.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="815"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="822"/>
         <source>Time a frame may spend making the textures and meshes of newly loaded objects; the rest waits for the next frames, and those objects appear a little later instead of the frame stuttering. Terrain, the first view and the view after a camera jump are not limited. 0: no limit. Applies after a restart.</source>
         <translation>Czas, jaki klatka może poświęcić na tworzenie tekstur i siatek nowo wczytanych obiektów; reszta czeka na kolejne klatki, a te obiekty pojawiają się nieco później, zamiast przycinać obraz. Teren, pierwszy widok i widok po skoku kamery nie są ograniczane. 0: bez limitu. Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.display.redraws.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="820"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="827"/>
         <source>Display redraws per frame</source>
         <translation>Odświeżenia wyświetlaczy na klatkę</translation>
     </message>
     <message id="settings.core.rendering.display.redraws.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="822"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="829"/>
         <source>Displays on route objects (timetables, clocks) drawn again in one frame at most, one of them loaded; the others due wait for the next frames, those waiting longest first, nearer ones before farther ones.</source>
         <translation>Najwięcej wyświetlaczy na obiektach trasy (rozkłady jazdy, zegary) rysowanych ponownie w jednej klatce, w tym jeden wczytywany; pozostałe czekają na kolejne klatki: najpierw te, które czekają najdłużej, bliższe przed dalszymi.</translation>
     </message>
     <message id="settings.core.rendering.display.keep.unseen.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="827"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="834"/>
         <source>Display textures kept out of view (s)</source>
         <translation>Tekstury wyświetlaczy poza widokiem (s)</translation>
     </message>
     <message id="settings.core.rendering.display.keep.unseen.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="829"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="836"/>
         <source>A display&apos;s texture (timetables, clocks on route objects and trains) is freed when none of its displays has been drawn for this long: out of view or far away. It is drawn again when one comes back, its document still loaded. 0: kept while the route is open.</source>
         <translation>Tekstura wyświetlacza (rozkłady jazdy, zegary na obiektach trasy i w pociągach) jest zwalniana, gdy żaden z jej wyświetlaczy nie był rysowany przez tyle czasu: poza widokiem albo daleko. Gdy któryś wróci, rysuje się ją ponownie; jej dokument pozostaje wczytany. 0: zachowywana, dopóki trasa jest otwarta.</translation>
     </message>
     <message id="settings.core.rendering.texture.memory.budget.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="834"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="841"/>
         <source>Texture memory budget (MB)</source>
         <translation>Budżet pamięci tekstur (MB)</translation>
     </message>
     <message id="settings.core.rendering.texture.memory.budget.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="836"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="843"/>
         <source>Memory for textures: on the GPU, and loaded ones waiting for their first draw. Above it, the textures unused the longest are released and load again when they are needed. Edited textures are always kept. 0: automatic, with a discrete GPU 60% of its memory (1 to 16 GB), else an eighth of the installed memory (1 to 4 GB). Applies after a restart.</source>
         <translation>Pamięć na tekstury: na GPU oraz wczytane, które czekają na pierwsze rysowanie. Powyżej niej najdłużej nieużywane tekstury są zwalniane i wczytywane ponownie, gdy będą potrzebne. Edytowane tekstury są zawsze zachowywane. 0: automatycznie, z osobną kartą graficzną 60% jej pamięci (od 1 do 16 GB), w przeciwnym razie jedna ósma zainstalowanej pamięci (od 1 do 4 GB). Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.terrain.mesh.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="841"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="848"/>
         <source>Terrain mesh backend</source>
         <translation>Mechanizm siatki terenu</translation>
     </message>
     <message id="settings.core.rendering.terrain.mesh.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="843"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="850"/>
         <source>Select the precomputed legacy terrain mesh or the experimental GPU-oriented paged terrain mesh. A route reload is required.</source>
         <translation>Wybierz wstępnie obliczoną starszą siatkę terenu albo eksperymentalną stronicowaną siatkę terenu przeznaczoną dla GPU. Wymagane jest ponowne wczytanie trasy.</translation>
     </message>
     <message id="settings.core.rendering.terrain.mesh.option.legacy">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="846"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="853"/>
         <source>Precomputed / Legacy</source>
         <translation>Wstępnie obliczane / starsze</translation>
     </message>
     <message id="settings.core.rendering.terrain.mesh.option.paged">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="848"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="855"/>
         <source>On GPU / Experimental</source>
         <translation>Na GPU / eksperymentalne</translation>
     </message>
     <message id="settings.core.rendering.backend.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="853"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="860"/>
         <source>Renderer</source>
         <translation>Renderer</translation>
     </message>
     <message id="settings.core.rendering.backend.option.opengl">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="858"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="865"/>
         <source>OpenGL</source>
         <translation>OpenGL</translation>
     </message>
     <message id="settings.core.rendering.rhi.api.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="865"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="872"/>
         <source>QRhi graphics API</source>
         <translation>API graficzne QRhi</translation>
     </message>
     <message id="settings.core.rendering.rhi.api.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="867"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="874"/>
         <source>Graphics API of the QRhi renderer. Automatic uses Vulkan; without Vulkan the editor uses the OpenGL renderer. OpenGL runs the QRhi renderer on OpenGL, slower than the OpenGL renderer for now. Applies after a restart.</source>
         <translation>API graficzne renderera QRhi. Automatycznie: Vulkan; bez Vulkana edytor używa renderera OpenGL. OpenGL uruchamia renderer QRhi na OpenGL, na razie wolniej niż renderer OpenGL. Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.rhi.api.option.auto">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="870"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="877"/>
         <source>Automatic</source>
         <translation>Automatycznie</translation>
     </message>
     <message id="settings.core.rendering.rhi.api.option.vulkan">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="872"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="879"/>
         <source>Vulkan</source>
         <translation>Vulkan</translation>
     </message>
     <message id="settings.core.rendering.rhi.api.option.opengl">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="874"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="881"/>
         <source>OpenGL</source>
         <translation>OpenGL</translation>
     </message>
     <message id="settings.core.rendering.shape.textures.mipmaps.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="879"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="886"/>
         <source>Mipmaps on shape textures</source>
         <translation>Mipmapy tekstur modeli 3D</translation>
     </message>
     <message id="settings.core.rendering.shape.textures.mipmaps.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="881"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="888"/>
         <source>Sample shape textures through mipmaps: no shimmer at a distance, usually less GPU time, a little softer (anisotropic filtering keeps surfaces at a slant sharp). Off: their full-size image only. Applies after a restart.</source>
         <translation>Próbkuj tekstury modeli 3D przez mipmapy: bez migotania w oddali, zwykle mniej czasu GPU, nieco łagodniej (filtrowanie anizotropowe utrzymuje ostrość powierzchni widzianych pod kątem). Wyłączone: tylko obraz w pełnym rozmiarze. Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.shape.textures.mipmap.source.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="886"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="893"/>
         <source>Shape texture mipmaps from</source>
         <translation>Mipmapy tekstur modeli 3D z</translation>
     </message>
     <message id="settings.core.rendering.shape.textures.mipmap.source.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="888"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="895"/>
         <source>Where the mipmaps of shape textures come from, with mipmaps on. The file&apos;s own: as their authors made them, some of them ugly; made only where a file has none. Made again: from the full image, colours mixed as light, alpha-tested leaves and fences as dense at a distance as close up. Improved: the file&apos;s own where they look like the full image made smaller, made again from the first that does not. Made again and improved take extra time as textures load (decoding and encoding compressed textures). Applies after a restart.</source>
         <translation>Skąd pochodzą mipmapy tekstur modeli 3D, gdy mipmapy są włączone. Z pliku: takie, jak je zrobili autorzy, niektóre brzydkie; tworzone tylko tam, gdzie plik ich nie ma. Utworzone na nowo: z pełnego obrazu, kolory mieszane jak światło, liście i płoty z testem alfa w oddali tak gęste jak z bliska. Poprawione: z pliku, dopóki wyglądają jak pomniejszony pełny obraz, od pierwszej, która nie wygląda, utworzone na nowo. Utworzone na nowo i poprawione wydłużają wczytywanie tekstur (dekodowanie i kodowanie tekstur skompresowanych). Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.shape.textures.mipmap.source.option.file">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="891"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="898"/>
         <source>The file&apos;s own</source>
         <translation>Z pliku</translation>
     </message>
     <message id="settings.core.rendering.shape.textures.mipmap.source.option.regenerate">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="893"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="900"/>
         <source>Made again</source>
         <translation>Utworzone na nowo</translation>
     </message>
     <message id="settings.core.rendering.shape.textures.mipmap.source.option.improve">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="895"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="902"/>
         <source>Improved</source>
         <translation>Poprawione</translation>
     </message>
     <message id="settings.core.rendering.texture.lod.bias.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="900"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="907"/>
         <source>Texture sharpness bias</source>
         <translation>Przesunięcie ostrości tekstur</translation>
     </message>
     <message id="settings.core.rendering.texture.lod.bias.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="902"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="909"/>
         <source>Shifts which mipmap level textures use: below 0 sharper at a distance (some shimmer), above 0 softer. QRhi renderer. Applies after a restart.</source>
         <translation>Przesuwa poziom mipmapy, którego używają tekstury: poniżej 0 ostrzej w oddali (trochę migotania), powyżej 0 łagodniej. Renderer QRhi. Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.anisotropic.filtering.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="907"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="914"/>
         <source>Anisotropic filtering</source>
         <translation>Filtrowanie anizotropowe</translation>
     </message>
     <message id="settings.core.rendering.anisotropic.filtering.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="909"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="916"/>
         <source>Keeps textures sharp on surfaces seen at a slant (track, ground, platforms), which mipmaps blur. QRhi with Vulkan, the default; a graphics driver&apos;s forced setting does not reach it. Applies after a restart.</source>
         <translation>Utrzymuje ostrość tekstur na powierzchniach widzianych pod kątem (tor, teren, perony), które mipmapy rozmywają. QRhi z Vulkanem, domyślnie; wymuszone ustawienie sterownika grafiki tu nie działa. Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.anisotropic.filtering.option.1">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="912"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="919"/>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.rendering.anisotropic.filtering.option.2">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="914"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="921"/>
         <source>2x</source>
         <translation>2x</translation>
     </message>
     <message id="settings.core.rendering.anisotropic.filtering.option.4">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="916"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="923"/>
         <source>4x</source>
         <translation>4x</translation>
     </message>
     <message id="settings.core.rendering.anisotropic.filtering.option.8">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="918"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="925"/>
         <source>8x</source>
         <translation>8x</translation>
     </message>
     <message id="settings.core.rendering.anisotropic.filtering.option.16">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="920"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="927"/>
         <source>16x</source>
         <translation>16x</translation>
     </message>
     <message id="settings.core.rendering.threaded.texture.loading.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="925"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="932"/>
         <source>Threaded texture loading</source>
         <translation>Wielowątkowe wczytywanie tekstur</translation>
     </message>
     <message id="settings.core.rendering.threaded.texture.loading.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="927"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="934"/>
         <source>Load textures (ACE, DDS and images such as PNG and JPEG) on worker threads.</source>
         <oldsource>Allow ACE and DDS libraries to load textures on worker threads.</oldsource>
         <translation>Wczytuj tekstury (ACE, DDS i obrazy takie jak PNG i JPEG) w wątkach roboczych.</translation>
     </message>
     <message id="settings.core.rendering.texture.downscale.factor.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="932"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="939"/>
         <source>Texture downscale factor</source>
         <translation>Współczynnik zmniejszenia tekstur</translation>
     </message>
     <message id="settings.core.rendering.texture.downscale.factor.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="934"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="941"/>
         <source>Divide loaded ACE texture width and height by this factor; 1 preserves the source dimensions.</source>
         <translation>Podziel szerokość i wysokość wczytanej tekstury ACE przez ten współczynnik; 1 zachowuje wymiary źródłowe.</translation>
     </message>
     <message id="settings.core.rendering.texture.downscale.factor.option.1">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="937"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="944"/>
         <source>Original size</source>
         <translation>Oryginalny rozmiar</translation>
     </message>
     <message id="settings.core.rendering.texture.downscale.factor.option.2">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="939"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="946"/>
         <source>1/2</source>
         <translation>1/2</translation>
     </message>
     <message id="settings.core.rendering.texture.downscale.factor.option.4">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="941"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="948"/>
         <source>1/4</source>
         <translation>1/4</translation>
     </message>
     <message id="settings.core.rendering.texture.downscale.factor.option.8">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="943"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="950"/>
         <source>1/8</source>
         <translation>1/8</translation>
     </message>
     <message id="settings.core.rendering.texture.downscale.factor.option.16">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="945"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="952"/>
         <source>1/16</source>
         <translation>1/16</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.samples.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="950"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="957"/>
         <source>Anti-aliasing samples</source>
         <translation>Próbki antyaliasingu</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.samples.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="952"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="959"/>
         <source>OpenGL multisample count requested before the application and rendering contexts are created; support depends on the graphics driver.</source>
         <translation>Liczba próbek wielokrotnych OpenGL żądana przed utworzeniem aplikacji i kontekstów renderowania; obsługa zależy od sterownika graficznego.</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.samples.option.0">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="955"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="962"/>
         <source>Disabled</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.samples.option.2">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="957"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="964"/>
         <source>2x</source>
         <translation>2×</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.samples.option.4">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="959"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="966"/>
         <source>4x</source>
         <translation>4×</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.samples.option.8">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="961"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="968"/>
         <source>8x</source>
         <translation>8×</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.samples.option.16">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="963"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="970"/>
         <source>16x</source>
         <translation>16×</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="968"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="975"/>
         <source>Anti-aliasing</source>
         <translation>Wygładzanie krawędzi</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="970"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="977"/>
         <source>Smooths thin wires, rails, foliage and fences: each frame is drawn a fraction of a pixel apart and blended with the last frames where each surface was (TAA). Graphics card time, not processor time. QRhi renderer. Applies after a restart.</source>
         <translation>Wygładza cienkie przewody, szyny, roślinność i ogrodzenia: każda klatka jest rysowana przesunięta o ułamek piksela i łączona z poprzednimi klatkami tam, gdzie była każda powierzchnia (TAA). Czas karty graficznej, nie procesora. Renderer QRhi. Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.option.0">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="973"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="980"/>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.rendering.anti.aliasing.option.1">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="975"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="982"/>
         <source>TAA</source>
         <translation>TAA</translation>
     </message>
     <message id="settings.core.rendering.shadows.enabled.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="980"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="987"/>
         <source>Enable shadows</source>
         <translation>Włącz cienie</translation>
     </message>
     <message id="settings.core.rendering.shadows.enabled.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="982"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="989"/>
         <source>Render Route Editor shadow passes. The legacy integer was only tested as greater than zero; Consist Editor and Shape Viewer disable shadows for their sessions.</source>
         <translation>Renderuj przebiegi cieni Edytora tras. Starsza wartość całkowita była sprawdzana jedynie jako większa od zera; Edytor składów i Przeglądarka modeli 3D wyłączają cienie w swoich sesjach.</translation>
     </message>
     <message id="settings.core.rendering.shadow.primary.map.size.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="987"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="994"/>
         <source>Near shadow-map size</source>
         <translation>Rozmiar mapy cieni bliskich</translation>
     </message>
     <message id="settings.core.rendering.shadow.primary.map.size.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="989"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="996"/>
         <source>Width and height of the near shadow depth texture (about 160 m around the camera) created when the Route Editor renderer initializes; the middle one&apos;s too unless it has its own size.</source>
         <translation>Szerokość i wysokość tekstury głębi bliskich cieni (około 160 m wokół kamery) tworzonej podczas inicjalizacji renderera Edytora tras; także mapy pośredniej, o ile nie ma własnego rozmiaru.</translation>
     </message>
     <message id="settings.core.rendering.shadow.primary.map.size.option.256">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="992"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="999"/>
         <source>256 px</source>
         <translation>256 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.primary.map.size.option.512">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="994"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1001"/>
         <source>512 px</source>
         <translation>512 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.primary.map.size.option.1024">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="996"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1003"/>
         <source>1024 px</source>
         <translation>1024 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.primary.map.size.option.2048">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="998"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1005"/>
         <source>2048 px</source>
         <translation>2048 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.primary.map.size.option.4096">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1000"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1007"/>
         <source>4096 px</source>
         <translation>4096 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.primary.map.size.option.8192">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1002"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1009"/>
         <source>8192 px</source>
         <translation>8192 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.primary.map.size.option.16384">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1004"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1011"/>
         <source>16384 px</source>
         <translation>16384 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.middle.map.size.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1009"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1016"/>
         <source>Middle shadow-map size</source>
         <translation>Rozmiar mapy cieni pośrednich</translation>
     </message>
     <message id="settings.core.rendering.shadow.middle.map.size.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1011"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1018"/>
         <source>Width and height of the middle shadow depth texture (about 600 m around the camera, beyond the near one) created when the Route Editor renderer initializes. Same as near: the near map&apos;s size.</source>
         <translation>Szerokość i wysokość tekstury głębi pośrednich cieni (około 600 m wokół kamery, za mapą bliską) tworzonej podczas inicjalizacji renderera Edytora tras. Jak mapa bliska: rozmiar mapy bliskiej.</translation>
     </message>
     <message id="settings.core.rendering.shadow.middle.map.size.option.0">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1014"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1021"/>
         <source>Same as near</source>
         <translation>Jak mapa bliska</translation>
     </message>
     <message id="settings.core.rendering.shadow.middle.map.size.option.256">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1016"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1023"/>
         <source>256 px</source>
         <translation>256 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.middle.map.size.option.512">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1018"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1025"/>
         <source>512 px</source>
         <translation>512 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.middle.map.size.option.1024">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1020"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1027"/>
         <source>1024 px</source>
         <translation>1024 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.middle.map.size.option.2048">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1022"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1029"/>
         <source>2048 px</source>
         <translation>2048 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.middle.map.size.option.4096">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1024"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1031"/>
         <source>4096 px</source>
         <translation>4096 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.middle.map.size.option.8192">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1026"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1033"/>
         <source>8192 px</source>
         <translation>8192 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.middle.map.size.option.16384">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1028"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1035"/>
         <source>16384 px</source>
         <translation>16384 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.distant.map.size.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1033"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1040"/>
         <source>Distant shadow-map size</source>
         <translation>Rozmiar mapy cieni odległych</translation>
     </message>
     <message id="settings.core.rendering.shadow.distant.map.size.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1035"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1042"/>
         <source>Width and height of the distant shadow depth texture created when the Route Editor renderer initializes.</source>
         <translation>Szerokość i wysokość tekstury głębi odległych cieni tworzonej podczas inicjalizacji renderera Edytora tras.</translation>
     </message>
     <message id="settings.core.rendering.shadow.distant.map.size.option.256">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1038"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1045"/>
         <source>256 px</source>
         <translation>256 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.distant.map.size.option.512">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1040"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1047"/>
         <source>512 px</source>
         <translation>512 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.distant.map.size.option.1024">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1042"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1049"/>
         <source>1024 px</source>
         <translation>1024 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.distant.map.size.option.2048">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1044"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1051"/>
         <source>2048 px</source>
         <translation>2048 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.distant.map.size.option.4096">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1046"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1053"/>
         <source>4096 px</source>
         <translation>4096 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.distant.map.size.option.8192">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1048"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1055"/>
         <source>8192 px</source>
         <translation>8192 px</translation>
     </message>
     <message id="settings.core.rendering.shadow.distant.map.size.option.16384">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1050"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1057"/>
         <source>16384 px</source>
         <translation>16384 px</translation>
     </message>
     <message id="settings.core.rendering.blended.parts.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1087"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1094"/>
         <source>Blended shape parts</source>
         <translation>Mieszane części kształtów</translation>
     </message>
     <message id="settings.core.rendering.blended.parts.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1089"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1096"/>
         <source>MSTS shapes mark many opaque parts as blended or alpha-tested. Draw such parts with the opaque ones when their texture has no transparent texels, so they sort correctly, receive ambient occlusion and count as cover in the sky enclosure.</source>
         <translation>Kształty MSTS oznaczają wiele nieprzezroczystych części jako mieszane lub z testem alfa. Rysuj takie części razem z nieprzezroczystymi, gdy ich tekstura nie ma przezroczystych tekseli, aby były poprawnie sortowane, otrzymywały okluzję otoczenia i liczyły się jako dach w zakryciu nieba.</translation>
     </message>
     <message id="settings.core.rendering.blended.parts.option.0">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1092"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1099"/>
         <source>As marked in the shape</source>
         <translation>Tak jak w kształcie</translation>
     </message>
     <message id="settings.core.rendering.blended.parts.option.1">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1094"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1101"/>
         <source>Opaque when the texture is opaque</source>
         <translation>Nieprzezroczyste, gdy tekstura jest nieprzezroczysta</translation>
     </message>
     <message id="settings.core.rendering.blended.parts.option.2">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1096"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1103"/>
         <source>Also alpha-tested when the texture alpha is on/off</source>
         <translation>Także test alfa, gdy alfa tekstury jest zero-jedynkowa</translation>
     </message>
     <message id="settings.core.interface.route.editor.map.palette.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="674"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="681"/>
         <source>Map mode colours</source>
         <translation>Kolory trybu mapy</translation>
     </message>
@@ -11157,1060 +11157,1070 @@ All includes Base, Snow and seasonal directories present in TERRTEX.</source>
         <source>How fast the mouse turns the walking person&apos;s head, in explore mode and in the Route Editor. 1: the default.</source>
         <translation>Jak szybko mysz obraca głowę idącej postaci, w trybie eksploracji i w Edytorze tras. 1: domyślna.</translation>
     </message>
+    <message id="settings.core.explore.character.name">
+        <location filename="../src/settings/SettingsRegistration.cpp" line="455"/>
+        <source>Your character</source>
+        <translation>Twoja postać</translation>
+    </message>
+    <message id="settings.core.explore.character.description">
+        <location filename="../src/settings/SettingsRegistration.cpp" line="457"/>
+        <source>The person you walk as: a human of TSRE&apos;s own (its file in appdata&apos;s humans, for example woman2.glb); empty: picked for you. On a server it is sent at the login and the server shows it to the others.</source>
+        <translation>Osoba, którą chodzisz: człowiek z zestawu TSRE (jego plik w ludziach appdata, na przykład woman2.glb); puste: dobrana za ciebie. Na serwerze wysyłana przy logowaniu, a serwer pokazuje ją innym.</translation>
+    </message>
     <message id="settings.core.interface.route.editor.map.palette.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="676"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="683"/>
         <source>Colour palette of the Route Editor&apos;s map mode: light, dark, or the name of a palette file (name.json) in the map-palettes folder of the configuration directory.</source>
         <translation>Paleta kolorów trybu mapy Edytora Tras: light (jasna), dark (ciemna) lub nazwa pliku palety (nazwa.json) w folderze map-palettes katalogu konfiguracji.</translation>
     </message>
     <message id="settings.core.rendering.backend.description.qrhi.default">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="855"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="862"/>
         <source>The QRhi renderer (Vulkan, with glow, local lights and tone mapping), or the OpenGL renderer. Where Vulkan is not available the QRhi renderer falls back to the OpenGL renderer. Applies after a restart.</source>
         <translation>Renderer QRhi (Vulkan, z poświatą, światłami lokalnymi i mapowaniem tonów) albo renderer OpenGL. Gdzie Vulkan nie jest dostępny, renderer QRhi przełącza się na renderer OpenGL. Działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.backend.option.qrhi.vulkan">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="860"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="867"/>
         <source>QRhi (Vulkan)</source>
         <translation>QRhi (Vulkan)</translation>
     </message>
     <message id="settings.core.rendering.shadow.dynamic.map.size.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1058"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1065"/>
         <source>Dynamic shadows</source>
         <translation>Dynamiczne cienie</translation>
     </message>
     <message id="settings.core.rendering.shadow.dynamic.map.size.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1060"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1067"/>
         <source>Size of the shadow maps of what moves (trains, animated objects), drawn every frame beside the static ones: half the near, middle and distant maps&apos; sizes, or the same (sharper moving shadows, more GPU time). The cab&apos;s shadow map follows the near one. Takes effect when the Route Editor renderer initializes.</source>
         <translation>Rozmiar map cieni tego, co się porusza (pociągi, animowane obiekty), rysowanych w każdej klatce obok map statycznych: połowa rozmiarów map bliskiej, pośredniej i odległej albo taki sam (ostrzejsze cienie ruchome, więcej czasu GPU). Mapa cieni kabiny idzie za mapą bliską. Zmiana działa od inicjalizacji renderera Edytora tras.</translation>
     </message>
     <message id="settings.core.rendering.shadow.dynamic.map.size.option.2">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1063"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1070"/>
         <source>Half size</source>
         <translation>Połowa rozmiaru</translation>
     </message>
     <message id="settings.core.rendering.shadow.dynamic.map.size.option.1">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1065"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1072"/>
         <source>Same size</source>
         <translation>Ten sam rozmiar</translation>
     </message>
     <message id="settings.core.rendering.shadow.interior.quality.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1073"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1080"/>
         <source>Interior shadows</source>
         <translation>Cienie we wnętrzach</translation>
     </message>
     <message id="settings.core.rendering.shadow.interior.quality.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1075"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1082"/>
         <source>How soft the sun&apos;s shadows are inside a 3D cab or a car, which have a shadow map of their own: Low samples it once (the sharpest edges, some stepped), Medium softens the edges a little, High most, at the most GPU time. QRhi renderer.</source>
         <translation>Jak miękkie są cienie słońca w kabinie 3D i w wagonie, które mają własną mapę cieni: Niskie próbkują ją raz (najostrzejsze krawędzie, niektóre schodkowe), Średnie lekko zmiękczają krawędzie, Wysokie najbardziej, kosztem najwięcej czasu GPU. Renderer QRhi.</translation>
     </message>
     <message id="settings.core.rendering.shadow.interior.quality.option.low">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1078"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1085"/>
         <source>Low</source>
         <translation>Niskie</translation>
     </message>
     <message id="settings.core.rendering.shadow.interior.quality.option.medium">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1080"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1087"/>
         <source>Medium</source>
         <translation>Średnie</translation>
     </message>
     <message id="settings.core.rendering.shadow.interior.quality.option.high">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1082"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1089"/>
         <source>High</source>
         <translation>Wysokie</translation>
     </message>
     <message id="settings.core.rendering.environment.map.enabled.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1101"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1108"/>
         <location filename="../src/tsre/tests/SettingsTestSuite.cpp" line="129"/>
         <location filename="../src/tsre/tests/SettingsTestSuite.cpp" line="146"/>
         <source>Render environment map</source>
         <translation>Renderuj mapę otoczenia</translation>
     </message>
     <message id="settings.core.rendering.environment.map.enabled.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1103"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1110"/>
         <source>Render a low-resolution cube map of the surroundings from the Route Editor camera, for reflections. The Shape Viewer always uses a fixed warehouse interior.</source>
         <translation>Renderuje mapę sześcienną otoczenia w niskiej rozdzielczości z pozycji kamery edytora tras, na potrzeby odbić. Przeglądarka kształtów zawsze używa stałego wnętrza magazynu.</translation>
     </message>
     <message id="settings.core.rendering.environment.map.face.size.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1108"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1115"/>
         <source>Environment map face size</source>
         <translation>Rozmiar ściany mapy otoczenia</translation>
     </message>
     <message id="settings.core.rendering.environment.map.face.size.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1110"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1117"/>
         <source>Width and height of each of the six cube faces. 512 px gives sharper reflections, for screenshots: each face costs about four times as much to render and the cube four times the memory.</source>
         <oldsource>Width and height of each of the six cube faces.</oldsource>
         <translation>Szerokość i wysokość każdej z sześciu ścian sześcianu. 512 px daje ostrzejsze odbicia, do zrzutów ekranu: każda ściana renderuje się około cztery razy dłużej, a sześcian zajmuje cztery razy więcej pamięci.</translation>
     </message>
     <message id="settings.core.rendering.environment.map.face.size.option.128">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1113"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1120"/>
         <source>128 px</source>
         <translation>128 px</translation>
     </message>
     <message id="settings.core.rendering.environment.map.face.size.option.256">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1115"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1122"/>
         <source>256 px</source>
         <translation>256 px</translation>
     </message>
     <message id="settings.core.rendering.environment.map.face.size.option.512">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1117"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1124"/>
         <source>512 px</source>
         <translation>512 px</translation>
     </message>
     <message id="settings.core.rendering.environment.map.faces.per.frame.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1122"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1129"/>
         <source>Environment map faces per frame</source>
         <translation>Ściany mapy otoczenia na klatkę</translation>
     </message>
     <message id="settings.core.rendering.environment.map.faces.per.frame.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1124"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1131"/>
         <source>Cube faces rendered each frame, in turn. At 1 the whole cube is new every six frames, five times a second at 30 frames per second; 2 or 3 suit a stronger graphics card; six refreshes the whole cube every frame.</source>
         <oldsource>Cube faces rendered each frame, in turn; six refreshes the whole cube every frame.</oldsource>
         <translation>Liczba ścian sześcianu renderowanych w każdej klatce, po kolei. Przy 1 cały sześcian jest nowy co sześć klatek, pięć razy na sekundę przy 30 klatkach na sekundę; 2 lub 3 pasują do mocniejszej karty graficznej; sześć odświeża cały sześcian w każdej klatce.</translation>
     </message>
     <message id="settings.core.rendering.environment.map.faces.per.frame.option.1">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1127"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1134"/>
         <source>1</source>
         <translation>1</translation>
     </message>
     <message id="settings.core.rendering.environment.map.faces.per.frame.option.2">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1129"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1136"/>
         <source>2</source>
         <translation>2</translation>
     </message>
     <message id="settings.core.rendering.environment.map.faces.per.frame.option.3">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1131"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1138"/>
         <source>3</source>
         <translation>3</translation>
     </message>
     <message id="settings.core.rendering.environment.map.faces.per.frame.option.6">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1133"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1140"/>
         <source>6</source>
         <translation>6</translation>
     </message>
     <message id="settings.core.rendering.environment.map.object.distance.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1138"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1145"/>
         <source>Environment map object distance</source>
         <translation>Zasięg obiektów w mapie otoczenia</translation>
     </message>
     <message id="settings.core.rendering.environment.map.object.distance.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1140"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1147"/>
         <source>Objects farther than this from the camera, and objects too small to cover a cube texel, are left out of the cube. Terrain and sky are always drawn.</source>
         <translation>Obiekty dalej od kamery niż ta odległość oraz obiekty zbyt małe, by pokryć teksel sześcianu, są pomijane. Teren i niebo są rysowane zawsze.</translation>
     </message>
     <message id="settings.core.rendering.environment.map.preview.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1145"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1152"/>
         <source>Show environment map</source>
         <translation>Pokaż mapę otoczenia</translation>
     </message>
     <message id="settings.core.rendering.environment.map.preview.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1147"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1154"/>
         <source>Diagnostic: draw the cube faces unfolded in the lower-left corner of the Route Editor and Shape Viewer.</source>
         <translation>Diagnostyka: rysuje rozłożone ściany sześcianu w lewym dolnym rogu edytora tras i przeglądarki kształtów.</translation>
     </message>
     <message id="settings.core.rendering.water.shaded.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1152"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1159"/>
         <source>Shaded water</source>
         <translation>Cieniowana woda</translation>
     </message>
     <message id="settings.core.rendering.water.shaded.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1154"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1161"/>
         <source>Draw water as one surface with waves, reflections and sun glints, coloured by the route&apos;s water textures. When off, the water layers of the route&apos;s ENV file are drawn as stacked textures.</source>
         <translation>Rysuje wodę jako jedną powierzchnię z falami, odbiciami i odblaskami słońca, zabarwioną teksturami wody trasy. Po wyłączeniu warstwy wody z pliku ENV trasy są rysowane jako nałożone tekstury.</translation>
     </message>
     <message id="settings.core.rendering.water.reflection.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1159"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1166"/>
         <source>Water reflects the scene</source>
         <translation>Woda odbija scenę</translation>
     </message>
     <message id="settings.core.rendering.water.reflection.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1161"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1168"/>
         <source>Shaded water mirrors the terrain, objects and sky around it, from an extra half-resolution view drawn when water is in sight. When off, water reflects the environment map or a sky gradient only.</source>
         <translation>Cieniowana woda odbija otaczający teren, obiekty i niebo, z dodatkowego widoku w połowie rozdzielczości, rysowanego gdy woda jest widoczna. Po wyłączeniu woda odbija tylko mapę otoczenia lub gradient nieba.</translation>
     </message>
     <message id="settings.core.rendering.water.depth.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1166"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1173"/>
         <source>See into shallow water</source>
         <translation>Widok w płytką wodę</translation>
     </message>
     <message id="settings.core.rendering.water.depth.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1168"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1175"/>
         <source>Shaded water shows the ground under it where it is shallow, bent by the waves, and turns to the route&apos;s water colour with depth; shores blend into the water. Uses a copy of the frame drawn before the water.</source>
         <translation>Cieniowana woda pokazuje grunt pod sobą tam, gdzie jest płytka, załamany przez fale, a wraz z głębokością przechodzi w kolor wody trasy; brzegi łagodnie przechodzą w wodę. Używa kopii klatki narysowanej przed wodą.</translation>
     </message>
     <message id="settings.core.rendering.water.wind.speed.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1173"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1180"/>
         <source>Wind speed</source>
         <translation>Prędkość wiatru</translation>
     </message>
     <message id="settings.core.rendering.water.wind.speed.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1175"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1182"/>
         <source>Wind over shaded water, which makes its waves: 0 leaves only small ripples, 3 is a light breeze, 10 a strong wind.</source>
         <translation>Wiatr nad cieniowaną wodą, który tworzy jej fale: 0 zostawia tylko drobne zmarszczki, 3 to lekka bryza, 10 silny wiatr.</translation>
     </message>
     <message id="settings.core.rendering.water.wind.direction.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1180"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1187"/>
         <source>Wind direction</source>
         <translation>Kierunek wiatru</translation>
     </message>
     <message id="settings.core.rendering.water.wind.direction.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1182"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1189"/>
         <source>The way the wind blows, in degrees from north towards east: 0 to the north, 90 to the east. Waves run mostly with the wind.</source>
         <translation>Kierunek, w którym wieje wiatr, w stopniach od północy w stronę wschodu: 0 na północ, 90 na wschód. Fale biegną głównie z wiatrem.</translation>
     </message>
     <message id="settings.core.rendering.lamps.by.day.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1194"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1201"/>
         <source>Lamps by day</source>
         <translation>Lampy w dzień</translation>
     </message>
     <message id="settings.core.rendering.lamps.by.day.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1196"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1203"/>
         <source>How lamps compare with daylight. Dimmed fades them as the sun rises, a stand-in for the eye&apos;s adaptation. Full strength keeps their night strength all day. Auto exposure keeps them at one strength and lets the view adapt to the light instead, as an eye or a camera does: tunnels brighten after a moment, night stays night. Auto exposure needs the QRhi renderer and tone mapping (AgX suits it); otherwise lamps are dimmed. Applies with time of day on.</source>
         <translation>Jak lampy wypadają na tle światła dnia. Przyciemnione słabną, gdy wschodzi słońce, w zastępstwie adaptacji oka. Pełna moc zachowuje ich nocną moc przez cały dzień. Automatyczna ekspozycja utrzymuje je w jednej mocy, a obraz dostosowuje się do światła, jak oko lub aparat: tunele po chwili się rozjaśniają, noc pozostaje nocą. Automatyczna ekspozycja wymaga renderera QRhi i mapowania tonów (pasuje do niej AgX); w przeciwnym razie lampy są przyciemniane. Działa przy włączonej porze dnia.</translation>
     </message>
     <message id="settings.core.rendering.lamps.by.day.option.dimmed">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1199"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1206"/>
         <source>Dimmed</source>
         <translation>Przyciemnione</translation>
     </message>
     <message id="settings.core.rendering.lamps.by.day.option.full">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1201"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1208"/>
         <source>Full strength</source>
         <translation>Pełna moc</translation>
     </message>
     <message id="settings.core.rendering.lamps.by.day.option.auto">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1203"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1210"/>
         <source>Auto exposure</source>
         <translation>Automatyczna ekspozycja</translation>
     </message>
     <message id="settings.core.rendering.lamp.shadows.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1208"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1215"/>
         <source>Lamp shadows</source>
         <translation>Cienie lamp</translation>
     </message>
     <message id="settings.core.rendering.lamp.shadows.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1210"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1217"/>
         <source>Street and yard lamps cast shadows of what stands in their light: buildings, poles, trains. Each lamp&apos;s shadow is drawn once and kept, and drawn again only when something near it changes; moving trains are drawn over it as boxes each frame (the driven cab and the cab ridden with their own shapes). Low gives every lamp the same small shadow map (about 25 MB of graphics memory); Medium sharpens the 16 nearest lamps (about 40 MB); High is sharper still (about 160 MB). QRhi renderer, with local lights on.</source>
         <translation>Latarnie uliczne i stacyjne rzucają cienie tego, co stoi w ich świetle: budynków, słupów, pociągów. Cień każdej lampy jest rysowany raz i zachowywany, a rysowany ponownie tylko wtedy, gdy coś w jej pobliżu się zmieni; jadące pociągi są nanoszone na niego w każdej klatce jako prostopadłościany (prowadzona kabina i kabina, w której się jedzie, własnym kształtem). Niskie: każda lampa ma tę samą małą mapę cieni (około 25 MB pamięci graficznej); Średnie: 16 najbliższych lamp ostrzej (około 40 MB); Wysokie: jeszcze ostrzej (około 160 MB). Renderer QRhi, z włączonymi światłami lokalnymi.</translation>
     </message>
     <message id="settings.core.rendering.lamp.shadows.option.off">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1213"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1220"/>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.rendering.lamp.shadows.option.low">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1215"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1222"/>
         <source>Low</source>
         <translation>Niskie</translation>
     </message>
     <message id="settings.core.rendering.lamp.shadows.option.medium">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1217"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1224"/>
         <source>Medium</source>
         <translation>Średnie</translation>
     </message>
     <message id="settings.core.rendering.lamp.shadows.option.high">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1219"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1226"/>
         <source>High</source>
         <translation>Wysokie</translation>
     </message>
     <message id="settings.core.rendering.moving.lamp.shadows.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1224"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1231"/>
         <source>Moving lamp shadows</source>
         <translation>Cienie reflektorów jadących pociągów</translation>
     </message>
     <message id="settings.core.rendering.moving.lamp.shadows.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1226"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1233"/>
         <source>Trains&apos; head lamps cast shadows while the trains move: their shadows are drawn again every frame, the lamps at one end of a locomotive sharing one. Low: the 2 nearest locomotive ends (a train passing on the next track); Medium: 3; High: 6. Needs Lamp shadows on.</source>
         <translation>Reflektory pociągów rzucają cienie także w czasie jazdy: ich cienie są rysowane od nowa w każdej klatce, a światła jednego czoła lokomotywy dzielą jeden cień. Niskie: 2 najbliższe czoła lokomotyw (pociąg mijający na sąsiednim torze); Średnie: 3; Wysokie: 6. Wymaga włączonych cieni lamp.</translation>
     </message>
     <message id="settings.core.rendering.moving.lamp.shadows.option.off">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1229"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1236"/>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.rendering.moving.lamp.shadows.option.low">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1231"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1238"/>
         <source>Low</source>
         <translation>Niskie</translation>
     </message>
     <message id="settings.core.rendering.moving.lamp.shadows.option.medium">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1233"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1240"/>
         <source>Medium</source>
         <translation>Średnie</translation>
     </message>
     <message id="settings.core.rendering.moving.lamp.shadows.option.high">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1235"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1242"/>
         <source>High</source>
         <translation>Wysokie</translation>
     </message>
     <message id="settings.core.rendering.warmth.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1279"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1286"/>
         <source>Warmth</source>
         <translation>Ocieplenie barw</translation>
     </message>
     <message id="settings.core.rendering.warmth.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1281"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1288"/>
         <source>White balance of the route view, as a camera&apos;s: positive values make the image warmer (more red, less blue), negative cooler, at the same brightness; 0 leaves the colours as lit. QRhi renderer with tone mapping, exposure or bloom.</source>
         <translation>Balans bieli widoku trasy, jak w aparacie: wartości dodatnie ocieplają obraz (więcej czerwieni, mniej błękitu), ujemne go oziębiają, przy tej samej jasności; 0 zostawia kolory takie, jakie daje oświetlenie. Renderer QRhi z mapowaniem tonów, ekspozycją lub poświatą.</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1293"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1300"/>
         <source>Motion blur</source>
         <translation>Rozmycie ruchu</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1295"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1302"/>
         <source>Blur of fast motion as a camera&apos;s exposure shows it: riding a train, the scenery streaks by its speed, while the cab and the train stay sharp; trains and cars passing a camera streak by their own speed. Moving or turning the camera yourself blurs nothing. The longer the exposure, the stronger. QRhi renderer. Applies after a restart.</source>
         <translation>Rozmycie szybkiego ruchu, jakie pokazuje czas naświetlania aparatu: podczas jazdy pociągiem krajobraz rozmywa się z jego prędkością, a kabina i pociąg pozostają ostre; pociągi i samochody mijające kamerę rozmywają się z własną prędkością. Samodzielne przesuwanie lub obracanie kamery niczego nie rozmywa. Im dłuższy czas naświetlania, tym silniejsze rozmycie. Renderer QRhi. Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.option.0">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1298"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1305"/>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.option.250">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1300"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1307"/>
         <source>Light (1/250 s)</source>
         <translation>Lekkie (1/250 s)</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.option.120">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1302"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1309"/>
         <source>Normal (1/120 s)</source>
         <translation>Normalne (1/120 s)</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.option.60">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1304"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1311"/>
         <source>Strong (1/60 s)</source>
         <translation>Silne (1/60 s)</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.option.30">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1306"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1313"/>
         <source>Very strong (1/30 s)</source>
         <translation>Bardzo silne (1/30 s)</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.quality.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1311"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1318"/>
         <source>Motion blur quality</source>
         <translation>Jakość rozmycia ruchu</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.quality.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1313"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1320"/>
         <source>How long a streak may be and how many samples draw it: Normal up to 3 % of the view&apos;s width with 12 samples, High 8 % with 32. Longer exposures and faster trains need the longer streaks; the samples cost graphics card time, not processor time. QRhi renderer. Applies after a restart.</source>
         <oldsource>How long a streak may be and how many samples draw it: Normal up to 3 % of the view&apos;s width with 12 samples, High 8 % with 32, Very high 15 % with 64. Longer exposures and faster trains need the longer streaks; the samples cost graphics card time, not processor time. QRhi renderer. Applies after a restart.</oldsource>
         <translation>Jak długa może być smuga i iloma próbkami jest rysowana: Normalna do 3% szerokości widoku z 12 próbkami, Wysoka do 8% z 32. Dłuższe czasy naświetlania i szybsze pociągi potrzebują dłuższych smug; próbki kosztują czas karty graficznej, nie procesora. Renderer QRhi. Zmiana działa po ponownym uruchomieniu.</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.quality.option.1">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1316"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1323"/>
         <source>Normal</source>
         <translation>Normalna</translation>
     </message>
     <message id="settings.core.rendering.motion.blur.quality.option.2">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1318"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1325"/>
         <source>High</source>
         <translation>Wysoka</translation>
     </message>
     <message id="settings.core.rendering.default.line.width.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1337"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1344"/>
         <source>Default line width</source>
         <translation>Domyślna szerokość linii</translation>
     </message>
     <message id="settings.core.rendering.default.line.width.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1339"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1346"/>
         <source>OpenGL width used for editor line primitives when an item does not request a custom width.</source>
         <translation>Szerokość OpenGL używana dla linii edytora, gdy element nie określa własnej szerokości.</translation>
     </message>
     <message id="settings.core.rendering.fog.density.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1344"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1351"/>
         <source>Fog density</source>
         <translation>Gęstość mgły</translation>
     </message>
     <message id="settings.core.rendering.fog.density.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1346"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1353"/>
         <source>With the physical sky: how hazy the air is, scaling the weather&apos;s haze (0.3 about a fifth of it, 0.7 all of it, 0 clear air). Otherwise the most the classic fog covers.</source>
         <translation>Przy fizycznym niebie: jak bardzo zamglone jest powietrze, skaluje zamglenie z pogody (0,3 około jednej piątej, 0,7 całe, 0 czyste powietrze). W przeciwnym razie największa część, jaką zakrywa klasyczna mgła.</translation>
     </message>
     <message id="settings.core.rendering.fog.color.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1351"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1358"/>
         <source>Fog colour</source>
         <translation>Kolor mgły</translation>
     </message>
     <message id="settings.core.rendering.fog.color.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1353"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1360"/>
         <source>Colour used for distance fog and copied into the scene renderer.</source>
         <translation>Kolor mgły w oddali kopiowany do renderera sceny.</translation>
     </message>
     <message id="settings.core.rendering.sky.color.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1358"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1365"/>
         <source>Sky colour</source>
         <translation>Kolor nieba</translation>
     </message>
     <message id="settings.core.rendering.sky.color.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1360"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1367"/>
         <source>Base clear colour copied into the scene renderer.</source>
         <translation>Bazowy kolor tła kopiowany do renderera sceny.</translation>
     </message>
     <message id="settings.core.rendering.time.of.day.enabled.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1365"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1372"/>
         <source>Time of day</source>
         <translation>Pora dnia</translation>
     </message>
     <message id="settings.core.rendering.time.of.day.enabled.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1367"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1374"/>
         <source>Light the Route Editor as the sun would at the camera&apos;s latitude and longitude at the time and date below: sun direction, shadows, light and sky colours. When off, the editor uses its fixed light.</source>
         <translation>Oświetla edytor tras tak, jak słońce nad szerokością i długością geograficzną kamery o podanej godzinie i dacie: kierunek słońca, cienie, kolory światła i nieba. Wyłączone: stałe oświetlenie edytora.</translation>
     </message>
     <message id="settings.core.rendering.time.of.day.time.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1372"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1379"/>
         <source>Time</source>
         <translation>Godzina</translation>
     </message>
     <message id="settings.core.rendering.time.of.day.time.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1374"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1381"/>
         <source>Local mean solar time in hours: 12 is when the sun is highest on average, whatever the route&apos;s time zone.</source>
         <translation>Lokalny średni czas słoneczny w godzinach: 12 to średnio najwyższe położenie słońca, niezależnie od strefy czasowej trasy.</translation>
     </message>
     <message id="settings.core.rendering.time.of.day.date.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1379"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1386"/>
         <source>Date</source>
         <translation>Data</translation>
     </message>
     <message id="settings.core.rendering.time.of.day.date.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1381"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1388"/>
         <source>Date for the sun&apos;s path, as yyyy-MM-dd.</source>
         <translation>Data wyznaczająca drogę słońca, w formacie rrrr-MM-dd.</translation>
     </message>
     <message id="settings.core.rendering.time.of.day.running.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1386"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1393"/>
         <source>Time runs</source>
         <translation>Czas płynie</translation>
     </message>
     <message id="settings.core.rendering.time.of.day.running.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1388"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1395"/>
         <source>The time of day and the weather run on while the editor runs (at the speed set in the Environment panel); off keeps the time set (Environment panel: Stop / Resume).</source>
         <translation>Pora dnia i pogoda biegną, gdy edytor działa (z prędkością ustawioną w panelu Środowisko); wyłączone zatrzymuje ustawiony czas (panel Środowisko: Stop / Wznów).</translation>
     </message>
     <message id="settings.core.rendering.sky.sun.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1393"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1400"/>
         <source>Sun on the sky</source>
         <translation>Słońce na niebie</translation>
     </message>
     <message id="settings.core.rendering.sky.sun.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1395"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1402"/>
         <source>Draw the sun as a disc on the sky, where time of day puts it (or where the editor&apos;s fixed light comes from when time of day is off).</source>
         <translation>Rysuj słońce jako tarczę na niebie, tam gdzie stawia je pora dnia (lub skąd pada stałe światło edytora, gdy pora dnia jest wyłączona).</translation>
     </message>
     <message id="settings.core.rendering.sky.moon.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1400"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1407"/>
         <source>Moon on the sky</source>
         <translation>Księżyc na niebie</translation>
     </message>
     <message id="settings.core.rendering.sky.moon.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1402"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1409"/>
         <source>Draw the moon on the sky, at its place and phase for the time and date of time of day. Only with time of day on.</source>
         <translation>Rysuj księżyc na niebie, w jego położeniu i fazie dla godziny i daty pory dnia. Tylko przy włączonej porze dnia.</translation>
     </message>
     <message id="settings.core.rendering.sky.sun.size.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1407"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1414"/>
         <source>Sun and moon size</source>
         <translation>Rozmiar słońca i księżyca</translation>
     </message>
     <message id="settings.core.rendering.sky.sun.size.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1409"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1416"/>
         <source>Width of the sun and moon discs in degrees. Both are about 0.53 degrees in the real sky; the bloom makes the sun look larger.</source>
         <translation>Średnica tarcz słońca i księżyca w stopniach. Na prawdziwym niebie obie mają około 0,53 stopnia; poświata (bloom) sprawia, że słońce wydaje się większe.</translation>
     </message>
     <message id="settings.core.rendering.sky.model.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1414"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1421"/>
         <source>Sky</source>
         <translation>Niebo</translation>
     </message>
     <message id="settings.core.rendering.sky.model.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1416"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1423"/>
         <source>Classic draws the route&apos;s sky dome in the time of day&apos;s colours. Physical computes the sky from the atmosphere for the sun&apos;s place (blue by day, red at sunset, dark at night) and takes the fog colour from it. QRhi renderer; the OpenGL renderer keeps the classic sky.</source>
         <translation>Klasyczne rysuje kopułę nieba trasy w kolorach pory dnia. Fizyczne oblicza niebo z atmosfery dla położenia słońca (niebieskie w dzień, czerwone o zachodzie, ciemne nocą) i bierze z niego kolor mgły. Renderer QRhi; renderer OpenGL zostaje przy klasycznym niebie.</translation>
     </message>
     <message id="settings.core.rendering.sky.model.option.classic">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1419"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1426"/>
         <source>Classic</source>
         <translation>Klasyczne</translation>
     </message>
     <message id="settings.core.rendering.sky.model.option.physical">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1421"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1428"/>
         <source>Physical</source>
         <translation>Fizyczne</translation>
     </message>
     <message id="settings.core.rendering.clouds.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1426"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1433"/>
         <source>Clouds</source>
         <translation>Chmury</translation>
     </message>
     <message id="settings.core.rendering.clouds.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1428"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1435"/>
         <source>Volumetric clouds from the environment&apos;s weather, with the physical sky (QRhi renderer). Higher quality marches the clouds in finer steps and costs more time per frame.</source>
         <translation>Chmury wolumetryczne z pogody środowiska, przy fizycznym niebie (renderer QRhi). Wyższa jakość przechodzi przez chmury drobniejszymi krokami i zajmuje więcej czasu na klatkę.</translation>
     </message>
     <message id="settings.core.rendering.clouds.option.off">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1431"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1438"/>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.rendering.clouds.option.low">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1433"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1440"/>
         <source>Low</source>
         <translation>Niska</translation>
     </message>
     <message id="settings.core.rendering.clouds.option.medium">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1435"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1442"/>
         <source>Medium</source>
         <translation>Średnia</translation>
     </message>
     <message id="settings.core.rendering.clouds.option.high">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1437"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1444"/>
         <source>High</source>
         <translation>Wysoka</translation>
     </message>
     <message id="settings.core.rendering.clouds.option.ultra">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1439"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1446"/>
         <source>Ultra</source>
         <translation>Ultra</translation>
     </message>
     <message id="settings.core.rendering.light.shafts.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1444"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1451"/>
         <source>Light shafts</source>
         <translation>Smugi światła</translation>
     </message>
     <message id="settings.core.rendering.light.shafts.description.modes">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1446"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1453"/>
         <source>Rays of sunlight through gaps in clouds, trees and buildings. Screen space draws them when the sun is on the screen or near it; volumetric marches the haze in front of the camera, so shafts under clouds and through trees show from any view, at more cost. QRhi renderer.</source>
         <translation>Promienie słońca przez prześwity w chmurach, drzewach i budynkach. Ekranowe rysują je, gdy słońce jest na ekranie lub blisko niego; wolumetryczne przechodzą przez mgiełkę przed kamerą, więc smugi pod chmurami i między drzewami widać z każdego widoku, większym kosztem. Renderer QRhi.</translation>
     </message>
     <message id="settings.core.rendering.light.shafts.option.off">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1449"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1456"/>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.rendering.light.shafts.option.screen">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1451"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1458"/>
         <source>Screen space</source>
         <translation>Ekranowe</translation>
     </message>
     <message id="settings.core.rendering.light.shafts.option.volumetric">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1453"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1460"/>
         <source>Volumetric</source>
         <translation>Wolumetryczne</translation>
     </message>
     <message id="settings.core.rendering.mist.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1458"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1465"/>
         <source>Mist and fog</source>
         <translation>Mgła i mgiełka</translation>
     </message>
     <message id="settings.core.rendering.mist.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1460"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1467"/>
         <source>Fog lying on the ground, from the weather: in valleys and over rivers after calm, clear nights, burning off as the sun climbs, lit by the sun through trees and clouds. With the physical sky (QRhi renderer on Vulkan or Direct3D 11). High is finer near the camera and costs more time per frame.</source>
         <translation>Mgła leżąca przy ziemi, z pogody: w dolinach i nad rzekami po spokojnych, pogodnych nocach, rozwiewana przez wschodzące słońce, oświetlona słońcem przez drzewa i chmury. Z fizycznym niebem (renderer QRhi na Vulkanie lub Direct3D 11). Wysoka jest dokładniejsza przy kamerze i zajmuje więcej czasu na klatkę.</translation>
     </message>
     <message id="settings.core.rendering.mist.option.off">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1463"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1470"/>
         <source>Off</source>
         <translation>Wyłączona</translation>
     </message>
     <message id="settings.core.rendering.mist.option.low">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1465"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1472"/>
         <source>Low</source>
         <translation>Niska</translation>
     </message>
     <message id="settings.core.rendering.mist.option.high">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1467"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1474"/>
         <source>High</source>
         <translation>Wysoka</translation>
     </message>
     <message id="settings.core.rendering.exhaust.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1472"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1479"/>
         <source>Smoke and steam</source>
         <translation>Dym i para</translation>
     </message>
     <message id="settings.core.rendering.exhaust.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1474"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1481"/>
         <source>Smoke and steam from locomotives and cars: a diesel&apos;s exhaust, a steam engine&apos;s beats, steam from cocks, safety valves and heating, carried by the train and the wind, rising, spreading and thinning; steam lasts longer on cold damp days. QRhi renderer. High keeps more of it at once and costs more time per frame.</source>
         <translation>Dym i para z lokomotyw i wagonów: spaliny lokomotywy spalinowej, rytmiczne wydmuchy parowozu, para z kurków odwadniających, zaworów bezpieczeństwa i ogrzewania, niesione przez pociąg i wiatr, unoszące się, rozchodzące i rzednące; para utrzymuje się dłużej w zimne, wilgotne dni. Renderer QRhi. Wysoka utrzymuje więcej naraz i zajmuje więcej czasu na klatkę.</translation>
     </message>
     <message id="settings.core.rendering.exhaust.option.off">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1477"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1484"/>
         <source>Off</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.rendering.exhaust.option.normal">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1479"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1486"/>
         <source>Normal</source>
         <translation>Normalna</translation>
     </message>
     <message id="settings.core.rendering.exhaust.option.high">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1481"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1488"/>
         <source>High</source>
         <translation>Wysoka</translation>
     </message>
     <message id="settings.core.rendering.sky.enclosure.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1486"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1493"/>
         <source>Sky enclosure</source>
         <translation>Zakrycie nieba</translation>
     </message>
     <message id="settings.core.rendering.sky.enclosure.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1488"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1495"/>
         <source>Finds where the sky is hidden (tunnels, underpasses, bridges, roofs) from a depth map seen from above: lamps there keep their night strength by day and the sky&apos;s ambient light drops to the enclosed ambient. QRhi renderer.</source>
         <translation>Wykrywa, gdzie niebo jest zasłonięte (tunele, przejścia pod torami, mosty, dachy), z mapy głębokości widzianej z góry: lampy zachowują tam w dzień nocną moc, a światło otoczenia z nieba spada do światła otoczenia pod zakryciem. Renderer QRhi.</translation>
     </message>
     <message id="settings.core.rendering.enclosed.ambient.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1493"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1500"/>
         <source>Enclosed ambient</source>
         <translation>Światło otoczenia pod zakryciem</translation>
     </message>
     <message id="settings.core.rendering.enclosed.ambient.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1495"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1502"/>
         <source>The share of the sky&apos;s ambient light left where the sky is fully hidden, so tunnels of old routes without lamps stay readable. A route can set its own in its settings (TsreEnclosedAmbient in the TRK file).</source>
         <translation>Część światła otoczenia z nieba, która zostaje tam, gdzie niebo jest całkiem zasłonięte, aby tunele starych tras bez lamp były czytelne. Trasa może ustawić własną wartość w swoich ustawieniach (TsreEnclosedAmbient w pliku TRK).</translation>
     </message>
     <message id="settings.core.rendering.render.track.items.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1500"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1507"/>
         <source>Render TrackDB items</source>
         <translation>Renderuj elementy TrackDB</translation>
     </message>
     <message id="settings.core.rendering.render.track.items.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1502"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1509"/>
         <source>Display TrackDB and RoadDB interactive-item markers in the Route Editor scene.</source>
         <translation>Wyświetlaj w scenie Edytora tras znaczniki elementów interaktywnych TrackDB i RoadDB.</translation>
     </message>
     <message id="settings.core.interface.hide.tools.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1509"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1516"/>
         <source>Hide Route Editor tools</source>
         <translation>Ukryj narzędzia Edytora tras</translation>
     </message>
     <message id="settings.core.interface.hide.tools.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1511"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1518"/>
         <source>Hide the Route Editor&apos;s auxiliary tool windows after its saved layout is created.</source>
         <translation>Ukryj pomocnicze okna narzędzi Edytora tras po odtworzeniu zapisanego układu.</translation>
     </message>
     <message id="settings.core.interface.accent.color.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1516"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1523"/>
         <source>System-theme accent colour</source>
         <translation>Kolor akcentu motywu systemowego</translation>
     </message>
     <message id="settings.core.interface.accent.color.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1518"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1525"/>
         <source>Used only when Use system theme is enabled. Controls interface headings and selections, with contrast adjusted against light or dark system palettes. TSRE&apos;s built-in dark theme retains its own coordinated accent colours.</source>
         <translation>Używane tylko po włączeniu „Użyj motywu systemowego”. Steruje kolorem nagłówków i zaznaczeń interfejsu, z kontrastem dopasowanym do jasnej lub ciemnej palety systemowej. Wbudowany ciemny motyw TSRE zachowuje własne dopasowane kolory akcentu.</translation>
     </message>
     <message id="settings.core.interface.main.window.layout.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1523"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1530"/>
         <source>Route Editor window layout</source>
         <translation>Układ okien Edytora tras</translation>
     </message>
     <message id="settings.core.interface.main.window.layout.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1525"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1532"/>
         <source>Compact startup code: P enables Properties, T enables Tools, and W denotes the main world view.</source>
         <translation>Skrócony kod startowy: P włącza Właściwości, T włącza Narzędzia, a W oznacza główny widok świata.</translation>
     </message>
     <message id="settings.core.interface.consist.window.layout.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1530"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1537"/>
         <source>Consist Editor window layout</source>
         <translation>Układ okna Edytora składów</translation>
     </message>
     <message id="settings.core.interface.consist.window.layout.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1532"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1539"/>
         <source>Compact startup code controlling the C, 1, 2, and U Consist Editor panels.</source>
         <translation>Skrócony kod startowy sterujący panelami C, 1, 2 i U Edytora składów.</translation>
     </message>
     <message id="settings.core.interface.consist.background.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1537"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1544"/>
         <source>Consist preview background</source>
         <translation>Tło podglądu składu</translation>
     </message>
     <message id="settings.core.interface.consist.background.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1539"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1546"/>
         <source>Background colour applied to the Consist Editor&apos;s consist preview when its window is created.</source>
         <translation>Kolor tła podglądu składu używany przy tworzeniu okna Edytora składów.</translation>
     </message>
     <message id="settings.core.interface.shape.background.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1544"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1551"/>
         <source>Shape preview background</source>
         <translation>Tło podglądu modelu 3D</translation>
     </message>
     <message id="settings.core.interface.shape.background.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1546"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1553"/>
         <source>Background colour applied to shape preview widgets in the Consist Editor and Shape Viewer.</source>
         <translation>Kolor tła podglądu modeli 3D w Edytorze składów i Przeglądarce modeli 3D.</translation>
     </message>
     <message id="settings.core.interface.hud.enabled.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1551"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1558"/>
         <source>Show the HUD</source>
         <translation>Pokaż HUD</translation>
     </message>
     <message id="settings.core.interface.hud.enabled.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1553"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1560"/>
         <source>Show the heads-up display over the view: a ridden train&apos;s speed, distance, throttle and brake; while a train is driven, its controls instead.</source>
         <translation>Pokaż nakładkę HUD nad widokiem: prędkość, przebytą drogę, nastawnik i hamulec pociągu, którym jedzie kamera; gdy pociąg jest prowadzony, zamiast tego jego sterowanie.</translation>
     </message>
     <message id="settings.core.interface.hud.scale.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1558"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1565"/>
         <source>HUD scale</source>
         <translation>Skala HUD</translation>
     </message>
     <message id="settings.core.interface.hud.scale.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1560"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1567"/>
         <source>Scale multiplier used to build the Route Editor HUD projection.</source>
         <translation>Mnożnik skali używany do tworzenia projekcji HUD Edytora tras.</translation>
     </message>
     <message id="settings.core.interface.hud.document.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1565"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1572"/>
         <source>HUD from the UI document</source>
         <translation>HUD z dokumentu interfejsu</translation>
     </message>
     <message id="settings.core.interface.hud.document.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1567"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1574"/>
         <source>Draw the HUD from TSRE&apos;s UI document (appdata, ui/hud.rml) rather than the built-in one.</source>
         <translation>Rysuj HUD z dokumentu interfejsu TSRE (appdata, ui/hud.rml) zamiast wbudowanego.</translation>
     </message>
     <message id="settings.core.interface.hud.show.editor.fps.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1572"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1579"/>
         <source>Show editor FPS</source>
         <translation>Pokaż FPS edytora</translation>
     </message>
     <message id="settings.core.interface.hud.show.editor.fps.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1574"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1581"/>
         <source>Display Route Editor frame-rate diagnostics in the HUD.</source>
         <translation>Wyświetlaj diagnostykę liczby klatek Edytora tras w HUD.</translation>
     </message>
     <message id="settings.core.interface.marker.lines.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1579"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1586"/>
         <source>Show route marker lines</source>
         <translation>Pokaż linie znaczników trasy</translation>
     </message>
     <message id="settings.core.interface.marker.lines.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1581"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1588"/>
         <source>Create line geometry connecting imported route-marker points.</source>
         <translation>Utwórz geometrię linii łączącą zaimportowane punkty znaczników trasy.</translation>
     </message>
     <message id="settings.core.track.default.grade.format.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1588"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1595"/>
         <source>Default track grade format</source>
         <translation>Domyślny format pochylenia toru</translation>
     </message>
     <message id="settings.core.track.default.grade.format.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1590"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1597"/>
         <source>Initial grade input format in track, dynamic-track, and ruler properties.</source>
         <translation>Początkowy format wprowadzania pochylenia we właściwościach toru, toru dynamicznego i linijki.</translation>
     </message>
     <message id="settings.core.track.default.grade.format.option.permille">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1593"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1600"/>
         <source>Permille</source>
         <translation>Promile</translation>
     </message>
     <message id="settings.core.track.default.grade.format.option.percent">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1595"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1602"/>
         <source>Percent</source>
         <translation>Procent</translation>
     </message>
     <message id="settings.core.track.default.grade.format.option.one.in.x">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1597"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1604"/>
         <source>1 in X</source>
         <translation>1 na X</translation>
     </message>
     <message id="settings.core.track.default.grade.format.option.angle">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1599"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1606"/>
         <source>Angle</source>
         <translation>Kąt</translation>
     </message>
     <message id="settings.core.editing.default.move.step.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1604"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1611"/>
         <source>Default movement step</source>
         <translation>Domyślny krok przesunięcia</translation>
     </message>
     <message id="settings.core.editing.default.move.step.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1606"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1613"/>
         <source>Initial translation increment and live-track quantization grid used by Route Editor controls.</source>
         <translation>Początkowy krok przesuwania i siatka kwantyzacji aktywnego toru używane przez elementy sterujące Edytora tras.</translation>
     </message>
     <message id="settings.core.track.maximum.elevation.permille.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1611"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1618"/>
         <source>Maximum absolute track grade</source>
         <translation>Maksymalne bezwzględne pochylenie toru</translation>
     </message>
     <message id="settings.core.track.maximum.elevation.permille.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1613"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1620"/>
         <source>Clamp track and dynamic-track property input to this absolute grade, expressed in per mille.</source>
         <translation>Ograniczaj wartości pochylenia toru i toru dynamicznego do tej wartości bezwzględnej, wyrażonej w promilach.</translation>
     </message>
     <message id="settings.core.track.snap.rotation.only.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1618"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1625"/>
         <source>Default to rotation-only snapping</source>
         <translation>Domyślnie przyciągaj tylko obrót</translation>
     </message>
     <message id="settings.core.track.snap.rotation.only.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1620"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1627"/>
         <source>Initial state of the Auto Placement &apos;Only Rot&apos; option for each newly loaded route. Panel changes affect only the current route session and do not update this profile default.</source>
         <translation>Początkowy stan opcji automatycznego rozmieszczania „Tylko obrót” dla każdej nowo wczytanej trasy. Zmiany w panelu dotyczą tylko bieżącej sesji trasy i nie zmieniają wartości domyślnej profilu.</translation>
     </message>
     <message id="settings.core.track.snap.radius.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1625"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1632"/>
         <source>Default placement snap radius</source>
         <translation>Domyślny promień przyciągania przy umieszczaniu</translation>
     </message>
     <message id="settings.core.track.snap.radius.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1627"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1634"/>
         <source>Initial maximum snapping distance used by Auto Placement for each newly loaded route. Panel changes affect only the current route session and do not update this profile default.</source>
         <translation>Początkowa maksymalna odległość przyciągania używana przez Automatyczne rozmieszczanie dla każdej nowo wczytanej trasy. Zmiany w panelu dotyczą tylko bieżącej sesji trasy i nie zmieniają wartości domyślnej profilu.</translation>
     </message>
     <message id="settings.core.track.procedural.mode.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1632"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1639"/>
         <source>Procedural track mode</source>
         <translation>Tryb torów proceduralnych</translation>
     </message>
     <message id="settings.core.track.procedural.mode.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1634"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1641"/>
         <source>Disabled always uses fallback geometry; Enabled uses requested procedural templates when available; Superelevation also makes superelevated track procedural, as Open Rails does, and shows tracks and trains superelevated; Forced makes all track procedural, superelevated too.</source>
         <translation>Wyłączone zawsze używa geometrii zastępczej; Włączone używa żądanych szablonów proceduralnych, gdy są dostępne; Przechyłka dodatkowo generuje proceduralnie tory z przechyłką, tak jak Open Rails, i pokazuje przechylone tory i pociągi; Wymuszone generuje proceduralnie wszystkie tory, również z przechyłką.</translation>
     </message>
     <message id="settings.core.track.procedural.mode.option.disabled">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1637"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1644"/>
         <source>Disabled</source>
         <translation>Wyłączone</translation>
     </message>
     <message id="settings.core.track.procedural.mode.option.enabled">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1639"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1646"/>
         <source>Enabled</source>
         <translation>Włączone</translation>
     </message>
     <message id="settings.core.track.procedural.mode.option.superelevation">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1641"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1648"/>
         <source>Superelevation</source>
         <translation>Przechyłka</translation>
     </message>
     <message id="settings.core.track.procedural.mode.option.forced">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1643"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1650"/>
         <source>Forced</source>
         <translation>Wymuszone</translation>
     </message>
     <message id="settings.core.terrain.seasonal.editing.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1648"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1655"/>
         <source>Edit seasonal terrain files</source>
         <translation>Edytuj sezonowe pliki terenu</translation>
     </message>
     <message id="settings.core.terrain.seasonal.editing.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1650"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1657"/>
         <source>When a content season is selected, load and save terrain texture and raw files in that season&apos;s directories.</source>
         <translation>Po wybraniu pory roku zawartości wczytuj i zapisuj tekstury terenu oraz pliki surowe w katalogach tej pory roku.</translation>
     </message>
     <message id="settings.core.terrain.procedural.enabled.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1655"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1662"/>
         <source>Enable procedural materials</source>
         <translation>Włącz materiały proceduralne</translation>
     </message>
     <message id="settings.core.terrain.procedural.enabled.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1657"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1664"/>
         <source>Generate and display procedural terrain materials. When disabled, use saved static textures without loading or rewriting procedural maps or bakes. Procedural texture tools are unavailable; saved material data is preserved. Requires an application restart.</source>
         <translation>Generuj i wyświetlaj proceduralne materiały terenu. Po wyłączeniu używane są zapisane tekstury statyczne bez wczytywania ani nadpisywania map proceduralnych lub wypaleń. Narzędzia tekstur proceduralnych są niedostępne, ale zapisane dane materiałów pozostają zachowane. Wymaga ponownego uruchomienia aplikacji.</translation>
     </message>
     <message id="settings.core.terrain.procedural.detail.distance.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1662"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1669"/>
         <source>Detailed texture distance</source>
         <translation>Zasięg tekstur szczegółowych</translation>
     </message>
     <message id="settings.core.terrain.procedural.detail.distance.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1664"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1671"/>
         <source>Horizontal camera-to-patch-centre distance for detailed procedural textures. Beyond this distance use the saved tile bake when available. Independent of terrain geometry and object draw distances; applies immediately.</source>
         <translation>Pozioma odległość kamery od środka fragmentu dla szczegółowych tekstur proceduralnych. Poza tą odległością używane jest zapisane wypalenie kafla, jeśli jest dostępne. Niezależne od geometrii terenu i odległości rysowania obiektów; działa natychmiast.</translation>
     </message>
     <message id="settings.core.terrain.procedural.patch.texture.size.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1669"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1676"/>
         <source>Patch texture size</source>
         <translation>Rozmiar tekstury fragmentu</translation>
     </message>
     <message id="settings.core.terrain.procedural.patch.texture.size.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1671"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1678"/>
         <source>Width and height of each generated detailed patch texture. Higher values increase generation time and memory use. Does not resize the painted material-ID map. Requires an application restart.</source>
         <translation>Szerokość i wysokość każdej generowanej szczegółowej tekstury fragmentu. Wyższe wartości zwiększają czas generowania i zużycie pamięci. Nie zmienia rozmiaru malowanej mapy ID materiałów. Wymaga ponownego uruchomienia aplikacji.</translation>
     </message>
     <message id="settings.core.terrain.procedural.patch.texture.size.option.128">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1673"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1680"/>
         <source>128 x 128</source>
         <translation>128 × 128</translation>
     </message>
     <message id="settings.core.terrain.procedural.patch.texture.size.option.256">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1675"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1682"/>
         <source>256 x 256</source>
         <translation>256 × 256</translation>
     </message>
     <message id="settings.core.terrain.procedural.patch.texture.size.option.512">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1677"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1684"/>
         <source>512 x 512</source>
         <translation>512 × 512</translation>
     </message>
     <message id="settings.core.terrain.procedural.patch.texture.size.option.1024">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1679"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1686"/>
         <source>1024 x 1024</source>
         <translation>1024 × 1024</translation>
     </message>
     <message id="settings.core.terrain.procedural.patch.texture.size.option.2048">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1681"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1688"/>
         <source>2048 x 2048</source>
         <translation>2048 × 2048</translation>
     </message>
     <message id="settings.core.terrain.procedural.baked.texture.size.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1686"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1693"/>
         <source>Baked tile texture size</source>
         <translation>Rozmiar wypalonej tekstury kafla</translation>
     </message>
     <message id="settings.core.terrain.procedural.baked.texture.size.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1688"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1695"/>
         <source>Width and height of the whole-tile DXT1 fallback texture. Existing bakes remain visible; a changed size is generated on the next tile save after restarting. Does not resize the material-ID map.</source>
         <translation>Szerokość i wysokość zastępczej tekstury DXT1 całego kafla. Istniejące wypalenia pozostają widoczne; nowy rozmiar zostanie wygenerowany przy następnym zapisie kafla po ponownym uruchomieniu. Nie zmienia rozmiaru mapy ID materiałów.</translation>
     </message>
     <message id="settings.core.terrain.procedural.baked.texture.size.option.256">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1690"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1697"/>
         <source>256 x 256</source>
         <translation>256 × 256</translation>
     </message>
     <message id="settings.core.terrain.procedural.baked.texture.size.option.512">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1692"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1699"/>
         <source>512 x 512</source>
         <translation>512 × 512</translation>
     </message>
     <message id="settings.core.terrain.procedural.baked.texture.size.option.1024">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1694"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1701"/>
         <source>1024 x 1024</source>
         <translation>1024 × 1024</translation>
     </message>
     <message id="settings.core.terrain.procedural.baked.texture.size.option.2048">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1696"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1703"/>
         <source>2048 x 2048</source>
         <translation>2048 × 2048</translation>
     </message>
     <message id="settings.core.terrain.procedural.validate.bake.inputs.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1701"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1708"/>
         <source>Validate baked texture inputs</source>
         <translation>Sprawdzaj dane wejściowe wypalania tekstur</translation>
     </message>
     <message id="settings.core.terrain.procedural.validate.bake.inputs.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1703"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1710"/>
         <source>Diagnostic/repair mode: hash the entire material-ID map and generation/source metadata on load and save. A mismatch requests a full rebake on save, but keeps displaying the existing fallback. Can cause pauses; leave off for normal editing. Requires an application restart.</source>
         <translation>Tryb diagnostyczno-naprawczy: podczas wczytywania i zapisu oblicza skrót całej mapy ID materiałów oraz metadanych generowania/źródła. Niezgodność wymusza pełne ponowne wypalenie przy zapisie, ale do tego czasu wyświetlana jest istniejąca tekstura zastępcza. Może powodować przerwy; podczas zwykłej edycji pozostaw wyłączone. Wymaga ponownego uruchomienia aplikacji.</translation>
     </message>
     <message id="settings.core.route.loading.preload.all.world.files.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1708"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1715"/>
         <source>Preload all world files</source>
         <translation>Wstępnie wczytuj wszystkie pliki World</translation>
     </message>
     <message id="settings.core.route.loading.preload.all.world.files.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1710"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1717"/>
         <source>Load every route world tile during route initialization instead of only the normal working set; server mode forces this on.</source>
         <translation>Podczas inicjalizacji trasy wczytuj wszystkie kafle World zamiast tylko zwykłego zestawu roboczego; tryb serwera wymusza tę opcję.</translation>
     </message>
     <message id="settings.core.geometry.positive.quaternions.only.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1715"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1722"/>
         <source>Canonicalize quaternion signs</source>
         <translation>Ujednolicaj znaki kwaternionów</translation>
     </message>
     <message id="settings.core.geometry.positive.quaternions.only.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1717"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1724"/>
         <source>Convert object rotations to the equivalent representation with a non-negative W component. Existing affected objects are marked as modified when loaded. Intended for route compatibility or migration.</source>
         <translation>Konwertuj obroty obiektów do równoważnej reprezentacji z nieujemną składową W. Istniejące obiekty objęte zmianą są oznaczane jako zmodyfikowane podczas wczytywania. Opcja przeznaczona do zgodności lub migracji tras.</translation>
     </message>
     <message id="settings.core.maps.image.resolution.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1724"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1731"/>
         <source>Generated map resolution</source>
         <translation>Rozdzielczość generowanej mapy</translation>
     </message>
     <message id="settings.core.maps.image.resolution.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1726"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1733"/>
         <source>Width and height of the composite terrain-map image created after downloaded map tiles are assembled.</source>
         <translation>Szerokość i wysokość zbiorczego obrazu mapy terenu tworzonego po połączeniu pobranych kafli mapy.</translation>
     </message>
     <message id="settings.core.content.loading.prefer.open.rails.eng.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1733"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1740"/>
         <source>Load OpenRails ENG overrides</source>
         <translation>Wczytuj nadpisania ENG Open Rails</translation>
     </message>
     <message id="settings.core.content.loading.prefer.open.rails.eng.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1735"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1742"/>
         <source>For each locomotive, first try its ENG file and include paths under the trainset OpenRails subdirectory.</source>
         <translation>Dla każdej lokomotywy najpierw użyj jej pliku ENG i uwzględnij ścieżki w podkatalogu OpenRails danego trainsetu.</translation>
     </message>
     <message id="settings.core.network.client.login.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1756"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1763"/>
         <source>Route Editor client login</source>
         <translation>Logowanie klienta Edytora tras</translation>
     </message>
     <message id="settings.core.network.client.login.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1758"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1765"/>
         <source>Connection template in username[:password]@[ws://|wss://]host[:port] form; wss:// connects through TLS (a TLS proxy in front of the server). Insert protected parts with {secret:ID}, for example user:{secret:network.clientPassword}@server:port. A non-empty value starts remote-client mode.</source>
         <translation>Szablon połączenia w postaci użytkownik[:hasło]@[ws://|wss://]host[:port]; wss:// łączy przez TLS (serwer proxy TLS przed serwerem). Chronione części wstawiaj jako {secret:ID}, np. user:{secret:network.clientPassword}@server:port. Niepusta wartość uruchamia tryb klienta zdalnego.</translation>
     </message>
     <message id="settings.core.network.server.simulation.frames.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1775"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1782"/>
         <source>Simulation frames a second</source>
         <translation>Klatki symulacji na sekundę</translation>
     </message>
     <message id="settings.core.network.server.simulation.frames.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1777"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1784"/>
         <source>How many frames of a run the server sends each client a second. More frames move the trains more smoothly; fewer send less.</source>
         <translation>Ile klatek przebiegu serwer wysyła każdemu klientowi na sekundę. Więcej klatek: płynniejszy ruch pociągów; mniej: mniej danych do wysłania.</translation>
     </message>
     <message id="settings.core.network.server.authentication.mode.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1763"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1770"/>
         <source>Server authentication mode</source>
         <translation>Tryb uwierzytelniania serwera</translation>
     </message>
     <message id="settings.core.network.server.authentication.mode.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1765"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1772"/>
         <source>Select no authentication or validate users against users.json in the profile&apos;s folder (or the file given by --users).</source>
         <translation>Wybierz brak uwierzytelniania albo sprawdzanie użytkowników na podstawie users.json w katalogu profilu (albo pliku podanego przez --users).</translation>
     </message>
     <message id="settings.core.network.server.authentication.mode.option.default">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1768"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1775"/>
         <source>None</source>
         <translation>Brak</translation>
     </message>
     <message id="settings.core.network.server.authentication.mode.option.file">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1770"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1777"/>
         <source>Users file</source>
         <translation>Plik użytkowników</translation>
     </message>
     <message id="settings.core.network.use.network.engine.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1789"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1796"/>
         <source>Use external locomotive data</source>
         <translation>Używaj zewnętrznych danych lokomotyw</translation>
     </message>
     <message id="settings.core.network.use.network.engine.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1791"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1798"/>
         <source>Experimental integration that reads locomotive speed from TrainNetworkEng and publishes elevation, path distance, and geographic position during simulation updates.</source>
         <translation>Eksperymentalna integracja odczytująca prędkość lokomotywy z TrainNetworkEng i udostępniająca wysokość, odległość na drodze przejazdu oraz położenie geograficzne podczas aktualizacji symulacji.</translation>
     </message>
     <message id="settings.core.advanced.use.quad.tree.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1798"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1805"/>
         <source>Use saved terrain QuadTree</source>
         <oldsource>Use quadtree terrain library</oldsource>
         <translation>Używaj zapisanego QuadTree terenu</translation>
     </message>
     <message id="settings.core.advanced.use.quad.tree.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1800"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1807"/>
         <source>Use the route&apos;s saved terrain index. When disabled, reconstruct a temporary index from terrain descriptors; use Errors and Messages &gt; Fix to adopt it for ordinary saving. Remote clients always use the server&apos;s index.</source>
         <oldsource>Construct TerrainLibQt instead of the legacy TerrainLibSimple implementation when loading a route; remote-client mode forces this on.</oldsource>
         <translation>Używaj zapisanego indeksu terenu trasy. Po wyłączeniu odtwórz tymczasowy indeks z deskryptorów terenu; wybierz Błędy i komunikaty &gt; Napraw, aby przyjąć go do zwykłego zapisu. Klienci zdalni zawsze używają indeksu serwera.</translation>
     </message>
     <message id="settings.core.advanced.use.empty.track.items.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1805"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1812"/>
         <source>Reuse empty TrackDB item slots</source>
         <translation>Ponownie wykorzystuj puste miejsca elementów TrackDB</translation>
     </message>
     <message id="settings.core.advanced.use.empty.track.items.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1807"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1814"/>
         <source>Allocate new TrackDB items into existing emptyitem slots before extending the TrackDB item array.</source>
         <translation>Przydzielaj nowe elementy TrackDB do istniejących pustych miejsc emptyitem przed rozszerzeniem tablicy elementów TrackDB.</translation>
     </message>
     <message id="settings.core.advanced.ignore.missing.global.shapes.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1812"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1819"/>
         <source>Hide missing GLOBAL track shapes</source>
         <translation>Ukrywaj brakujące układy torowe GLOBAL</translation>
     </message>
     <message id="settings.core.advanced.ignore.missing.global.shapes.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="1814"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="1821"/>
         <source>Filter TrackSection shapes whose files are absent from GLOBAL/SHAPES out of Route Editor placement lists.</source>
         <translation>Ukrywaj na listach umieszczania Edytora tras układy TrackSection, których plików brakuje w GLOBAL/SHAPES.</translation>
     </message>
@@ -13259,37 +13269,37 @@ Profil użyty przy uruchomieniu aplikacji: %1</translation>
         <translation>Obrazy (*.png *.bmp *.tga)</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.flip">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1170"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1177"/>
         <source>&amp;Flip</source>
         <translation>&amp;Odwróć</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.move.left">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1174"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1181"/>
         <source>&amp;Move Left</source>
         <translation>Przesuń w &amp;lewo</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.move.right">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1178"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1185"/>
         <source>&amp;Move right</source>
         <translation>Przesuń w &amp;prawo</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.delete">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1182"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1189"/>
         <source>&amp;Delete</source>
         <translation>&amp;Usuń</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.copy">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1186"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1193"/>
         <source>&amp;Copy</source>
         <translation>&amp;Kopiuj</translation>
     </message>
     <message id="shape.viewer.shape.viewer.glwidget.action.paste.right">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1190"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1197"/>
         <source>&amp;Paste Right</source>
         <translation>Wklej z &amp;prawej</translation>
     </message>
     <message id="shape.viewer.context.selected.unit">
-        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1204"/>
+        <location filename="../src/shapeViewer/ShapeViewerGLWidget.cpp" line="1211"/>
         <source>Selected Unit</source>
         <translation>Wybrany pojazd</translation>
     </message>
@@ -13633,12 +13643,12 @@ Profil użyty przy uruchomieniu aplikacji: %1</translation>
         <translation>Zapisano %1</translation>
     </message>
     <message id="tsre.game.title.tsre">
-        <location filename="../src/tsre/Game.cpp" line="613"/>
+        <location filename="../src/tsre/Game.cpp" line="614"/>
         <source>TSRE</source>
         <translation>TSRE</translation>
     </message>
     <message id="tsre.game.text.welcome.in.tsre.this.is.experimental.version">
-        <location filename="../src/tsre/Game.cpp" line="616"/>
+        <location filename="../src/tsre/Game.cpp" line="617"/>
         <source>Welcome in TSRE!
 
 This is experimental version.
@@ -14246,32 +14256,32 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Dane wysokościowe</translation>
     </message>
     <message id="settings.geo.elevation.source.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="496"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="503"/>
         <source>Terrain elevation source</source>
         <translation>Źródło wysokości terenu</translation>
     </message>
     <message id="settings.geo.elevation.source.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="498"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="505"/>
         <source>Source for manual and automatic terrain elevation. Missing coverage uses the selected fallback.</source>
         <translation>Źródło wysokości przy ręcznym i automatycznym tworzeniu terenu. Braki pokrycia uzupełnia wybrane źródło zapasowe.</translation>
     </message>
     <message id="settings.geo.elevation.fallback.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="512"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="519"/>
         <source>Terrain elevation fallback</source>
         <translation>Zapasowe źródło wysokości terenu</translation>
     </message>
     <message id="settings.geo.elevation.fallback.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="514"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="521"/>
         <source>Approved secondary source used for missing coverage or NoData. If both sources fail, elevation generation remains unresolved.</source>
         <translation>Zatwierdzone źródło dodatkowe używane przy braku pokrycia lub danych. Jeśli oba źródła zawiodą, tworzenie wysokości pozostaje nierozstrzygnięte.</translation>
     </message>
     <message id="settings.geo.imagery.source.name">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="533"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="540"/>
         <source>Terrain imagery source</source>
         <translation>Źródło zobrazowania terenu</translation>
     </message>
     <message id="settings.geo.imagery.source.description">
-        <location filename="../src/settings/SettingsRegistration.cpp" line="535"/>
+        <location filename="../src/settings/SettingsRegistration.cpp" line="542"/>
         <source>Source used by Load Imagery for detailed terrain. Distant terrain uses an approved source without replacing this saved choice.</source>
         <translation>Źródło używane przez Wczytaj zobrazowanie dla terenu szczegółowego. Teren odległy używa zatwierdzonego źródła bez zmiany tego zapisanego wyboru.</translation>
     </message>
@@ -15637,7 +15647,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Najpierw wybierz scenariusz.</translation>
     </message>
     <message id="simulation.error.no.trains">
-        <location filename="../src/tsre/sim/SimulationSession.cpp" line="133"/>
+        <location filename="../src/tsre/sim/SimulationSession.cpp" line="136"/>
         <source>The activity has no train the simulation can run.</source>
         <translation>Scenariusz nie ma pociągu, który symulacja może uruchomić.</translation>
     </message>
@@ -15925,12 +15935,12 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>stojący skład</translation>
     </message>
     <message id="simulation.error.drive.timetable">
-        <location filename="../src/tsre/sim/SimulationSession.cpp" line="161"/>
+        <location filename="../src/tsre/sim/SimulationSession.cpp" line="164"/>
         <source>Choose the player&apos;s train first: a train with an engine.</source>
         <translation>Najpierw wybierz pociąg gracza: pociąg z lokomotywą.</translation>
     </message>
     <message id="simulation.error.drive.player">
-        <location filename="../src/tsre/sim/SimulationSession.cpp" line="164"/>
+        <location filename="../src/tsre/sim/SimulationSession.cpp" line="167"/>
         <source>The activity has no player&apos;s train with an engine to drive.</source>
         <translation>Scenariusz nie ma pociągu gracza z lokomotywą, który można prowadzić.</translation>
     </message>
@@ -15941,7 +15951,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Ten pociąg nie ma lokomotywy, którą można prowadzić.</translation>
     </message>
     <message id="simulation.shunting.planned" numerus="yes">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="418"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="435"/>
         <source>Shunting path: %1 m, %n reversal(s)</source>
         <translation>
             <numerusform>Droga manewrowa: %1 m, %n zmiana kierunku</numerusform>
@@ -15950,187 +15960,187 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         </translation>
     </message>
     <message id="simulation.shunting.moving">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="422"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="439"/>
         <source>Shunting path: stop the train first</source>
         <translation>Droga manewrowa: najpierw zatrzymaj pociąg</translation>
     </message>
     <message id="simulation.shunting.none">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="424"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="441"/>
         <source>No shunting path there</source>
         <translation>Brak drogi manewrowej do tego miejsca</translation>
     </message>
     <message id="simulation.shunting.ended">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="428"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="445"/>
         <source>Shunting ended</source>
         <translation>Manewry zakończone</translation>
     </message>
     <message id="simulation.shunting.off">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="432"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="449"/>
         <source>Shunting not ended: the train is off its path; give it a shunting path back onto it</source>
         <translation>Manewry nie zakończone: pociąg jest poza swoją drogą; poprowadź go drogą manewrową z powrotem na nią</translation>
     </message>
     <message id="simulation.event.started">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1004"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1021"/>
         <source>started</source>
         <translation>ruszył</translation>
     </message>
     <message id="simulation.event.arrived.booked">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1008"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1025"/>
         <source>arrived at %1, booked %2</source>
         <translation>przyjechał na %1, wg rozkładu %2</translation>
     </message>
     <message id="simulation.event.arrived">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1010"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1027"/>
         <source>arrived at %1</source>
         <translation>przyjechał na %1</translation>
     </message>
     <message id="simulation.event.departed.booked">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1014"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1031"/>
         <source>departed from %1, booked %2</source>
         <translation>odjechał z %1, wg rozkładu %2</translation>
     </message>
     <message id="simulation.event.departed">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1016"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1033"/>
         <source>departed from %1</source>
         <translation>odjechał z %1</translation>
     </message>
     <message id="simulation.event.waiting">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1021"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1038"/>
         <source>at a waiting point: %1</source>
         <translation>w punkcie oczekiwania: %1</translation>
     </message>
     <message id="simulation.event.reversed">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1025"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1042"/>
         <source>reversed</source>
         <translation>zmienił kierunek</translation>
     </message>
     <message id="simulation.event.horn">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1028"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1045"/>
         <source>sounded the horn</source>
         <translation>dał sygnał</translation>
     </message>
     <message id="simulation.event.finished">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1031"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1048"/>
         <source>reached its path&apos;s end</source>
         <translation>dojechał do końca drogi przejazdu</translation>
     </message>
     <message id="simulation.event.deadlock">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1036"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1053"/>
         <source>deadlocked: waits for %1, which waits for it in turn</source>
         <translation>zakleszczony: czeka na %1, który czeka na niego</translation>
     </message>
     <message id="simulation.event.activity.standin">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1043"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1060"/>
         <source>event %1 (by the player&apos;s train: its triggering train had not started)</source>
         <translation>zdarzenie %1 (przez pociąg gracza: jego pociąg wyzwalający jeszcze nie ruszył)</translation>
     </message>
     <message id="simulation.event.activity">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1045"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1062"/>
         <source>event %1</source>
         <translation>zdarzenie %1</translation>
     </message>
     <message id="simulation.event.activity.success">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1054"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1071"/>
         <source>the activity ends: success</source>
         <translation>scenariusz kończy się sukcesem</translation>
     </message>
     <message id="simulation.event.activity.failure">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1056"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1073"/>
         <source>the activity ends without success</source>
         <translation>scenariusz kończy się porażką</translation>
     </message>
     <message id="simulation.event.coupled">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1059"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1076"/>
         <source>coupled to %1 cars</source>
         <translation>sprzęgnięty z wagonami (%1)</translation>
     </message>
     <message id="simulation.event.joined">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1062"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1079"/>
         <source>joined the cars standing ahead</source>
         <translation>dołączył do wagonów stojących przed nim</translation>
     </message>
     <message id="simulation.event.uncoupled">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1065"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1082"/>
         <source>cut off %1 cars</source>
         <translation>odczepił wagony (%1)</translation>
     </message>
     <message id="simulation.event.took">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1068"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1085"/>
         <source>took %1 cars from %2</source>
         <translation>zabrał wagony (%1) z pociągu %2</translation>
     </message>
     <message id="simulation.event.left">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1071"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1088"/>
         <source>left %1 cars to %2</source>
         <translation>zostawił wagony (%1) pociągowi %2</translation>
     </message>
     <message id="simulation.event.joined.train">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1074"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1091"/>
         <source>joined %1</source>
         <translation>dołączył do pociągu %1</translation>
     </message>
     <message id="simulation.event.parted">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1077"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1094"/>
         <source>runs on its own again, parted from %1</source>
         <translation>jedzie znów sam, odłączony od pociągu %1</translation>
     </message>
     <message id="simulation.event.removed">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1080"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1097"/>
         <source>removed: the cars it took stand off its path (as Open Rails does)</source>
         <translation>usunięty: zabrane wagony stoją poza jego drogą (jak w Open Rails)</translation>
     </message>
     <message id="simulation.event.driving.started">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1089"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1106"/>
         <source>driven from here</source>
         <translation>prowadzony od tego miejsca</translation>
     </message>
     <message id="simulation.event.driving.left">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1092"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1109"/>
         <source>given back to the AI</source>
         <translation>oddany AI</translation>
     </message>
     <message id="simulation.event.passed.danger">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1095"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1112"/>
         <source>passed a signal at danger</source>
         <translation>minął semafor wskazujący stój</translation>
     </message>
     <message id="simulation.event.passed.authority">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1098"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1115"/>
         <source>ran past the end of the track given to it</source>
         <translation>przejechał koniec przydzielonej mu drogi</translation>
     </message>
     <message id="simulation.event.path.end">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1101"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1118"/>
         <source>stopped at the end of its path</source>
         <translation>zatrzymał się na końcu drogi przejazdu</translation>
     </message>
     <message id="simulation.event.collided">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1104"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1121"/>
         <source>ran into another train</source>
         <translation>zderzył się z innym pociągiem</translation>
     </message>
     <message id="simulation.event.passengers">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1107"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1124"/>
         <source>at %1: %2 got on, %3 left behind</source>
         <translation>%1: wsiadło %2, zostało na peronie %3</translation>
     </message>
     <message id="simulation.event.restarted">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1112"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1129"/>
         <source>restarted by event %1</source>
         <translation>wznowiony przez zdarzenie %1</translation>
     </message>
     <message id="simulation.status.finished">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1204"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1221"/>
         <source>Every train has finished its path.</source>
         <translation>Wszystkie pociągi przejechały swoje drogi.</translation>
     </message>
     <message id="simulation.status.trains">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1206"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1223"/>
         <source>Trains: %1 waiting, %2 running, %3 standing, %4 finished.</source>
         <translation>Pociągi: %1 czeka, %2 jedzie, %3 stoi, %4 zakończyło.</translation>
     </message>
     <message id="simulation.status.deadlock">
-        <location filename="../src/tsre/sim/SimulationController.cpp" line="1215"/>
+        <location filename="../src/tsre/sim/SimulationController.cpp" line="1232"/>
         <source>Deadlock: %1 wait for each other.</source>
         <translation>Zakleszczenie: %1 czekają na siebie nawzajem.</translation>
     </message>
@@ -17594,7 +17604,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Na końcu biegu</translation>
     </message>
     <message id="ui.hud.speed">
-        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="308"/>
+        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="323"/>
         <location filename="../src/tsre/ui/UiTexts.cpp" line="20"/>
         <source>Speed</source>
         <translation>Prędkość</translation>
@@ -18226,7 +18236,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Odl.</translation>
     </message>
     <message id="ui.loco.shunt.field">
-        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="693"/>
+        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="708"/>
         <location filename="../src/tsre/ui/UiTexts.cpp" line="175"/>
         <source>Shunt field</source>
         <translation>Bocznikowanie</translation>
@@ -18257,7 +18267,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Prąd silników</translation>
     </message>
     <message id="ui.loco.speed.control">
-        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="692"/>
+        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="707"/>
         <location filename="../src/tsre/ui/UiTexts.cpp" line="188"/>
         <source>Speed control</source>
         <translation>Tempomat</translation>
@@ -18944,27 +18954,27 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Znaczniki:</translation>
     </message>
     <message id="displays.block.no.document">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="105"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="164"/>
         <source>no Document</source>
         <translation>brak Document</translation>
     </message>
     <message id="displays.block.no.place">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="107"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="166"/>
         <source>neither an Image nor a Position and a Size</source>
         <translation>ani Image, ani Position i Size</translation>
     </message>
     <message id="displays.block.no.name">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="129"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="155"/>
         <source>no Name</source>
         <translation>brak Name</translation>
     </message>
     <message id="displays.block.no.position">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="132"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="158"/>
         <source>no Position</source>
         <translation>brak Position</translation>
     </message>
     <message id="displays.block.no.square">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="135"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="161"/>
         <source>no Position and Size</source>
         <translation>brak Position i Size</translation>
     </message>
@@ -19149,82 +19159,83 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>%1, %2 m³/s</translation>
     </message>
     <message id="shapecontrols.alias.incomplete">
-        <location filename="../src/tsre/shape/ShapeControls.cpp" line="28"/>
+        <location filename="../src/tsre/shape/ShapeControls.cpp" line="30"/>
+        <location filename="../src/tsre/shape/ShapeControls.cpp" line="46"/>
         <source>ESD_TSREControlAlias ( %1 ) left out: it needs a name and a part</source>
         <translation>ESD_TSREControlAlias ( %1 ) pominięty: potrzebuje nazwy i części</translation>
     </message>
     <message id="shapecontrols.alias.several">
-        <location filename="../src/tsre/trains/Eng.cpp" line="1543"/>
+        <location filename="../src/tsre/trains/Eng.cpp" line="1544"/>
         <source>%1: ESD_TSREControlAlias ( %2 %3 ): the part serves several controls; name the control too</source>
         <translation>%1: ESD_TSREControlAlias ( %2 %3 ): część obsługuje kilka elementów sterowania; podaj też element</translation>
     </message>
     <message id="shapecontrols.alias.none">
-        <location filename="../src/tsre/trains/Eng.cpp" line="1546"/>
+        <location filename="../src/tsre/trains/Eng.cpp" line="1547"/>
         <source>%1: ESD_TSREControlAlias ( %2 %3 %4 ): no control of the cab uses that part</source>
         <translation>%1: ESD_TSREControlAlias ( %2 %3 %4 ): żaden element sterowania kabiny nie używa tej części</translation>
     </message>
     <message id="devicestart.preset.none">
-        <location filename="../src/tsre/ui/UiDeviceStart.cpp" line="64"/>
+        <location filename="../src/tsre/ui/UiDeviceStart.cpp" line="56"/>
         <source>A display&apos;s start names the preset %1, which the template has not (step left as it is).</source>
         <translation>Start wyświetlacza wskazuje wzorzec %1, którego szablon nie ma (krok bez zmian).</translation>
     </message>
     <message id="devicestart.end.none">
-        <location filename="../src/tsre/ui/UiDeviceStart.cpp" line="212"/>
+        <location filename="../src/tsre/ui/UiDeviceStart.cpp" line="204"/>
         <source>A display&apos;s &lt;start&gt; has no end: its app shows at %1 s (its last step&apos;s).</source>
         <translation>&lt;start&gt; wyświetlacza nie ma końca (end): aplikacja pojawia się po %1 s (po ostatnim kroku).</translation>
     </message>
     <message id="displays.power.none">
-        <location filename="../src/tsre/ui/UiRouteDisplays.cpp" line="461"/>
+        <location filename="../src/tsre/ui/UiRouteDisplays.cpp" line="485"/>
         <source>A cab display&apos;s Power names %1, which its vehicle does not publish: the display counts as on.</source>
         <translation>Power wyświetlacza w kabinie wskazuje %1, czego pojazd nie publikuje: wyświetlacz uznany za włączony.</translation>
     </message>
     <message id="displays.document.load">
-        <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="529"/>
+        <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="835"/>
         <source>The display document %1 did not load (its errors are in the log).</source>
         <translation>Dokument wyświetlacza %1 nie wczytał się (błędy są w dzienniku).</translation>
     </message>
     <message id="displays.picture.missing">
-        <location filename="../src/tsre/ui/UiRenderInterface.cpp" line="79"/>
+        <location filename="../src/tsre/ui/UiRenderInterface.cpp" line="108"/>
         <source>A picture in a UI document was not found or could not be read: %1</source>
         <translation>Nie znaleziono lub nie dało się odczytać obrazu w dokumencie interfejsu: %1</translation>
     </message>
     <message id="displays.document.path">
-        <location filename="../src/tsre/ui/UiRuntime.cpp" line="94"/>
+        <location filename="../src/tsre/ui/UiRuntime.cpp" line="78"/>
         <source>The display document %1: a path refused: %2.</source>
         <translation>Dokument wyświetlacza %1: odrzucona ścieżka: %2.</translation>
     </message>
     <message id="displays.document.message">
-        <location filename="../src/tsre/ui/UiRuntime.cpp" line="165"/>
+        <location filename="../src/tsre/ui/UiRuntime.cpp" line="154"/>
         <source>The display document %1: %2</source>
         <translation>Dokument wyświetlacza %1: %2</translation>
     </message>
     <message id="displays.shape.left.out">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="88"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="147"/>
         <source>Shape %1: a display (ESD_TSREDisplay) left out: %2.</source>
         <translation>Kształt %1: wyświetlacz (ESD_TSREDisplay) pominięty: %2.</translation>
     </message>
     <message id="displays.shape.document.path">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="95"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="163"/>
         <source>Shape %1: the display document %2 cannot be used: %3.</source>
         <translation>Kształt %1: nie można użyć dokumentu wyświetlacza %2: %3.</translation>
     </message>
     <message id="displays.shape.document.missing">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="98"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="166"/>
         <source>Shape %1: the display document %2 was not found.</source>
         <translation>Kształt %1: nie znaleziono dokumentu wyświetlacza %2.</translation>
     </message>
     <message id="displays.shape.image">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="104"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="172"/>
         <source>Shape %1: its display&apos;s Image %2 is not one of the shape&apos;s images; nothing shows it.</source>
         <translation>Kształt %1: Image %2 jego wyświetlacza nie jest żadnym z obrazów kształtu; nic go nie pokazuje.</translation>
     </message>
     <message id="displays.shape.hierarchy">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="107"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="175"/>
         <source>Shape %1: its display&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; the square hangs on its root.</source>
         <translation>Kształt %1: ShapeHierarchy %2 jego wyświetlacza nie jest żadną z macierzy kształtu; prostokąt wisi na jego korzeniu.</translation>
     </message>
     <message id="displays.shape.view.hierarchy">
-        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="122"/>
+        <location filename="../src/tsre/ui/UiShapeDisplays.cpp" line="153"/>
         <source>Shape %1: its camera&apos;s or mirror&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; it hangs on its root.</source>
         <translation>Kształt %1: ShapeHierarchy %2 jego kamery lub lusterka nie jest żadną z macierzy kształtu; wisi na jego korzeniu.</translation>
     </message>
@@ -19396,32 +19407,32 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Nie udało się zapisać archiwum: %1</translation>
     </message>
     <message id="characters.use.board">
-        <location filename="../src/tsre/characters/Character.cpp" line="822"/>
+        <location filename="../src/tsre/characters/Character.cpp" line="932"/>
         <source>Board</source>
         <translation>Wsiądź</translation>
     </message>
     <message id="characters.use.step.off">
-        <location filename="../src/tsre/characters/Character.cpp" line="824"/>
+        <location filename="../src/tsre/characters/Character.cpp" line="934"/>
         <source>Step off</source>
         <translation>Wysiądź</translation>
     </message>
     <message id="characters.use.drive">
-        <location filename="../src/tsre/characters/Character.cpp" line="851"/>
+        <location filename="../src/tsre/characters/Character.cpp" line="961"/>
         <source>Drive</source>
         <translation>Prowadź</translation>
     </message>
     <message id="characters.use.cab.out">
-        <location filename="../src/tsre/characters/Character.cpp" line="868"/>
+        <location filename="../src/tsre/characters/Character.cpp" line="978"/>
         <source>Get out</source>
         <translation>Wyjdź z kabiny</translation>
     </message>
     <message id="characters.use.cab.in">
-        <location filename="../src/tsre/characters/Character.cpp" line="870"/>
+        <location filename="../src/tsre/characters/Character.cpp" line="980"/>
         <source>Climb in</source>
         <translation>Wejdź do kabiny</translation>
     </message>
     <message id="characters.use.sit">
-        <location filename="../src/tsre/characters/Character.cpp" line="897"/>
+        <location filename="../src/tsre/characters/Character.cpp" line="1007"/>
         <source>Sit down</source>
         <translation>Usiądź</translation>
     </message>
@@ -19756,32 +19767,32 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>zostało %1</translation>
     </message>
     <message id="ui.explore.monitor.auto.signal">
-        <location filename="../src/explore/ExploreMonitor.cpp" line="87"/>
+        <location filename="../src/tsre/sim/SimulationTrackAhead.cpp" line="84"/>
         <source>Auto Signal</source>
         <translation>Auto Sygnał</translation>
     </message>
     <message id="ui.explore.monitor.end.path">
-        <location filename="../src/explore/ExploreMonitor.cpp" line="92"/>
+        <location filename="../src/tsre/sim/SimulationTrackAhead.cpp" line="89"/>
         <source>End Path</source>
         <translation>Koniec trasy</translation>
     </message>
     <message id="ui.explore.monitor.train.ahead">
-        <location filename="../src/explore/ExploreMonitor.cpp" line="96"/>
+        <location filename="../src/tsre/sim/SimulationTrackAhead.cpp" line="93"/>
         <source>TrainAhd</source>
         <translation>Pociąg przed</translation>
     </message>
     <message id="ui.explore.monitor.max.distance">
-        <location filename="../src/explore/ExploreMonitor.cpp" line="100"/>
+        <location filename="../src/tsre/sim/SimulationTrackAhead.cpp" line="97"/>
         <source>Max Dist</source>
         <translation>Maks. odl.</translation>
     </message>
     <message id="ui.explore.monitor.end.authority">
-        <location filename="../src/explore/ExploreMonitor.cpp" line="104"/>
+        <location filename="../src/tsre/sim/SimulationTrackAhead.cpp" line="101"/>
         <source>End Auth</source>
         <translation>Koniec zezw.</translation>
     </message>
     <message id="ui.explore.monitor.node">
-        <location filename="../src/explore/ExploreMonitor.cpp" line="110"/>
+        <location filename="../src/tsre/sim/SimulationTrackAhead.cpp" line="107"/>
         <source>Node</source>
         <translation>Węzeł</translation>
     </message>

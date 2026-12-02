@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <tsre/Game.h>
 #include <tsre/sim/SimulationCore.h>
+#include <tsre/sim/SimulationFrame.h>
 #include <tsre/sim/SimulationInput.h>
 #include <tsre/sim/SimulationTexts.h>
 #include <tsre/sim/TrackGeometry.h>
@@ -1856,6 +1857,34 @@ void checkTimetableShunting(const std::function<void(bool, const QString &)> &ch
               && t["R"]->shunting.empty(),
           "shunting moves from the commands (task 10): the runs ending coupling or transferring and the engine cut off "
           "(trains with shunting ranges: " + shuntingNames.join(", ") + ")");
+    // Task characters 04: every car an id of its train's number + 1 and its
+    // UiD, none repeated, none missing.
+    std::set<unsigned int> allIds;
+    bool idsAsMade = true;
+    for (const Sim::TrainPlan &plan : input->trains)
+        for (size_t k = 0; k < plan.vehicles.size(); ++k) {
+            const unsigned int id = plan.vehicles[k].id;
+            allIds.insert(id);
+            const int uid = plan.consist == "Loco" ? 0 : int(k);
+            idsAsMade = idsAsMade && id == Sim::CarId(unsigned(plan.id) + 1u, uid);
+        }
+    size_t carCount = 0;
+    for (const Sim::TrainPlan &plan : input->trains)
+        carCount += plan.vehicles.size();
+    check(idsAsMade && allIds.size() == carCount && !allIds.count(Sim::NoCar),
+          QString("car ids: each car its train's number + 1 and its UiD, %1 ids for %2 cars").arg(allIds.size()).arg(carCount));
+    const auto idsOf = [&](const QString &train) {
+        std::set<unsigned int> ids;
+        for (const Sim::Vehicle &v : t[train]->vehicles)
+            ids.insert(v.id);
+        return ids;
+    };
+    const auto joined = [](std::set<unsigned int> a, const std::set<unsigned int> &b) {
+        a.insert(b.begin(), b.end());
+        return a;
+    };
+    const auto firstId = [&](const QString &train) { return t[train]->vehicles.front().id; };
+    const auto lastId = [&](const QString &train) { return t[train]->vehicles.back().id; };
     Sim::SimulationCore core(input);
     std::map<std::pair<int, int>, double> first;
     while (core.time() < 9 * 3600 && !core.settled()) {
@@ -1863,6 +1892,52 @@ void checkTimetableShunting(const std::function<void(bool, const QString &)> &ch
         for (const Sim::TrainEvent &e : core.takeEvents())
             if (!first.count({e.train, int(e.kind)}))
                 first[{e.train, int(e.kind)}] = e.time;
+    }
+    {
+        const auto idsNow = [&](const QString &train) {
+            std::set<unsigned int> ids;
+            for (const Sim::Vehicle &v : core.vehiclesOf(t[train]->id))
+                ids.insert(v.id);
+            return ids;
+        };
+        // The cars on the track: each id once (a train gone off it, joined
+        // to another, keeps its last list).
+        std::set<unsigned int> after;
+        size_t carsAfter = 0;
+        const std::shared_ptr<const Sim::SimulationFrame> frame = Sim::MakeFrame(core);
+        for (const Sim::TrainFrame &train : frame->trains)
+            if (train.vehicles != nullptr && !train.fronts.empty()) {
+                carsAfter += train.vehicles->size();
+                for (const Sim::Vehicle &v : *train.vehicles)
+                    after.insert(v.id);
+            }
+        if (frame->standing != nullptr)
+            for (const Sim::StandingFrame &standing : *frame->standing)
+                if (!standing.gone) {
+                    carsAfter += standing.vehicles.size();
+                    for (const Sim::Vehicle &v : standing.vehicles)
+                        after.insert(v.id);
+                }
+        QStringList moves;
+        for (const QString &name : {"D", "DL", "X", "X2", "P", "G", "R", "TK", "S2", "TS", "SL"}) {
+            QStringList ids;
+            for (unsigned int id : idsNow(name))
+                ids << QString("%1:%2").arg(id / 65536u).arg(id % 65536u);
+            moves << name + "=" + ids.join(",");
+        }
+        check(idsNow("DL") == std::set<unsigned int>{firstId("D")} && idsNow("D") == std::set<unsigned int>{lastId("D")}
+                  && idsNow("X") == joined(idsOf("X"), idsOf("A")) && idsNow("X2") == joined(idsOf("X2"), idsOf("A2"))
+                  && idsNow("P") == joined(idsOf("P"), idsOf("SD"))
+                  && idsNow("G") == std::set<unsigned int>{firstId("G")}
+                  && idsNow("R") == joined(idsOf("R"), std::set<unsigned int>{lastId("G")})
+                  && idsNow("TK") == joined(idsOf("TK"), std::set<unsigned int>{lastId("S2")})
+                  && idsNow("S2") == std::set<unsigned int>{firstId("S2")}
+                  && idsNow("TS") == joined(idsOf("TS"), std::set<unsigned int>{lastId("SC")})
+                  && idsNow("SL") == std::set<unsigned int>{firstId("SC")} && after.size() == carsAfter,
+              QString("car ids kept through the run's shunting: $detach (D's engine in DL), $attach (A's in X, A2's in "
+                      "X2), $pickup (SD's in P), $transfer (G's carriage in R, S2's in TK, SC's in TS); %1 ids for the %2 "
+                      "cars on the track (%3)")
+                  .arg(after.size()).arg(carsAfter).arg(moves.join(" ")));
     }
     const auto when = [&](const QString &train, Sim::TrainEvent::Kind kind) {
         const auto found = first.find({t[train]->id, int(kind)});

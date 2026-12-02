@@ -48,6 +48,8 @@ public:
     // The node's length; -1 for a node not copied.
     float length(int node) const;
     int nodeCount() const { return copiedNodes; }
+    // The node numbers there are room for (0 to this, some not copied).
+    int nodeSlots() const { return int(nodes.size()); }
     // Bytes held.
     size_t memory() const;
 

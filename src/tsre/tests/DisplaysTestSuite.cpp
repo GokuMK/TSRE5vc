@@ -33,6 +33,9 @@
 #include <tsre/ui/UiViewSurfaces.h>
 #include <tsre/script/ScriptState.h>
 #include <tsre/Game.h>
+#include <tsre/math3d/GLMatrix.h>
+#include <tsre/ogl/GLUU.h>
+#include <tsre/ogl/OglObj.h>
 
 #include <RmlUi/Core.h>
 #include <rhi/qrhi.h>
@@ -49,6 +52,7 @@
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
 #include <QTemporaryDir>
+#include <QtMath>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -687,15 +691,35 @@ void checkViewsOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QS
         document.release(renderer);
     }
     {
-        // A mirror's placeholder: drawn once at its size (256 pixels along
-        // the glass's longer side), its colour bars at the top left, its
-        // grey ramp's white at the bottom right; freed when no one holds it.
+        // No placeholder unless asked for (the user 2026-12-01): a mirror's
+        // texture none until the renderer's view.
         Ui::ViewSurfaces surfaces;
         ShapeDisplays::Display block;
         block.kind = ShapeDisplays::Display::Kind::Mirror;
         block.name = "left";
         block.size[0] = 0.2f;
         block.size[1] = 0.3f;
+        Ui::ViewSurfaces::forceMode(Ui::ViewSurfaces::Mode::Views);
+        std::shared_ptr<Ui::ViewSurface> mirror = surfaces.make(block, {});
+        surfaces.prepare(renderer);
+        test.check(mirror->texture == 0 && !mirror->placeholder && mirror->version == 0,
+                   QString("a mirror shows no placeholder by default (texture %1)").arg(mirror->texture));
+        mirror.reset();
+        surfaces.prepare(renderer);
+        Ui::ViewSurfaces::forceMode(std::nullopt);
+    }
+    {
+        // A mirror's placeholder (TSRE_VIEW_SURFACES=placeholder): drawn once
+        // at its size (256 pixels along the glass's longer side), its colour
+        // bars at the top left, its grey ramp's white at the bottom right;
+        // freed when no one holds it.
+        Ui::ViewSurfaces surfaces;
+        ShapeDisplays::Display block;
+        block.kind = ShapeDisplays::Display::Kind::Mirror;
+        block.name = "left";
+        block.size[0] = 0.2f;
+        block.size[1] = 0.3f;
+        Ui::ViewSurfaces::forceMode(Ui::ViewSurfaces::Mode::Placeholders);
         std::shared_ptr<Ui::ViewSurface> mirror = surfaces.make(block, {});
         surfaces.prepare(renderer);
         const unsigned int texture = mirror->texture;
@@ -708,6 +732,7 @@ void checkViewsOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QS
         const bool once = mirror->version == 1;
         mirror.reset();
         surfaces.prepare(renderer);
+        Ui::ViewSurfaces::forceMode(std::nullopt);
         test.check(size == QSize(171, 256) && drawn && once && surfaces.count() == 0 && !f->glIsTexture(texture),
                    QString("OpenGL: a mirror's placeholder drawn once at its size (%1x%2), freed with its surface: "
                            "%3 %4")
@@ -717,6 +742,117 @@ void checkViewsOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QS
                                                                     size.height() - 3))));
     }
     f->glDeleteTextures(1, &red);
+}
+
+// An unlit square, half side h, across `axis` at `along` on it, its centre at
+// (a, b) on the other two axes in their order (x, y, z without `axis`).
+std::unique_ptr<OglObj> viewMarker(int axis, float along, float a, float b, float h, const float *colour) {
+    const int first = axis == 0 ? 1 : 0, second = axis == 2 ? 1 : 2;
+    const float offsets[4][2] = {{-h, -h}, {h, -h}, {h, h}, {-h, h}};
+    std::vector<float> vertices;
+    for (int index : {0, 1, 2, 0, 2, 3}) {
+        float p[3];
+        p[axis] = along;
+        p[first] = a + offsets[index][0];
+        p[second] = b + offsets[index][1];
+        vertices.insert(vertices.end(), p, p + 3);
+    }
+    auto object = std::make_unique<OglObj>();
+    object->setMaterial(colour[0], colour[1], colour[2]);
+    object->init(vertices.data(), int(vertices.size()), RenderItem::V, GL_TRIANGLES);
+    return object;
+}
+
+// The renderer's views (renderer task 53): a camera's and a mirror's request
+// drawn into textures (drawViews), each marker at the texel its request's own
+// matrices put it (its first row the view's top, its left the view's left; a
+// mirror's picture flipped as its projection is).
+void checkViewDrawingOpenGl(TokenTest::Suite &test, QOpenGLExtraFunctions *f) {
+    GLUU *gluu = GLUU::get();
+    gluu->initShader();
+    gluu->currentShader = gluu->shaders["StandardFog"];
+    QScopedValueRollback<float> fog(gluu->fogDensity, 0.0f);
+    QScopedValueRollback<int> shadows(Game::shadowsEnabled, 0);
+    gluu->currentShader->bind();
+    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    std::copy(black, black + 4, gluu->skyColor);
+    const float red[3] = {1, 0, 0}, green[3] = {0, 1, 0}, blue[3] = {0, 0, 1};
+    // The camera at (0, 1, 0) looking along +x, up +y (its right +z): red
+    // above ahead, green to its right, blue to its left.
+    QMatrix4x4 pose;
+    pose.translate(0.0f, 1.0f, 0.0f);
+    pose.rotate(90.0f, 0.0f, 1.0f, 0.0f);
+    ViewRequest camera;
+    Ui::ViewSurfaces::cameraMatrices(pose, 60.0f, 4.0f / 3.0f, 300.0f, camera);
+    camera.width = 64;
+    camera.height = 48;
+    // The mirror: glass 2 x 1 m at (0, 1, 0) facing +z (its texture's left at
+    // -x), the eye 3 m in front; red up and to the eye's right in front of
+    // it, green low on its left, blue in the middle far off.
+    QMatrix4x4 glass;
+    glass.translate(0.0f, 1.0f, 0.0f);
+    glass.scale(-2.0f, 1.0f, 1.0f);
+    const float eye[3] = {0.3f, 1.2f, 3.0f};
+    ViewRequest mirror;
+    const bool made = Ui::ViewSurfaces::mirrorMatrices(glass, eye, 200.0f, mirror);
+    mirror.width = 64;
+    mirror.height = 32;
+    struct Marker {
+        QVector3D centre;
+        int axis;
+        const float *colour;
+    };
+    const std::vector<Marker> cameraMarkers = {{{10.0f, 3.0f, 0.0f}, 0, red}, {{10.0f, 1.0f, 2.5f}, 0, green},
+                                               {{10.0f, 1.0f, -2.5f}, 0, blue}};
+    const std::vector<Marker> mirrorMarkers = {{{1.2f, 1.5f, 6.0f}, 2, red}, {{-1.0f, 0.7f, 5.0f}, 2, green},
+                                               {{0.0f, 1.0f, 30.0f}, 2, blue}};
+    std::vector<std::unique_ptr<OglObj>> objects;
+    for (const auto *markers : {&cameraMarkers, &mirrorMarkers})
+        for (const Marker &m : *markers) {
+            const float along = m.axis == 0 ? m.centre.x() : m.centre.z();
+            const float a = m.axis == 0 ? m.centre.y() : m.centre.x();
+            const float b = m.axis == 0 ? m.centre.z() : m.centre.y();
+            objects.push_back(viewMarker(m.axis, along, a, b, m.axis == 0 ? 0.6f : 0.15f * (1.0f + m.centre.z() / 10.0f),
+                                         m.colour));
+        }
+    OpenGL3Renderer renderer;
+    renderer.resetFrame();
+    renderer.setViewPosition(eye);
+    Mat4::identity(renderer.transform());
+    for (auto &object : objects)
+        object->pushRenderItem(renderer);
+    Renderer::ViewLimits limits;
+    limits.maxDistance = 1000.0f;
+    std::vector<ViewRequest> requests = {camera, mirror};
+    renderer.drawViews(requests, limits);
+    // Where a marker must be: its centre through the request's matrices.
+    const auto texel = [](const ViewRequest &r, const QVector3D &p, int &x, int &y) {
+        QMatrix4x4 view, projection;
+        std::copy(r.view, r.view + 16, view.data());
+        std::copy(r.projection, r.projection + 16, projection.data());
+        const QVector4D clip = projection * view * QVector4D(p, 1.0f);
+        x = std::clamp(int((clip.x() / clip.w() + 1.0f) * 0.5f * r.width), 0, r.width - 1);
+        y = std::clamp(int((1.0f - clip.y() / clip.w()) * 0.5f * r.height), 0, r.height - 1);
+    };
+    for (size_t k = 0; k < requests.size(); ++k) {
+        const ViewRequest &r = requests[k];
+        const std::vector<Marker> &markers = k == 0 ? cameraMarkers : mirrorMarkers;
+        const QByteArray rows = r.drawn && r.texture != 0 ? readGl(f, r.texture, 0, r.width, r.height) : QByteArray();
+        bool ok = !rows.isEmpty() && (k == 0 || made);
+        QString seen;
+        for (const Marker &m : markers) {
+            int x = 0, y = 0;
+            texel(r, m.centre, x, y);
+            const Pixel p = rows.isEmpty() ? Pixel{} : at(rows, r.width, x, y);
+            ok = ok && looks(p, int(m.colour[0] * 255), int(m.colour[1] * 255), int(m.colour[2] * 255));
+            seen += QString(" at %1,%2 %3").arg(x).arg(y).arg(text(p));
+        }
+        test.check(ok, QString("OpenGL: a %1's view drawn into its texture, each marker where its matrices put it "
+                               "(its top row first, its left left%2):%3")
+                               .arg(k == 0 ? "camera" : "mirror").arg(k == 0 ? "" : ", mirrored").arg(seen));
+        renderer.releaseUiTexture(r.texture);
+    }
+    objects.clear();
 }
 
 // A document's Lua reads its data model as `display` (the review of task
@@ -775,6 +911,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
     }
     QOpenGLExtraFunctions *f = context.extraFunctions();
     checkViewsOpenGl(test, f, viewPath);
+    checkViewDrawingOpenGl(test, f);
     checkLuaData(test, f, luaDataPath);
     {
         OpenGL3Renderer renderer;
@@ -1241,7 +1378,7 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
             "\tESD_TSRECamera ( Name ( \"rear-left\" ) ShapeHierarchy ( \"LUSTERKO_L\" ) Position ( -1.6 2.9 0.4 )\r\n"
             "\t\tRotation ( 0 180 0 ) Fov ( 50 ) Resolution ( 320 240 ) RefreshRate ( 0.1 ) Far ( 300 ) )\r\n"
             "\tESD_TSREMirror ( Name ( left ) ShapeHierarchy ( szybka ) Position ( 0 0 0.002 ) Size ( 0.22 0.33 0 ) Far ( 200 )\r\n"
-            "\t\tOutline ( -0.5 -0.5 0.5 -0.5 0.5 0.3 0.3 0.5 -0.5 0.5 ) )\r\n"
+            "\t\tOutline ( -0.5 -0.5 0.5 -0.5 0.5 0.3 0.3 0.5 -0.5 0.5 ) Aim ( 3 -2.5 ) )\r\n"
             "\tESD_TSREDisplay ( View ( \"rear-left\" ) Image ( \"monitor.ace\" ) )\r\n"
             "\tESD_TSREDisplay ( View ( rear-left ) Position ( 0 1 0 ) Size ( 0.3 0.2 0 ) )\r\n"
             "\tESD_TSRECamera ( Position ( 0 0 0 ) )\r\n"
@@ -1260,10 +1397,11 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
     const auto describe = [](const QVector<ShapeDisplays::Display> &list) {
         QStringList out;
         for (const ShapeDisplays::Display &d : list)
-            out << QString("%1 %2 %3 %4 %5 %6x%7 %8 %9 %10 %11 %12")
+            out << QString("%1 %2 %3 %4 %5 %6x%7 %8 %9 %10 %11 %12 %13 %14")
                            .arg(int(d.kind)).arg(d.name, d.view, d.hierarchy, d.image).arg(d.resolution[0])
                            .arg(d.resolution[1]).arg(double(d.fov)).arg(double(d.farthest))
-                           .arg(double(d.refreshSeconds)).arg(d.square).arg(d.outline.size());
+                           .arg(double(d.refreshSeconds)).arg(d.square).arg(d.outline.size())
+                           .arg(double(d.aim[0])).arg(double(d.aim[1]));
         return out.join(" | ");
     };
     bool fields = read.size() == 4;
@@ -1276,6 +1414,7 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
                 && mirror.kind == Kind::Mirror && mirror.name == "left" && mirror.square
                 && std::abs(mirror.size[0] - 0.22f) < 1e-6f && mirror.farthest == 200.0f
                 && mirror.outline.size() == 10 && std::abs(mirror.outline[5] - 0.3f) < 1e-6f
+                && mirror.aim[0] == 3.0f && mirror.aim[1] == -2.5f && camera.aim[0] == 0.0f
                 && camera.outline.isEmpty()
                 && onImage.kind == Kind::View && onImage.view == "rear-left" && onImage.image == "monitor.ace"
                 && !onImage.square && onSquare.kind == Kind::View && onSquare.square
@@ -1402,6 +1541,36 @@ void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
                QString("a mirror's view: each texel shows what the eye sees through its place on the glass, a "
                        "corner the texture's corner (%1 %2), the near plane the glass's, the picture flipped; none "
                        "from behind:").arg(corner.x()).arg(corner.y()) + where);
+
+    // The glass turned 10 degrees in its housing (Aim): the eye reflected in
+    // the turned plane, the picture still on the glass. Its centre shows the
+    // ray from the eye reflected there (turned 20 degrees from the glass's
+    // own); a point lands where the line from that reflected eye crosses
+    // the glass; the near plane and the clip the glass's own.
+    const float turn = qDegreesToRadians(10.0f);
+    const QVector3D aimed(std::sin(turn), 0.0f, std::cos(turn));
+    const QVector3D centre(0.0f, 1.0f, 0.0f), eyeAt(eye[0], eye[1], eye[2]);
+    const QVector3D turnedEye = eyeAt - 2.0f * QVector3D::dotProduct(eyeAt - centre, aimed) * aimed;
+    ViewRequest turned;
+    bool turnedLands = Ui::ViewSurfaces::mirrorMatrices(glass, eye, 200.0f, turned, &aimed);
+    const QVector3D incoming = (centre - eyeAt).normalized();
+    const QVector3D outgoing = incoming - 2.0f * QVector3D::dotProduct(incoming, aimed) * aimed;
+    const QVector3D middle = project(turned, centre + 50.0f * outgoing);
+    for (const QVector3D &p : {QVector3D(1.5f, 0.5f, 6.0f), QVector3D(-2.0f, 2.0f, 1.0f)}) {
+        const QVector3D ndc = project(turned, p);
+        const float u = (ndc.x() + 1.0f) * 0.5f, v = (1.0f - ndc.y()) * 0.5f;
+        const QVector3D onGlass = glass.map(QVector3D(0.5f - u, 0.5f - v, 0.0f));
+        const float t = -turnedEye.z() / (p.z() - turnedEye.z());
+        turnedLands = turnedLands && (onGlass - (turnedEye + t * (p - turnedEye))).length() < 1e-3f;
+    }
+    const bool turnedAway = std::acos(std::clamp(QVector3D::dotProduct(outgoing, (centre - reflected).normalized()),
+                                                 -1.0f, 1.0f)) > qDegreesToRadians(19.0f);
+    test.check(turnedLands && turnedAway && std::abs(middle.x()) < 1e-3f && std::abs(middle.y()) < 1e-3f
+                       && (QVector3D(turned.eye[0], turned.eye[1], turned.eye[2]) - turnedEye).length() < 1e-4f
+                       && std::abs(turned.nearest + turnedEye.z()) < 1e-4f && std::abs(turned.plane[2] - 1.0f) < 1e-5f,
+               QString("a mirror's glass turned 10 degrees in its housing (Aim): its centre shows the ray reflected "
+                       "in the turned glass (%1 %2), each texel still on the glass, the near plane and the clip the "
+                       "glass's").arg(middle.x()).arg(middle.y()));
 
     // The registry: a camera by name, its owner's first, then its train's
     // nearest car's; a Train display's (car -1) its first car's; a placed

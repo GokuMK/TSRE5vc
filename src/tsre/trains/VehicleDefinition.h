@@ -32,6 +32,10 @@ struct VehicleDefinition {
         // The shape's file (files()).
         QString path;
         float offset[3] = {0.0f, 0.0f, 0.0f};
+        // A MaSzyna low-poly interior (`lowpolyinterior:`): inside the car's
+        // shell, so from outside its glass lies behind the car's own (Eng
+        // sorts it so, RenderQueue::setBlendedBehind).
+        bool interior = false;
     };
     // Its Open Rails 3D cab (ORTS3DCab, ORTSAlternate3DCabViewPoints in the
     // Wagon section; the user's 2026-10-23): the shape files named, in

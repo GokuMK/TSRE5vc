@@ -61,6 +61,8 @@ unsigned int moveToEvicted(unsigned int handle, unsigned int evictedHandle);
 // a shape's textures are.
 // Returns 0 when there is no QRhi.
 unsigned int createTarget(int width, int height);
+// The same in half floats (RGBA16F) when asked (a view's, renderer task 53).
+unsigned int createTarget(int width, int height, bool halfFloats);
 // A texture sampled as stored, without filtering or mipmaps: one byte
 // (R8) or four floats (RGBA32F) per texel, rows tightly packed.
 unsigned int createData(int width, int height, bool floats, const QByteArray &data);

@@ -73,6 +73,14 @@ public:
     virtual void command(int train, int vehicle, const Message &message) = 0;
     virtual void hear(const std::vector<int> &trains) = 0;
     virtual void setCrossings(const std::vector<SimulationCore::CrossingParameters> &list) = 0;
+    // A command for this view's player's character (task characters 04),
+    // its slot in the command. Alone the local player's; a server's run's
+    // through the wire in task server 07 (nothing until then: the character
+    // is the view's alone there).
+    virtual void character(const CharacterCommand &) {}
+    // The player this view is: its characters' owner in the frames (alone
+    // the local player, empty).
+    virtual QString player() const { return QString(); }
 
     // The latest frame of the run, null before its first (drawn each time;
     // its publishedNs on this view's clock).
@@ -122,6 +130,7 @@ public:
     void leave(int train) override { own.leave(train); }
     void command(int train, int vehicle, const Message &message) override { own.command(train, vehicle, message); }
     void hear(const std::vector<int> &trains) override { own.hear(trains); }
+    void character(const CharacterCommand &command) override { own.character(QString(), command); }
     void setCrossings(const std::vector<SimulationCore::CrossingParameters> &list) override {
         own.setCrossings(list);
     }

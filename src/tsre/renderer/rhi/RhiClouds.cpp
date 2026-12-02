@@ -2302,7 +2302,46 @@ void RhiRenderer::applySecondaryClouds() {
         applyViewClouds(environmentClouds[face], TargetEnvironment, target, face, EnvironmentPreset.pixels,
                         EnvironmentPreset.steps, EnvironmentPreset.lightSteps, EnvironmentPasses,
                         face == 0 ? nullptr : &first);
+    } else if (currentTarget == TargetViewSurface) {
+        // A camera's or a mirror's (renderer task 53): the cube's preset,
+        // each view its own history (drawn every few frames, its own camera).
+        // TSRE_VIEW_CLOUDS=0: none (to measure).
+        static const bool viewCloudsOn = qEnvironmentVariable("TSRE_VIEW_CLOUDS") != "0";
+        const auto target = viewTargets.find(drawingViewTexture);
+        if (!viewCloudsOn || viewCloudsApplied || target == viewTargets.end())
+            return;
+        viewCloudsApplied = true;
+        // The views share the owner's pipelines: without it, all made again.
+        const auto owner = viewClouds.find(viewCloudsOwner);
+        if (owner == viewClouds.end() || owner->second.march == nullptr) {
+            releaseViewClouds();
+            viewCloudsOwner = drawingViewTexture;
+        }
+        CloudView &v = viewClouds[drawingViewTexture];
+        const CloudView *share = viewCloudsOwner == drawingViewTexture ? nullptr : &viewClouds[viewCloudsOwner];
+        applyViewClouds(v, TargetViewSurface, target->second, 0, EnvironmentPreset.pixels, EnvironmentPreset.steps,
+                        EnvironmentPreset.lightSteps, EnvironmentPasses, share);
     }
+}
+
+void RhiRenderer::releaseViewClouds(unsigned int handle) {
+    if (handle == 0 || handle == viewCloudsOwner) {
+        // The owner's pipelines go: the others' with them.
+        for (auto &entry : viewClouds)
+            if (entry.first != viewCloudsOwner)
+                releaseCloudView(entry.second);
+        auto owner = viewClouds.find(viewCloudsOwner);
+        if (owner != viewClouds.end())
+            releaseCloudView(owner->second);
+        viewClouds.clear();
+        viewCloudsOwner = 0;
+        return;
+    }
+    auto found = viewClouds.find(handle);
+    if (found == viewClouds.end())
+        return;
+    releaseCloudView(found->second);
+    viewClouds.erase(found);
 }
 
 void RhiRenderer::applyViewClouds(CloudView &v, int target, const Attachments &attachments, int colorLayer,
@@ -2431,9 +2470,11 @@ void RhiRenderer::releaseMainCloudView() {
 
 void RhiRenderer::releaseCloudBuffers() {
     CloudResources &c = cloudResources;
-    // The reflection's and the cube's resource sets hold the shared maps.
+    // The reflection's, the cube's and the views' resource sets hold the
+    // shared maps.
     releaseCloudView(reflectionClouds);
     releaseEnvironmentClouds();
+    releaseViewClouds();
     releaseCloudView(c);
     dropLater(c.coverPipeline);
     dropLater(c.shadowPipeline);

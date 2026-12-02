@@ -91,6 +91,11 @@ void RemoteSimulationLink::command(int train, int vehicle, const Message &messag
         sendRecord(Wire::Kind::Command, Wire::EncodeCommand(run, train, vehicle, message), true);
 }
 
+void RemoteSimulationLink::character(const CharacterCommand &command) {
+    if (exists())
+        sendRecord(Wire::Kind::Character, Wire::EncodeCharacter(run, command), false);
+}
+
 void RemoteSimulationLink::hear(const std::vector<int> &trains) {
     if (!exists() || trains == heard)
         return;

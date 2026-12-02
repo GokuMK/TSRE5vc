@@ -51,6 +51,11 @@ struct Display {
     // left at +x, its top at +y); the mirror drawn in that shape, its view
     // the square's. Empty: the square.
     QVector<float> outline;
+    // A mirror's glass turned in its housing (Aim ( x y ), the user's
+    // 2026-12-01: a model whose mirror arm does not turn): degrees about the
+    // square's own x, then its own y, as its Rotation turns it. The square
+    // stays where it is; the plane it reflects in turns.
+    float aim[2] = {0.0f, 0.0f};
     // The .rml file as written: in the documents folder (documentsFolder),
     // or from a root (documentFile).
     QString document;

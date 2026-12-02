@@ -397,6 +397,44 @@ void testLevels(TokenTest::Suite &test) {
     test.check(model->levelParts.size() == 3 && count(0) == 2 && count(1) == 2 && count(2) == 1, "each level's parts");
 }
 
+void testShadows(TokenTest::Suite &test) {
+    // A load under its shadow (rs_v2's rosomak.e3d: `cien` the root, moved
+    // 1.3 m up, the load its child), a lamp's ring beside it, then the
+    // pack's other shadows' names and words holding `cien`.
+    const QList<QByteArray> names = {"Cien", "load", "pierscien_lamp01", "cien001", "cien-s", "CIE", "Shadow",
+                                     "cienki", "napiecienast", "shadows"};
+    QList<Record> list;
+    for (int i = 0; i < names.size(); ++i) {
+        Record r;
+        r.name = i;
+        r.vertexCount = 3;
+        r.next = i + 1 < names.size() ? i + 1 : 0;
+        list << r;
+    }
+    list[0].flags = 0x8010;
+    list[0].matrix = 0;
+    list[0].child = 1;
+    list[0].next = 3;
+    list[1].next = 2;
+    list[2].next = 0;
+    auto model = parsed(file({records(list), chunk("VNT2", triangle(0.0f, true)), chunk("TRA0", matrix(0.0f, 1.3f, 0.0f)),
+                              chunk("NAM0", strings(names))}));
+    test.check(model != nullptr && model->parts.size() == size_t(names.size()), "shadows: read");
+    if (model == nullptr || model->levelParts.size() != 1)
+        return;
+    QStringList drawn;
+    for (int part : model->levelParts[0])
+        drawn << model->names.value(model->parts[size_t(part)].name);
+    drawn.sort();
+    test.check(drawn == QStringList({"cienki", "load", "napiecienast", "pierscien_lamp01", "shadows"}),
+               "a level leaves out the shadows, keeps the rest: " + drawn.join(' '));
+    const int shadow = model->byName.value("cien", -1);
+    const int load = model->byName.value("load", -1);
+    test.check(shadow >= 0 && model->parts[size_t(shadow)].fakeShadow, "the shadow kept as a part, marked");
+    test.check(load >= 0 && model->parts[size_t(load)].parent == shadow && near(model->parts[size_t(load)].world[13], 1.3f),
+               "its child drawn through its matrix");
+}
+
 void testSections(TokenTest::Suite &test) {
     // Under the root: cab1 holding driver, Cab2, przedzial01, przedzial02,
     // przedzial04 (after a gap), korytarz1 (a chain from 1), lamp.
@@ -516,6 +554,7 @@ int TsreTests::runE3dFileSuite(bool verbose) {
     testNames(test);
     testPartValues(test);
     testLevels(test);
+    testShadows(test);
     testSections(test);
     testRefused(test);
     testCache(test);

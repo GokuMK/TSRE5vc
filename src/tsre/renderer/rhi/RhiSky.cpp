@@ -312,7 +312,8 @@ void RhiRenderer::hazeParameters(float *out) const {
 
 bool RhiRenderer::skyFor(int which) const {
     return sky.physical && skyInverseValid[which]
-            && (which == TARGET_VIEW || which == TargetEnvironment || which == TargetReflection);
+            && (which == TARGET_VIEW || which == TargetEnvironment || which == TargetReflection
+                || which == TargetViewSurface);
 }
 
 bool RhiRenderer::createSkyResources() {

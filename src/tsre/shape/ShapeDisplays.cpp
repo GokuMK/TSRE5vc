@@ -79,6 +79,8 @@ void field(Display &display, const QString &name, Values &values) {
         display.farthest = values.number();
     } else if (name == "outline") {
         display.outline = values.rest();
+    } else if (name == "aim") {
+        numbers(values, display.aim, 2);
     } else if (name == "name") {
         display.name = values.string().trimmed();
     } else if (name == "image") {
@@ -250,6 +252,11 @@ bool blockKind(const QString &name, Display::Kind &kind) {
 void mirror(Display &display) {
     ShapeAxes::mirrorPoint(display.position);
     ShapeAxes::mirrorRotation(display.rotation);
+    // A turn as the Rotation's (about x, then y).
+    float aim[3] = {display.aim[0], display.aim[1], 0.0f};
+    ShapeAxes::mirrorRotation(aim);
+    display.aim[0] = aim[0];
+    display.aim[1] = aim[1];
 }
 
 QVector<Display> read(const SFileDetail::Node &shape, QStringList *problems) {

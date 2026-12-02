@@ -42,7 +42,9 @@ uniform float emissiveScale;
 // alpha, 16384 glass (blended: alpha covers the diffuse light only).
 // MaSzyna's materials (task maszyna 04): 32768 the metallic-roughness map is
 // a specgloss map, R specular strength, G gloss, B metalness (its *_specgloss
-// shaders): roughness 1 - G, the specular strength times R.
+// shaders): roughness 1 - G, the specular strength times R. 65536 (with
+// 16384) MaSzyna's glass: alpha its darkness, dimming its reflection as much
+// as what lies behind (RenderItem::Pbr::darkGlass).
 uniform int pbrTextures;
 // Bit per map (RenderItem::Pbr::Map order) read with the second texture coordinates.
 uniform int pbrTexCoords;
@@ -274,6 +276,9 @@ vec4 pbrShade() {
     // Glass: its paint and dirt cover as alpha says; its reflection is added
     // whole, and the coverage made up at the end.
     bool glass = (pbrTextures & 16384) != 0 && pbrBlend != 0;
+    // Dark glass (MaSzyna's): its reflection through as much as the light
+    // from behind, 1 - alpha; others reflect whole.
+    float reflectionShare = glass && (pbrTextures & 65536) != 0 ? 1.0 - alpha : 1.0;
     metallic = clamp(metallic, 0.0, 1.0);
     roughness = clamp(roughness, 0.03, 1.0);
 
@@ -471,13 +476,13 @@ vec4 pbrShade() {
     // of it (reflectionOcclusion).
     vec3 environment = diffuseEnvironment * occlusion
             + reflected * environmentBrdf(f0, f90, roughness, nDotV)
-            * reflectionOcclusion(occlusion, nDotV, roughness, r, geometricNormal);
+            * reflectionOcclusion(occlusion, nDotV, roughness, r, geometricNormal) * reflectionShare;
     if (coat > 0.0) {
         vec3 coatR = reflect(-v, coatNormal);
         vec3 coatReflected = environmentRadiance(coatR, coatRoughness);
         environment = environment * (1.0 - coatFresnel)
                 + coat * coatReflected * environmentBrdf(vec3(0.04), coatRoughness, coatNDotV)
-                * reflectionOcclusion(occlusion, coatNDotV, coatRoughness, coatR, geometricNormal);
+                * reflectionOcclusion(occlusion, coatNDotV, coatRoughness, coatR, geometricNormal) * reflectionShare;
     }
 #ifdef TSRE_RHI
     environment *= skyAmbient(shade);
@@ -511,8 +516,8 @@ vec4 pbrShade() {
     // Glass: what it reflects hides what lies behind as much as it reflects
     // (Fresnel), and a highlight brighter than that as much as it shines.
     if (glass) {
-        float reflectance = clamp(luminance(environmentBrdf(f0, f90, roughness, nDotV)) + coatFresnel,
-                                  0.0, 1.0);
+        float reflectance = clamp((luminance(environmentBrdf(f0, f90, roughness, nDotV)) + coatFresnel)
+                                          * reflectionShare, 0.0, 1.0);
         float covered = clamp(max(alpha + (1.0 - alpha) * reflectance, luminance(color)), alpha, 1.0);
         color /= max(covered, 1e-3);
         alpha = covered;

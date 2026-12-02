@@ -211,7 +211,8 @@ Later, not designed yet:
   Explore mode, as a temporary place. The editor's other mouse moves keep
   `core.camera.mouseSensitivity`.
 - **Multiplayer:** a server's address and login, then joining a run's
-  train (server tasks 06 and 07).
+  train (server tasks 06 and 07). After the server's task 07 works (the
+  user, 2026-12-01).
 - **`--explore` with an activity or timetable file** (the user: later); it
   replaces `--play --file` (question 2).
 - **Map layers in a run:** RmlUi toggles for them (the editor's are in its

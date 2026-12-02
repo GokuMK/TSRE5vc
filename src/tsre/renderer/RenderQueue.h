@@ -128,6 +128,13 @@ public:
         currentLampStatic = lampStatic;
         currentLampOwner = owner;
     }
+    // Whether following submissions move on their own, without a car
+    // (people, task renderer 54): the lamps' cached maps cannot hold them, so
+    // the lamps reaching them draw them each frame, over their maps in tiles
+    // (as the moving cars, task 46 A) and into the trains' head lamps' maps.
+    // A new frame turns it off.
+    void setLampMoving(bool moving) { currentLampMoving = moving; }
+    bool lampMovingEnabled() const { return currentLampMoving; }
     // A train's car as boxes (task renderer 46 A): its world-to-box matrix
     // (three rows of a 3 x 4, the box to [-1, 1] cubed), its bounding
     // sphere and the car (the lamps whose maps hold it standing leave its
@@ -235,6 +242,12 @@ public:
     // fills light only then (task renderer 46 C). A new frame turns it off.
     void setViewerInside(bool inside) { currentViewerInside = inside; }
     bool viewerInside() const { return currentViewerInside; }
+    // Blended packets submitted after it sorted this much farther (metres,
+    // back to front): a MaSzyna car's low-poly interior seen from outside,
+    // its glass behind the car's own whatever their pivots (the user,
+    // 2026-12-01: the Impuls's cab door over its windscreen). A new frame
+    // sets 0.
+    void setBlendedBehind(float metres) { currentBlendedBehind = metres; }
     // A shape asked for here is still loading: with shadow casting on, its
     // place (the transform's) is kept for the frame, so a cached shadow map
     // reaching it knows it misses a caster (task renderer 37). A new frame
@@ -258,6 +271,7 @@ protected:
     quint64 lampOnlySignatureSum = 0;
     bool currentLampStatic = false;
     const void *currentLampOwner = nullptr;
+    bool currentLampMoving = false;
     std::vector<CarBox> carBoxList;
     std::vector<ShadowObject> shadowObjects;
     std::vector<ShadowObject> standingCars;
@@ -266,6 +280,7 @@ protected:
     bool currentLightsShown = true;
     bool currentLightsOn = true;
     bool currentViewerInside = false;
+    float currentBlendedBehind = 0.0f;
     std::vector<std::array<float, 3>> waitingShapes;
 
 private:

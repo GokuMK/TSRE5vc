@@ -18,6 +18,7 @@
 #include <QOpenGLShaderProgram>
 #include <QImage>
 #include <QPainter>
+#include <algorithm>
 #include <QPainterPath>
 
 void PaintTexLib::run() {
@@ -36,10 +37,16 @@ void PaintTexLib::run() {
     QColor color;
     QColor colorOutline;
     colorOutline.setRgb(0,0,0);
+    // bg:#AARRGGBB: a rounded box behind the text, the text's width (task
+    // server 07: players' names on a darker half-transparent box).
+    QColor background;
     
     for(int i = 1; i < data.length()-1; i++){
         if(data[i].split(":").first() == "color"){
             color = QColor::fromString(data[i].split(":").last());
+        }
+        if(data[i].split(":").first() == "bg"){
+            background = QColor::fromString(data[i].split(":").last());
         }
         if(data[i].split(":").first() == "ocolor"){
             colorOutline = QColor::fromString(data[i].split(":").last());
@@ -89,6 +96,17 @@ void PaintTexLib::run() {
     if(cells > 0 && cellWidth > 0)
         font.setPixelSize(32*resM);
     p.setFont(font);
+    if(background.isValid() && background.alpha() > 0 && !(cells > 0 && cellWidth > 0)){
+        QFontMetrics fm(font);
+        const int boxH = h;
+        const int boxW = std::min(w, fm.horizontalAdvance(val) + boxH / 2);
+        p.setRenderHint(QPainter::RenderHint::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        p.setBrush(background);
+        p.drawRoundedRect(QRectF((w - boxW) / 2.0, 0.0, boxW, boxH), boxH * 0.3, boxH * 0.3);
+        p.setBrush(Qt::NoBrush);
+        p.setRenderHint(QPainter::RenderHint::Antialiasing, false);
+    }
     QPen spen(color);
     QPen apen(colorOutline);
     apen.setWidth(3);

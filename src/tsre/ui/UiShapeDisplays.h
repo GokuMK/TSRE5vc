@@ -73,8 +73,9 @@ public:
     // (about x, then y, then z) and size. It faces +z (its readers' side),
     // its face an MSTS square's on every model (task shapes 20): its x
     // flipped on a model of glTF axes, as an S file's root flips it.
+    // `aimed`: a mirror's glass turned by its Aim after the square's turn.
     static QMatrix4x4 squareMatrix(const ComplexShape &shape, unsigned int stateId, int part,
-                                   const ::ShapeDisplays::Display &display);
+                                   const ::ShapeDisplays::Display &display, bool aimed = false);
 
     const std::vector<::ShapeDisplays::Display> &definitions() const { return blocks; }
     const std::vector<std::shared_ptr<DisplayDocument>> &documents() const { return docs; }
@@ -151,10 +152,15 @@ private:
     ViewSurfaces *registry = nullptr;
     // Per display: the texture given to the state, a square's item (its
     // producer's) and the part it hangs on (-1 the root; -2 not found yet).
+    // The square's matrix here, the same pointer each frame: motion blur
+    // knows a part by it (QueueRenderer::motionOf), and a matrix from the
+    // frame's storage made the square new each frame, blurred by the
+    // camera's motion as still world on a moving car (renderer task 53).
     struct Shown {
         unsigned int texture = 0;
         RenderItem *square = nullptr;
         int part = -2;
+        float matrix[16] = {};
     };
     std::vector<Shown> shown;
 };

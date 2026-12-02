@@ -2013,8 +2013,13 @@ void Eng::pushRenderItemBetween(RenderQueue &queue, const float *playerT, quint3
             const unsigned int state = freightState(i, freight);
             hideParts(freight, state, hidden);
             lightCabClasses(freight, state);
+            // A low-poly interior seen from outside: its glass behind the car's own
+            // (RenderQueue::setBlendedBehind).
+            queue.setBlendedBehind(definition->freightAnims[i].interior && !queue.viewerInside()
+                                           ? std::max(definition->size[2], 10.0f) : 0.0f);
             if (ShapeLod::apply(*freight, state, place))
                 freight->pushRenderItem(queue, selectionId, state);
+            queue.setBlendedBehind(0.0f);
             queue.popTransform();
         }
     }

@@ -42,5 +42,20 @@ int TsreTests::runPaintTexSuite(bool verbose) {
                "outline retains its independent color");
     delete[] outlined.imageData;
     outlined.imageData = nullptr;
+    // A box behind the text (task server 07: players' names): its colour at
+    // its alpha round the text, the text opaque over it, the texture's ends
+    // beyond the box transparent.
+    Texture boxed("Wagon.size:8.color:#ffffff.bg:#8c000000.:paintTex");
+    PaintTexLib boxPainter;
+    boxPainter.texture = &boxed;
+    boxPainter.run();
+    bool boxPixel = false;
+    for (int i = 0; i + 3 < boxed.imageSize; i += 4)
+        boxPixel = boxPixel || (boxed.imageData[i] == 0 && boxed.imageData[i + 1] == 0 && boxed.imageData[i + 2] == 0
+                                && boxed.imageData[i + 3] >= 0x86 && boxed.imageData[i + 3] <= 0x92);
+    test.check(boxPixel && hasOpaqueColor(boxed, QColor(255, 255, 255)) && boxed.imageData[3] == 0,
+               "a box behind the text: half transparent round the text, the text opaque, the ends transparent");
+    delete[] boxed.imageData;
+    boxed.imageData = nullptr;
     return test.finish();
 }

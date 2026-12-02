@@ -883,8 +883,9 @@ void E3dShape::addPacket(PacketSet &set, int part, const Material *material, int
         item->pbr.metallicRoughnessLayout = RenderItem::Pbr::MetallicRoughness::SpecGloss;
         item->pbr.textures[RenderItem::Pbr::MAP_OCCLUSION] = -1;
     }
-    if (blended && p.name >= 0 && model->names[p.name].compare(QLatin1String("cien"), Qt::CaseInsensitive) == 0)
-        item->pbr.glass = false;
+    // Its alpha the glass's darkness: what it reflects dimmed with what lies
+    // behind it (RenderItem::Pbr::darkGlass).
+    item->pbr.darkGlass = item->pbr.glass;
     if (source != nullptr && (source->clampS || source->clampT))
         for (int map : {int(RenderItem::Pbr::MAP_BASE_COLOR), int(RenderItem::Pbr::MAP_NORMAL)}) {
             item->pbr.wrap[map][0] = source->clampS ? GlClampToEdge : 0;

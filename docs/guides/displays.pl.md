@@ -621,6 +621,7 @@ ESD_TSREDisplay (
 | `ShapeHierarchy`, `Position`, `Rotation` | `Position` wymagane | `Position` wymagane | Jak w kwadracie (rozdział 4). Kamera patrzy tam, gdzie zwrócony jest kwadrat (+z po obrocie), jej góra to +y. Szyba lusterka to kwadrat, odbijający po stronie, w którą jest zwrócony. Oba poruszają się ze swoją macierzą: składane ramię zabiera je ze sobą. |
 | `Size` | | Wymagane | Szerokość i wysokość szyby w metrach (trzecia wartość 0). |
 | `Outline` | | Opcjonalne | Kształt szyby, gdy nie jest całym kwadratem (zaokrąglone albo ścięte rogi lusterka): kolejne narożniki jej krawędzi, pary `x y` we własnych jednostkach kwadratu, od -0.5 do 0.5 (+x to lewa strona obrazu, jak tekstura kwadratu; +y jego góra), w dowolnym kierunku, co najmniej trzy. Lusterko jest rysowane w tym kształcie, a jego widok nadal jest widokiem kwadratu. |
+| `Aim` | | Opcjonalne | Szyba obrócona w obudowie, `x y` w stopniach: wokół własnej osi x kwadratu, potem jego osi y, tak jak obraca go `Rotation`. Kwadrat zostaje na modelu; obraca się tylko to, co lusterko odbija, o dwukrotność kąta. Dla modelu, którego ramię lusterka nie ustawia szyby w stronę maszynisty: kilka stopni. |
 | `Fov` | Opcjonalne, 60 | | Pionowy kąt widzenia kamery w stopniach. |
 | `Resolution` | Opcjonalne, 512 × 384 | Opcjonalne, 256 pikseli wzdłuż dłuższego boku szyby | Obraz w pikselach. |
 | `RefreshRate` | Opcjonalne | | Sekundy między obrazami kamery (`0.066`: 15 na sekundę); bez niego: tak często, jak pozwala budżet klatki. |
@@ -637,19 +638,25 @@ Pokazywanie kamery:
   wagonu w jego pociągu: monitor w kabinie pokazuje kamery na innych
   członach jednostki.
 
-Lusterka idą za Ustawienia → Renderowanie → Odbicia: przy wyłączonych
-odbiciach lusterko pokazuje własną szybę modelu.
+Lusterka idą za Ustawienia → Renderowanie → Odbicia → Renderuj mapę
+otoczenia: gdy jest wyłączona, lusterko pokazuje własną szybę modelu.
 
-Każda klatka rysuje najwyżej jedno lusterko (przed okiem, w promieniu
-40 m) i jedną kamerę (pokazaną w tej klatce, gdy minie jej
-`RefreshRate`), najdłużej czekające najpierw.
+Oba renderery rysują widoki: niebo, teren i obiekty tak, jak pokazuje je
+główny widok (a z QRhi także chmury, tak jak ma je mapa otoczenia). Każda
+klatka rysuje jeden widok, lusterka i kamery razem, najdłużej czekający
+najpierw: lusterko w promieniu 40 m, którego szyba jest zwrócona do oka,
+kamerę, gdy obraz, który ją pokazuje, jest na ekranie i minął jej
+`RefreshRate`. Na razie widoki biorą wartości mapy otoczenia: rozmiar jej
+ściany wzdłuż dłuższego boku widoku, jej odległość obiektów i jej
+ograniczenia; `Resolution` (zachowane proporcje) i `Far` to zalecenia na
+później.
 
-Dopóki renderery TSRE nie rysują widoków (zadanie renderera), każda
-kamera i lusterko pokazuje obraz zastępczy: paski kolorów, nazwę,
-`camera` albo `mirror`. To wystarczy, by je ustawić i rozplanować
-monitory. Do testów `TSRE_VIEW_SURFACES=placeholder` zostawia obrazy
-zastępcze, a `TSRE_VIEW_SURFACES=off` pomija kamery i lusterka.
+Przed pierwszym widokiem kamery albo lusterka nic nie jest pokazywane:
+szyba lusterka jest szybą modelu, a monitor pokazuje własny obraz. Do
+ustawiania kamer i lusterek `TSRE_VIEW_SURFACES=placeholder` pokazuje
+obrazy zastępcze zamiast widoków: paski kolorów, nazwę, `camera` albo
+`mirror`. `TSRE_VIEW_SURFACES=off` pomija kamery i lusterka.
 
-Jeszcze nie: kamery na trasie (monitory na peronach), bliższe spojrzenie
-(E) na monitor i dotyk, lusterka znalezione w modelu bez `.sd`
-(MaSzyny).
+Jeszcze nie: blask lamp w widokach, kamery na trasie (monitory na
+peronach), bliższe spojrzenie (E) na monitor i dotyk, lusterka
+znalezione w modelu bez `.sd` (MaSzyny).

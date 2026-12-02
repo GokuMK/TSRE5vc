@@ -289,6 +289,9 @@ void QueueRenderer::queueInstance(RenderItem *packet, const float *matrix,
         instance.dynamicShadow = shadowDynamic || (animated && !currentLampStatic);
         instance.lampStatic = !instance.dynamicShadow || currentLampStatic;
         instance.lampOwner = currentLampOwner;
+        instance.lampMoving = currentLampMoving && instance.dynamicShadow && !instance.lampStatic
+                && currentLampOwner == nullptr;
+        lampMovingQueued += instance.lampMoving ? 1 : 0;
         instance.vegetation = vegetationInstance(packet, animated, currentLayer);
         shadowOnlyInstances.push_back(instance);
         queuedPackets++;
@@ -314,6 +317,9 @@ void QueueRenderer::queueInstance(RenderItem *packet, const float *matrix,
     instance.vegetation = vegetationInstance(packet, animated, currentLayer);
     instance.lampStatic = !instance.dynamicShadow || (currentLampStatic && !owned && currentLayer == LAYER_SCENE);
     instance.lampOwner = currentLampOwner;
+    instance.lampMoving = currentLampMoving && instance.castsShadow && !instance.lampStatic && !owned
+            && currentLampOwner == nullptr && currentLayer == LAYER_SCENE;
+    lampMovingQueued += instance.lampMoving ? 1 : 0;
     instance.animated = animated;
     if(!owned)
         instance.motion = motionOf(packet, instanceMatrix(instance.matrix));
@@ -328,6 +334,11 @@ void QueueRenderer::queueInstance(RenderItem *packet, const float *matrix,
         float distance = 0.0f;
         for(int i = 0; i < 3; ++i)
             distance += (origin[i] - viewPosition[i]) * (origin[i] - viewPosition[i]);
+        // Sorted farther (RenderQueue::setBlendedBehind).
+        if(currentBlendedBehind > 0.0f){
+            const float behind = std::sqrt(distance) + currentBlendedBehind;
+            distance = behind * behind;
+        }
         instance.distance = distance;
     }
     if(order == SUBMIT_ORDERED)
@@ -552,6 +563,7 @@ void QueueRenderer::clearQueues(){
     queuedPackets -= static_cast<int>(shadowOnlyInstances.size());
     shadowOnlyInstances.clear();
     lampOnlyInstances.clear();
+    lampMovingQueued = 0;
     for(RenderItem *item : ownedItems)
         delete item;
     ownedItems.clear();
@@ -917,20 +929,23 @@ int QueueRenderer::lampShapesWaiting(const float *centre, float range) const{
     return waiting;
 }
 
-void QueueRenderer::planLampCasters(const float *centre, float range, const float *viewProjection){
+void QueueRenderer::planLampCasters(const float *centre, float range, const float *viewProjection,
+                                    const std::vector<const DrawInstance *> *moving){
     const Frustum lightFrustum = frustumOf(viewProjection);
     plannedShapesWaiting = lampShapesWaiting(centre, range);
     shadowCasters.clear();
-    const auto consider = [&](const DrawInstance &instance){
-        if(!instance.castsShadow || !instance.lampStatic || !hasMesh(instance.packet) || instance.sphere[3] < 0.0f)
-            return;
+    const auto reaches = [&](const DrawInstance &instance){
         float d = 0.0f;
         for(int k = 0; k < 3; ++k)
             d += (instance.sphere[k] - centre[k]) * (instance.sphere[k] - centre[k]);
         const float reach = range + instance.sphere[3];
-        if(d > reach * reach || !visible(instance, lightFrustum))
+        return d <= reach * reach && visible(instance, lightFrustum);
+    };
+    const auto consider = [&](const DrawInstance &instance){
+        if(!instance.castsShadow || !instance.lampStatic || !hasMesh(instance.packet) || instance.sphere[3] < 0.0f)
             return;
-        shadowCasters.push_back(&instance);
+        if(reaches(instance))
+            shadowCasters.push_back(&instance);
     };
     for(const PassQueue &pass : passes)
         for(const std::vector<DrawInstance> *list : {&pass.ordered, &pass.grouped})
@@ -938,6 +953,32 @@ void QueueRenderer::planLampCasters(const float *centre, float range, const floa
                 consider(instance);
     for(const DrawInstance &instance : shadowOnlyInstances)
         consider(instance);
+    if(moving != nullptr)
+        for(const DrawInstance *instance : *moving)
+            if(reaches(*instance))
+                shadowCasters.push_back(instance);
+    groupShadowCasters();
+}
+
+void QueueRenderer::gatherMovingCasters(std::vector<const DrawInstance *> &casters) const{
+    casters.clear();
+    if(lampMovingQueued == 0)
+        return;
+    const auto take = [&](const DrawInstance &instance){
+        if(instance.lampMoving && instance.castsShadow && hasMesh(instance.packet) && instance.sphere[3] >= 0.0f)
+            casters.push_back(&instance);
+    };
+    for(const PassQueue &pass : passes)
+        for(const std::vector<DrawInstance> *list : {&pass.ordered, &pass.grouped})
+            for(const DrawInstance &instance : *list)
+                take(instance);
+    for(const DrawInstance &instance : shadowOnlyInstances)
+        take(instance);
+}
+
+void QueueRenderer::planGivenCasters(const std::vector<const DrawInstance *> &casters){
+    plannedShapesWaiting = 0;
+    shadowCasters.assign(casters.begin(), casters.end());
     groupShadowCasters();
 }
 

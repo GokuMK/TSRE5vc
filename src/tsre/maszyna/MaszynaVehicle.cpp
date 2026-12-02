@@ -607,16 +607,17 @@ std::shared_ptr<const VehicleDefinition> definition(const QString &folder, const
                                    MaszynaSound::Physics::of(vehicle->physics()), &random));
         return std::make_unique<MaszynaSounds>(vehicle, sounds);
     };
-    const auto extra = [&](const QString &written) {
+    const auto extra = [&](const QString &written, bool interior) {
         VehicleDefinition::FreightAnim anim;
         anim.shape = written;
         anim.path = modelFile(folder, written, skin);
+        anim.interior = interior;
         def->freightAnims.push_back(anim);
     };
     if (!v.lowpolyInterior.isEmpty())
-        extra(v.lowpolyInterior);
+        extra(v.lowpolyInterior, true);
     for (const QString &attachment : v.attachments)
-        extra(attachment);
+        extra(attachment, false);
 
     def->size[0] = v.width;
     def->size[1] = v.height;
