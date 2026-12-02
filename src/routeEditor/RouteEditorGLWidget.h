@@ -849,6 +849,8 @@ private:
     // document and key, told when it is let go.
     std::weak_ptr<Ui::DisplayDocument> cabKeyed;
     QString cabKeyName;
+    // The press was a display's key of its own (no control, task maszyna 08).
+    bool cabKeyOnly = false;
     // The control named by the mouse resting on it (task driving 08): when
     // the mouse last moved over the view, where, whether the cab was asked
     // since; the name painted once into an atlas page, one quad by the
@@ -892,6 +894,9 @@ private:
     qint64 useKeyDown = 0;
     int useKeyControl = -1;
     Eng *useKeyEng = nullptr;
+    // E on a display's key of its own (no control): its document and key.
+    std::weak_ptr<Ui::DisplayDocument> useKeyed;
+    QString useKeyName;
     // The camera's view in its own space (getPos's), its field of view as
     // the main view's.
     DisplayFocus::View cameraView();

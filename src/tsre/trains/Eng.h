@@ -257,6 +257,18 @@ public:
     // ridden cab's display its name gives (`<display>.<key>`, the display
     // by its name) and the key; null for a control without one.
     std::shared_ptr<Ui::DisplayDocument> cabDisplayKey(int control, QString &key) const;
+    // A part's display key where it is one of its own (no control uses it,
+    // CabPicker::Part::key): as cabDisplayKey, by the cab shape's part.
+    std::shared_ptr<Ui::DisplayDocument> cabPartDisplayKey(int part, QString &key) const;
+    // A cab's .sd aliases (ESD_TSREControlAlias) resolved: each control's
+    // name, by control (`names`, empty none); a `<display>.<key>` alias on a
+    // part no control uses, without a control named (task maszyna 08:
+    // MaSzyna's screen buttons without an .mmd entry), a key of its own:
+    // each of the cab's parts of that name with the alias (`keyParts`); the
+    // others told (`problems`, `file` the cab's file name).
+    static void resolveCabAliases(const CabControls &controls, const ComplexShape &cab, const QString &file,
+                                  std::vector<QString> &names, std::vector<std::pair<int, QString>> &keyParts,
+                                  QStringList &problems);
     // A lever's paths for dragging it: where points of one of its cab's
     // parts would be at its control's stops (CabPose::stops: key frames,
     // positions), up to `samples` of them, in the view's space. The points:
@@ -394,6 +406,10 @@ private:
     // .sd's ESD_TSREControlAlias lines, a name a control (empty none), made
     // as its cab is posed; the problems told once to the cab's author.
     std::vector<QString> cabControlNames;
+    // Its parts that are display keys of their own (resolveCabAliases).
+    std::vector<std::pair<int, QString>> cabKeyParts;
+    // The document and key a `<display>.<key>` name gives (null: none).
+    std::shared_ptr<Ui::DisplayDocument> cabDisplayKeyNamed(const QString &name, QString &key) const;
     void nameCabControls(const CabControls &controls, const ComplexShape &cab);
     std::shared_ptr<const CabControls> cabValuesFor;
     std::shared_ptr<const CabStops> cabStops;

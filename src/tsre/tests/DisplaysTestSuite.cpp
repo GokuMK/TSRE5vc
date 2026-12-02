@@ -123,7 +123,7 @@ div { position: absolute; }
 #value { left: 48px; top: 24px; width: 16px; height: 8px; }
 </style>
 </head>
-<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; (car.tags | has('bike')) &amp;&amp; !(car.tags | has('bik')) ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="train.cars.size == 3 &amp;&amp; train.cars[car.index].number == car.number &amp;&amp; train.cars[0].kind == 'engine' ? '#00ff00' : '#ff00ff'"></div></body>
+<body data-model="display"><div id="corner" data-style-background-color="car.number == '7' &amp;&amp; (car.tags | has('bike')) &amp;&amp; !(car.tags | has('bik')) ? '#0000ff' : '#ff00ff'"></div><div id="value" data-style-background-color="train.cars.size == 3 &amp;&amp; train.cars[car.index].number == car.number &amp;&amp; train.cars[0].kind == 'engine' &amp;&amp; train.cars[1].length == 21.5 &amp;&amp; train.cars[1].doors.size == 2 &amp;&amp; train.cars[1].doors[1].side == 'right' &amp;&amp; train.cars[1].doors[0].position == 1.5 &amp;&amp; train.cars[1].maxSpeed == 40 &amp;&amp; train.cars[1].flipped &amp;&amp; !train.cars[0].flipped &amp;&amp; train.reversed ? '#00ff00' : '#ff00ff'"></div></body>
 </rml>)";
 
 // The same for a cab's display (Eng, task scripting 07): the corner blue
@@ -182,7 +182,7 @@ const char *const PresetDocument = R"(<rml>
 <head><style>body { margin: 0; width: 64px; height: 32px; }</style></head>
 <body template="tsre-device" data-model="display">
 <start end="10">
-<step id="splash" at="2" until="6" preset="linux" maker="PESA" text="Loading"><line id="line" at="4">INIT</line></step>
+<step id="splash" at="2" until="6" preset="linux" maker="PESA" text="Loading"><line id="line" at="4">INIT</line><line id="early" until="4">BOOT</line></step>
 <step id="cursor" at="6" preset="cursor"></step>
 <step id="unknown" at="8" preset="nothing"></step>
 </start>
@@ -261,11 +261,19 @@ function luaDataCheck(document)
         and d.train.number == "61120" and d.eng.speed == 12.5 and d.eng.doors == true and d.eng.mode == "eco"
         and d.params.tex == "a/b" and d.car.name == "x|y" and d.device.on == true and #d.train.cars == 1
         and d.train.cars[1].eng.speed == 12.5 and d.hours == 12 and d.minutes == 5
+        and d.train.cars[1].length == 21.5 and d.train.cars[1].doors[1].position == 1.5
+        and d.train.cars[1].doors[1].side == "left" and d.train.reversed == true
+        and d.train.cars[1].maxSpeed == 40 and d.car.maxSpeed == 40 and d.car.flipped == true
     -- TSRE's document functions, the expressions' own (tsre.document).
     local f = require "tsre.document"
     ok = ok and f.minutes_until("10:01", 36030, "up") == 1 and f.minutes_until("10:01", 36030) == 0
         and f.pad(5, 2) == "05" and f.cycle(4, 3, "a", "b") == "b" and f.seven_segment(12, 1, 3) == "seg-b seg-c"
         and f.seven_segment(12, 0, 3) == "" and f.default("", "-") == "-" and f.bit(5, 4) == true
+    -- A value counting as on (displays.common): the text a vehicle
+    -- publishes ("closed", "up") on, other text ("open", "down") off.
+    local c = require "displays.common"
+    ok = ok and c.on(d.eng.circuitBreaker) and not c.on(d.eng.pantographs) and c.on(" Up ") and c.on(true)
+        and c.on(2) and not c.on(0) and not c.on("") and not c.on(nil) and not c.on("eco")
     document.style["background-color"] = ok and "#00ff00" or "#0000ff"
 end
 </script>
@@ -519,16 +527,18 @@ void checkDeviceStart(TokenTest::Suite &test, const QString &presetPath, const Q
     const bool readyEarly = start.apply(true, 1.0 * scale);
     const bool before = !shown("splash") && !shown("app") && document->IsClassSet("tsre-starting");
     start.apply(true, 3.0 * scale);
-    const bool splashOnly = shown("splash") && !shown("line") && !shown("cursor") && std::abs(value() - 0.25f) < 0.01f;
+    const bool splashOnly = shown("splash") && !shown("line") && !shown("cursor") && shown("early")
+            && std::abs(value() - 0.25f) < 0.01f;
     start.apply(true, 5.0 * scale);
-    const bool line = shown("splash") && shown("line") && std::abs(value() - 0.75f) < 0.01f;
+    // A line with only `until` goes then (it was never hidden).
+    const bool line = shown("splash") && shown("line") && !shown("early") && std::abs(value() - 0.75f) < 0.01f;
     start.apply(true, 6.5 * scale);
     const bool cursor = !shown("splash") && shown("cursor") && !shown("app");
     const bool ready = start.apply(true, 10.0 * scale);
     const bool app = shown("app") && !shown("cursor") && document->IsClassSet("tsre-ready");
     const bool off = !start.apply(false, 0.0) && !shown("app") && !shown("splash") && document->IsClassSet("tsre-off");
     test.check(!readyEarly && before && splashOnly && line && cursor && ready && app && off,
-               QString("its steps in their times, a line in its own, the progress bar over its step, the app at the "
+               QString("its steps in their times, a line in its own (one with only until too), the progress bar over its step, the app at the "
                        "end, off neither: %1 %2 %3 %4 %5 %6 %7").arg(before).arg(splashOnly).arg(line).arg(cursor)
                        .arg(ready && app).arg(off).arg(value()));
     test.check(states.seen == QStringList({"starting", "ready", "off"}),
@@ -857,9 +867,16 @@ void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QStrin
     data.eng.insert("speed", 12.5);
     data.eng.insert("doors", true);
     data.eng.insert("mode", QString("eco"));
+    data.eng.insert("circuitBreaker", QString("closed"));
+    data.eng.insert("pantographs", QString("down"));
     Ui::DisplayDocument::Car car;
     car.name = "x|y";
     car.eng = data.eng;
+    car.length = 21.5f;
+    car.doors = {{1.5f, 1.3f, "left"}};
+    car.maxSpeed = 40.0f;
+    car.flipped = true;
+    data.train.reversed = true;
     data.train.cars = {car};
     data.car = car;
     data.params.insert("tex", "a/b");
@@ -867,8 +884,8 @@ void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QStrin
     const QByteArray rows = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
     test.check(!rows.isEmpty() && looks(at(rows, 64, 32, 16), 0, 255, 0),
                "a document's Lua reads its data as `display` (stops, cars and their values, its car, values, "
-               "parameters, device, clock) and calls TSRE's document functions (tsre.document; minutes_until "
-               "rounding up): " + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 32, 16))));
+               "parameters, device, clock), calls TSRE's document functions (tsre.document; minutes_until "
+               "rounding up) and reads published text as on (displays.common: \"closed\" on, \"down\" off): " + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 32, 16))));
     document.release(renderer);
 }
 
@@ -1012,6 +1029,12 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         Ui::DisplayDocument::Data data;
         data.train.cars = {{0, "", "", "engine", "E1"}, {1, "7", "B bike", "carriage", "W1"},
                            {2, "8", "WR", "carriage", "W2"}};
+        // Its length and doors (task maszyna 08), its train reversed.
+        data.train.cars[1].length = 21.5f;
+        data.train.cars[1].doors = {{1.5f, 1.3f, "left"}, {20.0f, 1.3f, "right"}};
+        data.train.cars[1].maxSpeed = 40.0f;
+        data.train.cars[1].flipped = true;
+        data.train.reversed = true;
         data.car = data.train.cars[1];
         const QDateTime now(QDate(2026, 11, 1), QTime(12, 0));
         document.draw(renderer, now, data);
@@ -1022,7 +1045,8 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
         const bool fewer = document.texture() != 0
                 && laidOut(readGl(f, document.texture(), 0, 64, 32), 64, 255, 0, 255, seenAgain);
         test.check(own && fewer, "OpenGL: a car's own display draws its car and its train's cars (car.number, "
-                                 "car.tags | has, train.cars[car.index]): " + seen + " | " + seenAgain);
+                                 "car.tags | has, train.cars[car.index], a car's length, doors, "
+                                 "top speed and facing, train.reversed): " + seen + " | " + seenAgain);
         document.release(renderer);
     }
     {
@@ -2000,6 +2024,26 @@ struct Tracks {
 // its track, within its reach; the departures and arrivals at a station
 // from the trains' plans, a stop passed left out by its booked time or by
 // the train's state, the delays; a platform's trains (task 03).
+// A car's doors as documents get them (task maszyna 08): from its end that
+// leads, its sides as the driver's; a car turned round (or its train
+// reversed) mirrored, ordered from the leading end.
+void checkCarDoors(TokenTest::Suite &test) {
+    const std::vector<float> z{9.0f, -9.0f}, x{1.4f, -1.4f}, width{1.3f, 1.2f};
+    const auto ahead = Ui::RouteDisplays::doorsOnCar(z, x, width, 20.0f, 1);
+    const auto turned = Ui::RouteDisplays::doorsOnCar(z, x, width, 20.0f, -1);
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 1e-4f; };
+    const bool aheadOk = ahead.size() == 2 && near(ahead[0].position, 1.0f) && ahead[0].side == "left"
+            && near(ahead[0].width, 1.3f) && near(ahead[1].position, 19.0f) && ahead[1].side == "right";
+    const bool turnedOk = turned.size() == 2 && near(turned[0].position, 1.0f) && turned[0].side == "left"
+            && near(turned[0].width, 1.2f) && near(turned[1].position, 19.0f) && turned[1].side == "right";
+    test.check(aheadOk && turnedOk,
+               QString("a car's doors from its leading end, the driver's sides; turned round mirrored: %1 %2 %3, "
+                       "turned %4 %5 %6")
+                       .arg(ahead.isEmpty() ? -1.0f : ahead[0].position).arg(ahead.isEmpty() ? QString() : ahead[0].side)
+                       .arg(ahead.size()).arg(turned.isEmpty() ? -1.0f : turned[0].position)
+                       .arg(turned.isEmpty() ? QString() : turned[0].side).arg(turned.size()));
+}
+
 void checkRouteData(TokenTest::Suite &test) {
     Tracks tracks;
     Ui::RouteDisplays &displays = Ui::RouteDisplays::instance();
@@ -2491,6 +2535,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkViewSurfaces(test, temporary.path());
     checkPaths(test, temporary.path());
     checkRouteData(test);
+    checkCarDoors(test);
     checkRedraws(test);
     checkEngValues(test);
     checkPowerValues(test);

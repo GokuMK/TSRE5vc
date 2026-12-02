@@ -135,10 +135,19 @@ struct ModelFields {
 
 // A car of the data model's train or row, and the data model's car (task
 // scripting 03); an Eng display's train's cars' values.
+struct ModelDoor {
+    double position = 0.0, width = 0.0;
+    Rml::String side;
+};
+
 struct ModelCar {
     int index = 0;
     Rml::String number, tags, kind, name;
     ModelEng eng;
+    double length = 0.0;
+    std::vector<ModelDoor> doors;
+    double maxSpeed = 0.0;
+    bool flipped = false;
 };
 
 // A stop of the data model's train or row.
@@ -180,6 +189,7 @@ struct ModelTrain : ModelFields {
     ModelExtra extra;
     std::vector<ModelCar> cars;
     ModelAhead ahead;
+    bool reversed = false;
 };
 
 const char *aheadKindName(Sim::AheadItem::Kind kind) {
@@ -279,8 +289,14 @@ void registerFields(Rml::StructHandle<T> &handle) {
 }
 
 ModelCar modelCar(const DisplayDocument::Car &car) {
-    return {car.index, car.number.toStdString(), car.tags.toStdString(), car.kind.toStdString(),
-            car.name.toStdString(), modelEng(car.eng)};
+    ModelCar out{car.index, car.number.toStdString(), car.tags.toStdString(), car.kind.toStdString(),
+                  car.name.toStdString(), modelEng(car.eng)};
+    out.length = car.length;
+    out.maxSpeed = car.maxSpeed;
+    out.flipped = car.flipped;
+    for (const DisplayDocument::Car::Door &door : car.doors)
+        out.doors.push_back({door.position, door.width, door.side.toStdString()});
+    return out;
 }
 
 ModelStop modelStop(const DisplayDocument::Stop &stop) {
@@ -329,6 +345,7 @@ ModelTrain modelTrain(const DisplayDocument::Train &train) {
     for (const DisplayDocument::Car &car : train.cars)
         out.cars.push_back(modelCar(car));
     out.ahead = modelAhead(train.ahead.get());
+    out.reversed = train.reversed;
     return out;
 }
 
@@ -400,6 +417,23 @@ void pushCarTable(lua_State *L, const ModelCar &c) {
     pushText(L, "name", c.name);
     pushEngTable(L, c.eng);
     lua_setfield(L, -2, "eng");
+    lua_pushnumber(L, c.length);
+    lua_setfield(L, -2, "length");
+    lua_pushnumber(L, c.maxSpeed);
+    lua_setfield(L, -2, "maxSpeed");
+    lua_pushboolean(L, c.flipped);
+    lua_setfield(L, -2, "flipped");
+    lua_createtable(L, int(c.doors.size()), 0);
+    for (size_t i = 0; i < c.doors.size(); ++i) {
+        lua_createtable(L, 0, 3);
+        lua_pushnumber(L, c.doors[i].position);
+        lua_setfield(L, -2, "position");
+        lua_pushnumber(L, c.doors[i].width);
+        lua_setfield(L, -2, "width");
+        pushText(L, "side", c.doors[i].side);
+        lua_rawseti(L, -2, lua_Integer(i + 1));
+    }
+    lua_setfield(L, -2, "doors");
 }
 
 template <typename T, typename Push>
@@ -448,6 +482,8 @@ void pushTrainTable(lua_State *L, const ModelTrain &t) {
     pushExtraTable(L, t.extra);
     lua_setfield(L, -2, "extra");
     pushList(L, "cars", t.cars, pushCarTable);
+    lua_pushboolean(L, t.reversed);
+    lua_setfield(L, -2, "reversed");
 }
 
 }
@@ -704,6 +740,12 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
         constructor.RegisterCustomDataVariableDefinition<ModelEng>(Rml::MakeUnique<EngDefinition>(
                 constructor.GetDataTypeRegister()->GetDefinition<double>(),
                 constructor.GetDataTypeRegister()->GetDefinition<bool>(), text));
+        if (auto door = constructor.RegisterStruct<ModelDoor>()) {
+            door.RegisterMember("position", &ModelDoor::position);
+            door.RegisterMember("width", &ModelDoor::width);
+            door.RegisterMember("side", &ModelDoor::side);
+        }
+        constructor.RegisterArray<std::vector<ModelDoor>>();
         if (auto car = constructor.RegisterStruct<ModelCar>()) {
             car.RegisterMember("index", &ModelCar::index);
             car.RegisterMember("number", &ModelCar::number);
@@ -711,6 +753,10 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             car.RegisterMember("kind", &ModelCar::kind);
             car.RegisterMember("name", &ModelCar::name);
             car.RegisterMember("eng", &ModelCar::eng);
+            car.RegisterMember("length", &ModelCar::length);
+            car.RegisterMember("doors", &ModelCar::doors);
+            car.RegisterMember("maxSpeed", &ModelCar::maxSpeed);
+            car.RegisterMember("flipped", &ModelCar::flipped);
         }
         constructor.RegisterArray<std::vector<ModelCar>>();
         if (auto stop = constructor.RegisterStruct<ModelStop>()) {
@@ -795,6 +841,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             train.RegisterMember("stops", &ModelTrain::stops);
             train.RegisterMember("extra", &ModelTrain::extra);
             train.RegisterMember("cars", &ModelTrain::cars);
+            train.RegisterMember("reversed", &ModelTrain::reversed);
             train.RegisterMember("ahead", &ModelTrain::ahead);
         }
         Model &m = *model;

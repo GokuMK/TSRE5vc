@@ -149,8 +149,13 @@ class MaszynaCabPose : public CabPose {
 
     // The worked controls' parts' triangles, from the cab model read again
     // (the drawn one keeps none on the CPU).
-    std::function<CabPicker::Loaded()> pickerJob() const override {
-        return [path = path, parts = pickable] {
+    std::function<CabPicker::Loaded()> pickerJob(const std::vector<int> &keyParts) const override {
+        // A display's keys of their own (no control, CabPicker::Part::key):
+        // their control -2 here, the part marked below.
+        std::vector<std::pair<int, int>> taken = pickable;
+        for (int part : keyParts)
+            taken.push_back({part, -2});
+        return [path = path, parts = std::move(taken)] {
             CabPicker::Loaded loaded;
             QString error;
             const std::shared_ptr<const E3dModel> model = E3dFile::read(path, &error, true);
@@ -164,7 +169,8 @@ class MaszynaCabPose : public CabPose {
                 const E3dModel::Part &p = model->parts[size_t(part)];
                 CabPicker::Part picked;
                 picked.part = part;
-                picked.control = control;
+                picked.control = control == -2 ? -1 : control;
+                picked.key = control == -2;
                 const auto take = [&](unsigned vertex) {
                     const size_t at = size_t(p.firstVertex + vertex) * size_t(stride);
                     if (at + 8 > model->vertices.size())
@@ -526,6 +532,13 @@ QVector<ShapeDisplays::Display> MaszynaCabControls::displays(const ComplexShape 
         }
         if (document.isEmpty() && !script.isEmpty())
             document = ShapeDisplays::documentFile(vehicle->mmdPath, script + QLatin1String(".rml"));
+        // MaSzyna's scripts a TSRE document stands for, none of their own
+        // name found: the EP07P's backlit timetable book is TSRE's book (the
+        // user, 2026-12-01, as MaSzyna's own book, 2026-11-29).
+        static const QHash<QString, QString> standsFor = {{QStringLiteral("timetable_ep07p"), QStringLiteral("timetable")}};
+        const auto alias = standsFor.constFind(script.toLower());
+        if (alias != standsFor.cend() && (document.isEmpty() || !RouteFiles::exists(document)))
+            document = ShapeDisplays::documentFile(vehicle->mmdPath, alias.value() + QLatin1String(".rml"));
         if (script.isEmpty() || document.isEmpty() || !RouteFiles::exists(document)) {
             // For a pack's author (a vehicle with a DISPLAYS folder): which
             // of its screens has no document yet, once, to the log only.

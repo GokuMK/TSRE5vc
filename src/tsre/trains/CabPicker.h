@@ -19,6 +19,11 @@ class CabPicker {
         // The shape's part (its matrix) and its control in the .cvf.
         int part = -1;
         int control = -1;
+        // A display's key on its own (task maszyna 08: the cab's .sd names
+        // it `<display>.<key>` and no control uses it; MaSzyna's screen
+        // buttons without an .mmd entry): picked as a control is, never as
+        // a screen.
+        bool key = false;
         // Its triangles in its own space, three points each (x y z), and
         // their texture coordinates (u v).
         std::vector<float> points;
@@ -47,7 +52,9 @@ class CabPicker {
     // From the cab's shape, read on the CPU. A control's lit overlays (its
     // parts all in bright light materials, as the cab light's over the
     // dials) are left out where it has other parts.
-    static std::shared_ptr<const CabPicker> make(const SFileComplex &shape, const CabView &view, const CabParts &parts);
+    // `keyParts`: parts taken as display keys of their own (Part::key).
+    static std::shared_ptr<const CabPicker> make(const SFileComplex &shape, const CabView &view, const CabParts &parts,
+                                                 const std::vector<int> &keyParts = {});
     // The shape read again from its file and its picker made, on a worker:
     // the shape comes back, to be let go on the main thread (its destructor
     // uses the shape loader's state, the main thread's). No picker when the
@@ -56,7 +63,8 @@ class CabPicker {
         std::shared_ptr<const CabPicker> picker;
         std::shared_ptr<SFileComplex> shape;
     };
-    static Loaded load(const QString &shapePath, const CabView &view, const CabParts &parts);
+    static Loaded load(const QString &shapePath, const CabView &view, const CabParts &parts,
+                       const std::vector<int> &keyParts = {});
     // An empty one, parts added by hand (tests).
     CabPicker() = default;
     void add(Part part);
