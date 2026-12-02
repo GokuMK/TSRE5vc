@@ -1,7 +1,8 @@
 # Task 04: The Character in the Simulation
 
-Status 2026-12-01: built on the user's go ("Ok, proceed"), on
-`feature/server`, not merged; see "Built" at the end. Written in the server
+Status 2026-12-02: built on the user's go ("Ok, proceed"), on
+`feature/server`; merged into main 5934a462 with server task 07 (the
+user's go, 2026-12-02), not pushed. See "Built" at the end. Written in the server
 session (the user, 2026-12-01: "I would 04 here with server side in
 mind"), on `feature/server` (worktree `../TSRE5vc-server`), from main
 8f908d72. The server's task 07 follows it.

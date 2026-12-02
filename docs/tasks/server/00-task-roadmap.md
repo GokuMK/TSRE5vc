@@ -4,7 +4,8 @@ TSRE's server and client mode: restore it, finish it, then run the
 simulation on the server for every player, with the people the players
 move.
 
-Status 2026-11-20: tasks 01 to 06 and editor task 10 in main. Tasks
+Status 2026-12-02: tasks 01 to 07, editor task 10 and characters task 04
+in main (04 and 07: merged 5934a462, the user's go, not pushed). Tasks
 01-05 and editor 10: `feature/server` merged, 5fe41104 (the user's go
 after the review). Task 06 (players): merged f254cd6d after its own
 review (the user's go). The user had first set the merge
@@ -12,9 +13,9 @@ after task 06; with the review done and no saved file of a normal route
 changing, it came before. All of it on GitHub by 2026-11-20.
 Worktree `../TSRE5vc-server` kept.
 
-Next (the user, 2026-12-01): [characters task 04](../characters/04-in-the-simulation.md)
-here, the character on the simulation's side with the server in mind;
-then task 07; then Explore's Multiplayer. Runs start from the console. The
+Next (the user, 2026-12-01): Explore's Multiplayer (the interface).
+Characters task 04 and task 07 done here first. Runs start from the
+console. The
 reviews and their fixes: [reports/review-2026-11-20.md](reports/review-2026-11-20.md).
 The first review: [reports/server-client-review.md](reports/server-client-review.md).
 It replaces the deferred notes in
@@ -514,13 +515,13 @@ The user's point 6, a set of its own after task 07:
   character on the simulation's side on the local link, built here with
   the server in mind (the user, 2026-12-01): one character a player, open
   to several a player and to the activity's characters. Built 2026-12-01
-  on `feature/server`, not merged: the keeper beside the core, every car
+  on `feature/server`, merged into main 5934a462: the keeper beside the core, every car
   a unique id.
 - [x] [`07-player-people.md`](07-player-people.md): the person over the
   network (its pose and wishes to the server, the server's refusals put
   right, other players' people in the frames and drawn), after characters
-  task 04. Built 2026-12-01 on `feature/server` (the user's go), not
-  merged: the Character record, the frames' characters, others drawn with
+  task 04. Built 2026-12-01 on `feature/server` (the user's go), merged
+  into main 5934a462 (2026-12-02): the Character record, the frames' characters, others drawn with
   their owners' clips and names (grey when left), one connection a
   registered user.
 - [ ] After task 07 works: the interface, Explore mode's Multiplayer (a

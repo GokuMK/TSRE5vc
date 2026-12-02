@@ -1,7 +1,8 @@
 # Task 07: The Players' Characters over the Network
 
-Status 2026-12-01: built on the user's go ("Ok, all seems clear.
-Proceed."), on `feature/server`, not merged; see "Built" at the end. On `feature/server` (worktree `../TSRE5vc-server`) after
+Status 2026-12-02: built on the user's go ("Ok, all seems clear.
+Proceed."), on `feature/server`; merged into main 5934a462 (the user's
+go, 2026-12-02), not pushed. See "Built" at the end. On `feature/server` (worktree `../TSRE5vc-server`) after
 [characters task 04](../characters/04-in-the-simulation.md) (0da17eac).
 After this task: Explore mode's Multiplayer (the user, 2026-12-01).
 

@@ -434,7 +434,8 @@ server's task 06; 01-03 on the renderer's side.
   user, 2026-11-20: the complex cabs are in that format); `.sd` Passages
   walked through (saloons; classic carriages' compartments later).
 - [x] [`04-in-the-simulation.md`](04-in-the-simulation.md) (built
-  2026-12-01 on `feature/server`, not merged): the character's state on
+  2026-12-01 on `feature/server`, merged into main 5934a462 with server
+  task 07): the character's state on
   the simulation's side, local first; then the server's task 07 over the
   network. Built in the server session with the server in mind (the user,
   2026-12-01): one character a player as now, nothing that blocks several
