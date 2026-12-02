@@ -4336,7 +4336,9 @@ bool RouteEditorGLWidget::cabDisplayAt(Eng *eng, const QPointF &pixel, std::shar
     const CabPicker::Hit hit = eng->pickCab(origin, direction);
     const float length = std::sqrt(direction[0] * direction[0] + direction[1] * direction[1]
                                    + direction[2] * direction[2]);
-    if (hit.control >= 0 && (touch.distance - hit.distance) * length > 0.05f)
+    // A control, or a display's key of its own (CabPicker::Part::key), in
+    // front wins.
+    if (hit.part >= 0 && (touch.distance - hit.distance) * length > 0.05f)
         return false;
     document = touch.document;
     at = QPointF(touch.x, touch.y);
@@ -4379,11 +4381,27 @@ bool RouteEditorGLWidget::cabPress(QMouseEvent *event) {
     if (!cabRay(eng, event->position() * Game::PixelRatio, origin, direction))
         return false;
     const CabPicker::Hit hit = eng->pickCab(origin, direction);
-    if (hit.control < 0)
-        return false;
+    // A display's key on a part no control uses (task maszyna 08, the cab's
+    // .sd alias: MaSzyna's screen buttons without an .mmd entry): only its
+    // document gets it, nothing moves or sounds; let go as a held control.
+    QString key;
+    if (hit.control < 0) {
+        const std::shared_ptr<Ui::DisplayDocument> keyed =
+                hit.part >= 0 ? eng->cabPartDisplayKey(hit.part, key) : nullptr;
+        if (keyed == nullptr)
+            return false;
+        keyed->key(key, true);
+        cabKeyed = keyed;
+        cabKeyName = key;
+        cabGrab = CabGrab();
+        cabGrab.eng = eng;
+        cabKeyOnly = true;
+        mouseClick = false;
+        event->accept();
+        return true;
+    }
     // A key on a display's frame (task scripting 07): its document gets it;
     // the control is worked as before (it moves and sounds).
-    QString key;
     if (const std::shared_ptr<Ui::DisplayDocument> keyed = eng->cabDisplayKey(hit.control, key)) {
         keyed->key(key, true);
         cabKeyed = keyed;
@@ -4513,7 +4531,7 @@ bool RouteEditorGLWidget::cabRelease(QMouseEvent *event) {
         event->accept();
         return true;
     }
-    if (cabGrab.control < 0 || event->button() != Qt::LeftButton)
+    if ((cabGrab.control < 0 && !cabKeyOnly) || event->button() != Qt::LeftButton)
         return false;
     cabLetGo();
     mouseClick = false;
@@ -4536,6 +4554,7 @@ void RouteEditorGLWidget::cabLetGo() {
         keyed->key(cabKeyName, false);
     cabKeyed.reset();
     cabKeyName.clear();
+    cabKeyOnly = false;
     const Eng *eng = cabGrab.eng != nullptr && cabGrab.eng == drivenCabEng() ? cabGrab.eng : nullptr;
     if (cabGrab.control >= 0 && !cabGrab.drag)
         cabSend(eng != nullptr ? eng->ridingCabControls() : nullptr, cabGrab.control, QString("release"));
@@ -4792,6 +4811,16 @@ bool RouteEditorGLWidget::useKeyPress() {
         float origin[3], direction[3];
         if (!cabDisplayAt(eng, cabMouseAt, document, at) && cabRay(eng, cabMouseAt, origin, direction)) {
             const CabPicker::Hit hit = eng->pickCab(origin, direction);
+            // A display's key of its own (no control): only its document.
+            QString partKey;
+            if (hit.control < 0 && hit.part >= 0) {
+                if (const std::shared_ptr<Ui::DisplayDocument> keyed = eng->cabPartDisplayKey(hit.part, partKey)) {
+                    keyed->key(partKey, true);
+                    useKeyed = keyed;
+                    useKeyName = partKey;
+                    return true;
+                }
+            }
             if (hit.control >= 0 && !eng->cabDragged(hit.control)) {
                 QString key;
                 if (const std::shared_ptr<Ui::DisplayDocument> keyed = eng->cabDisplayKey(hit.control, key))
@@ -4815,6 +4844,13 @@ bool RouteEditorGLWidget::useKeyPress() {
 
 bool RouteEditorGLWidget::useKeyRelease() {
     cabStandHeld = 0;
+    if (!useKeyName.isEmpty()) {
+        if (const std::shared_ptr<Ui::DisplayDocument> keyed = useKeyed.lock())
+            keyed->key(useKeyName, false);
+        useKeyed.reset();
+        useKeyName.clear();
+        return true;
+    }
     if (useKeyControl >= 0) {
         Eng *eng = cabEng();
         if (eng != nullptr && eng == useKeyEng) {

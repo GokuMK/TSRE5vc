@@ -136,6 +136,13 @@ ESD_TSREDisplay (
   write it.
 - **Reported:** a part no control uses, a part serving several controls
   without the control given, a control given that does not use the part.
+- **A key of its own** (task maszyna 08, the user, 2026-12-02): a display's
+  key (`<display>.<key>`) on a part no control uses, without a control
+  given, makes the part that display's key by itself: the mouse (and E)
+  press and release it on the display's document only; nothing moves,
+  sounds or reaches the loco. MaSzyna's screen buttons modelled without an
+  `.mmd` entry (the EN57AL's al-km cabs); a missing
+  part is still reported.
 - **Why by part** (2026-11-28, `extra/maszyna-screens/control-aliases.cpp`
   over MaSzyna's game root, `~/ORTS/maszyna` and `MaSzyna26` alike: 1,117
   vehicles with a cab, 1,424 cab ends, 193 of 493 models used by several

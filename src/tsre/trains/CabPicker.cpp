@@ -38,7 +38,7 @@ void CabPicker::add(Part part) {
 }
 
 std::shared_ptr<const CabPicker> CabPicker::make(const SFileComplex &shape, const CabView &view,
-                                                 const CabParts &parts) {
+                                                 const CabParts &parts, const std::vector<int> &keyParts) {
     auto picker = std::make_shared<CabPicker>();
     for (const CabParts::Control &c : parts.controls) {
         if (c.control < 0 || size_t(c.control) >= view.controls().size()
@@ -58,15 +58,23 @@ std::shared_ptr<const CabPicker> CabPicker::make(const SFileComplex &shape, cons
                 picker->add(std::move(part));
         }
     }
+    for (int index : keyParts) {
+        Part part;
+        part.part = index;
+        part.key = true;
+        if (shape.partTriangles(index, part.points, part.uvs))
+            picker->add(std::move(part));
+    }
     return picker;
 }
 
-CabPicker::Loaded CabPicker::load(const QString &shapePath, const CabView &view, const CabParts &parts) {
+CabPicker::Loaded CabPicker::load(const QString &shapePath, const CabView &view, const CabParts &parts,
+                                  const std::vector<int> &keyParts) {
     const QFileInfo file(shapePath);
     Loaded loaded;
     loaded.shape = std::make_shared<SFileComplex>(shapePath, file.fileName(), file.path());
     if (loaded.shape->loadData())
-        loaded.picker = make(*loaded.shape, view, parts);
+        loaded.picker = make(*loaded.shape, view, parts, keyParts);
     return loaded;
 }
 
@@ -82,7 +90,8 @@ CabPicker::Hit CabPicker::pick(const float *origin, const float *direction,
     for (const Part &part : list) {
         // A screen's part (no control) only where asked for: a control
         // behind its glass stays the press's, the wheel's and the hover's.
-        if (accept ? !accept(part) : part.control < 0)
+        // A display's key of its own (Part::key) as a control.
+        if (accept ? !accept(part) : (part.control < 0 && !part.key))
             continue;
         QMatrix4x4 m;
         if (!place(part.part, m.data()))

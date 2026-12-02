@@ -1326,6 +1326,26 @@ the Impuls's review from it and the Elf's.
           MaSzyna's fixed number while it is 0.
         - The EN71AKS document copes with one pantograph a car as it was
           (a missing value reads off); only its comment changed.
+      - **Follow-up** (the user, 2026-12-02: 1a, 1b and 2 "ok as
+        recommended"; no patching RmlUi): the Elf's force and current
+        bars back to MaSzyna's per car (each scale was drawn for one motor
+        car: the 22WE's F0 100 kN, about 470 A at full power; the summing
+        was recommended on a wrong count of motor cars), the current's
+        second line car D's (MaSzyna's repeat of car A's taken for a
+        slip), the two-unit force bar the driver's motor car (MaSzyna's
+        unit total pegs), the 27WE's current as its script sums it.
+        `train.cars[i].flipped` and `car.flipped` for documents (the
+        user: "we already should know the way car is standing"): the
+        EN57AL and EN57AKL take each car's way from it, no longer from
+        the cars' names (a car turned within its unit drawn its own way).
+        A display's key on a part no control uses is a key of its own
+        (`Eng::resolveCabAliases`, `CabPicker::Part::key`; scripting 07's
+        alias rules): the EN57AL's al-km cabs' screen buttons bound by
+        their `.sd` (`cab_km_a/b.sd` in the work folder). The 34WE did not
+        need it: its `.mmd` gives the frame keys controls (`universal1`,
+        `2`, `4`, `5` on `pixy_8`, `pixy_0`, `pixy_dol`, `pixy_f`) and
+        `en96_renderer` reads them; the variants' note that it had none was
+        wrong, its `.sd` now names them as the 27WE's.
     - **Off is the texture** on screens with the device template whose
       picture shows while off (`srg3000p`, `macrosystem_skm`): the
       template hides its content and paints the device black while off,
