@@ -45,6 +45,15 @@ struct UiDrawList {
         // Pixels outside are not drawn; x, y from the top left.
         bool scissor = false;
         int scissorRect[4] = {0, 0, 0, 0};
+        // A clip mask (task scripting 12), not a draw: its geometry under its
+        // translation, transform and scissor makes the mask (Set), the rest
+        // of the frame the mask (SetInverse) or the mask only where it was
+        // and the geometry is (Intersect). RmlUi's ClipMaskOperation + 1.
+        enum Mask : quint8 { None = 0, Set, SetInverse, Intersect };
+        Mask mask = None;
+        // A draw: only where the mask's value (a stencil's) equals `clipValue`.
+        bool clipped = false;
+        quint8 clipValue = 0;
     };
 
     int width = 0;
@@ -68,6 +77,8 @@ struct UiDrawList {
     std::vector<quint64> releasedGeometries;
     std::vector<quint64> releasedTextures;
     std::vector<Draw> draws;
+    // Some of `draws` are clip masks (a renderer drawing them needs a stencil).
+    bool clipMasks = false;
 };
 
 #endif // UIDRAWLIST_H

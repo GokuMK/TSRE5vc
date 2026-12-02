@@ -929,6 +929,12 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
     last.start();
 }
 
+UiDrawList *DisplayDocument::drawList() {
+    if (broken || !display || display->document() == nullptr)
+        return nullptr;
+    return &display->render();
+}
+
 unsigned int DisplayDocument::texture() const {
     return display ? display->texture() : 0;
 }

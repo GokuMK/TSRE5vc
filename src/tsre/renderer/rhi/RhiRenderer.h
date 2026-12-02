@@ -1653,6 +1653,9 @@ private:
     struct UiTexture {
         std::unique_ptr<QRhiTextureRenderTarget> target;
         std::unique_ptr<QRhiRenderPassDescriptor> pass;
+        // A stencil (task scripting 12), made with the target again the first
+        // time its list holds clip masks; none before.
+        std::unique_ptr<QRhiRenderBuffer> depthStencil;
         std::unique_ptr<RhiUiDrawer> drawer;
         QSize size;
         UiDrawList *pending = nullptr;

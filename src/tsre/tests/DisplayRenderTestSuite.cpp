@@ -11,6 +11,10 @@
 #include <tsre/tests/DisplayRenderTestSuite.h>
 #include <tsre/tests/TokenTestSupport.h>
 #include <tsre/renderer/OpenGL3Renderer.h>
+#include <tsre/renderer/UiDrawList.h>
+#include <tsre/renderer/rhi/RhiContext.h>
+#include <tsre/renderer/rhi/RhiTextures.h>
+#include <tsre/renderer/rhi/RhiUiDrawer.h>
 #include <tsre/ui/UiDeviceStart.h>
 #include <tsre/ui/UiDisplayDocument.h>
 #include <tsre/ui/UiRuntime.h>
@@ -31,6 +35,8 @@
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
 #include <QScopedValueRollback>
+#include <rhi/qrhi.h>
+#include <memory>
 
 namespace TsreTests {
 
@@ -55,6 +61,71 @@ void values(const QJsonObject &from, QVariantHash &into) {
     return n == "clock" ? Input::Clock : n == "platform" ? Input::Platform : n == "station" ? Input::Station
             : n == "train" ? Input::Train : n == "car" ? Input::Car : n == "eng" ? Input::Eng : Input::None;
 }
+
+// A document's draw list drawn by QRhi (task scripting 12: `"renderer":
+// "rhi"`), as RhiRenderer::drawUiTextures draws one, into a texture with a
+// stencil (the renderer's has one once a list holds clip masks), and read
+// back. Pictures (TexLib's) are left out.
+struct RhiDrawing {
+    QRhi *rhi = nullptr;
+    unsigned int handle = 0;
+    QSize size;
+    std::unique_ptr<QRhiRenderBuffer> depthStencil;
+    std::unique_ptr<QRhiTextureRenderTarget> target;
+    std::unique_ptr<QRhiRenderPassDescriptor> pass;
+    std::unique_ptr<RhiUiDrawer> drawer;
+
+    bool make(QRhi *with, const QSize &pixels) {
+        rhi = with;
+        size = pixels;
+        handle = RhiTextures::createTarget(size.width(), size.height());
+        QRhiTexture *texture = RhiTextures::texture(handle);
+        if (rhi == nullptr || texture == nullptr)
+            return false;
+        depthStencil.reset(rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, size));
+        if (!depthStencil->create())
+            return false;
+        target.reset(rhi->newTextureRenderTarget(
+                QRhiTextureRenderTargetDescription(QRhiColorAttachment(texture), depthStencil.get())));
+        pass.reset(target->newCompatibleRenderPassDescriptor());
+        target->setRenderPassDescriptor(pass.get());
+        drawer = std::make_unique<RhiUiDrawer>(rhi);
+        return target->create();
+    }
+    // The picture, null when it could not be drawn or read; `ms` the time
+    // to the frame's end (its drawing done).
+    QImage draw(UiDrawList &list, double *ms = nullptr) {
+        QElapsedTimer timer;
+        timer.start();
+        QRhiCommandBuffer *cb = nullptr;
+        if (!target || rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess)
+            return QImage();
+        if (QRhiResourceUpdateBatch *textures = RhiTextures::takeUpdates())
+            cb->resourceUpdate(textures);
+        QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+        drawer->prepare(list, batch, pass.get(), size, [](int, bool &) { return nullptr; }, true, true);
+        cb->beginPass(target.get(), QColor::fromRgbF(0.0f, 0.0f, 0.0f, 0.0f), {1.0f, 0}, batch);
+        drawer->record(cb);
+        cb->endPass();
+        rhi->endOffscreenFrame();
+        if (ms != nullptr)
+            *ms = double(timer.nsecsElapsed()) * 1e-6;
+        QByteArray rows;
+        if (RhiTextures::readBack(handle, rows) != RhiTextures::Contents::Rgba8
+                || rows.size() < size.width() * size.height() * 4)
+            return QImage();
+        return QImage(reinterpret_cast<const uchar *>(rows.constData()), size.width(), size.height(),
+                      QImage::Format_RGBA8888).copy();
+    }
+    ~RhiDrawing() {
+        drawer.reset();
+        target.reset();
+        pass.reset();
+        depthStencil.reset();
+        if (handle != 0)
+            RhiTextures::release(handle);
+    }
+};
 
 QImage readTexture(QOpenGLExtraFunctions *f, unsigned int texture, int width, int height) {
     GLuint framebuffer = 0;
@@ -89,6 +160,21 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
         test.check(false, "RmlUi starts with TSRE's UI folder");
         return test.finish();
     }
+    // QRhi's pictures too (`"renderer": "rhi"`, task scripting 12): on
+    // OpenGL (core.rendering.rhiApi=opengl) QRhi takes TSRE's GLSL 330
+    // shaders only from a core profile context (as the displays suite).
+    const bool withRhi = cases.value("renderer").toString() == QLatin1String("rhi");
+    QRhi *rhi = nullptr;
+    if (withRhi) {
+        QSurfaceFormat core = QSurfaceFormat::defaultFormat();
+        core.setVersion(3, 3);
+        core.setProfile(QSurfaceFormat::CoreProfile);
+        QSurfaceFormat::setDefaultFormat(core);
+        RhiContext *rhiContext = RhiContext::instance();
+        rhi = rhiContext != nullptr ? rhiContext->rhi() : nullptr;
+        test.check(rhi != nullptr && rhi->backend() != QRhi::Null,
+                   QString("QRhi to draw with: ") + (rhi != nullptr ? rhi->backendName() : "none"));
+    }
     QOpenGLContext context;
     QSurfaceFormat format;
     format.setVersion(3, 3);
@@ -118,6 +204,11 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
             const QSize pixels(size.size() == 2 ? size[0].toInt() : 640, size.size() == 2 ? size[1].toInt() : 480);
             Ui::DisplayDocument document(path, pixels, float(d.value("refresh").toDouble(0.25)),
                                          inputOf(d.value("input").toString("Eng")));
+            RhiDrawing drawnByRhi;
+            if (rhi != nullptr) {
+                test.check(drawnByRhi.make(rhi, pixels), "QRhi: a target with a stencil for " + path);
+                context.makeCurrent(&surface);
+            }
             QDateTime now = QDateTime::fromString(d.value("time").toString("2026-11-28T12:00:00"), Qt::ISODate);
             Ui::DisplayDocument::Data data;
             values(d.value("eng").toObject(), data.eng);
@@ -224,8 +315,16 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
                     const double drawMs = double(timer.nsecsElapsed()) * 1e-6;
                     timer.restart();
                     f->glFinish();
-                    qInfo().noquote() << QString("display-render repeat draw %1 finish %2 ms")
-                                                 .arg(drawMs, 0, 'f', 3).arg(double(timer.nsecsElapsed()) * 1e-6, 0, 'f', 3);
+                    const double finishMs = double(timer.nsecsElapsed()) * 1e-6;
+                    // QRhi's drawing of the same list, to its frame's end.
+                    double rhiMs = 0.0;
+                    if (rhi != nullptr) {
+                        if (UiDrawList *list = document.drawList())
+                            drawnByRhi.draw(*list, &rhiMs);
+                        context.makeCurrent(&surface);
+                    }
+                    qInfo().noquote() << QString("display-render repeat draw %1 finish %2 rhi %3 ms")
+                                                 .arg(drawMs, 0, 'f', 3).arg(finishMs, 0, 'f', 3).arg(rhiMs, 0, 'f', 3);
                 }
                 // Drawn again while its pictures load (TexLib, in the
                 // background), and once more: a layout a touch or a key
@@ -243,6 +342,14 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
                 const QString png = QDir(out).filePath(stem + "-" + name + ".png");
                 const bool saved = document.texture() != 0
                         && readTexture(f, document.texture(), pixels.width(), pixels.height()).save(png);
+                if (rhi != nullptr) {
+                    // The same document drawn by QRhi: <document>-<frame>-rhi.png.
+                    UiDrawList *list = document.drawList();
+                    const QImage picture = list != nullptr ? drawnByRhi.draw(*list) : QImage();
+                    context.makeCurrent(&surface);
+                    const QString rhiPng = QDir(out).filePath(stem + "-" + name + "-rhi.png");
+                    test.check(!picture.isNull() && picture.save(rhiPng), QString("%1 %2: %3 (QRhi)").arg(stem, name, rhiPng));
+                }
                 test.check(saved, QString("%1 %2: %3 (on %4, %5 s on, timescale %6)").arg(stem, name, png)
                                           .arg(shown.device.on).arg(shown.device.onFor).arg(scale));
                 ++index;

@@ -27,9 +27,10 @@ namespace Ui {
 // (Renderer::drawUi). Images load through TexLib, as all of TSRE's textures
 // (ACE, DDS, PNG, JPEG, BMP, TGA), on a thread of their own; their size is
 // read from the file's header, so documents are laid out at once and an
-// image shows when it has loaded. Clip masks, layers, filters and shaders
-// are not supported yet: RmlUi draws without them (no rounded or rotated
-// clipping, blur, drop shadows or gradients).
+// image shows when it has loaded. Clip masks (rounded or transformed
+// clipping) are entries of the list (task scripting 12). Layers, filters and
+// shaders are not supported yet: RmlUi draws without them (no blur, drop
+// shadows or shader gradients such as linear-gradient).
 class RenderInterface : public Rml::RenderInterface {
 public:
     // A new frame of the given size in pixels: the last frame's draws gone.
@@ -61,11 +62,12 @@ public:
     void SetScissorRegion(Rml::Rectanglei region) override;
     void SetTransform(const Rml::Matrix4f *transform) override;
 
-    // What RmlUi asks for that TSRE does not draw, counted for the display
-    // log (TSRE_DISPLAY_LOG); the same results as RmlUi's defaults.
+    // Clip masks (task scripting 12): entries of the draw list.
     void EnableClipMask(bool enable) override;
     void RenderToClipMask(Rml::ClipMaskOperation operation, Rml::CompiledGeometryHandle geometry,
                           Rml::Vector2f translation) override;
+    // What RmlUi asks for that TSRE does not draw, counted for the display
+    // log (TSRE_DISPLAY_LOG); the same results as RmlUi's defaults.
     Rml::LayerHandle PushLayer() override;
     Rml::CompiledFilterHandle CompileFilter(const Rml::String &name, const Rml::Dictionary &parameters) override;
     Rml::CompiledShaderHandle CompileShader(const Rml::String &name, const Rml::Dictionary &parameters) override;
@@ -88,6 +90,11 @@ private:
     int scissorRect[4] = {0, 0, 0, 0};
     bool transformed = false;
     float transform[16];
+    // The clip mask's state (task scripting 12): draws tested, and against
+    // which value.
+    bool clipped = false;
+    quint8 clipValue = 0;
+    static bool clipMasksOn();
 };
 
 }

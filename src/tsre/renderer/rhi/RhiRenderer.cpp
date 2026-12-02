@@ -4239,8 +4239,11 @@ void main() {
     if (pendingUi != nullptr) {
         if (!uiDrawer)
             uiDrawer = std::make_unique<RhiUiDrawer>(rhi);
+        // The swapchain's target and the grab's have a depth-stencil buffer
+        // (RhiRenderSurface), cleared as the pass begins: clip masks drawn.
         uiDrawer->prepare(*pendingUi, updates, frame.passDescriptor, frame.pixelSize,
-                          [this](int textureId, bool &mipmapped) { return libraryTexture(textureId, mipmapped); });
+                          [this](int textureId, bool &mipmapped) { return libraryTexture(textureId, mipmapped); },
+                          false, true);
         pendingUi = nullptr;
     }
     QRhiCommandBuffer *cb = frame.commandBuffer;
@@ -4317,6 +4320,8 @@ void RhiRenderer::releaseUiTexture(unsigned int texture) {
         found->second.target.release()->deleteLater();
     if (found->second.pass)
         found->second.pass.release()->deleteLater();
+    if (found->second.depthStencil)
+        found->second.depthStencil.release()->deleteLater();
     RhiTextures::release(texture);
     uiTextures.erase(found);
 }
@@ -4348,10 +4353,28 @@ void RhiRenderer::drawUiTextures() {
                 FrameLog::add(FrameLog::CopyMs, copy.nsecsElapsed() / 1e6);
             }
         }
+        // Clip masks (task scripting 12): a stencil the first time the list
+        // holds them, the target and its pass made again with it (the
+        // drawer's pipelines follow the pass).
+        if (list.clipMasks && !ui.depthStencil) {
+            std::unique_ptr<QRhiRenderBuffer> depthStencil(
+                    rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, ui.size));
+            QRhiTextureRenderTargetDescription description(QRhiColorAttachment(texture), depthStencil.get());
+            std::unique_ptr<QRhiTextureRenderTarget> target(rhi->newTextureRenderTarget(description));
+            std::unique_ptr<QRhiRenderPassDescriptor> pass(target->newCompatibleRenderPassDescriptor());
+            target->setRenderPassDescriptor(pass.get());
+            if (depthStencil->create() && target->create()) {
+                ui.target.release()->deleteLater();
+                ui.pass.release()->deleteLater();
+                ui.target = std::move(target);
+                ui.pass = std::move(pass);
+                ui.depthStencil = std::move(depthStencil);
+            }
+        }
         QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
         ui.drawer->prepare(list, batch, ui.pass.get(), ui.size,
                            [this](int textureId, bool &mipmapped) { return libraryTexture(textureId, mipmapped); },
-                           true);
+                           true, ui.depthStencil != nullptr);
         cb->beginPass(ui.target.get(), QColor::fromRgbF(0.0f, 0.0f, 0.0f, 0.0f), {1.0f, 0}, batch);
         ui.drawer->record(cb);
         cb->endPass();

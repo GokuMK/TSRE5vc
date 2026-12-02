@@ -35,6 +35,9 @@ void RenderInterface::beginFrame(int width, int height) {
     drawList.width = width;
     drawList.height = height;
     drawList.draws.clear();
+    drawList.clipMasks = false;
+    clipped = false;
+    clipValue = 0;
 }
 
 Rml::CompiledGeometryHandle RenderInterface::CompileGeometry(Rml::Span<const Rml::Vertex> vertices,
@@ -49,13 +52,52 @@ Rml::CompiledGeometryHandle RenderInterface::CompileGeometry(Rml::Span<const Rml
     return Rml::CompiledGeometryHandle(id);
 }
 
+// Clip masks (task scripting 12) as RmlUi's OpenGL 3 backend makes them with
+// a stencil: Set and SetInverse clear it and write 1 under the geometry, the
+// draws then pass where it is 1 (or 0); Intersect adds 1 under the geometry,
+// the draws then pass where it is one more than before.
 void RenderInterface::EnableClipMask(bool enable) {
     if (enable)
         ++counts.clipMaskEnables;
+    clipped = enable && clipMasksOn();
 }
 
-void RenderInterface::RenderToClipMask(Rml::ClipMaskOperation, Rml::CompiledGeometryHandle, Rml::Vector2f) {
+void RenderInterface::RenderToClipMask(Rml::ClipMaskOperation operation, Rml::CompiledGeometryHandle geometry,
+                                       Rml::Vector2f translation) {
     ++counts.clipMaskRenders;
+    if (!clipMasksOn())
+        return;
+    UiDrawList::Draw draw;
+    draw.geometry = quint64(geometry);
+    draw.translation[0] = translation.x;
+    draw.translation[1] = translation.y;
+    draw.scissor = scissor;
+    std::copy(scissorRect, scissorRect + 4, draw.scissorRect);
+    draw.transformed = transformed;
+    if (transformed)
+        std::copy(transform, transform + 16, draw.transform);
+    switch (operation) {
+    case Rml::ClipMaskOperation::Set:
+        draw.mask = UiDrawList::Draw::Set;
+        clipValue = 1;
+        break;
+    case Rml::ClipMaskOperation::SetInverse:
+        draw.mask = UiDrawList::Draw::SetInverse;
+        clipValue = 0;
+        break;
+    case Rml::ClipMaskOperation::Intersect:
+        draw.mask = UiDrawList::Draw::Intersect;
+        clipValue = quint8(clipValue + 1);
+        break;
+    }
+    drawList.draws.push_back(draw);
+    drawList.clipMasks = true;
+}
+
+bool RenderInterface::clipMasksOn() {
+    // TSRE_UI_CLIP_MASKS=0: none, as before task 12 (comparisons).
+    static const bool on = qEnvironmentVariable("TSRE_UI_CLIP_MASKS") != QLatin1String("0");
+    return on;
 }
 
 Rml::LayerHandle RenderInterface::PushLayer() {
@@ -85,6 +127,8 @@ void RenderInterface::RenderGeometry(Rml::CompiledGeometryHandle geometry, Rml::
     draw.transformed = transformed;
     if (transformed)
         std::copy(transform, transform + 16, draw.transform);
+    draw.clipped = clipped;
+    draw.clipValue = clipValue;
     drawList.draws.push_back(draw);
 }
 

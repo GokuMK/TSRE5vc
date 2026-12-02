@@ -224,6 +224,9 @@ void GlUiDrawer::draw(UiDrawList &list, const LibraryTexture &library, bool topR
         projection[13] = -projection[13];
     }
     for (const UiDrawList::Draw &draw : list.draws) {
+        // Clip masks (task scripting 12): QRhi's for now; drawn unclipped here.
+        if (draw.mask != UiDrawList::Draw::None)
+            continue;
         const Geometry *geometry = geometryFor(list, draw.geometry);
         if (geometry == nullptr || geometry->count == 0)
             continue;

@@ -299,6 +299,27 @@ img, div { position: absolute; }
 <body data-model="display" ondisplayupdate="document:GetElementById('value').style['background-color'] = event.parameters.time >= 43200 and '#ff00ff' or '#00ff00'"><img id="corner" src="blue.png"/><div id="value"></div></body>
 </rml>)";
 
+// Clip masks (task scripting 12), 64 x 64 on black: a rounded box (green),
+// a box turned 45 degrees (red), and a turned box inside a rounded one
+// (blue: RmlUi intersects the two masks). Each box's content is larger than
+// it, so only a mask keeps it inside.
+const char *ClipDocument = R"(<rml>
+<head>
+<style>
+body { width: 64px; height: 64px; background-color: #000000; }
+div { display: block; }
+#round { position: absolute; left: 0px; top: 0px; width: 16px; height: 16px; border-radius: 8px; overflow: hidden; }
+#round div { width: 48px; height: 48px; background-color: #00ff00; }
+#turned { position: absolute; left: 24px; top: 24px; width: 24px; height: 24px; overflow: hidden; transform: rotate(45deg); }
+#turned div { width: 48px; height: 48px; margin-left: -12px; margin-top: -12px; background-color: #ff0000; }
+#outer { position: absolute; left: 40px; top: 0px; width: 24px; height: 20px; border-radius: 10px; overflow: hidden; }
+#inner { position: absolute; left: 0px; top: 4px; width: 12px; height: 12px; overflow: hidden; transform: rotate(45deg); }
+#inner div { width: 48px; height: 48px; margin-left: -18px; margin-top: -18px; background-color: #0000ff; }
+</style>
+</head>
+<body><div id="round"><div></div></div><div id="turned"><div></div></div><div id="outer"><div id="inner"><div></div></div></div></body>
+</rml>)";
+
 using Pixel = std::array<int, 4>;
 
 bool looks(const Pixel &pixel, int r, int g, int b) {
@@ -1223,7 +1244,71 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
     context.doneCurrent();
 }
 
-void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPath) {
+// Clip masks drawn by QRhi (task scripting 12): with a stencil the content
+// stays inside its rounded or turned box (and inside both, nested); without
+// one, as before the task, it does not (the check tells the two apart).
+void checkRhiClipMasks(TokenTest::Suite &test, QRhi *rhi, const QString &clipPath) {
+    const QString backend = QString::fromLatin1(rhi->backendName());
+    Ui::Display display(64, 64);
+    const bool loaded = display.load(clipPath);
+    const QSize size(64, 64);
+    const unsigned int handle = RhiTextures::createTarget(64, 64);
+    QRhiTexture *texture = RhiTextures::texture(handle);
+    std::unique_ptr<QRhiRenderBuffer> depthStencil(rhi->newRenderBuffer(QRhiRenderBuffer::DepthStencil, size));
+    depthStencil->create();
+    std::unique_ptr<QRhiTextureRenderTarget> target(
+            texture != nullptr ? rhi->newTextureRenderTarget(QRhiTextureRenderTargetDescription(
+                                         QRhiColorAttachment(texture), depthStencil.get()))
+                               : nullptr);
+    std::unique_ptr<QRhiRenderPassDescriptor> pass(target ? target->newCompatibleRenderPassDescriptor() : nullptr);
+    if (target) {
+        target->setRenderPassDescriptor(pass.get());
+        target->create();
+    }
+    auto drawer = std::make_unique<RhiUiDrawer>(rhi);
+    const auto draw = [&](bool stencil, QByteArray &rows) {
+        display.update();
+        UiDrawList &list = display.render();
+        QRhiCommandBuffer *cb = nullptr;
+        if (!target || rhi->beginOffscreenFrame(&cb) != QRhi::FrameOpSuccess)
+            return false;
+        QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+        drawer->prepare(list, batch, pass.get(), size, [](int, bool &) { return nullptr; }, true, stencil);
+        cb->beginPass(target.get(), QColor::fromRgbF(0.0f, 0.0f, 0.0f, 0.0f), {1.0f, 0}, batch);
+        drawer->record(cb);
+        cb->endPass();
+        rhi->endOffscreenFrame();
+        return RhiTextures::readBack(handle, rows) == RhiTextures::Contents::Rgba8 && list.clipMasks;
+    };
+    // Outside the rounded corner; outside the turned box (inside its
+    // unturned square); inside the outer box, outside the inner turned one;
+    // and the middles.
+    const auto describe = [](const QByteArray &rows) {
+        return text(at(rows, 64, 1, 1)) + " " + text(at(rows, 64, 26, 26)) + " " + text(at(rows, 64, 56, 10)) + " | "
+                + text(at(rows, 64, 8, 8)) + " " + text(at(rows, 64, 36, 36)) + " " + text(at(rows, 64, 46, 10));
+    };
+    QByteArray rows;
+    const bool masked = draw(true, rows);
+    const bool middles = looks(at(rows, 64, 8, 8), 0, 255, 0) && looks(at(rows, 64, 36, 36), 255, 0, 0)
+            && looks(at(rows, 64, 46, 10), 0, 0, 255);
+    const bool clipped = looks(at(rows, 64, 1, 1), 0, 0, 0) && looks(at(rows, 64, 26, 26), 0, 0, 0)
+            && looks(at(rows, 64, 56, 10), 0, 0, 0);
+    test.check(loaded && masked && middles && clipped,
+               "QRhi " + backend + ": clip masks, content kept inside a rounded box, a turned box and a turned box "
+                                   "in a rounded one (outside, then the middles): " + describe(rows));
+    QByteArray plain;
+    const bool unmasked = draw(false, plain) && looks(at(plain, 64, 1, 1), 0, 255, 0)
+            && looks(at(plain, 64, 26, 26), 255, 0, 0) && looks(at(plain, 64, 56, 10), 0, 0, 255);
+    test.check(unmasked, "QRhi " + backend + ": the same without a stencil, unclipped (as before task 12): "
+                                 + describe(plain));
+    drawer.reset();
+    target.reset();
+    pass.reset();
+    depthStencil.reset();
+    RhiTextures::release(handle);
+}
+
+void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPath, const QString &clipPath) {
     // On OpenGL (core.rendering.rhiApi=opengl) QRhi takes GLSL 330 shaders,
     // TSRE's, only from a core profile context; the default format the app
     // sets asks for none.
@@ -1339,6 +1424,7 @@ void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPa
     target.reset();
     pass.reset();
     RhiTextures::release(handle);
+    checkRhiClipMasks(test, rhi, clipPath);
 }
 
 // Cameras and mirrors (task scripting 11): their .sd blocks (both readers),
@@ -2472,6 +2558,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     const QString luaDataPath = write("lua-data.rml", LuaDataDocument);
     const QString presetPath = write("preset.rml", PresetDocument);
     const QString gamePath = write("game.rml", GameDocument);
+    const QString clipPath = write("clip.rml", ClipDocument);
     write("impostor.rml", ImpostorTemplate);
     const QString impostorPath = write("own-template.rml", ImpostorDocument);
     // A route's document and its picture, in their folders.
@@ -2500,7 +2587,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkDisplayFocus(test);
     checkDeviceStart(test, presetPath, impostorPath);
     checkDeviceGame(test, gamePath);
-    checkRhi(test, path, viewPath);
+    checkRhi(test, path, viewPath, clipPath);
 
     Ui::Runtime::stop();
     RhiContext::shutdown();
