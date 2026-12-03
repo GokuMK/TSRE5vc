@@ -124,8 +124,9 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   (`TSREDisplayGroup`), its documents sharing one Lua table
   (`display.group`, the "station computer").
 
-- [ ] `15-ui-gradients.md` (the user's go 2026-12-03, "Do 1 and 2
-  gradients"; built on `feature/ui-gradients`, not merged): RmlUi's shader
+- [x] `15-ui-gradients.md` (the user's go 2026-12-03, "Do 1 and 2
+  gradients"; built on `feature/ui-gradients`, merged into main 5abbad52
+  2026-12-03): RmlUi's shader
   gradients, `linear-gradient`, `radial-gradient`, `conic-gradient` and
   their `repeating-` forms, drawn by both UI drawers (OpenGL and QRhi) as
   RmlUi's own GL3 backend draws them. Our documents' pictures unchanged.

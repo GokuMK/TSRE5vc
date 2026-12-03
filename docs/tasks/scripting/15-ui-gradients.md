@@ -1,8 +1,8 @@
 # Task 15 - Shader gradients
 
 Status: the user's go 2026-12-03 ("Do 1 and 2 gradients"); built on
-`feature/ui-gradients` (worktree `../TSRE5vc-gradients`), 2026-12-03; not
-merged.
+`feature/ui-gradients` (worktree `../TSRE5vc-gradients`), 2026-12-03;
+merged into main 5abbad52 (2026-12-03).
 
 ## Why
 
