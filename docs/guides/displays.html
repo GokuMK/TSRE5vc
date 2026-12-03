@@ -311,6 +311,15 @@ the asset&rsquo;s <strong>texture folder</strong>, as its shapes' textures are: 
 train&rsquo;s. Formats: ACE, DDS, PNG, JPG, BMP, TGA. Pictures load in the
 background; a display drawn before its pictures arrive is drawn again
 as soon as they are there.</li>
+<li><strong>Gradients and clipping:</strong> <code>decorator: linear-gradient(…)</code>,
+<code>radial-gradient(…)</code>, <code>conic-gradient(…)</code> and their <code>repeating-</code> forms
+are drawn as in CSS (an angle or <code>to right</code>, <code>circle at 50% 60%</code>,
+<code>from 225deg</code>; up to 16 colour stops), and RmlUi&rsquo;s own
+<code>vertical-gradient</code> and <code>horizontal-gradient</code>. An element&rsquo;s
+<code>overflow: hidden</code> clips its content even when the element is turned
+(<code>transform</code>) or rounded (<code>border-radius</code>). Not drawn yet: <code>box-shadow</code>;
+<code>filter</code>, <code>backdrop-filter</code> and <code>mask-image</code> are ignored (the element is
+drawn as without them).</li>
 <li><strong>Stylesheets and scripts</strong> (<code>.rcss</code>, <code>.lua</code>) are read next to the
 document.</li>
 <li><strong>Paths:</strong> a path in a document (a stylesheet, a script, a picture) and

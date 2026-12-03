@@ -217,7 +217,9 @@ codes.
   uphill toward the vehicle's front.
 - **RmlUi 6.3.** Our renderer has no shaders (no `CompileShader`), so
   `linear-gradient`, `radial-gradient` and `box-shadow` do not draw. Clip
-  masks are not implemented either. What does work: `border-radius`,
+  masks are not implemented either. (Since then: clip masks are scripting
+  task 12, the shader gradients scripting task 15; `box-shadow` still
+  not.) What does work: `border-radius`,
   `transform`, `vertical-gradient` and `horizontal-gradient` (vertex
   colours), borders. The wait's analog clock and `seven_segment` are
   drawn in CSS already.

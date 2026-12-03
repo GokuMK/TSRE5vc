@@ -11,11 +11,14 @@
 #include <tsre/ui/UiRenderInterface.h>
 #include <tsre/ui/UiDisplayDocument.h>
 
+#include <RmlUi/Core/DecorationTypes.h>
+#include <RmlUi/Core/Variant.h>
 #include <RmlUi/Core/Vertex.h>
 #include <tsre/texture/TexLib.h>
 #include <QDebug>
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 
 namespace Ui {
@@ -123,16 +126,89 @@ Rml::CompiledFilterHandle RenderInterface::CompileFilter(const Rml::String &name
     return {};
 }
 
-Rml::CompiledShaderHandle RenderInterface::CompileShader(const Rml::String &name, const Rml::Dictionary &) {
+Rml::CompiledShaderHandle RenderInterface::CompileShader(const Rml::String &name,
+                                                         const Rml::Dictionary &parameters) {
     ++counts.shaders[name];
-    return {};
+    using Gradient = UiDrawList::Gradient;
+    Gradient gradient;
+    const auto vector = [&parameters](const char *key) {
+        const auto it = parameters.find(key);
+        return it != parameters.end() ? it->second.Get<Rml::Vector2f>() : Rml::Vector2f(0.0f, 0.0f);
+    };
+    const auto number = [&parameters](const char *key) {
+        const auto it = parameters.find(key);
+        return it != parameters.end() ? it->second.Get<float>() : 0.0f;
+    };
+    if (name == "linear-gradient") {
+        const Rml::Vector2f p0 = vector("p0"), p1 = vector("p1");
+        gradient.function = Gradient::Linear;
+        gradient.p[0] = p0.x;
+        gradient.p[1] = p0.y;
+        gradient.v[0] = p1.x - p0.x;
+        gradient.v[1] = p1.y - p0.y;
+    } else if (name == "radial-gradient") {
+        const Rml::Vector2f centre = vector("center"), radius = vector("radius");
+        gradient.function = Gradient::Radial;
+        gradient.p[0] = centre.x;
+        gradient.p[1] = centre.y;
+        gradient.v[0] = radius.x != 0.0f ? 1.0f / radius.x : 0.0f;
+        gradient.v[1] = radius.y != 0.0f ? 1.0f / radius.y : 0.0f;
+    } else if (name == "conic-gradient") {
+        const Rml::Vector2f centre = vector("center");
+        const float angle = number("angle");
+        gradient.function = Gradient::Conic;
+        gradient.p[0] = centre.x;
+        gradient.p[1] = centre.y;
+        gradient.v[0] = std::cos(angle);
+        gradient.v[1] = std::sin(angle);
+    } else {
+        return {};
+    }
+    const auto repeating = parameters.find("repeating");
+    gradient.repeating = repeating != parameters.end() && repeating->second.Get<bool>();
+    const auto list = parameters.find("color_stop_list");
+    if (list == parameters.end() || list->second.GetType() != Rml::Variant::COLORSTOPLIST)
+        return {};
+    const Rml::ColorStopList &stops = list->second.GetReference<Rml::ColorStopList>();
+    for (const Rml::ColorStop &stop : stops) {
+        if (gradient.stops == Gradient::MaxStops)
+            break;
+        float *colour = gradient.colours[gradient.stops];
+        colour[0] = stop.color.red / 255.0f;
+        colour[1] = stop.color.green / 255.0f;
+        colour[2] = stop.color.blue / 255.0f;
+        colour[3] = stop.color.alpha / 255.0f;
+        gradient.positions[gradient.stops] = stop.position.number;
+        ++gradient.stops;
+    }
+    if (gradient.stops == 0)
+        return {};
+    const quint64 id = nextId();
+    drawList.gradients[id] = gradient;
+    return Rml::CompiledShaderHandle(id);
+}
+
+void RenderInterface::RenderShader(Rml::CompiledShaderHandle shader, Rml::CompiledGeometryHandle geometry,
+                                   Rml::Vector2f translation, Rml::TextureHandle) {
+    if (drawList.gradients.count(quint64(shader)) != 0)
+        pushDraw(geometry, translation, {}, quint64(shader));
+}
+
+void RenderInterface::ReleaseShader(Rml::CompiledShaderHandle shader) {
+    drawList.gradients.erase(quint64(shader));
 }
 
 void RenderInterface::RenderGeometry(Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation,
                                      Rml::TextureHandle texture) {
+    pushDraw(geometry, translation, texture, 0);
+}
+
+void RenderInterface::pushDraw(Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation,
+                               Rml::TextureHandle texture, quint64 gradient) {
     UiDrawList::Draw draw;
     draw.geometry = quint64(geometry);
     draw.texture = quint64(texture);
+    draw.gradient = gradient;
     draw.translation[0] = translation.x;
     draw.translation[1] = translation.y;
     draw.scissor = scissor;

@@ -53,6 +53,16 @@ private:
     int transformUniform = -1;
     int translationUniform = -1;
     int premultiplyUniform = -1;
+    // Gradients (task scripting 15) and the one whose uniforms are set (0:
+    // none; set to 0 as each list begins).
+    int gradientUniform = -1;
+    int repeatingUniform = -1;
+    int gradientPUniform = -1;
+    int gradientVUniform = -1;
+    int stopsUniform = -1;
+    int stopColoursUniform = -1;
+    int stopPositionsUniform = -1;
+    quint64 gradientSet = 0;
     unsigned int white = 0;
     std::unordered_map<quint64, Geometry> geometries;
     std::unordered_map<quint64, unsigned int> textures;

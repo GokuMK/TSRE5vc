@@ -307,6 +307,82 @@ img, div { position: absolute; }
 <body data-model="display" ondisplayupdate="document:GetElementById('value').style['background-color'] = event.parameters.time >= 43200 and '#ff00ff' or '#00ff00'"><img id="corner" src="blue.png"/><div id="value"></div></body>
 </rml>)";
 
+// Gradients (task scripting 15), 64 x 64 on black: linear red to blue across
+// the top band; radial white to black (its middle at 16 32); conic red to
+// blue round 48 32 from the top, clockwise; repeating stripes, 4 px black and
+// 4 px white, across the bottom band.
+const char *GradientDocument = R"RML(<rml>
+<head>
+<style>
+body { width: 64px; height: 64px; background-color: #000000; }
+div { display: block; position: absolute; }
+#linear { left: 0px; top: 0px; width: 64px; height: 16px; decorator: linear-gradient(to right, #ff0000, #0000ff); }
+#radial { left: 0px; top: 16px; width: 32px; height: 32px; decorator: radial-gradient(circle, #ffffff, #000000); }
+#conic { left: 32px; top: 16px; width: 32px; height: 32px; decorator: conic-gradient(#ff0000, #0000ff); }
+#stripes { left: 0px; top: 48px; width: 64px; height: 16px; decorator: repeating-linear-gradient(to right, #000000 0px, #000000 4px, #ffffff 4px, #ffffff 8px); }
+</style>
+</head>
+<body><div id="linear"></div><div id="radial"></div><div id="conic"></div><div id="stripes"></div></body>
+</rml>)RML";
+
+// What the gradient document shows where, its texture's first row its top.
+bool gradientsDrawn(const QByteArray &rows, QString &seen) {
+    if (rows.size() != 64 * 64 * 4) {
+        seen = "no picture";
+        return false;
+    }
+    const auto at = [&rows](int x, int y) {
+        const auto *p = reinterpret_cast<const unsigned char *>(rows.constData()) + (size_t(y) * 64 + x) * 4;
+        return std::array<int, 4>{p[0], p[1], p[2], p[3]};
+    };
+    const auto near = [](const std::array<int, 4> &c, int r, int g, int b) {
+        return std::abs(c[0] - r) <= 40 && std::abs(c[1] - g) <= 40 && std::abs(c[2] - b) <= 40;
+    };
+    const auto text = [](const std::array<int, 4> &c) { return QString("(%1 %2 %3)").arg(c[0]).arg(c[1]).arg(c[2]); };
+    const auto left = at(2, 8), middle = at(32, 8), right = at(61, 8), centre = at(16, 32), corner = at(1, 17),
+               afterTop = at(49, 17), beforeTop = at(46, 17), dark = at(2, 56), light = at(6, 56), dark2 = at(10, 56);
+    seen = "linear " + text(left) + text(middle) + text(right) + " radial " + text(centre) + text(corner) + " conic "
+            + text(afterTop) + text(beforeTop) + " stripes " + text(dark) + text(light) + text(dark2);
+    return near(left, 255, 0, 0) && near(middle, 128, 0, 128) && near(right, 0, 0, 255) && near(centre, 255, 255, 255)
+            && corner[0] < 40 && near(afterTop, 255, 0, 0) && near(beforeTop, 0, 0, 255) && near(dark, 0, 0, 0)
+            && near(light, 255, 255, 255) && near(dark2, 0, 0, 0);
+}
+
+QByteArray readGl(QOpenGLExtraFunctions *f, unsigned int texture, int level, int width, int height);
+
+// Gradients drawn by OpenGL (task scripting 15).
+void checkOpenGlGradients(TokenTest::Suite &test, const QString &gradientPath) {
+    QOpenGLContext context;
+    QSurfaceFormat format;
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CompatibilityProfile);
+    context.setFormat(format);
+    QOffscreenSurface surface;
+    if (!context.create()) {
+        test.check(false, "OpenGL: an offscreen context (gradients)");
+        return;
+    }
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface)) {
+        test.check(false, "OpenGL: an offscreen context (gradients)");
+        return;
+    }
+    QOpenGLExtraFunctions *f = context.extraFunctions();
+    {
+        OpenGL3Renderer renderer;
+        Ui::Display display(64, 64);
+        const bool loaded = display.load(gradientPath);
+        display.update();
+        const unsigned int texture = display.draw(renderer);
+        QString seen;
+        const bool drawn = loaded && texture != 0 && gradientsDrawn(readGl(f, texture, 0, 64, 64), seen);
+        test.check(drawn, "OpenGL: gradients, linear, radial, conic and repeating: " + seen);
+        display.release(renderer);
+    }
+    context.doneCurrent();
+}
+
 // Lua environments (task scripting 13): two documents defining the same
 // global function, each handler calling its document's; one sharing a value
 // through _G; a handler written later by inner_rml in its document's too.
@@ -1413,6 +1489,44 @@ void checkOpenGlClipMasks(TokenTest::Suite &test, const QString &clipPath, const
     context.doneCurrent();
 }
 
+// Gradients drawn by QRhi (task scripting 15).
+void checkRhiGradients(TokenTest::Suite &test, QRhi *rhi, const QString &gradientPath) {
+    const QString backend = QString::fromLatin1(rhi->backendName());
+    Ui::Display display(64, 64);
+    const bool loaded = display.load(gradientPath);
+    const unsigned int handle = RhiTextures::createTarget(64, 64);
+    QRhiTexture *texture = RhiTextures::texture(handle);
+    std::unique_ptr<QRhiTextureRenderTarget> target(
+            texture != nullptr ? rhi->newTextureRenderTarget({QRhiColorAttachment(texture)}) : nullptr);
+    std::unique_ptr<QRhiRenderPassDescriptor> pass(target ? target->newCompatibleRenderPassDescriptor() : nullptr);
+    if (target) {
+        target->setRenderPassDescriptor(pass.get());
+        target->create();
+    }
+    auto drawer = std::make_unique<RhiUiDrawer>(rhi);
+    QByteArray rows;
+    bool drawn = false;
+    display.update();
+    UiDrawList &list = display.render();
+    QRhiCommandBuffer *cb = nullptr;
+    if (target && rhi->beginOffscreenFrame(&cb) == QRhi::FrameOpSuccess) {
+        QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+        drawer->prepare(list, batch, pass.get(), QSize(64, 64), [](int, bool &) { return nullptr; }, true);
+        cb->beginPass(target.get(), QColor::fromRgbF(0.0f, 0.0f, 0.0f, 0.0f), {1.0f, 0}, batch);
+        drawer->record(cb);
+        cb->endPass();
+        rhi->endOffscreenFrame();
+        drawn = RhiTextures::readBack(handle, rows) == RhiTextures::Contents::Rgba8;
+    }
+    QString seen;
+    const bool ok = loaded && drawn && gradientsDrawn(rows, seen);
+    test.check(ok, "QRhi " + backend + ": gradients, linear, radial, conic and repeating: " + seen);
+    drawer.reset();
+    target.reset();
+    pass.reset();
+    RhiTextures::release(handle);
+}
+
 // Clip masks drawn by QRhi (task scripting 12): with a stencil the content
 // stays inside its rounded or turned box (and inside both, nested); without
 // one, as before the task, it does not (the check tells the two apart).
@@ -1523,7 +1637,7 @@ void checkRhiClipMasks(TokenTest::Suite &test, QRhi *rhi, const QString &clipPat
 }
 
 void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPath, const QString &clipPath,
-              const QString &manyPath) {
+              const QString &manyPath, const QString &gradientPath) {
     // On OpenGL (core.rendering.rhiApi=opengl) QRhi takes GLSL 330 shaders,
     // TSRE's, only from a core profile context; the default format the app
     // sets asks for none.
@@ -1640,6 +1754,7 @@ void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPa
     pass.reset();
     RhiTextures::release(handle);
     checkRhiClipMasks(test, rhi, clipPath, manyPath);
+    checkRhiGradients(test, rhi, gradientPath);
 }
 
 // Cameras and mirrors (task scripting 11): their .sd blocks (both readers),
@@ -2905,6 +3020,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     const QString presetPath = write("preset.rml", PresetDocument);
     const QString gamePath = write("game.rml", GameDocument);
     const QString clipPath = write("clip.rml", ClipDocument);
+    const QString gradientPath = write("gradients.rml", GradientDocument);
     const QString environmentPathA = write("environment-a.rml", EnvironmentDocumentA);
     const QString environmentPathB = write("environment-b.rml", EnvironmentDocumentB);
     const QByteArray manyDocument = manyMasksDocument();
@@ -2938,10 +3054,11 @@ int TsreTests::runDisplaysSuite(bool verbose) {
                 viewPath, luaDataPath);
     checkLuaEnvironments(test, environmentPathA, environmentPathB);
     checkOpenGlClipMasks(test, clipPath, manyPath);
+    checkOpenGlGradients(test, gradientPath);
     checkDisplayFocus(test);
     checkDeviceStart(test, presetPath, impostorPath);
     checkDeviceGame(test, gamePath);
-    checkRhi(test, path, viewPath, clipPath, manyPath);
+    checkRhi(test, path, viewPath, clipPath, manyPath, gradientPath);
 
     Ui::Runtime::stop();
     RhiContext::shutdown();
