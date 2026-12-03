@@ -61,10 +61,11 @@ public:
     // camera: its displays made once its shape has loaded, bound again when
     // it moves, changes its shape or its state, then pushed. The object
     // keeps `placed` (null for one without displays). Its tile as world
-    // objects keep it (y: minus MSTS's tile z).
+    // objects keep it (y: minus MSTS's tile z); its UiD (task scripting 14:
+    // Share ( Object )).
     void push(std::unique_ptr<PlacedDisplays> &placed, RenderQueue &queue, ComplexShape &shape,
               unsigned int stateId, int tileX, int tileY, const float *matrix, quint32 selectionId,
-              float distance);
+              float distance, int uid = -1);
     // A placed object or a car about to be drawn, before its shape's own
     // submission: the state's textures as its documents' are now
     // (ShapeDisplays::overrideTextures; nothing before its displays are
@@ -126,6 +127,16 @@ public:
     // The platform line of `tdb` nearest a point within 300 m (x and z,
     // MSTS's: a tile × 2048 + its position), along its track.
     Platform nearestPlatform(TDB &tdb, double x, double z);
+    // The key displays pool their document by (displays with one key show
+    // one document): its file, size, refresh rate and input, the identity
+    // of what its input names (a platform line, a station, a train, a car),
+    // its power and parameters, bottom-up; then its Share's part (task
+    // scripting 14), which only splits: `object` a placed object's own
+    // ("tile x y UiD"; empty for a car, whose own is its train, car and
+    // standing).
+    static QString documentKey(const ::ShapeDisplays::Display &d, const QString &path, QSize size,
+                               const Platform &platform, int train, int car, int standing,
+                               const QString &object, bool bottomUp);
     // What a display bound to `platform` shows at `now` (seconds after
     // midnight, the plans' clock): its station's name, its platform's (not
     // for Station); for Platform, the stops at its line; for Station, at its
@@ -235,7 +246,8 @@ private:
     // null, `train`, `car` and `standing` its, as pushCar has them).
     std::unique_ptr<ShapeDisplays> bind(ComplexShape &shape, unsigned int stateId, int tileX, int tileY,
                                         const float *matrix, int train, int car = -1, int standing = -1,
-                                        const QVector<::ShapeDisplays::Display> *described = nullptr);
+                                        const QVector<::ShapeDisplays::Display> *described = nullptr,
+                                        const QString &objectId = QString());
     // A document and what it shows.
     struct Entry {
         std::shared_ptr<DisplayDocument> document;

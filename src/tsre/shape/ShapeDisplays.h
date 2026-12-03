@@ -91,6 +91,13 @@ struct Display {
     // model publishes (task scripting 07: a cab's displays).
     enum class Input { None, Clock, Platform, Station, Train, Car, Eng };
     Input input = Input::None;
+    // Share (task scripting 14): how far one document goes. Beyond its
+    // input's own (a platform line's, a station's, a train's, a car's), one
+    // for each placed object (a car's display: each car), station, platform
+    // line, train or car; Route (and Default, no Share): the input's alone.
+    // It only splits: a station's board never shows another's departures.
+    enum class Share { Default, Object, Station, Platform, Train, Car, Route };
+    Share share = Share::Default;
     // Power (task scripting 08): an Eng display's device's power, its
     // vehicle's value of this name (a flag, a number not 0, text not
     // empty); empty: the vehicle's own (RouteDisplays::DefaultPower).

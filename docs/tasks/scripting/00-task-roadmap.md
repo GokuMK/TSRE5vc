@@ -114,6 +114,14 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   the test; `displayupdate`'s `real` seconds. Fixed with it: task 12's QRhi
   display stencil (made after its pass: no masks on Vulkan in the game).
 
+- [ ] `14-display-share.md` (the user's go 2026-12-03, part 1; on
+  `feature/display-share`): which displays share a document. Part 1, an
+  `.sd` block's `Share ( Object | Station | Platform | Train | Car | Route )`
+  (it only splits the input's own pooling; without it, as before). Part 2,
+  a proposal left open: a placed object's display group in the W file
+  (`TSREDisplayGroup`), its documents sharing one Lua table
+  (`display.group`, the "station computer").
+
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
   messages as one list, `train.messages`, instead of an event each;

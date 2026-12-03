@@ -145,6 +145,7 @@ sensitive. The `.sd` must be a text (Unicode) file.
 | `Surface` | `Glass` or `Paper` | `Glass` shines as drawn at any hour (a screen, an LED panel); `Paper` is lit by the scene, dark at night unless a lamp reaches it. Optional: a replaced texture keeps its parts' own material; a square is `Glass`. |
 | `RefreshRate` | `n` | Seconds between redraws: `5` draws it every 5 seconds, `0.5` twice a second. `0` draws it once. |
 | `Input` | `Platform`, `Station`, `Train`, `Car` | What the document gets besides the clock (section 6). Optional: the clock only. `Clock` is read as the same. `Eng` is kept for a vehicle's own data, later: for now the clock only, and a message. |
+| `Share` | `Object`, `Station`, `Platform`, `Train`, `Car`, `Route` | How far one document goes (section 5, Sharing): one for each placed object (a car's display: each car), station, platform line, train or car; `Route` as without it. It only splits: a station's board never shows another station's departures. Optional: as its `Input`. |
 
 A block needs a `Document`, and either an `Image` or a `Position` and a
 `Size`; otherwise it is left out (and reported, section 9).
@@ -224,7 +225,14 @@ model's left) can be written as they are, with one line
   `onmouseup`, `onclick`, `onmousemove`, hover (`:hover`), the wheel.
 - **Sharing:** displays showing the same document, with the same inputs
   (the same platform, station or train) at the same resolution, share one
-  texture: a station's boards, a train's cars.
+  texture: a station's boards, a train's cars. They share the document too:
+  one picture, one Lua state. A display with no input of its own (a clock,
+  a ticket machine's screen) is one document for all its placements unless
+  its `.sd` block says `Share`: `Share ( Object )` one for each placed
+  object (two ticket machines, two desktops), `Station` one for each
+  station, `Platform` each platform line, `Train` each train, `Car` each
+  car. `Train` and `Car` split only cars' displays, `Station` and
+  `Platform` only placed objects'.
 - **Redraws:** a display is drawn again when its `RefreshRate` says, while
   it is in view. At most `Display redraws per frame` documents
   (`core.rendering.displayRedraws`, Settings, default 2) are drawn in one
