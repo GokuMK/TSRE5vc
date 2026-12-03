@@ -3,7 +3,8 @@
 Status: the user's go 2026-12-03 ("write a task and implement the first
 part: SD share attribute. Design a proposal of worldobj group but leave
 open for further rethinking"), on `feature/display-share` (worktree
-`../TSRE5vc-share`). Part 1 built; part 2 a proposal, open.
+`../TSRE5vc-share`). Part 1 built, merged into main 343edba2 (2026-12-03);
+part 2 a proposal, open.
 
 ## Why
 

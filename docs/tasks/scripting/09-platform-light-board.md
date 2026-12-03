@@ -1,6 +1,8 @@
 # Task 09 - The platform light board, platform numbers and edges
 
-Status: proposed (2026-11-28). The documents, the `.sd` and a prototype of
+Status: merged into main 98f0dfca (2026-11-29, the user: "It's a small
+change. Merge with main"); its guide sections are still to write (Left).
+Before that: proposed (2026-11-28). The documents, the `.sd` and a prototype of
 the numbers (the first a platform's, the second its edge) are done and
 rendered, the clocks moved to the tracks' ends and the next stations added
 (the user's review, 2026-11-29). On `feature/light-board` (from main

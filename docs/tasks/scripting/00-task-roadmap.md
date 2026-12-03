@@ -71,12 +71,13 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   steps by `device.on_for` at a timescale, the power from `cabPower` or
   `Power ( name )`, five presets, the display-render tool. Merged into
   main with task maszyna 08 (2026-11-29).
-- [ ] `09-platform-light-board.md` (the user's, 2026-11-28; on
-  `feature/light-board`): OR_PSK's `tablicaswietlna_2.s` at Zawiercie,
-  four squares (the next train, the stations on its way, an analog clock
-  at the track's end); `platform_number` and `edge` read from platform
-  names (the first number and the second); `row.stops`, a row's stops
-  after this one.
+- [x] `09-platform-light-board.md` (the user's, 2026-11-28; built on
+  `feature/light-board`, merged into main 98f0dfca 2026-11-29): OR_PSK's
+  `tablicaswietlna_2.s` at Zawiercie, four squares (the next train, the
+  stations on its way, an analog clock at the track's end);
+  `platform_number` and `edge` read from platform names (the first number
+  and the second); `row.stops`, a row's stops after this one. Left: the
+  guide's sections, long lists scrolled, the redraws' cost measured.
 - [x] `10-display-focus.md` (the user's, 2026-11-30; built on
   `feature/maszyna-screens`, merged into main 2b3ecc11): E on a display (under the mouse in a cab, aimed
   at while walking) takes the camera in front of it (60 % of the view's
@@ -88,9 +89,9 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   surfaces, a texture the renderer
   draws a view into, shown where displays are: cameras (monitors) and
   mirrors (reflections), `ESD_TSRECamera` and `ESD_TSREMirror` in `.sd`,
-  `View` in display blocks, `view:` pictures in documents, placeholders
-  until the renderer draws them; the survey (`extra/view-surfaces`); the
-  renderer's part is renderer task 53. Content: MaSzyna's mirrors (with
+  `View` in display blocks, `view:` pictures in documents; the survey
+  (`extra/view-surfaces`); the views drawn by renderer task 53 (in main;
+  placeholders only with `TSRE_VIEW_SURFACES=placeholder`). Content: MaSzyna's mirrors (with
   their glass's outlines) and the Impuls's cameras as a set, the Impuls's
   monitor in the user's assets (not applied). Left: the Elf's camera box,
   OR_PSK's mirrors, mirrors found at load (with shapes task 19's hook),
@@ -114,8 +115,9 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   the test; `displayupdate`'s `real` seconds. Fixed with it: task 12's QRhi
   display stencil (made after its pass: no masks on Vulkan in the game).
 
-- [ ] `14-display-share.md` (the user's go 2026-12-03, part 1; on
-  `feature/display-share`): which displays share a document. Part 1, an
+- [ ] `14-display-share.md` (the user's go 2026-12-03, part 1; built on
+  `feature/display-share`, part 1 merged into main 343edba2 2026-12-03):
+  which displays share a document. Part 1, an
   `.sd` block's `Share ( Object | Station | Platform | Train | Car | Route )`
   (it only splits the input's own pooling; without it, as before). Part 2,
   a proposal left open: a placed object's display group in the W file
@@ -149,9 +151,6 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   `@font-face`), TSRE's own staying in `appdata/<version>/ui/fonts`.
 - CVF screens and ETCS (task 02 left them out with the cab displays,
   which are task 07 now).
-- Camera views on displays (the user, 2026-11-28): mirror and camera
-  monitors as real renders, a view drawn into a texture at a low size and
-  rate; MaSzyna's mirror monitors (still photographs) are not ported.
 - Loco scripts on the simulation's Lua state (driving tasks, after the
   vehicle definitions).
 - Advanced signal scripts in Lua (MSTS `sigscr` stays on its own
