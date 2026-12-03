@@ -13,28 +13,265 @@
 // with QRawFont, so TSRE needs no FreeType library. Built into tsre_rmlui in
 // place of RmlUi's own file. Glyphs are filled from their outlines by Qt's
 // rasteriser: the same pixels on every system, without hinting. One face a
-// file (the first of a collection), no variable font instances; kerning from
-// the font's 'kern' table only (Qt applies no GPOS kerning to a pair).
+// file (the first of a collection), no variable font instances. Kerning
+// (task scripting 16): the GPOS table's pairs, else the legacy 'kern'
+// table's (through Qt), never both.
+
+#include "RmlQtFonts.h"
 
 #include <FontEngineDefault/FreeTypeInterface.h>
 #include <RmlUi/Core/Log.h>
 
-#include <QImage>
 #include <QPainter>
 #include <QPainterPath>
-#include <QRawFont>
+#include <QTransform>
+#include <QtGlobal>
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
 namespace Rml {
 
+namespace QtFonts {
+
 namespace {
+
+int slantedLoads = 0;
+
+// Big-endian reads, 0 outside the table (a damaged font kerns nothing).
+quint16 u16(const QByteArray &t, qsizetype at) {
+    if (at < 0 || at + 2 > t.size())
+        return 0;
+    const auto *p = reinterpret_cast<const uchar *>(t.constData()) + at;
+    return quint16((p[0] << 8) | p[1]);
+}
+
+quint32 u32(const QByteArray &t, qsizetype at) {
+    return (quint32(u16(t, at)) << 16) | u16(t, at + 2);
+}
+
+// A glyph's index in a coverage table; -1: not covered.
+int coverageIndex(const QByteArray &t, qsizetype coverage, quint16 glyph) {
+    const quint16 format = u16(t, coverage);
+    int low = 0, high = int(u16(t, coverage + 2)) - 1;
+    while (low <= high) {
+        const int middle = (low + high) / 2;
+        if (format == 1) {
+            const quint16 at = u16(t, coverage + 4 + middle * 2);
+            if (at == glyph)
+                return middle;
+            if (at < glyph)
+                low = middle + 1;
+            else
+                high = middle - 1;
+        } else if (format == 2) {
+            const qsizetype range = coverage + 4 + middle * 6;
+            const quint16 start = u16(t, range), end = u16(t, range + 2);
+            if (glyph < start)
+                high = middle - 1;
+            else if (glyph > end)
+                low = middle + 1;
+            else
+                return u16(t, range + 4) + (glyph - start);
+        } else {
+            return -1;
+        }
+    }
+    return -1;
+}
+
+// A glyph's class in a class definition table (0 when it lists none).
+int glyphClass(const QByteArray &t, qsizetype classes, quint16 glyph) {
+    const quint16 format = u16(t, classes);
+    if (format == 1) {
+        const quint16 start = u16(t, classes + 2), count = u16(t, classes + 4);
+        return glyph >= start && glyph - start < count ? u16(t, classes + 6 + (glyph - start) * 2) : 0;
+    }
+    if (format != 2)
+        return 0;
+    int low = 0, high = int(u16(t, classes + 2)) - 1;
+    while (low <= high) {
+        const int middle = (low + high) / 2;
+        const qsizetype range = classes + 4 + middle * 6;
+        const quint16 start = u16(t, range), end = u16(t, range + 2);
+        if (glyph < start)
+            high = middle - 1;
+        else if (glyph > end)
+            low = middle + 1;
+        else
+            return u16(t, range + 4);
+    }
+    return 0;
+}
+
+int valueSize(quint16 format) {
+    return 2 * qPopulationCount(quint16(format & 0xff));
+}
+
+// A value record's x advance (after its x and y placements, if any).
+int xAdvance(const QByteArray &t, qsizetype record, quint16 format) {
+    return (format & 0x0004) != 0 ? qint16(u16(t, record + 2 * qPopulationCount(quint16(format & 0x0003)))) : 0;
+}
+
+// The pair's adjustment by one pair adjustment subtable; false where the
+// subtable does not apply (the next one is tried).
+bool pairValue(const QByteArray &t, qsizetype subtable, quint16 left, quint16 right, int &value) {
+    const int covered = coverageIndex(t, subtable + u16(t, subtable + 2), left);
+    if (covered < 0)
+        return false;
+    const quint16 format1 = u16(t, subtable + 4), format2 = u16(t, subtable + 6);
+    const int size1 = valueSize(format1), size2 = valueSize(format2);
+    switch (u16(t, subtable)) {
+    case 1: {
+        if (covered >= u16(t, subtable + 8))
+            return false;
+        const qsizetype set = subtable + u16(t, subtable + 10 + covered * 2);
+        const int record = 2 + size1 + size2;
+        int low = 0, high = int(u16(t, set)) - 1;
+        while (low <= high) {
+            const int middle = (low + high) / 2;
+            const qsizetype at = set + 2 + qsizetype(middle) * record;
+            const quint16 second = u16(t, at);
+            if (second == right) {
+                value = xAdvance(t, at + 2, format1);
+                return true;
+            }
+            if (second < right)
+                low = middle + 1;
+            else
+                high = middle - 1;
+        }
+        return false;
+    }
+    case 2: {
+        const int class1 = glyphClass(t, subtable + u16(t, subtable + 8), left);
+        const int class2 = glyphClass(t, subtable + u16(t, subtable + 10), right);
+        const int count1 = u16(t, subtable + 12), count2 = u16(t, subtable + 14);
+        if (class1 >= count1 || class2 >= count2)
+            return false;
+        value = xAdvance(t, subtable + 16 + (qsizetype(class1) * count2 + class2) * (size1 + size2), format1);
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+}
+
+Slanted::Slanted() {
+    ++slantedLoads;
+}
+
+Slanted::~Slanted() {
+    --slantedLoads;
+}
+
+QImage glyphImage(const QRawFont &font, quint32 index, bool slanted, QPoint &topLeft) {
+    QPainterPath path = font.pathForGlyph(index);
+    if (slanted)
+        path = QTransform(1.0, 0.0, -Slant, 1.0, 0.0, 0.0).map(path);
+    path.setFillRule(Qt::WindingFill);
+    const QRectF bounds = path.boundingRect();
+    if (path.isEmpty() || bounds.width() <= 0 || bounds.height() <= 0)
+        return {};
+    // Whole pixels around the outline; y grows down from the baseline.
+    const int left = int(std::floor(bounds.left()));
+    const int top = int(std::floor(bounds.top()));
+    QImage image(int(std::ceil(bounds.right())) - left, int(std::ceil(bounds.bottom())) - top,
+                 QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.translate(-left, -top);
+    painter.fillPath(path, Qt::white);
+    painter.end();
+    topLeft = QPoint(left, top);
+    return image;
+}
+
+bool GposKerning::load(const QByteArray &gpos) {
+    table = gpos;
+    lookups.clear();
+    if (u16(table, 0) != 1)
+        return false;
+    const qsizetype features = u16(table, 6), lookupList = u16(table, 8);
+    if (features == 0 || lookupList == 0)
+        return false;
+    // Every 'kern' feature's lookups (each script's and language's), each
+    // once, in the lookup list's order: as a shaper applies them.
+    std::vector<int> indexes;
+    const int featureCount = u16(table, features);
+    for (int i = 0; i < featureCount; ++i) {
+        const qsizetype record = features + 2 + qsizetype(i) * 6;
+        if (record + 6 > table.size() || std::memcmp(table.constData() + record, "kern", 4) != 0)
+            continue;
+        const qsizetype feature = features + u16(table, record + 4);
+        const int count = u16(table, feature + 2);
+        for (int j = 0; j < count; ++j)
+            indexes.push_back(u16(table, feature + 4 + j * 2));
+    }
+    std::sort(indexes.begin(), indexes.end());
+    indexes.erase(std::unique(indexes.begin(), indexes.end()), indexes.end());
+    const int lookupCount = u16(table, lookupList);
+    for (int index : indexes) {
+        if (index >= lookupCount)
+            continue;
+        const qsizetype lookup = lookupList + u16(table, lookupList + 2 + index * 2);
+        const quint16 type = u16(table, lookup);
+        const int subtableCount = u16(table, lookup + 4);
+        std::vector<int> subtables;
+        for (int k = 0; k < subtableCount; ++k) {
+            qsizetype subtable = lookup + u16(table, lookup + 6 + k * 2);
+            // An extension: its pair adjustment further on (32-bit offset).
+            if (type == 9) {
+                if (u16(table, subtable) != 1 || u16(table, subtable + 2) != 2)
+                    continue;
+                subtable += qsizetype(u32(table, subtable + 4));
+            } else if (type != 2) {
+                break;
+            }
+            if (subtable > 0 && subtable < table.size())
+                subtables.push_back(int(subtable));
+        }
+        if (!subtables.empty())
+            lookups.push_back(std::move(subtables));
+    }
+    return !lookups.empty();
+}
+
+int GposKerning::value(quint16 left, quint16 right) const {
+    // Each lookup's first subtable that applies; the lookups add up.
+    int total = 0;
+    for (const std::vector<int> &subtables : lookups)
+        for (int subtable : subtables) {
+            int value = 0;
+            if (pairValue(table, subtable, left, right, value)) {
+                total += value;
+                break;
+            }
+        }
+    return total;
+}
+
+}
+
+namespace {
+
+constexpr char32_t AsciiFirst = 32, AsciiLast = 126;
 
 struct Face {
     QByteArray data;
     // At the size last set.
     QRawFont font;
     int size = 0;
+    // A family's italic made from this upright face (QtFonts::Slanted).
+    bool slanted = false;
+    QtFonts::GposKerning gpos;
+    bool legacyKerning = false;
+    // Printable ASCII's glyphs: RmlUi asks every pair's kerning of them.
+    std::array<quint32, AsciiLast - AsciiFirst + 1> ascii{};
 };
 
 Face *faceOf(FontFaceHandleFreetype handle) {
@@ -57,35 +294,28 @@ quint32 glyphIndex(const QRawFont &font, Character character) {
     return indexes.isEmpty() ? 0 : indexes.first();
 }
 
-bool buildGlyph(const QRawFont &font, Character character, FontGlyphMap &glyphs) {
-    const quint32 index = glyphIndex(font, character);
+quint32 glyphOf(const Face *face, Character character) {
+    const char32_t code = char32_t(character);
+    return code >= AsciiFirst && code <= AsciiLast ? face->ascii[code - AsciiFirst] : glyphIndex(face->font, character);
+}
+
+bool buildGlyph(const Face *face, Character character, FontGlyphMap &glyphs) {
+    const quint32 index = glyphOf(face, character);
     if (index == 0)
         return false;
     auto result = glyphs.emplace(character, FontGlyph{});
     if (!result.second)
         return false;
     FontGlyph &glyph = result.first->second;
-    const QList<QPointF> advances = font.advancesForGlyphIndexes(QList<quint32>{index});
+    const QList<QPointF> advances = face->font.advancesForGlyphIndexes(QList<quint32>{index});
     glyph.advance = advances.isEmpty() ? 0 : qRound(advances.first().x());
 
-    const QPainterPath path = font.pathForGlyph(index);
-    const QRectF bounds = path.boundingRect();
-    if (path.isEmpty() || bounds.width() <= 0 || bounds.height() <= 0)
+    QPoint topLeft;
+    const QImage image = QtFonts::glyphImage(face->font, index, face->slanted, topLeft);
+    if (image.isNull())
         return true;
-    // Whole pixels around the outline; y grows down from the baseline.
-    const int left = int(std::floor(bounds.left()));
-    const int top = int(std::floor(bounds.top()));
-    const int width = int(std::ceil(bounds.right())) - left;
-    const int height = int(std::ceil(bounds.bottom())) - top;
-    QImage image(width, height, QImage::Format_ARGB32_Premultiplied);
-    image.fill(Qt::transparent);
-    QPainter painter(&image);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.translate(-left, -top);
-    painter.fillPath(path, Qt::white);
-    painter.end();
-
-    glyph.bearing = Vector2i(left, -top);
+    const int width = image.width(), height = image.height();
+    glyph.bearing = Vector2i(topLeft.x(), -topLeft.y());
     glyph.bitmap_dimensions = Vector2i(width, height);
     glyph.color_format = ColorFormat::A8;
     glyph.bitmap_owned_data.reset(new byte[size_t(width) * size_t(height)]);
@@ -127,10 +357,11 @@ bool FreeType::Initialise() {
 void FreeType::Shutdown() {
 }
 
+// No variations read (one face a file). Not opened here: LoadFace opens the
+// font and tells when Qt cannot read it (an open costs about a millisecond,
+// task scripting 16's 42 faces).
 bool FreeType::GetFaceVariations(Span<const byte> data, Vector<FaceVariation> &, int) {
-    const QRawFont font(QByteArray(reinterpret_cast<const char *>(data.data()), qsizetype(data.size())), 16,
-                        QFont::PreferNoHinting);
-    return font.isValid();
+    return data.size() > 0;
 }
 
 FontFaceHandleFreetype FreeType::LoadFace(Span<const byte> data, const String &source, int faceIndex, int) {
@@ -145,6 +376,11 @@ FontFaceHandleFreetype FreeType::LoadFace(Span<const byte> data, const String &s
         delete face;
         return 0;
     }
+    face->slanted = QtFonts::slantedLoads > 0;
+    face->gpos.load(face->font.fontTable("GPOS"));
+    face->legacyKerning = !face->font.fontTable("kern").isEmpty();
+    for (char32_t code = AsciiFirst; code <= AsciiLast; ++code)
+        face->ascii[code - AsciiFirst] = glyphIndex(face->font, Character(code));
     return reinterpret_cast<FontFaceHandleFreetype>(face);
 }
 
@@ -155,11 +391,13 @@ bool FreeType::ReleaseFace(FontFaceHandleFreetype handle) {
 
 void FreeType::GetFaceStyle(FontFaceHandleFreetype handle, String *family, Style::FontStyle *style,
                             Style::FontWeight *weight) {
-    const QRawFont &font = faceOf(handle)->font;
+    const Face *face = faceOf(handle);
+    const QRawFont &font = face->font;
     if (family)
         *family = font.familyName().toStdString();
     if (style)
-        *style = font.style() == QFont::StyleNormal ? Style::FontStyle::Normal : Style::FontStyle::Italic;
+        *style = font.style() == QFont::StyleNormal && !face->slanted ? Style::FontStyle::Normal
+                                                                       : Style::FontStyle::Italic;
     if (weight)
         *weight = font.weight() > 0 ? Style::FontWeight(font.weight()) : Style::FontWeight::Normal;
 }
@@ -173,8 +411,8 @@ bool FreeType::InitialiseFaceHandle(FontFaceHandleFreetype handle, int size, Fon
     const QRawFont &font = face->font;
     if (loadDefaultGlyphs) {
         glyphs.reserve(128);
-        for (char32_t code = 32; code <= 126; ++code)
-            buildGlyph(font, Character(code), glyphs);
+        for (char32_t code = AsciiFirst; code <= AsciiLast; ++code)
+            buildGlyph(face, Character(code), glyphs);
     }
     addReplacement(size, glyphs);
 
@@ -190,7 +428,7 @@ bool FreeType::InitialiseFaceHandle(FontFaceHandleFreetype handle, int size, Fon
 
 bool FreeType::AppendGlyph(FontFaceHandleFreetype handle, int size, Character character, FontGlyphMap &glyphs) {
     Face *face = faceOf(handle);
-    return setSize(face, size) && buildGlyph(face->font, character, glyphs);
+    return setSize(face, size) && buildGlyph(face, character, glyphs);
 }
 
 int FreeType::GetKerning(FontFaceHandleFreetype handle, int size, Character lhs, Character rhs) {
@@ -198,9 +436,16 @@ int FreeType::GetKerning(FontFaceHandleFreetype handle, int size, Character lhs,
     // Size 0: the size last set.
     if (!setSize(face, size))
         return 0;
-    const QList<quint32> pair{glyphIndex(face->font, lhs), glyphIndex(face->font, rhs)};
-    if (pair[0] == 0 || pair[1] == 0)
+    const quint32 left = glyphOf(face, lhs), right = glyphOf(face, rhs);
+    if (left == 0 || right == 0)
         return 0;
+    if (!face->gpos.empty()) {
+        const int units = face->gpos.value(quint16(left), quint16(right));
+        return units == 0 ? 0 : qRound(units * face->font.pixelSize() / face->font.unitsPerEm());
+    }
+    if (!face->legacyKerning)
+        return 0;
+    const QList<quint32> pair{left, right};
     const QList<QPointF> plain = face->font.advancesForGlyphIndexes(pair, QRawFont::SeparateAdvances);
     const QList<QPointF> kerned = face->font.advancesForGlyphIndexes(pair, QRawFont::KernedAdvances);
     if (plain.size() != 2 || kerned.size() != 2)
@@ -209,7 +454,8 @@ int FreeType::GetKerning(FontFaceHandleFreetype handle, int size, Character lhs,
 }
 
 bool FreeType::HasKerning(FontFaceHandleFreetype handle) {
-    return !faceOf(handle)->font.fontTable("kern").isEmpty();
+    const Face *face = faceOf(handle);
+    return !face->gpos.empty() || face->legacyKerning;
 }
 
 }

@@ -12,6 +12,7 @@
 #include <tsre/Game.h>
 #include <tsre/script/LuaApi.h>
 #include <tsre/script/ScriptState.h>
+#include <tsre/ui/RmlQtFonts.h>
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/ui/UiRenderInterface.h>
 #include <tsre/ui/UiScreen.h>
@@ -24,6 +25,9 @@
 #include <tsre/texture/AceDocument.h>
 #include <tsre/texture/TexLib.h>
 #include <QImage>
+#include <QPainter>
+#include <QPainterPath>
+#include <QRawFont>
 #include <QThread>
 
 namespace {
@@ -100,11 +104,26 @@ end
 <span id="small" class="w" style="font-size: 10px;">WWWW</span>
 <span id="polish" class="w">ąęłńóśźż</span>
 <span id="latin" class="w">aelnoszz</span>
-<span id="missing" class="w">&#x2603;&#x2603;&#x2603;&#x2603;&#x2603;&#x2603;&#x2603;&#x2603;</span>
+<span id="missing" class="w">&#x4E00;&#x4E00;&#x4E00;&#x4E00;&#x4E00;&#x4E00;&#x4E00;&#x4E00;</span>
 <span id="monoWide" class="w mono">WWWW</span>
 <span id="monoNarrow" class="w mono">iiii</span>
 <span id="monoPolish" class="w mono">ąęłńóśźż</span>
 <span id="monoTime" class="w mono" style="font-size: 53px;">13:48</span>
+<span id="kerned" class="w" style="font-size: 40px;">AVAVAVAV</span>
+<span id="unkerned" class="w" style="font-size: 40px; font-kerning: none;">AVAVAVAV</span>
+<span id="libKerned" class="w" style="font-family: 'Liberation Sans'; font-size: 40px;">AVAVAVAV</span>
+<span id="libUnkerned" class="w" style="font-family: 'Liberation Sans'; font-size: 40px; font-kerning: none;">AVAVAVAV</span>
+<span id="legacyKerned" class="w" style="font-family: 'Legacy Kern Test'; font-size: 40px;">AVAVAVAV</span>
+<span id="upright" class="w">Opóźnienie</span>
+<span id="italic" class="w" style="font-style: italic;">Opóźnienie</span>
+<span id="monoItalic" class="w mono" style="font-style: italic;">WWWW</span>
+<span id="libItalic" class="w" style="font-family: 'Liberation Sans'; font-style: italic;">Opóźnienie</span>
+<span id="libUpright" class="w" style="font-family: 'Liberation Sans';">Opóźnienie</span>
+<span id="arrows" class="w" style="font-size: 60px;">&#x2190;&#x2191;&#x2192;&#x2193;</span>
+<span id="dejavuArrows" class="w" style="font-family: 'DejaVu Sans'; font-size: 60px;">&#x2190;&#x2191;&#x2192;&#x2193;</span>
+<span id="missingBig" class="w" style="font-size: 60px;">&#x4E00;&#x4E00;&#x4E00;&#x4E00;</span>
+<span id="bike" class="w" style="font-size: 60px;">&#x1F6B2;</span>
+<span id="emojiBike" class="w" style="font-family: 'Noto Emoji'; font-size: 60px;">&#x1F6B2;</span>
 <p id="translated">route.editor.about.window.button.browse</p>
 <p id="plain">Speed 10</p>
 <div id="button" onclick="clicked(event)">press</div>
@@ -147,6 +166,29 @@ int TsreTests::runRmlUiSuite(bool verbose) {
     test.check(started, "RmlUi starts with TSRE's UI folder");
     if (!started)
         return test.finish();
+
+    // Liberation Sans with its GPOS table's tag changed (`GPOX`, the same
+    // place in the sorted directory): kerned by its legacy 'kern' table only
+    // (task scripting 16).
+    QByteArray legacyFont;
+    bool renamed = false;
+    {
+        QFile file(folder + "/fonts/LiberationSans-Regular.ttf");
+        if (file.open(QIODevice::ReadOnly))
+            legacyFont = file.readAll();
+        const auto u16 = [&legacyFont](int at) {
+            return at + 2 <= legacyFont.size() ? (uchar(legacyFont[at]) << 8) | uchar(legacyFont[at + 1]) : 0;
+        };
+        for (int i = 0, tables = u16(4); i < tables; ++i)
+            if (legacyFont.mid(12 + i * 16, 4) == "GPOS") {
+                legacyFont[12 + i * 16 + 3] = 'X';
+                renamed = true;
+            }
+    }
+    const bool legacyLoaded = renamed && Rml::LoadFontFace(
+            Rml::Span<const Rml::byte>(reinterpret_cast<const Rml::byte *>(legacyFont.constData()),
+                                       size_t(legacyFont.size())),
+            "Legacy Kern Test", Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal);
 
     QTemporaryDir temporary;
     const QString documentPath = temporary.filePath("test.rml");
@@ -229,6 +271,87 @@ int TsreTests::runRmlUiSuite(bool verbose) {
     test.check(monoWide == 48 && monoNarrow == 48 && monoPolish == 96 && monoTime == 160,
                QString("Noto Sans Mono loaded, its glyphs one width: %1 %2 %3 %4")
                        .arg(monoWide).arg(monoNarrow).arg(monoPolish).arg(monoTime));
+
+    // TSRE's fonts (task scripting 16). Kerning: Noto Sans' pairs from its
+    // GPOS table; Liberation Sans has both tables, kerned once, as by its
+    // legacy table alone.
+    const float kerned = widthOf(document, "kerned"), unkerned = widthOf(document, "unkerned"),
+                libKerned = widthOf(document, "libKerned"), libUnkerned = widthOf(document, "libUnkerned"),
+                legacyKerned = widthOf(document, "legacyKerned");
+    test.check(kerned > 0 && unkerned - kerned >= 7,
+               QString("Noto Sans kerned from GPOS: AVAVAVAV at 40 px %1, unkerned %2").arg(kerned).arg(unkerned));
+    test.check(legacyLoaded && libKerned > 0 && libUnkerned - libKerned >= 7 && std::fabs(libKerned - legacyKerned) <= 2,
+               QString("kerned once, GPOS first: Liberation Sans %1, its legacy table alone %2, unkerned %3")
+                       .arg(libKerned).arg(legacyKerned).arg(libUnkerned));
+    // Italic: Noto Sans' own; a family without one (Noto Sans Mono,
+    // Liberation Sans) gets its upright faces slanted: the same advances.
+    const float upright = widthOf(document, "upright"), italic = widthOf(document, "italic"),
+                monoItalic = widthOf(document, "monoItalic"), libItalic = widthOf(document, "libItalic"),
+                libUpright = widthOf(document, "libUpright");
+    test.check(italic > 0 && italic != upright && monoItalic == monoWide && libItalic > 0 && libItalic == libUpright,
+               QString("italic text drawn: Noto Sans' italic %1 (upright %2), slanted Noto Sans Mono %3, Liberation "
+                       "Sans %4 (upright %5)").arg(italic).arg(upright).arg(monoItalic).arg(libItalic).arg(libUpright));
+    // Fallback faces: Noto Sans has no arrows and no pictograms.
+    const float arrows = widthOf(document, "arrows"), dejavuArrows = widthOf(document, "dejavuArrows"),
+                missingBig = widthOf(document, "missingBig"), bike = widthOf(document, "bike"),
+                emojiBike = widthOf(document, "emojiBike");
+    test.check(arrows > 0 && arrows == dejavuArrows && arrows != missingBig && bike > 0 && bike == emojiBike,
+               QString("characters Noto Sans lacks from the fallback faces: arrows %1 (DejaVu Sans' %2, missing "
+                       "boxes %3), a bicycle %4 (Noto Emoji's %5)")
+                       .arg(arrows).arg(dejavuArrows).arg(missingBig).arg(bike).arg(emojiBike));
+    // Glyphs filled by the nonzero rule: DINish Bold's Ŧ is a T and a bar
+    // overlapping, holed where they cross when filled even-odd (as are Å in
+    // Noto Sans and Liberation, Noto Emoji's pictograms). Slanted: leaning
+    // right, wider.
+    {
+        const QRawFont noto(folder + "/fonts/NotoSans-Regular.ttf", 48, QFont::PreferNoHinting);
+        const QRawFont dinish(folder + "/fonts/DINish-Bold.ttf", 48, QFont::PreferNoHinting);
+        const quint32 barredT = dinish.glyphIndexesForString(QString(QChar(0x0166))).value(0);
+        const quint32 ell = noto.glyphIndexesForString("l").value(0);
+        const auto coverage = [](const QImage &image) {
+            qint64 sum = 0;
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    sum += qAlpha(image.pixel(x, y));
+            return sum;
+        };
+        QPoint at, slantedAt;
+        const QImage drawn = Rml::QtFonts::glyphImage(dinish, barredT, false, at);
+        QPainterPath path = dinish.pathForGlyph(barredT);
+        path.setFillRule(Qt::OddEvenFill);
+        QImage evenOdd(drawn.size(), QImage::Format_ARGB32_Premultiplied);
+        evenOdd.fill(Qt::transparent);
+        {
+            QPainter painter(&evenOdd);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.translate(-at.x(), -at.y());
+            painter.fillPath(path, Qt::white);
+        }
+        const QImage plainEll = Rml::QtFonts::glyphImage(noto, ell, false, at);
+        const QImage slantedEll = Rml::QtFonts::glyphImage(noto, ell, true, slantedAt);
+        test.check(!drawn.isNull() && coverage(drawn) > coverage(evenOdd) * 105 / 100
+                           && slantedEll.width() > plainEll.width() + 5,
+                   QString("glyphs filled by the nonzero rule (DINish Bold's Ŧ %1, even-odd %2); slanted ones "
+                           "lean (l %3 px wide, slanted %4)")
+                           .arg(coverage(drawn)).arg(coverage(evenOdd)).arg(plainEll.width()).arg(slantedEll.width()));
+        // A damaged GPOS table: no kerning, no crash.
+        Rml::QtFonts::GposKerning damaged;
+        const QByteArray gpos = noto.fontTable("GPOS");
+        bool safe = !damaged.load(QByteArray(12, '\xff'));
+        for (int cut : {10, 64, 1000, int(gpos.size() / 2)})
+            if (damaged.load(gpos.left(cut)))
+                safe = safe && damaged.value(36, 57) == damaged.value(36, 57);
+        // A file that is no font: refused as it opens.
+        const QByteArray notFont("not a font, only text");
+        safe = safe && !Rml::LoadFontFace(Rml::Span<const Rml::byte>(reinterpret_cast<const Rml::byte *>(
+                                                                    notFont.constData()), size_t(notFont.size())),
+                                          "Not A Font", Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal);
+        Rml::QtFonts::GposKerning whole;
+        const quint32 a = noto.glyphIndexesForString("A").value(0), v = noto.glyphIndexesForString("V").value(0);
+        test.check(safe && whole.load(gpos) && whole.value(quint16(a), quint16(v)) < 0,
+                   "a GPOS table read safely when cut short, a file that is no font refused; Noto Sans' A V "
+                   "kerned closer");
+    }
     int atlasCoverage = 0;
     bool textDrawn = false;
     for (const auto &texture : recorder.textures)

@@ -1241,6 +1241,11 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
         <source>People&apos;s animations: &lt;a href=&quot;https://www.ianxmason.com/100style/&quot;&gt;The 100STYLE Dataset&lt;/a&gt; © Ian Mason, &lt;a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;&gt;CC BY 4.0&lt;/a&gt;, cut into loops and retargeted.</source>
         <translation>Animacje ludzi: &lt;a href=&quot;https://www.ianxmason.com/100style/&quot;&gt;The 100STYLE Dataset&lt;/a&gt; © Ian Mason, &lt;a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;&gt;CC BY 4.0&lt;/a&gt;, pocięte na pętle i przeniesione na szkielety postaci.</translation>
     </message>
+    <message id="route.editor.about.window.label.fonts">
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="121"/>
+        <source>UI fonts: PxPlus IBM VGA 8x16 from &lt;a href=&quot;https://int10h.org/oldschool-pc-fonts/&quot;&gt;The Ultimate Oldschool PC Font Pack&lt;/a&gt; © VileR, &lt;a href=&quot;https://creativecommons.org/licenses/by-sa/4.0/&quot;&gt;CC BY-SA 4.0&lt;/a&gt;; Noto, Liberation, DejaVu, DINish, DSEG, Doto and Pixellari under their open font licences.</source>
+        <translation>Czcionki interfejsu: PxPlus IBM VGA 8x16 z &lt;a href=&quot;https://int10h.org/oldschool-pc-fonts/&quot;&gt;The Ultimate Oldschool PC Font Pack&lt;/a&gt; © VileR, &lt;a href=&quot;https://creativecommons.org/licenses/by-sa/4.0/&quot;&gt;CC BY-SA 4.0&lt;/a&gt;; Noto, Liberation, DejaVu, DINish, DSEG, Doto i Pixellari na swoich otwartych licencjach czcionek.</translation>
+    </message>
     <message id="route.editor.about.window.button.browse">
         <location filename="../src/routeEditor/AboutWindow.cpp" line="123"/>
         <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="242"/>

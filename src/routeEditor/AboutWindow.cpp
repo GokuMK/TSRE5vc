@@ -114,6 +114,13 @@ AboutWindow::AboutWindow(QWidget* parent) : QWidget(parent) {
         qtTrId("route.editor.about.window.label.style100"));
     myLabel10->setOpenExternalLinks(true);
     myLabel10->setContentsMargins(5,0,0,0);
+    // The UI's fonts (task scripting 16): the one asking for a credit; each
+    // font's licence beside it in appdata/<version>/ui/fonts.
+    QLabel* myLabelFonts = new QLabel(
+        //% "UI fonts: PxPlus IBM VGA 8x16 from <a href=\"https://int10h.org/oldschool-pc-fonts/\">The Ultimate Oldschool PC Font Pack</a> © VileR, <a href=\"https://creativecommons.org/licenses/by-sa/4.0/\">CC BY-SA 4.0</a>; Noto, Liberation, DejaVu, DINish, DSEG, Doto and Pixellari under their open font licences."
+        qtTrId("route.editor.about.window.label.fonts"));
+    myLabelFonts->setOpenExternalLinks(true);
+    myLabelFonts->setContentsMargins(5,0,0,0);
   
     
     myLabel->setPixmap(QPixmap::fromImage(*myImage));
@@ -136,6 +143,7 @@ AboutWindow::AboutWindow(QWidget* parent) : QWidget(parent) {
     mainLayout->addWidget(myLabel9);
     mainLayout->addWidget(myLabel11);
     mainLayout->addWidget(myLabel10);
+    mainLayout->addWidget(myLabelFonts);
     mainLayout->addWidget(browse);
     
     mainLayout->setAlignment(myLabel, Qt::AlignTop);
