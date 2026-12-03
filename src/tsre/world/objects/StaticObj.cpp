@@ -277,7 +277,7 @@ void StaticObj::pushRenderItems(RenderQueue &queue, float lod, float posx, float
             Ui::RouteDisplays::instance().overrideTextures(displays, *shapePointer, shapeState);
             shapePointer->pushRenderItem(queue, selectionId, shapeState);
             Ui::RouteDisplays::instance().push(displays, queue, *shapePointer, shapeState, x, y, matrix, selectionId,
-                                               lod);
+                                               lod, int(UiD));
         }
         queue.setLightReach(0.0f);
         queue.setLightsShown(true);

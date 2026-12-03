@@ -120,7 +120,7 @@ RouteDisplays &RouteDisplays::instance() {
 
 void RouteDisplays::push(std::unique_ptr<PlacedDisplays> &placed, RenderQueue &queue, ComplexShape &shape,
                          unsigned int stateId, int tileX, int tileY, const float *matrix, quint32 selectionId,
-                         float distance) {
+                         float distance, int uid) {
     // Most objects have none (a shape whose blocks were all left out: told).
     if (!placed && shape.displays().isEmpty()) {
         if (!shape.displayProblems().isEmpty())
@@ -135,7 +135,9 @@ void RouteDisplays::push(std::unique_ptr<PlacedDisplays> &placed, RenderQueue &q
     const bool same = p.shape == &shape && p.state == stateId && p.tile[0] == tileX && p.tile[1] == tileY
             && std::memcmp(p.matrix, matrix, sizeof(p.matrix)) == 0;
     if (!same) {
-        std::unique_ptr<ShapeDisplays> bound = bind(shape, stateId, tileX, tileY, matrix, -1);
+        // Its own (task scripting 14, Share ( Object )): its tile and UiD.
+        const QString object = QString("%1 %2 %3").arg(tileX).arg(tileY).arg(uid);
+        std::unique_ptr<ShapeDisplays> bound = bind(shape, stateId, tileX, tileY, matrix, -1, -1, -1, nullptr, object);
         // Bound to the same documents: kept as they are.
         const bool kept = p.displays && bound && p.shape == &shape && p.state == stateId
                 && p.displays->documents() == bound->documents();
@@ -261,9 +263,61 @@ bool RouteDisplays::touchedAt(const std::shared_ptr<DisplayDocument> &document, 
     return found;
 }
 
+QString RouteDisplays::documentKey(const ::ShapeDisplays::Display &d, const QString &path, QSize size,
+                                  const Platform &platform, int train, int car, int standing, const QString &object,
+                                  bool bottomUp) {
+    using Input = ::ShapeDisplays::Display::Input;
+    using Share = ::ShapeDisplays::Display::Share;
+    QString key = path.toLower() + QString("|%1x%2|%3|%4").arg(size.width()).arg(size.height())
+            .arg(double(d.refreshSeconds)).arg(int(d.input));
+    if (d.input == Input::Platform)
+        key += "|" + QString::number(platform.start);
+    else if (d.input == Input::Station)
+        key += "|" + platform.station.toLower();
+    else if (d.input == Input::Train)
+        key += "|" + QString::number(train);
+    // A car's own (task scripting 03), and a cab's (Eng, task scripting
+    // 07: its car's values too).
+    const QString ownCar = QString("|%1|%2|%3").arg(train).arg(car).arg(standing);
+    if (d.input == Input::Car || d.input == Input::Eng)
+        key += ownCar;
+    // An Eng display's power value (task scripting 08).
+    if (d.input == Input::Eng)
+        key += "|" + (d.power.isEmpty() ? QString(DefaultPower) : d.power);
+    for (auto it = d.params.cbegin(); it != d.params.cend(); ++it)
+        key += "|" + it.key() + "=" + it.value();
+    // A texture an .e3d model takes: drawn bottom row first.
+    if (bottomUp)
+        key += "|bottom-up";
+    // Its Share (task scripting 14): one document for each of these, beyond
+    // the input's own.
+    switch (d.share) {
+    case Share::Object:
+        key += "|object " + (object.isEmpty() ? ownCar : object);
+        break;
+    case Share::Station:
+        key += "|station " + platform.station.toLower();
+        break;
+    case Share::Platform:
+        key += "|platform " + QString::number(platform.start);
+        break;
+    case Share::Train:
+        key += "|train " + QString::number(train);
+        break;
+    case Share::Car:
+        key += "|car" + ownCar;
+        break;
+    case Share::Default:
+    case Share::Route:
+        break;
+    }
+    return key;
+}
+
 std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned int stateId, int tileX, int tileY,
                                                    const float *matrix, int train, int car, int standing,
-                                                   const QVector<::ShapeDisplays::Display> *described) {
+                                                   const QVector<::ShapeDisplays::Display> *described,
+                                                   const QString &objectId) {
     Ui::ShapeDisplays::report(shape);
     // The shape's own, then its description's on images none of them takes
     // (the names as the texture overrides match them: file name, lower case,
@@ -292,8 +346,12 @@ std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned
         }
         const QSize size = Ui::ShapeDisplays::documentSize(shape, d);
         Platform platform;
+        // Its platform line: for its departures and arrivals, and for a
+        // Share by station or platform line (task scripting 14).
         const bool lists = d.input == ::ShapeDisplays::Display::Input::Platform
-                || d.input == ::ShapeDisplays::Display::Input::Station;
+                || d.input == ::ShapeDisplays::Display::Input::Station
+                || d.share == ::ShapeDisplays::Display::Share::Station
+                || d.share == ::ShapeDisplays::Display::Share::Platform;
         if (lists && matrix != nullptr && Game::trackDB != nullptr) {
             // Where its readers stand: in front of a square, else at the
             // object; on its tile, then MSTS's x and z.
@@ -306,31 +364,13 @@ std::unique_ptr<ShapeDisplays> RouteDisplays::bind(ComplexShape &shape, unsigned
             platform = nearestPlatform(*Game::trackDB, double(tileX) * 2048.0 + at.x(),
                                        -(double(tileY) * 2048.0 + at.z()));
         }
-        QString key = path.toLower() + QString("|%1x%2|%3|%4").arg(size.width()).arg(size.height())
-                .arg(double(d.refreshSeconds)).arg(int(d.input));
-        if (d.input == ::ShapeDisplays::Display::Input::Platform)
-            key += "|" + QString::number(platform.start);
-        else if (d.input == ::ShapeDisplays::Display::Input::Station)
-            key += "|" + platform.station.toLower();
-        else if (d.input == ::ShapeDisplays::Display::Input::Train)
-            key += "|" + QString::number(train);
-        // A car's own (task scripting 03), and a cab's (Eng, task scripting
-        // 07: its car's values too).
         const bool ownCar = d.input == ::ShapeDisplays::Display::Input::Car
                 || d.input == ::ShapeDisplays::Display::Input::Eng;
-        if (ownCar)
-            key += QString("|%1|%2|%3").arg(train).arg(car).arg(standing);
-        // An Eng display's power value (task scripting 08).
         const bool eng = d.input == ::ShapeDisplays::Display::Input::Eng;
         const QString power = d.power.isEmpty() ? QString(DefaultPower) : d.power;
-        if (eng)
-            key += "|" + power;
-        for (auto it = d.params.cbegin(); it != d.params.cend(); ++it)
-            key += "|" + it.key() + "=" + it.value();
         // A texture an .e3d model takes: drawn bottom row first.
         const bool bottomUp = !d.square && shape.texturesBottomUp();
-        if (bottomUp)
-            key += "|bottom-up";
+        const QString key = documentKey(d, path, size, platform, train, car, standing, objectId, bottomUp);
         Entry &entry = documents[key];
         if (!entry.document) {
             entry.document = std::make_shared<DisplayDocument>(path, size, d.refreshSeconds, d.input);

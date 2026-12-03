@@ -146,6 +146,7 @@ nazwach nie ma znaczenia. Plik `.sd` musi być plikiem tekstowym (Unicode).
 | `Surface` | `Glass` albo `Paper` | `Glass` świeci tak, jak go narysowano, o każdej porze (ekran, panel LED); `Paper` oświetla scena, w nocy jest ciemny, chyba że dosięga go lampa. Opcjonalny: podmieniona tekstura zachowuje materiał swoich części, prostokąt jest `Glass`. |
 | `RefreshRate` | `n` | Sekundy między odświeżeniami: `5` rysuje dokument co 5 sekund, `0.5` dwa razy na sekundę. `0` rysuje go raz. |
 | `Input` | `Platform`, `Station`, `Train`, `Car` | Co dokument dostaje oprócz zegara (rozdział 6). Opcjonalny: wtedy tylko zegar. `Clock` znaczy to samo. `Eng` jest zarezerwowany na własne dane pojazdu, później: na razie tylko zegar i komunikat. |
+| `Share` | `Object`, `Station`, `Platform`, `Train`, `Car`, `Route` | Jak daleko sięga jeden dokument (rozdział 5, Współdzielenie): osobny dla każdego postawionego obiektu (wyświetlacz wagonu: każdego wagonu), stacji, linii peronu, pociągu albo wagonu; `Route` jak bez tego wpisu. Tylko rozdziela: tablica stacji nigdy nie pokaże odjazdów innej stacji. Opcjonalny: według `Input`. |
 
 Blok potrzebuje wpisu `Document` oraz albo `Image`, albo `Position` i
 `Size`; w przeciwnym razie jest pomijany (i zgłaszany, rozdział 9).
@@ -231,7 +232,14 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
 - **Współdzielenie:** wyświetlacze, które pokazują ten sam dokument z tymi
   samymi danymi wejściowymi (ten sam peron, stacja albo pociąg) w tej samej
   rozdzielczości, dzielą jedną teksturę: tablice jednej stacji, wagony
-  jednego pociągu.
+  jednego pociągu. Dzielą też dokument: jeden obraz, jeden stan Lua.
+  Wyświetlacz bez własnych danych wejściowych (zegar, ekran biletomatu) jest
+  jednym dokumentem dla wszystkich swoich ustawień, chyba że blok w `.sd`
+  podaje `Share`: `Share ( Object )` osobny dla każdego postawionego
+  obiektu (dwa biletomaty, dwa pulpity), `Station` dla każdej stacji,
+  `Platform` dla każdej linii peronu, `Train` dla każdego pociągu, `Car`
+  dla każdego wagonu. `Train` i `Car` rozdzielają tylko wyświetlacze
+  wagonów, `Station` i `Platform` tylko postawionych obiektów.
 - **Odświeżanie:** wyświetlacz jest rysowany ponownie tak, jak podaje
   `RefreshRate`, gdy jest w polu widzenia. W jednej klatce rysuje się
   najwyżej tyle dokumentów, ile podaje ustawienie

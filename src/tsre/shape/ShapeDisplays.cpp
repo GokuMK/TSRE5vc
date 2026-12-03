@@ -105,6 +105,12 @@ void field(Display &display, const QString &name, Values &values) {
         display.surfaceStated = true;
     } else if (name == "refreshrate") {
         display.refreshSeconds = values.number();
+    } else if (name == "share") {
+        using Share = Display::Share;
+        const QString share = values.string().trimmed().toLower();
+        display.share = share == "object" ? Share::Object : share == "station" ? Share::Station
+                : share == "platform" ? Share::Platform : share == "train" ? Share::Train
+                : share == "car" ? Share::Car : share == "route" ? Share::Route : Share::Default;
     } else if (name == "power") {
         display.power = values.string().trimmed();
     } else if (name == "input") {

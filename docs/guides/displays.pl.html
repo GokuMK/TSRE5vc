@@ -282,6 +282,11 @@ nazwach nie ma znaczenia. Plik <code>.sd</code> musi być plikiem tekstowym (Uni
 <td> <code>Platform</code>, <code>Station</code>, <code>Train</code>, <code>Car</code> </td>
 <td> Co dokument dostaje oprócz zegara (rozdział 6). Opcjonalny: wtedy tylko zegar. <code>Clock</code> znaczy to samo. <code>Eng</code> jest zarezerwowany na własne dane pojazdu, później: na razie tylko zegar i komunikat. </td>
 </tr>
+<tr>
+<td> <code>Share</code> </td>
+<td> <code>Object</code>, <code>Station</code>, <code>Platform</code>, <code>Train</code>, <code>Car</code>, <code>Route</code> </td>
+<td> Jak daleko sięga jeden dokument (rozdział 5, Współdzielenie): osobny dla każdego postawionego obiektu (wyświetlacz wagonu: każdego wagonu), stacji, linii peronu, pociągu albo wagonu; <code>Route</code> jak bez tego wpisu. Tylko rozdziela: tablica stacji nigdy nie pokaże odjazdów innej stacji. Opcjonalny: według <code>Input</code>. </td>
+</tr>
 </tbody>
 </table></div>
 
@@ -323,7 +328,14 @@ dokument nie czyta niczego poza folderem gry i folderem interfejsu TSRE.</li>
 <li><strong>Współdzielenie:</strong> wyświetlacze, które pokazują ten sam dokument z tymi
 samymi danymi wejściowymi (ten sam peron, stacja albo pociąg) w tej samej
 rozdzielczości, dzielą jedną teksturę: tablice jednej stacji, wagony
-jednego pociągu.</li>
+jednego pociągu. Dzielą też dokument: jeden obraz, jeden stan Lua.
+Wyświetlacz bez własnych danych wejściowych (zegar, ekran biletomatu) jest
+jednym dokumentem dla wszystkich swoich ustawień, chyba że blok w <code>.sd</code>
+podaje <code>Share</code>: <code>Share ( Object )</code> osobny dla każdego postawionego
+obiektu (dwa biletomaty, dwa pulpity), <code>Station</code> dla każdej stacji,
+<code>Platform</code> dla każdej linii peronu, <code>Train</code> dla każdego pociągu, <code>Car</code>
+dla każdego wagonu. <code>Train</code> i <code>Car</code> rozdzielają tylko wyświetlacze
+wagonów, <code>Station</code> i <code>Platform</code> tylko postawionych obiektów.</li>
 <li><strong>Odświeżanie:</strong> wyświetlacz jest rysowany ponownie tak, jak podaje
 <code>RefreshRate</code>, gdy jest w polu widzenia. W jednej klatce rysuje się
 najwyżej tyle dokumentów, ile podaje ustawienie

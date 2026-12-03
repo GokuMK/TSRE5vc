@@ -281,6 +281,11 @@ sensitive. The <code>.sd</code> must be a text (Unicode) file.</p>
 <td> <code>Platform</code>, <code>Station</code>, <code>Train</code>, <code>Car</code> </td>
 <td> What the document gets besides the clock (section 6). Optional: the clock only. <code>Clock</code> is read as the same. <code>Eng</code> is kept for a vehicle&rsquo;s own data, later: for now the clock only, and a message. </td>
 </tr>
+<tr>
+<td> <code>Share</code> </td>
+<td> <code>Object</code>, <code>Station</code>, <code>Platform</code>, <code>Train</code>, <code>Car</code>, <code>Route</code> </td>
+<td> How far one document goes (section 5, Sharing): one for each placed object (a car&rsquo;s display: each car), station, platform line, train or car; <code>Route</code> as without it. It only splits: a station&rsquo;s board never shows another station&rsquo;s departures. Optional: as its <code>Input</code>. </td>
+</tr>
 </tbody>
 </table></div>
 
@@ -320,7 +325,14 @@ Do not use <code>..</code> or absolute paths: <code>..</code> is refused, and a 
 nothing outside the game folder and TSRE&rsquo;s UI folder.</li>
 <li><strong>Sharing:</strong> displays showing the same document, with the same inputs
 (the same platform, station or train) at the same resolution, share one
-texture: a station&rsquo;s boards, a train&rsquo;s cars.</li>
+texture: a station&rsquo;s boards, a train&rsquo;s cars. They share the document too:
+one picture, one Lua state. A display with no input of its own (a clock,
+a ticket machine&rsquo;s screen) is one document for all its placements unless
+its <code>.sd</code> block says <code>Share</code>: <code>Share ( Object )</code> one for each placed
+object (two ticket machines, two desktops), <code>Station</code> one for each
+station, <code>Platform</code> each platform line, <code>Train</code> each train, <code>Car</code> each
+car. <code>Train</code> and <code>Car</code> split only cars&rsquo; displays, <code>Station</code> and
+<code>Platform</code> only placed objects&rsquo;.</li>
 <li><strong>Redraws:</strong> a display is drawn again when its <code>RefreshRate</code> says, while
 it is in view. At most <code>Display redraws per frame</code> documents
 (<code>core.rendering.displayRedraws</code>, Settings, default 2) are drawn in one

@@ -1645,6 +1645,100 @@ void checkRhi(TokenTest::Suite &test, const QString &path, const QString &viewPa
 // Cameras and mirrors (task scripting 11): their .sd blocks (both readers),
 // a View display; a camera's and a mirror's matrices, by what they show;
 // the registry's names and owners; the frame's budget; view: sources.
+// Which displays share a document (task scripting 14): Share read by both
+// .sd readers; the pooling key with and without it.
+void checkShare(TokenTest::Suite &test, const QString &root) {
+    using Share = ShapeDisplays::Display::Share;
+    using Input = ShapeDisplays::Display::Input;
+    const QString shapes = root + "/ROUTES/R/SHAPES";
+    QDir().mkpath(shapes);
+    QFile file(shapes + "/share.sd");
+    file.open(QIODevice::WriteOnly);
+    QString text = "SIMISA@@@@@@@@@@JINX0t1t______\r\n\r\nShape ( share.s\r\n\tESD_Detail_Level ( 0 )\r\n";
+    for (const char *scope : {"Object", "station", "PLATFORM", "Train", "Car", "Route", "Somewhere"})
+        text += QString("\tESD_TSREDisplay ( Document ( \"d.rml\" ) Image ( \"s.ace\" ) Share ( %1 ) )\r\n").arg(scope);
+    text += "\tESD_TSREDisplay ( Document ( \"d.rml\" ) Image ( \"s.ace\" ) )\r\n)\r\n";
+    QByteArray bytes("\xff\xfe", 2);
+    bytes += QByteArray(reinterpret_cast<const char *>(text.utf16()), text.size() * 2);
+    file.write(bytes);
+    file.close();
+    const QVector<ShapeDisplays::Display> read = ShapeDisplays::read(shapes + "/share.s");
+    SFileDetail::Document document;
+    QStringList problems;
+    const QVector<ShapeDisplays::Display> parsed = document.read(shapes + "/share.sd")
+            ? ShapeDisplays::read(document.root, &problems) : QVector<ShapeDisplays::Display>();
+    const QVector<Share> expected = {Share::Object, Share::Station, Share::Platform, Share::Train, Share::Car,
+                                     Share::Route, Share::Default, Share::Default};
+    const auto shares = [](const QVector<ShapeDisplays::Display> &list) {
+        QStringList out;
+        for (const ShapeDisplays::Display &d : list)
+            out << QString::number(int(d.share));
+        return out.join(" ");
+    };
+    const auto matches = [&](const QVector<ShapeDisplays::Display> &list) {
+        if (list.size() != expected.size())
+            return false;
+        for (int i = 0; i < list.size(); ++i)
+            if (list[i].share != expected[i])
+                return false;
+        return true;
+    };
+    test.check(matches(read) && matches(parsed),
+               "Share read (Object, Station, Platform, Train, Car, Route; any case; a wrong one and none: as "
+               "before) by both .sd readers: " + shares(read) + " | " + shares(parsed));
+
+    // The key: a clock display at two ticket machines, two stations; a
+    // station's board; a car's.
+    using Platform = Ui::RouteDisplays::Platform;
+    Platform settle, settle2, horton;
+    settle.start = 10;
+    settle.station = "Settle";
+    settle2.start = 11;
+    settle2.station = "Settle";
+    horton.start = 20;
+    horton.station = "Horton";
+    ShapeDisplays::Display d;
+    d.document = "nebula.rml";
+    d.input = Input::Clock;
+    const QSize size(1280, 800);
+    const auto key = [&](const ShapeDisplays::Display &display, const Platform &platform, const QString &object,
+                         int train = -1, int car = -1) {
+        return Ui::RouteDisplays::documentKey(display, "x/nebula.rml", size, platform, train, car, -1, object, false);
+    };
+    const bool plain = key(d, settle, "1 2 10") == key(d, horton, "3 4 11");
+    ShapeDisplays::Display object = d;
+    object.share = Share::Object;
+    const bool own = key(object, settle, "1 2 10") != key(object, settle, "1 2 11")
+            && key(object, settle, "1 2 10") == key(object, settle2, "1 2 10");
+    ShapeDisplays::Display station = d;
+    station.share = Share::Station;
+    const bool byStation = key(station, settle, "1 2 10") == key(station, settle2, "1 2 11")
+            && key(station, settle, "1 2 10") != key(station, horton, "1 2 10");
+    ShapeDisplays::Display platform = d;
+    platform.share = Share::Platform;
+    const bool byPlatform = key(platform, settle, "a") != key(platform, settle2, "a");
+    ShapeDisplays::Display board = d;
+    board.input = Input::Station;
+    board.share = Share::Route;
+    const bool splitsOnly = key(board, settle, "a") != key(board, horton, "a")
+            && key(board, settle, "a") == key(board, settle2, "b");
+    ShapeDisplays::Display coach = d;
+    coach.input = Input::Train;
+    coach.share = Share::Object;
+    const bool cars = key(coach, Platform(), QString(), 7, 0) != key(coach, Platform(), QString(), 7, 1)
+            && key(coach, Platform(), QString(), 7, 1) == key(coach, Platform(), QString(), 7, 1);
+    ShapeDisplays::Display perTrain = d;
+    perTrain.share = Share::Train;
+    const bool trains = key(perTrain, Platform(), QString(), 7, 0) == key(perTrain, Platform(), QString(), 7, 3)
+            && key(perTrain, Platform(), QString(), 7, 0) != key(perTrain, Platform(), QString(), 8, 0);
+    test.check(plain && own && byStation && byPlatform && splitsOnly && cars && trains,
+               QString("which displays share a document: a clock display without Share one for all; Object one per "
+                       "placed object; Station one per station; Platform one per platform line; a station's board "
+                       "with Share ( Route ) still one per station (Share only splits); a car's Object one per "
+                       "car; Train one per train: %1%2%3%4%5%6%7")
+                       .arg(plain).arg(own).arg(byStation).arg(byPlatform).arg(splitsOnly).arg(cars).arg(trains));
+}
+
 void checkViewSurfaces(TokenTest::Suite &test, const QString &root) {
     using Kind = ShapeDisplays::Display::Kind;
     const QString shapes = root + "/ROUTES/R/SHAPES";
@@ -2832,6 +2926,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkPlatformNumbers(test);
     checkSdBlocks(test, temporary.path());
     checkViewSurfaces(test, temporary.path());
+    checkShare(test, temporary.path());
     checkPaths(test, temporary.path());
     checkRouteData(test);
     checkCarDoors(test);
