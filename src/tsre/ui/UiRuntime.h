@@ -15,6 +15,7 @@
 #include <QStringList>
 #include <functional>
 #include <memory>
+#include <vector>
 
 namespace Script {
 class State;
@@ -36,7 +37,8 @@ namespace Ui {
 class Runtime {
 public:
     // RmlUi started with TSRE's UI folder (appdata/<version>/ui): the fonts
-    // in its `fonts` folder loaded, its Lua modules found by `require`.
+    // in its `fonts` folder loaded, those in `fonts/fallback` as fallback
+    // faces, its Lua modules found by `require`.
     // False, nothing started, when RmlUi does not start.
     static bool start(const QString &folder);
     // Contexts are to be removed first.
@@ -57,6 +59,10 @@ public:
     // it); a fallback face fills characters other faces lack. The only way a
     // font is loaded: font files open only in here (Files).
     bool loadFont(const QString &path, bool fallback = false);
+    // Each family loaded without an italic face gets its upright faces
+    // slanted as its italic (task scripting 16), as browsers make one:
+    // RmlUi draws nothing for italic text without a face of that style.
+    void slantItalics();
     // Whether documents may read the file (task scripting 02's file access,
     // the user's 2026-11-03): inside TSRE's UI folder, the game folder
     // (Game::root) or a folder a display's document was loaded from
@@ -101,8 +107,19 @@ private:
     struct Interfaces;
     explicit Runtime(const QString &folder);
 
+    // A font loadFont loaded: what slantItalics needs.
+    struct LoadedFont {
+        QString path;
+        QString family;
+        bool italic = false;
+        int weight = 400;
+        // Its slanted copy made (slantItalics).
+        bool slanted = false;
+    };
+
     QString uiFolder;
     QStringList readable;
+    std::vector<LoadedFont> fonts;
     std::unique_ptr<Interfaces> interfaces;
     std::unique_ptr<Script::State> state;
 };

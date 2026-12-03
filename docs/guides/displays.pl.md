@@ -164,11 +164,33 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   `data-for="row, i : departures"`, warunki `data-if="…"`, a powiązać można
   każdy atrybut i styl (`data-attr-src`, `data-style-…`). Szczegóły w
   dokumentacji wiązania danych (data bindings) RmlUi.
-- **Czcionki:** czcionki interfejsu TSRE, `Noto Sans` zwykła i pogrubiona,
-  oraz `Noto Sans Mono` zwykła i pogrubiona: każdy jej znak ma 0,6 em
-  szerokości (w całych pikselach: 32 px przy `font-size: 53px`), do tekstu
-  w siatce, jak na modułach wyświetlacza LCD (przykład tablicy świetlnej).
-  Własne czcionki (plik czcionki, `@font-face`) nie są jeszcze czytane.
+- **Czcionki:** dokument wskazuje jedną z rodzin TSRE
+  (`font-family: "Liberation Sans"`); własne czcionki (plik czcionki,
+  `@font-face`) nie są jeszcze czytane.
+  - `Noto Sans` (zwykła, pogrubiona, kursywa, pogrubiona kursywa):
+    czcionka interfejsu TSRE.
+  - `Noto Sans Mono` (zwykła, pogrubiona): każdy znak ma 0,6 em szerokości
+    (w całych pikselach: 32 px przy `font-size: 53px`), do tekstu w siatce,
+    jak na modułach wyświetlacza LCD (przykład tablicy świetlnej).
+  - `Liberation Sans`, `Liberation Serif` (zwykła, pogrubiona): szerokości
+    Ariala i Times New Roman (ekrany MaSzyny); papierowe rozkłady.
+  - `DejaVu Sans` (zwykła, pogrubiona): zamiennik Verdany; strzałki i
+    symbole.
+  - `DINish`, `DINish Condensed` (zwykła, pogrubiona): pismo DIN 1451;
+    wąskie pola.
+  - `DSEG7 Classic` (zwykła, pogrubiona), `DSEG14 Classic`: wyświetlacze
+    segmentowe. `8` (DSEG7) i `~` (DSEG14) zapalają wszystkie segmenty, a
+    `!` to pusta cyfra: przygaszony wiersz takich znaków pod świecącym
+    pokazuje zgaszone segmenty.
+  - `Doto` (czarna, najgrubsza): matryca punktów 5 × 7, do tablic LED.
+  - `PxPlus IBM VGA 8x16`: ekrany VGA i DOS.
+  - `Pixellari`: pismo pikselowe (ekrany MaSzyny).
+  - `Noto Emoji`: piktogramy (♿ ⚠ 🚲 🚻 🛗 🅿 🧳 🚆).
+
+  Tekst ma kerning (`font-kerning: none` go wyłącza). Znak, którego rodzina
+  nie ma, jest rysowany z DejaVu Sans, a potem z Noto Emoji: strzałki,
+  symbole i piktogramy działają w tekście Noto Sans. Kursywa w rodzinie bez
+  kroju kursywy to jej krój prosty, pochylony.
 - **Obrazy:** `<img src="…">` i `decorator: image(…)` są czytane z
   **folderu tekstur** zasobu, tak jak tekstury jego kształtów: z `TEXTURES`
   trasy dla dokumentu trasy, z własnego folderu zestawu taboru dla dokumentu

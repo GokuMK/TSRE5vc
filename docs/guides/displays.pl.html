@@ -304,8 +304,33 @@ linią <code>ESD_TSREAxes ( glTF )</code> w bloku <code>shape ( … )</code> pli
 <code>data-for="row, i : departures"</code>, warunki <code>data-if="…"</code>, a powiązać można
 każdy atrybut i styl (<code>data-attr-src</code>, <code>data-style-…</code>). Szczegóły w
 dokumentacji wiązania danych (data bindings) RmlUi.</li>
-<li><strong>Czcionki:</strong> czcionki interfejsu TSRE, <code>Noto Sans</code> zwykła i pogrubiona.
-Własne czcionki (plik czcionki, <code>@font-face</code>) nie są jeszcze czytane.</li>
+<li><strong>Czcionki:</strong> dokument wskazuje jedną z rodzin TSRE
+(<code>font-family: "Liberation Sans"</code>); własne czcionki (plik czcionki,
+<code>@font-face</code>) nie są jeszcze czytane.<ul>
+<li><code>Noto Sans</code> (zwykła, pogrubiona, kursywa, pogrubiona kursywa):
+czcionka interfejsu TSRE.</li>
+<li><code>Noto Sans Mono</code> (zwykła, pogrubiona): każdy znak ma 0,6 em szerokości
+(w całych pikselach: 32 px przy <code>font-size: 53px</code>), do tekstu w siatce,
+jak na modułach wyświetlacza LCD (przykład tablicy świetlnej).</li>
+<li><code>Liberation Sans</code>, <code>Liberation Serif</code> (zwykła, pogrubiona): szerokości
+Ariala i Times New Roman (ekrany MaSzyny); papierowe rozkłady.</li>
+<li><code>DejaVu Sans</code> (zwykła, pogrubiona): zamiennik Verdany; strzałki i
+symbole.</li>
+<li><code>DINish</code>, <code>DINish Condensed</code> (zwykła, pogrubiona): pismo DIN 1451;
+wąskie pola.</li>
+<li><code>DSEG7 Classic</code> (zwykła, pogrubiona), <code>DSEG14 Classic</code>: wyświetlacze
+segmentowe. <code>8</code> (DSEG7) i <code>~</code> (DSEG14) zapalają wszystkie segmenty, a
+<code>!</code> to pusta cyfra: przygaszony wiersz takich znaków pod świecącym
+pokazuje zgaszone segmenty.</li>
+<li><code>Doto</code> (czarna, najgrubsza): matryca punktów 5 × 7, do tablic LED.</li>
+<li><code>PxPlus IBM VGA 8x16</code>: ekrany VGA i DOS.</li>
+<li><code>Pixellari</code>: pismo pikselowe (ekrany MaSzyny).</li>
+<li><code>Noto Emoji</code>: piktogramy (♿ ⚠ 🚲 🚻 🛗 🅿 🧳 🚆).</li>
+</ul>
+Tekst ma kerning (<code>font-kerning: none</code> go wyłącza). Znak, którego rodzina
+nie ma, jest rysowany z DejaVu Sans, a potem z Noto Emoji: strzałki,
+symbole i piktogramy działają w tekście Noto Sans. Kursywa w rodzinie bez
+kroju kursywy to jej krój prosty, pochylony.</li>
 <li><strong>Obrazy:</strong> <code>&lt;img src="…"&gt;</code> i <code>decorator: image(…)</code> są czytane z
 <strong>folderu tekstur</strong> zasobu, tak jak tekstury jego kształtów: z <code>TEXTURES</code>
 trasy dla dokumentu trasy, z własnego folderu zestawu taboru dla dokumentu

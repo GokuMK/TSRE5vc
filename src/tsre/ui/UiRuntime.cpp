@@ -9,6 +9,7 @@
  */
 
 #include <tsre/ui/UiRuntime.h>
+#include <tsre/ui/RmlQtFonts.h>
 #include <tsre/fileFunctions/ContentPath.h>
 #include <tsre/ui/UiRenderInterface.h>
 #include <tsre/ui/UiDocumentFunctions.h>
@@ -31,6 +32,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QRawFont>
 #include <QRegularExpression>
 #include <algorithm>
 #include <functional>
@@ -312,6 +314,12 @@ bool Runtime::start(const QString &folder) {
     const QDir fonts(running->uiFolder + "/fonts");
     for (const QString &name : fonts.entryList({"*.ttf", "*.otf"}, QDir::Files, QDir::Name))
         running->loadFont(fonts.filePath(name));
+    // Fallback faces (task scripting 16): characters a document's font
+    // lacks (arrows, pictograms) are drawn from these, in name order.
+    const QDir fallback(fonts.filePath("fallback"));
+    for (const QString &name : fallback.entryList({"*.ttf", "*.otf"}, QDir::Files, QDir::Name))
+        running->loadFont(fallback.filePath(name), true);
+    running->slantItalics();
     return true;
 }
 
@@ -429,7 +437,30 @@ bool Runtime::loadFont(const QString &path, bool fallback) {
     loadingFont = true;
     const bool loaded = Rml::LoadFontFace(path.toStdString(), fallback);
     loadingFont = false;
+    // Its family, style and weight as TSRE's font engine reads them.
+    const QRawFont font(path, 16, QFont::PreferNoHinting);
+    if (loaded && font.isValid())
+        fonts.push_back({path, font.familyName(), font.style() != QFont::StyleNormal, font.weight()});
     return loaded;
+}
+
+void Runtime::slantItalics() {
+    const auto italic = [this](const QString &family) {
+        return std::any_of(fonts.cbegin(), fonts.cend(),
+                           [&family](const LoadedFont &font) { return font.family == family && font.italic; });
+    };
+    for (LoadedFont &font : fonts) {
+        if (font.italic || font.slanted || italic(font.family))
+            continue;
+        QFile file(font.path);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QByteArray data = file.readAll();
+        Rml::QtFonts::Slanted slanted;
+        font.slanted = Rml::LoadFontFace(
+                Rml::Span<const Rml::byte>(reinterpret_cast<const Rml::byte *>(data.constData()), size_t(data.size())),
+                font.family.toStdString(), Rml::Style::FontStyle::Italic, Rml::Style::FontWeight(font.weight), false);
+    }
 }
 
 bool Runtime::reads(const QString &path) const {

@@ -131,6 +131,14 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   their `repeating-` forms, drawn by both UI drawers (OpenGL and QRhi) as
   RmlUi's own GL3 backend draws them. Our documents' pictures unchanged.
 
+- [ ] `16-fonts.md` (the user's go 2026-12-03, after the font research;
+  built on `feature/fonts`, not merged): kerning from GPOS (the legacy
+  `kern` table for fonts without), glyphs filled by the nonzero rule,
+  fallback faces (`fonts/fallback`: DejaVu Sans, Noto Emoji), italic drawn
+  (Noto Sans' own, other families' upright faces slanted), and 19 more font
+  files: Liberation Sans and Serif, DejaVu Sans, DINish (and Condensed),
+  DSEG7 and DSEG14, Doto, PxPlus IBM VGA, Pixellari, Noto Emoji.
+
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
   messages as one list, `train.messages`, instead of an event each;
@@ -152,10 +160,10 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   "Fonts and file access"): documents' paths kept to their folders, the
   include roots (`[[Trainset]]` ...) and `[[Route]]` (in the includes
   too), no `..`: built 2026-11-03 on `feature/file-access`, merged into
-  main (c01e0d41), font files opened only by TSRE. On the user's
-  go: kerning from `GPOS` (no text is kerned today); more Noto fonts
-  shipped (Noto Sans Mono shipped 2026-11-30, task 09); content's fonts in `DISPLAYS/FONTS`, loaded by TSRE (not
-  `@font-face`), TSRE's own staying in `appdata/<version>/ui/fonts`.
+  main (c01e0d41), font files opened only by TSRE. Kerning from `GPOS`
+  and more fonts: task 16. Left: content's fonts in `DISPLAYS/FONTS`,
+  loaded by TSRE (not `@font-face`), TSRE's own staying in
+  `appdata/<version>/ui/fonts`.
 - CVF screens and ETCS (task 02 left them out with the cab displays,
   which are task 07 now).
 - Loco scripts on the simulation's Lua state (driving tasks, after the

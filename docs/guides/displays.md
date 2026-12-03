@@ -163,11 +163,30 @@ model's left) can be written as they are, with one line
   `data-for="row, i : departures"`, conditions `data-if="…"`, and any
   attribute or style can be bound (`data-attr-src`, `data-style-…`). See
   RmlUi's data bindings documentation.
-- **Fonts:** TSRE's UI fonts, `Noto Sans` regular and bold, and
-  `Noto Sans Mono` regular and bold: every character of it 0.6 em wide
-  (whole pixels: 32 px at `font-size: 53px`), for text on a grid, as an
-  LCD's modules (the light board example). Fonts of your own (a font
-  file, `@font-face`) are not read yet.
+- **Fonts:** a document names one of TSRE's families
+  (`font-family: "Liberation Sans"`); fonts of your own (a font file,
+  `@font-face`) are not read yet.
+  - `Noto Sans` (regular, bold, italic, bold italic): TSRE's UI font.
+  - `Noto Sans Mono` (regular, bold): every character 0.6 em wide (whole
+    pixels: 32 px at `font-size: 53px`), for text on a grid, as an LCD's
+    modules (the light board example).
+  - `Liberation Sans`, `Liberation Serif` (regular, bold): Arial's and
+    Times New Roman's widths (MaSzyna's screens); paper timetables.
+  - `DejaVu Sans` (regular, bold): Verdana's stand-in; arrows and symbols.
+  - `DINish`, `DINish Condensed` (regular, bold): DIN 1451 lettering;
+    narrow cells.
+  - `DSEG7 Classic` (regular, bold), `DSEG14 Classic`: segment readouts.
+    `8` (DSEG7) and `~` (DSEG14) light every segment and `!` is a blank
+    digit: a dim line of them under the lit one shows the unlit segments.
+  - `Doto` (black): a 5 × 7 dot matrix, for LED boards.
+  - `PxPlus IBM VGA 8x16`: VGA and DOS screens.
+  - `Pixellari`: pixel lettering (MaSzyna's screens).
+  - `Noto Emoji`: pictograms (♿ ⚠ 🚲 🚻 🛗 🅿 🧳 🚆).
+
+  Text is kerned (`font-kerning: none` turns it off). A character the
+  family lacks is drawn from DejaVu Sans, then Noto Emoji: arrows, symbols
+  and pictograms work in Noto Sans text. Italic text in a family without
+  an italic face is its upright face, slanted.
 - **Pictures:** an `<img src="…">` or a `decorator: image(…)` is read from
   the asset's **texture folder**, as its shapes' textures are: the route's
   `TEXTURES` for a route's document, the trainset's own folder for a
