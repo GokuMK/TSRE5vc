@@ -4,7 +4,7 @@ Status: the user's go 2026-12-03 ("I would do those code fixes, including
 this modern kerning format. Suggested fonts sound well ... Suggestion for
 thick led board font is good, one condensed font seems too condensed for me
 but if thats an option, may stay"); built on `feature/fonts` (worktree
-`../TSRE5vc-fonts`); not merged.
+`../TSRE5vc-fonts`); merged into main d5645e8a (2026-12-03).
 
 ## Why
 

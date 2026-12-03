@@ -131,8 +131,8 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   their `repeating-` forms, drawn by both UI drawers (OpenGL and QRhi) as
   RmlUi's own GL3 backend draws them. Our documents' pictures unchanged.
 
-- [ ] `16-fonts.md` (the user's go 2026-12-03, after the font research;
-  built on `feature/fonts`, not merged): kerning from GPOS (the legacy
+- [x] `16-fonts.md` (the user's go 2026-12-03, after the font research;
+  built on `feature/fonts`, merged into main d5645e8a 2026-12-03): kerning from GPOS (the legacy
   `kern` table for fonts without), glyphs filled by the nonzero rule,
   fallback faces (`fonts/fallback`: DejaVu Sans, Noto Emoji), italic drawn
   (Noto Sans' own, other families' upright faces slanted), and 19 more font
