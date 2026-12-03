@@ -124,6 +124,12 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   (`TSREDisplayGroup`), its documents sharing one Lua table
   (`display.group`, the "station computer").
 
+- [ ] `15-ui-gradients.md` (the user's go 2026-12-03, "Do 1 and 2
+  gradients"; built on `feature/ui-gradients`, not merged): RmlUi's shader
+  gradients, `linear-gradient`, `radial-gradient`, `conic-gradient` and
+  their `repeating-` forms, drawn by both UI drawers (OpenGL and QRhi) as
+  RmlUi's own GL3 backend draws them. Our documents' pictures unchanged.
+
 ## Later (other tasks, to be laid out)
 - **The models' messages to the UI** (task 04's "Later"): a frame's
   messages as one list, `train.messages`, instead of an event each;
@@ -155,7 +161,6 @@ roadmap's decisions of 2026-10-17 and 2026-10-24) all build on them.
   vehicle definitions).
 - Advanced signal scripts in Lua (MSTS `sigscr` stays on its own
   interpreter).
-- Game menus and dialogs in RmlUi; RmlUi's filters (layers) and shader
-  gradients (`linear-gradient` and the like; `vertical-gradient` and
-  `horizontal-gradient` work) when a document needs them; clip masks are
-  task 12.
+- Game menus and dialogs in RmlUi; RmlUi's layers (`filter`,
+  `backdrop-filter`, `mask-image`, `box-shadow`) when a document needs
+  them; clip masks are task 12, shader gradients task 15.

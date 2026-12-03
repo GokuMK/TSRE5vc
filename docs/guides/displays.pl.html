@@ -312,6 +312,15 @@ trasy dla dokumentu trasy, z własnego folderu zestawu taboru dla dokumentu
 pociągu. Formaty: ACE, DDS, PNG, JPG, BMP, TGA. Obrazy wczytują się w tle;
 wyświetlacz narysowany, zanim dotrą, jest rysowany ponownie, gdy tylko
 będą gotowe.</li>
+<li><strong>Gradienty i przycinanie:</strong> <code>decorator: linear-gradient(…)</code>,
+<code>radial-gradient(…)</code>, <code>conic-gradient(…)</code> i ich odmiany <code>repeating-</code> są
+rysowane jak w CSS (kąt albo <code>to right</code>, <code>circle at 50% 60%</code>,
+<code>from 225deg</code>; do 16 punktów koloru), tak jak własne <code>vertical-gradient</code>
+i <code>horizontal-gradient</code> RmlUi. <code>overflow: hidden</code> elementu przycina jego
+zawartość także wtedy, gdy element jest obrócony (<code>transform</code>) albo
+zaokrąglony (<code>border-radius</code>). Jeszcze nierysowane: <code>box-shadow</code>;
+<code>filter</code>, <code>backdrop-filter</code> i <code>mask-image</code> są pomijane (element jest
+rysowany tak, jakby ich nie miał).</li>
 <li><strong>Arkusze stylów i skrypty</strong> (<code>.rcss</code>, <code>.lua</code>) są czytane z folderu
 dokumentu.</li>
 <li><strong>Ścieżki:</strong> ścieżka w dokumencie (arkusz stylów, skrypt, obraz) i

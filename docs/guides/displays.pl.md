@@ -177,6 +177,15 @@ linią `ESD_TSREAxes ( glTF )` w bloku `shape ( … )` pliku `.sd`.
   będą gotowe. Obraz jest rysowany tak, jak zapisuje go plik, od górnego
   wiersza; obrazy DDS MaSzyny są zapisane od dolnego wiersza, więc dokument
   je odwraca: `transform: scale(1, -1)`.
+- **Gradienty i przycinanie:** `decorator: linear-gradient(…)`,
+  `radial-gradient(…)`, `conic-gradient(…)` i ich odmiany `repeating-` są
+  rysowane jak w CSS (kąt albo `to right`, `circle at 50% 60%`,
+  `from 225deg`; do 16 punktów koloru), tak jak własne `vertical-gradient`
+  i `horizontal-gradient` RmlUi. `overflow: hidden` elementu przycina jego
+  zawartość także wtedy, gdy element jest obrócony (`transform`) albo
+  zaokrąglony (`border-radius`). Jeszcze nierysowane: `box-shadow`;
+  `filter`, `backdrop-filter` i `mask-image` są pomijane (element jest
+  rysowany tak, jakby ich nie miał).
 - **Arkusze stylów i skrypty** (`.rcss`, `.lua`) są czytane z folderu
   dokumentu.
 - **Ścieżki:** ścieżka w dokumencie (arkusz stylów, skrypt, obraz) i

@@ -176,6 +176,15 @@ model's left) can be written as they are, with one line
   as soon as they are there. A picture is drawn as its file stores it, top
   row first; MaSzyna's DDS pictures are stored bottom row first, so a
   document turns one over: `transform: scale(1, -1)`.
+- **Gradients and clipping:** `decorator: linear-gradient(…)`,
+  `radial-gradient(…)`, `conic-gradient(…)` and their `repeating-` forms
+  are drawn as in CSS (an angle or `to right`, `circle at 50% 60%`,
+  `from 225deg`; up to 16 colour stops), and RmlUi's own
+  `vertical-gradient` and `horizontal-gradient`. An element's
+  `overflow: hidden` clips its content even when the element is turned
+  (`transform`) or rounded (`border-radius`). Not drawn yet: `box-shadow`;
+  `filter`, `backdrop-filter` and `mask-image` are ignored (the element is
+  drawn as without them).
 - **Stylesheets and scripts** (`.rcss`, `.lua`) are read next to the
   document.
 - **Paths:** a path in a document (a stylesheet, a script, a picture) and

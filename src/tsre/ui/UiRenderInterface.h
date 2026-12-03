@@ -66,11 +66,17 @@ public:
     void EnableClipMask(bool enable) override;
     void RenderToClipMask(Rml::ClipMaskOperation operation, Rml::CompiledGeometryHandle geometry,
                           Rml::Vector2f translation) override;
+    // Shaders (task scripting 15): RmlUi's gradients (linear-, radial-,
+    // conic-gradient, repeating or not), UiDrawList::Gradient; any other
+    // shader none, as RmlUi's default.
+    Rml::CompiledShaderHandle CompileShader(const Rml::String &name, const Rml::Dictionary &parameters) override;
+    void RenderShader(Rml::CompiledShaderHandle shader, Rml::CompiledGeometryHandle geometry,
+                      Rml::Vector2f translation, Rml::TextureHandle texture) override;
+    void ReleaseShader(Rml::CompiledShaderHandle shader) override;
     // What RmlUi asks for that TSRE does not draw, counted for the display
     // log (TSRE_DISPLAY_LOG); the same results as RmlUi's defaults.
     Rml::LayerHandle PushLayer() override;
     Rml::CompiledFilterHandle CompileFilter(const Rml::String &name, const Rml::Dictionary &parameters) override;
-    Rml::CompiledShaderHandle CompileShader(const Rml::String &name, const Rml::Dictionary &parameters) override;
     struct Counts {
         int clipMaskEnables = 0, clipMaskRenders = 0, layers = 0, compiles = 0;
         long long compiledVertices = 0;
@@ -96,6 +102,10 @@ private:
     quint8 clipValue = 0;
     int nextClipValue = 1;
     static bool clipMasksOn();
+    // A draw of the geometry as the state is now (its transform, scissor and
+    // clip mask), its texture or its gradient.
+    void pushDraw(Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation, Rml::TextureHandle texture,
+                  quint64 gradient);
 };
 
 }

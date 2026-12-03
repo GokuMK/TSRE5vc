@@ -19,6 +19,7 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QMatrix4x4>
+#include <cstring>
 #include <rhi/qrhi.h>
 
 namespace {
@@ -31,6 +32,13 @@ layout(std140, binding = 0) uniform Draw {
     mat4 transform;
     vec2 translation;
     float premultiply;
+    int gradient;
+    vec2 gradientP;
+    vec2 gradientV;
+    int stops;
+    int repeating;
+    vec4 stopColours[16];
+    vec4 stopPositions[4];
 };
 layout(location = 0) out vec4 vColour;
 layout(location = 1) out vec2 vUv;
@@ -49,18 +57,59 @@ layout(std140, binding = 0) uniform Draw {
     vec2 translation;
     // 1 for straight alpha textures (TexLib's).
     float premultiply;
+    // A gradient (task scripting 15): 0 none, 1 linear, 2 radial, 3 conic;
+    // vUv the element's own pixels.
+    int gradient;
+    vec2 gradientP;
+    vec2 gradientV;
+    int stops;
+    int repeating;
+    vec4 stopColours[16];
+    vec4 stopPositions[4];
 };
 layout(binding = 1) uniform sampler2D image;
 layout(location = 0) out vec4 fragColor;
+const float PI = 3.14159265;
+float stopPosition(int i) {
+    return stopPositions[i >> 2][i & 3];
+}
+// Between two stops eased as RmlUi's backend; two at one place a step.
+vec4 stopColour(float t) {
+    vec4 colour = stopColours[0];
+    for (int i = 1; i < stops; ++i) {
+        float a = stopPosition(i - 1), b = stopPosition(i);
+        colour = mix(colour, stopColours[i], b > a ? smoothstep(a, b, t) : step(b, t));
+    }
+    return colour;
+}
 void main() {
-    vec4 texel = texture(image, vUv);
-    texel.rgb *= mix(1.0, texel.a, premultiply);
-    fragColor = vColour * texel;
+    if (gradient == 0) {
+        vec4 texel = texture(image, vUv);
+        texel.rgb *= mix(1.0, texel.a, premultiply);
+        fragColor = vColour * texel;
+        return;
+    }
+    vec2 d = vUv - gradientP;
+    float t;
+    if (gradient == 1) {
+        t = dot(gradientV, d) / max(dot(gradientV, gradientV), 1e-12);
+    } else if (gradient == 2) {
+        t = length(gradientV * d);
+    } else {
+        mat2 r = mat2(gradientV.x, -gradientV.y, gradientV.y, gradientV.x);
+        vec2 v = r * d;
+        t = 0.5 + atan(-v.x, v.y) / (2.0 * PI);
+    }
+    float t0 = stopPosition(0), t1 = stopPosition(stops - 1);
+    if (repeating != 0 && t1 > t0)
+        t = t0 + mod(t - t0, t1 - t0);
+    fragColor = vColour * stopColour(t);
 }
 )";
 
-// mat4, vec2 and float, std140.
-const quint32 UniformBytes = 80;
+// The Draw block, std140: mat4, vec2, float, int, vec2, vec2, int, int (to
+// 112), vec4[16], vec4[4] (task scripting 15's gradients).
+const quint32 UniformBytes = 432;
 const auto UniformStages = QRhiShaderResourceBinding::VertexStage | QRhiShaderResourceBinding::FragmentStage;
 
 }
@@ -428,10 +477,19 @@ void RhiUiDrawer::prepare(UiDrawList &list, QRhiResourceUpdateBatch *batch, QRhi
             overWhole(0);
         if (draw.mask == UiDrawList::Draw::SetInverse)
             overWhole(draw.clipValue);
+        // A gradient (task scripting 15): its values in the uniforms, white
+        // sampled; one RmlUi has let go of: left out.
+        const UiDrawList::Gradient *gradient = nullptr;
+        if (draw.gradient != 0) {
+            const auto found = list.gradients.find(draw.gradient);
+            if (found == list.gradients.end())
+                continue;
+            gradient = &found->second;
+        }
         Command command;
         command.geometry = geometry;
-        command.bindings = draw.mask != UiDrawList::Draw::None ? makeBindings(0, white)
-                                                               : bindingsFor(list, draw.texture, batch, library);
+        command.bindings = draw.mask != UiDrawList::Draw::None || gradient != nullptr
+                ? makeBindings(0, white) : bindingsFor(list, draw.texture, batch, library);
         if (command.bindings == nullptr)
             continue;
         command.uniformOffset = quint32(commands.size()) * uniformStride;
@@ -455,6 +513,21 @@ void RhiUiDrawer::prepare(UiDrawList &list, QRhiResourceUpdateBatch *batch, QRhi
         values[16] = draw.translation[0];
         values[17] = draw.translation[1];
         values[18] = list.libraryTextures.count(draw.texture) != 0 ? 1.0f : 0.0f;
+        if (gradient != nullptr) {
+            // The block's std140 places (bytes / 4): gradient 19, its p 20,
+            // its v 22, stops 24, repeating 25, the colours 28, positions 92.
+            const qint32 function = gradient->function, stops = gradient->stops,
+                         repeating = gradient->repeating ? 1 : 0;
+            std::memcpy(values + 19, &function, sizeof(function));
+            values[20] = gradient->p[0];
+            values[21] = gradient->p[1];
+            values[22] = gradient->v[0];
+            values[23] = gradient->v[1];
+            std::memcpy(values + 24, &stops, sizeof(stops));
+            std::memcpy(values + 25, &repeating, sizeof(repeating));
+            std::memcpy(values + 28, gradient->colours, sizeof(gradient->colours));
+            std::memcpy(values + 92, gradient->positions, sizeof(gradient->positions));
+        }
         commands.push_back(command);
     }
     if (!commands.empty())

@@ -61,6 +61,29 @@ struct UiDrawList {
         // A draw: only where the stencil holds `clipValue` (the mask's).
         bool clipped = false;
         quint8 clipValue = 0;
+        // A gradient's draw (task scripting 15): its colours from `gradients`
+        // (its texture none); 0: none.
+        quint64 gradient = 0;
+    };
+    // A gradient (task scripting 15: RmlUi's linear-, radial- and
+    // conic-gradient decorators, repeating or not), as RmlUi's own OpenGL 3
+    // backend draws it: each pixel's colour from its texture coordinates
+    // (the element's own pixels, RmlUi's tex_coord for these) along the
+    // gradient: linear from p along v (t = v.(uv - p) / v.v), radial by the
+    // distance from p scaled by v (1 / its radii), conic by the angle about p
+    // turned by v (cos, sin of its angle); repeating: t within its first and
+    // last stops. Stops' colours premultiplied, positions along it (0 to 1),
+    // in order; at most MaxStops (the rest left out).
+    struct Gradient {
+        enum Function : int { Linear = 1, Radial = 2, Conic = 3 };
+        static constexpr int MaxStops = 16;
+        int function = Linear;
+        bool repeating = false;
+        float p[2] = {0.0f, 0.0f};
+        float v[2] = {0.0f, 0.0f};
+        int stops = 0;
+        float colours[MaxStops][4] = {};
+        float positions[MaxStops] = {};
     };
 
     int width = 0;
@@ -80,6 +103,8 @@ struct UiDrawList {
     // RenderItem::Material::textureObject takes them; premultiplied as they
     // are (a view is opaque). A draw of 0 is left out.
     std::unordered_map<quint64, unsigned int> objectTextures;
+    // Gradients by their ids (Draw::gradient), as long as RmlUi keeps them.
+    std::unordered_map<quint64, Gradient> gradients;
     // Released since a renderer last drew the list.
     std::vector<quint64> releasedGeometries;
     std::vector<quint64> releasedTextures;
