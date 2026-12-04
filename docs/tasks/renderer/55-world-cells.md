@@ -93,12 +93,14 @@ GPU: gather, culling, recording; no GPU numbers), `scripts/null-measure.sh`;
 results in `~/world-cells`. Medians, ms and draw calls.
 
 Prudnik's freight station (`cpu-profile-prudnik.json`, still, the last 50
-of 150 frames):
+of 150 frames; the first two rows run back to back after the light-kind
+fix below, the others before it, when a cell drew about half as many
+items):
 
 | | cube | its draws (world) | reflection | its draws (world) | gather | main view |
 | --- | --- | --- | --- | --- | --- | --- |
-| cells off | 5.1 | 2,473 (1,262) | 6.4 | 3,977 (2,566) | 9.7 | 13.8 |
-| cells 256 m | 3.1 | 1,351 (140, 23 cells) | 2.7 | 1,523 (112, 15 cells) | 6.6 | 8.7 |
+| cells off | 5.2 | 2,473 (1,262) | 6.6 | 3,977 (2,566) | 9.9 | 14.0 |
+| cells 256 m | 3.5 | 1,326 (178, 64 cells) | 2.8 | 1,553 (142, 45 cells) | 8.3 | 10.5 |
 | cells 128 m | 3.0 | 1,372 (161, 38 cells) | 2.7 | 1,564 (153, 29 cells) | 6.7 | 8.4 |
 | cells off, cube 1 km | 9.0 | 3,108 (1,891) | 7.4 | 3,979 | 11.2 | 14.6 |
 | cells 256 m, cube 1 km | 3.5 | 1,404 (187, 36 cells) | 2.9 | 1,525 | 9.4 | 12.6 |
@@ -123,21 +125,21 @@ cells, 41.3 MB, 844 layers, one page; 1.0 M triangles baked in 10.2 s. A
 dense cell at the freight station: 197 objects, 30,044 triangles, 3.1 MB,
 86 ms on a worker (46 of them its new layers). The shapes read: 13 to 17 MB.
 
-- **The objects' share of the secondary views drops by about 90 %**: the
-  cube's world draws 1,262 to 163 at the freight station, 1,476 to 122 on
-  the ride; the reflection's 2,566 to 127. The CPU: the cube 5.1 to 3.1 ms,
-  the reflection 6.4 to 2.7 ms at the station; the cube 5.4 to 4.0 ms on
-  the ride.
+- **The objects' share of the secondary views drops by about 85 to 90 %**:
+  the cube's world draws 1,262 to 178 (64 of them cells) at the freight
+  station, 1,476 to 122 on the ride; the reflection's 2,566 to 142. The
+  CPU: the cube 5.2 to 3.5 ms, the reflection 6.6 to 2.8 ms at the station;
+  the cube 5.4 to 4.0 ms on the ride.
 - **The cube at 1 km costs less with cells than today's at 300 m** (3.5
   against 5.1 ms at the station, 4.1 against 5.4 on the ride); without cells
   9.0 and 6.9.
 - **128 m cells bring nothing over 256 m**: the same CPU, more draws, a
   smaller mesh total (finer reach). 256 m kept.
-- **The gather and the main view at the station**: 9.7 to 6.6 and 13.8 to
-  8.7 ms, the draws the same (7,821): the marked objects gathered only to
-  150 m behind the camera, so fewer instances culled and ordered. Task 53's
-  all-round gather cost more there than its +1.1 ms on the ride. On the ride
-  (few objects behind the cab) the gather and view stay alike.
+- **The gather and the main view at the station**: 9.9 to 8.3 and 14.0 to
+  10.5 ms, the draws the same (7,821): the marked objects gathered only to
+  150 m behind the camera, so fewer instances culled and ordered (task 53's
+  all-round gather). On the ride (few objects behind the cab) the gather
+  and the view stay alike.
 - **What is left in the secondary views** is not the static world:
   - trains: 1,531 of the cube's 3,656 draws on the ride (the ridden
     freight's wagons in every face), per object;
