@@ -595,8 +595,11 @@ void RouteEditorGLWidget::leaveRoute() {
     doneCurrent();
     mapLabelSources.clear();
     mapLabelsInvalid = true;
-    if (route != NULL)
+    if (route != NULL) {
+        // The worker reads the route's tiles by its name, which changes next.
+        route->stopTileLoading();
         QObject::disconnect(route, nullptr, this, nullptr);
+    }
     RouteSwitch::leave();
 }
 

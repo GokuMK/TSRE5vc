@@ -1669,6 +1669,9 @@ int TsreTests::runRendererCaptureSuite(const QString &casesFile, const QString &
             // Map layers built on a worker (OSM data) draw the same until they are ready.
             if (widget.mapLayersBusy())
                 stableCount = 0;
+            // Nor while world tiles are read and made (task world tile-streaming).
+            if (Game::currentRoute != nullptr && Game::currentRoute->tilesLoading() > 0)
+                stableCount = 0;
             // Nor while a station's walk area builds (task humans 04).
             if (Game::viewWalkAreas && Humans::StationWalkAreas::instance().busy())
                 stableCount = 0;
