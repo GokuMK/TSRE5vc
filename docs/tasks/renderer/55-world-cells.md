@@ -341,6 +341,86 @@ Not counted: the cells' memory out to 3 km (about 380 cells, 130 to 200 MB
 of meshes at the ride's 0.34 to 0.53 MB a cell, likely a second layer
 page) and their bakes; simplified far cells (section 8) would cut both.
 
+### What else uses objects beyond 1,024 m (review, 2026-12-05)
+
+The user: "Maybe first review who use shapes above shadow ? Sky
+enclosure ? Effects that could be lost, etc." From the code, no captures.
+
+Within 1,024 m, unaffected:
+
+- **Sun shadows**: the caches draw casters to 250, 600 and 1,000 m
+  (`renderShadowMaps` ranges); the far map 140 m ahead, 700 m half width,
+  reads to about 840 m. Cells start beyond.
+- **Sky enclosure** (task 27): the near map 200 m half width (casters to
+  300 m), the far one 600 m (casters to 900 m).
+- **Lamp shadow maps** (task 46): the nearest 128 lamps, casters within
+  each lamp's reach.
+- The cube (300 m; 1 km with cells), the water's reflection (500 m), the
+  cameras' and mirrors' views (the cube's gather).
+- Passes from the main view's depth and colour: ambient occlusion, fog
+  and haze, light shafts, motion vectors (static draws: from depth).
+- The scene and shadow signatures and the lamp maps' object list: taken
+  for every loaded object before the distance test (`Tile.cpp`).
+- Editor picking: its own gather (`RENDER_SELECTION`), no cells.
+- Objects never baked stay objects at any distance: animated (signals,
+  crossings, car spawners), emitters, displays, clocks, repaints,
+  transfers, forests, procedural track, glTF and e3d shapes.
+
+Lost beyond 1,024 m unless stage two keeps them:
+
+- **Distant lamps**: glows (the glow splats), their light in the fog and
+  their discs come from gathered instances (`QueueRenderer::gatherLights`);
+  a lamp without a view distance glows at any distance (a town's lights
+  by night). Baked objects with lights still gathered for their lights
+  only (no shape draws), or a light list per cell.
+- **Procedural track** is not baked: with superelevation most of the track
+  stays objects beyond 1 km, part of the 1,700 draws. Their share to be
+  measured first.
+- **Editor overlays drawn by objects** (pivot points, snapable marks) and a
+  selected object's highlight beyond 1 km: gathered as objects while those
+  are shown, a selected object not baked.
+
+The change at 1,024 m, as the user's settings make objects (as for mips):
+
+- Texture mips by `core.rendering.shapeTextures.mipmapSource` (and
+  mipmaps on or off); anisotropic filtering, which the cells' sampler
+  does not have.
+- The level: objects from 1 to about 1.5 km may still draw a level before
+  their last (and `core.rendering.lodBias` moves them): a far cell bakes
+  the level its objects draw at its distance, by bands, not the last.
+- Objects that vanish past their last level: `TSRE_SHAPE_LOD=2` and
+  `ESD_TSREDistanceLevelExtension None` (no PRUDNIK `.sd` has it); cells
+  draw them to the end of the view.
+- Blended parts: objects draw one with binary alpha as alpha-tested at
+  0.51 and one without transparent texels as opaque (the texture's alpha
+  class, `core.rendering.blendedParts`); cells cut every blended part at
+  0.9 (thinner blended foliage and fences). The layer's alpha class at
+  bake.
+- MSTS specular (-6, -7) is not in cells (glints at a distance).
+- The main view's program: cells there need its full variant (cloud
+  shadows, haze, the enclosure's open sky past its maps, motion output),
+  not the cube's cheap one.
+- A season change bakes nothing again yet.
+
+Found on the way, today's cells (step 4): baked objects behind the camera
+are gathered only to 150 m (300 m with the cube on without cells), and
+these draw from the same gather:
+
+- **Sun shadows from behind**: only with a low sun (a 30 m building 200 m
+  behind throws its shadow ahead of the camera below about 8 degrees);
+  the caches are redrawn on a 30 degree turn.
+- **Sky enclosure maps**: redrawn by age (60 and 600 frames) or movement,
+  not on a turn: after turning round, roofs 150 to 300 m away missing from
+  the near map for up to 60 frames (beyond 300 m from the far map, for up
+  to 600 frames, already on main).
+- **Lamp shadow maps**: drawn once a lamp, again only when the shadow
+  signature changes: a lamp first mapped while its casters were behind the
+  camera keeps a map without them.
+
+Options: baked objects behind the camera submitted to their reach as
+casters only (shadows, enclosure, lamp maps), or those maps redrawn on a
+turn. Not seen in a capture yet.
+
 ## The idea (the user, 2026-12-04)
 
 "After adding many rendering targets: env cube maps, reflections, mirrors,
