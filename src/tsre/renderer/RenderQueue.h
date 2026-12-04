@@ -242,6 +242,13 @@ public:
     // fills light only then (task renderer 46 C). A new frame turns it off.
     void setViewerInside(bool inside) { currentViewerInside = inside; }
     bool viewerInside() const { return currentViewerInside; }
+    // World cells (renderer task 55): following submissions drawn by their
+    // ready cell in the views that draw cells (the environment cube, the
+    // water's reflection, cameras' and mirrors' views), drawn in the others;
+    // or drawn only in those views (the cells themselves, never in the
+    // shadow maps). A new frame turns both off.
+    void setCellBaked(bool baked) { currentCellBaked = baked; }
+    void setViewsOnly(bool only) { currentViewsOnly = only; }
     // Blended packets submitted after it sorted this much farther (metres,
     // back to front): a MaSzyna car's low-poly interior seen from outside,
     // its glass behind the car's own whatever their pivots (the user,
@@ -280,6 +287,8 @@ protected:
     bool currentLightsShown = true;
     bool currentLightsOn = true;
     bool currentViewerInside = false;
+    bool currentCellBaked = false;
+    bool currentViewsOnly = false;
     float currentBlendedBehind = 0.0f;
     std::vector<std::array<float, 3>> waitingShapes;
 

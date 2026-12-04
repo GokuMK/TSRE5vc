@@ -311,6 +311,10 @@ RhiRenderer::RhiRenderer(RhiContext *context)
     definitions.push_back({RhiProgram::WATER, "StandardFog", "StandardFog", cheap + QStringList{"TSRE_WATER"}});
     cubeSkinnedPbrProgram = int(definitions.size());
     definitions.push_back({RhiProgram::PBR, "StandardFog", "StandardFog", cheap + skinned + QStringList{"TSRE_PBR"}});
+    // World cells (renderer task 55): drawn only by the secondary views, with
+    // the cube's one-tap shadows.
+    cellProgram = int(definitions.size());
+    definitions.push_back({RhiProgram::MAIN, "StandardFog", mainFragment, cheap + QStringList{"TSRE_CELL"}});
     for (const Definition &definition : definitions) {
         auto program = std::make_unique<RhiProgram>();
         program->kind = definition.kind;
@@ -529,6 +533,8 @@ RhiProgram *RhiRenderer::programFor(const RenderItem *item, int pass, bool movin
     static const QString cheapMode = qEnvironmentVariable("TSRE_SHADOW_FILTER_CHEAP");
     const bool cheap = cheapMode == "view" ? !moving
             : cheapMode != "0" && secondaryView && cubeLikeTarget();
+    if (item->material.cell)
+        return variant(cellProgram);
     if (skinned && !isUnlitPass(pass) && !usesTerrainProgram(item))
         return variant(cheap ? cubeSkinnedPbrProgram : skinnedPbrProgram);
     if (usesTerrainProgram(item))
@@ -3153,7 +3159,8 @@ void RhiRenderer::recordDraw(RenderItem *item, const float *const *matrices, int
     quint8 depthMode = DepthNormal;
     if (prepassMode != DepthNormal) {
         const bool twoSteps = program->kind == RhiProgram::MAIN && !program->writesVelocity
-                && !item->material.decal && texelsOf(item) == TEXELS_ALL && selectionId == 0;
+                && !item->material.decal && !item->material.cell && texelsOf(item) == TEXELS_ALL
+                && selectionId == 0;
         if (prepassMode == DepthOnly) {
             if (!twoSteps || variant(depthPrepassProgram) == nullptr)
                 return;
@@ -3366,6 +3373,11 @@ void RhiRenderer::recordDraw(RenderItem *item, const float *const *matrices, int
         switch (slot.type) {
         case 1:
             texture = dummyArray;
+            // A world cell's layers (renderer task 55), mipmapped, repeated.
+            if (slot.binding == 0 && item->material.cell && base != nullptr) {
+                texture = base;
+                slotSampler = sampler(true, false);
+            }
             if (program->kind == RhiProgram::WATER && slot.binding == 15) {
                 texture = waterWaves();
                 slotSampler = sampler(true, false);
@@ -3589,6 +3601,8 @@ void RhiRenderer::recordDraw(RenderItem *item, const float *const *matrices, int
     draw.binding = quint32(state.bindings.size() - 1);
     state.draws.push_back(draw);
     RenderStats::countDraw(static_cast<RenderStats::Category>(category), 0, item->mesh.count * count);
+    if (item->material.cell)
+        RenderStats::countCellDraw();
     RenderStats::countPassDraw(pass);
 }
 

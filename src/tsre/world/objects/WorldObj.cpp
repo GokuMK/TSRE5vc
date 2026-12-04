@@ -640,9 +640,18 @@ bool WorldObj::isSimilar(WorldObj* obj){
     return false;
 }
 
+float WorldObj::gatherDistance() const {
+    // Drawn by its ready world cell in the cube and the other secondary
+    // views (renderer task 55): the main view's 150 m behind the camera.
+    // TSRE_CELL_GATHER_ALL_ROUND=1: all round still (to measure).
+    static const bool cellsAllRound = qEnvironmentVariable("TSRE_CELL_GATHER_ALL_ROUND") == "1";
+    return cellBaked && !cellsAllRound ? 150.0f : gatherDirectionDistance();
+}
+
 float WorldObj::gatherDirectionDistance() {
     // TSRE_GATHER_ALL_ROUND=0: 150 m whatever the cube does (to measure).
     static const bool allRound = qEnvironmentVariable("TSRE_GATHER_ALL_ROUND") != "0";
+
     return allRound && Game::environmentMapEnabled ? std::max(150.0f, Game::environmentMapObjectDistance)
                                                    : 150.0f;
 }
@@ -661,7 +670,7 @@ void WorldObj::pushRenderItems(RenderQueue &queue, float lod, float posx, float 
     giveOutEmitters(queue, *shapeToRender);
 
     if (size > 0) {
-        if (lod > size + gatherDirectionDistance()) {
+        if (lod > size + gatherDistance()) {
             float v1[2];
             v1[0] = playerW[0] - target[0];
             v1[1] = playerW[2] - target[2];

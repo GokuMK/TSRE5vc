@@ -200,6 +200,9 @@ private:
     // The environment cube's lit programs (task renderer 50): TSRE_SHADOW_
     // CHEAP, one filtered tap of each shadow map; -1 until made.
     int cubeMainProgram = -1;
+    // World cells (renderer task 55): the cube's lit program reading a
+    // texture array's layer.
+    int cellProgram = -1;
     int cubeTerrainProgram = -1;
     int cubePbrProgram = -1;
     int cubeWaterProgram = -1;

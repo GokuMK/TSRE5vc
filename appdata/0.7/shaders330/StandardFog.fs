@@ -9,7 +9,11 @@ in vec4 shadow0Pos;
 #ifdef TSRE_RHI
 in vec4 cabShadowPos;
 #endif
+#ifdef TSRE_CELL
+flat in float vAlpha;
+#else
 in float vAlpha;
+#endif
 in float vTerrainGap;
 in vec2 vTerrainMapCoord;
 #ifdef TSRE_RHI
@@ -55,7 +59,12 @@ uniform vec4 ambientColor;
 // through the air; linear, 0 without one): MstsSpecular.glsl.
 uniform vec4 specularColor;
 uniform vec3 lightDirection;
+#ifdef TSRE_CELL
+// A world cell's textures (renderer task 55): layers of a shared array.
+uniform sampler2DArray uSampler;
+#else
 uniform sampler2D uSampler;
+#endif
 // Mip level bias of the surface textures (core.rendering.textureLodBias,
 // and half a level sharper with TAA: its blend softens them): below 0
 // sharper, above 0 softer.
@@ -225,7 +234,19 @@ void main() {
             fragColor.rgb *= unlitScale;
 #endif
         } else {
+#ifdef TSRE_CELL
+            // A world cell (renderer task 55): the vertex's number is its
+            // texture's layer * 8 + vegetation * 4 + its surface (0 opaque,
+            // 1 alpha-tested at 0.51, 2 blended, cut at 0.9 as the shadow
+            // casters cut it); the cut as a packet's alpha says it.
+            float cellCode = floor(vAlpha + 0.5);
+            float cellSurface = mod(cellCode, 4.0);
+            float alphaIn = cellSurface < 0.5 ? 1.0 : (cellSurface < 1.5 ? -0.51 : -0.9);
+            fragColor = texture(uSampler, vec3(vTextureCoord.st, floor(cellCode / 8.0)), textureLodBias);
+#else
+            float alphaIn = vAlpha;
             fragColor = texture(uSampler, vec2(vTextureCoord.s, vTextureCoord.t), textureLodBias);
+#endif
             vec4 tex2 = texture(uSampler2, vec2(vTextureCoord.s*secondTexEnabled, vTextureCoord.t*secondTexEnabled));
             float isSecondTexEnabled = sign(secondTexEnabled);
             fragColor = fragColor*(1-isSecondTexEnabled) + fragColor*tex2*2.0*isSecondTexEnabled;
@@ -237,7 +258,7 @@ void main() {
             // discard if transparent
             //if(gl_FragColor.a < alphaTest)
             //    discard;    
-            fragColor.a = max(fragColor.a, vAlpha);  
+            fragColor.a = max(fragColor.a, alphaIn);
 #ifdef TSRE_TERRAIN
             // Terrain is opaque, as Open Rails draws it: a texture's alpha
             // let the sky behind it through (Prudnik's fields and forest
@@ -246,7 +267,7 @@ void main() {
                 fragColor.a = 1.0;
 #endif
             // discard if transparent 
-            if(fragColor.a < (blendedTexels == 2 ? min(-vAlpha, BlendedTranslucentAlpha) : -vAlpha))
+            if(fragColor.a < (blendedTexels == 2 ? min(-alphaIn, BlendedTranslucentAlpha) : -alphaIn))
                 discard;
             if(blendedTexels == 1) {
                 if(fragColor.a < BlendedOpaqueAlpha)
@@ -260,7 +281,7 @@ void main() {
             // edge took the colour of what was drawn before it (the sky) and
             // hid the leaves behind drawn after: pale rings round the holes
             // of trees.
-            if(vAlpha < -0.5)
+            if(alphaIn < -0.5)
                 fragColor.a = 1.0;
             fragColor.a *= 1.0 - materialTransparency;
             //gl_FragColor.a = 1.0;

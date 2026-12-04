@@ -91,7 +91,8 @@ bool enabled() {
                      "log_lines,log_ms,tile_x,tile_z,x,z,speed_mps,camera,"
                      "sim_tick,frame_age_ms,sim_s,watch_train,watch_m,watch_mps,view_tick,view_tick_ms,"
                      "texture_kb,mesh_kb,copy_ms,idle_ms,idle_made,idle_copy_ms,idle_wait_ms,pipelines_made,pipeline_ms,view_w,view_h,"
-                     "draws,draws_shadow,draws_environment,draws_reflection,draws_views,draws_view\n";
+                     "draws,draws_shadow,draws_environment,draws_reflection,draws_views,draws_view,"
+                     "env_terrain,env_world,env_trains,env_cells,refl_terrain,refl_world,refl_trains,refl_cells\n";
             s.clock.start();
             open.store(true, std::memory_order_relaxed);
         }
@@ -240,8 +241,15 @@ void frameEnd() {
         const quint64 others = shadow + environment + reflection + views;
         s.out << ',' << stats.drawCalls << ',' << shadow << ',' << environment << ',' << reflection << ','
               << views << ',' << (stats.drawCalls > others ? stats.drawCalls - others : 0);
+        // The cube's and the reflection's by producer, and their world
+        // cells' draws (world cells count as the world's too).
+        for (const RenderStats::PhaseCounters *phase : {&stats.phases[RenderStats::PhaseEnvironment],
+                                                        &stats.phases[RenderStats::PhaseReflection]})
+            s.out << ',' << phase->categoryDraws[RenderStats::CategoryTerrain] << ','
+                  << phase->categoryDraws[RenderStats::CategoryWorld] << ','
+                  << phase->categoryDraws[RenderStats::CategoryTrains] << ',' << phase->cellDraws;
     } else {
-        s.out << ",,,,,,";
+        s.out << ",,,,,,,,,,,,,,";
     }
     s.out << '\n';
     s.hasSimulation = false;

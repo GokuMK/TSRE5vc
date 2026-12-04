@@ -91,6 +91,9 @@ public:
     static constexpr float SwitchMoveSeconds = 0.5f;
     void setSwitchRoute(int path, bool animate = true);
     int switchRouteSet() const { return switchRoute; }
+    // Whether it draws a procedural track profile, not its MSTS shape
+    // (world cells bake only shapes, renderer task 55).
+    bool drawsProcedurally() { return useProceduralShape(); }
 private:
     float elevation;
     //unsigned int collideFunction;

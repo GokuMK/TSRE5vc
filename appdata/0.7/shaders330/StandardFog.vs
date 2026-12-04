@@ -84,7 +84,13 @@ uniform mat4 uCabShadowMatrix;
 uniform vec4 cabShadowParams;
 out vec4 cabShadowPos;
 #endif
+#ifdef TSRE_CELL
+// A world cell's (renderer task 55): its texture's layer and its surface as
+// one number, the same at every corner.
+flat out float vAlpha;
+#else
 out float vAlpha;
+#endif
 out float vTerrainGap;
 out vec2 vTerrainMapCoord;
 #ifdef TSRE_RHI

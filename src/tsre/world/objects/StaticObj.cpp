@@ -202,7 +202,7 @@ void StaticObj::pushRenderItems(RenderQueue &queue, float lod, float posx, float
         giveOutEmitters(queue, *shapePointer);
     
     if (size > 0) {
-        if (lod > size + gatherDirectionDistance()) {
+        if (lod > size + gatherDistance()) {
             float v1[2];
             v1[0] = playerW[0] - (target[0]);
             v1[1] = playerW[2] - (target[2]);

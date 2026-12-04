@@ -50,6 +50,10 @@ struct PhaseCounters {
     // Draw calls recorded within the phase (either renderer; the outer
     // phase when phases nest).
     quint64 draws = 0;
+    // Of them, by producer (Category, as CategoryCounters) and world cells'
+    // (renderer task 55).
+    quint64 categoryDraws[CategoryCount] = {};
+    quint64 cellDraws = 0;
 };
 
 struct CategoryCounters {
@@ -131,6 +135,8 @@ void countMatrixClone();
 
 void countDraw(Category category, unsigned int glPrimitive, unsigned int vertexCount);
 void countPassDraw(int pass);
+// A world cell's draw (renderer task 55), counted in the phase.
+void countCellDraw();
 
 const char *phaseName(Phase phase);
 const char *categoryName(Category category);

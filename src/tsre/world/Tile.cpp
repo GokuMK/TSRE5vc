@@ -47,6 +47,7 @@
 #include <tsre/renderer/SelectionId.h>
 #include <tsre/world/Trk.h>
 #include <tsre/world/Route.h>
+#include <tsre/world/WorldCells.h>
 #include <settings/SettingsAccess.h>
 #include <cstring>
 
@@ -740,6 +741,8 @@ void Tile::deleteObject(WorldObj* obj){
         if(obiekty[i] == NULL) continue;
         if(obiekty[i] == obj){
             obiekty[i] = NULL;
+            // Its world cell baked again without it (renderer task 55).
+            WorldCells::changed(x, z, obj->matrix + 12);
             if(i == jestObiektow - 1)
                 jestObiektow--;
             // The next object takes it again; not on a client, whose UiDs
@@ -1169,7 +1172,11 @@ void Tile::pushRenderItems(RenderQueue &queue, float* playerT, float* playerW, f
                 queue.setAnimated(obj->animates());
                 // Its moving parts' last-frame matrices (task renderer 38).
                 queue.setMotionOwner(obj->animates() ? obj : nullptr);
+                // Drawn by its ready world cell in the views that draw
+                // cells (renderer task 55).
+                queue.setCellBaked(obj->cellBaked);
                 obj->pushRenderItems(queue, lod, lodx, lodz, playerW, target, fov, selectionId);
+                queue.setCellBaked(false);
                 queue.setShadowCasting(true);
                 queue.setShadowDynamic(false);
                 queue.setAnimated(false);

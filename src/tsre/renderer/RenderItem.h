@@ -118,6 +118,10 @@ public:
         // MSTS specular light materials (task shapes 13): the highlight's
         // power, 25 for -6 (a sheen), 750 for -7 (a glint); 0 none.
         float specularPower = 0.0f;
+        // A world cell (renderer task 55): textureObject is a texture array,
+        // each vertex's alpha its layer and surface; drawn by the cell
+        // program.
+        bool cell = false;
     };
 
     // Metallic-roughness material (glTF), drawn by the PBR program variant.

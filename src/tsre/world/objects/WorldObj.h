@@ -113,6 +113,9 @@ public:
     ComplexShape* shapePointer = NULL;
     unsigned int shapeState = 0;
     bool loaded = false;
+    // Drawn by its world cell in the views that draw cells (renderer task
+    // 55): set by WorldCells while its cell is ready.
+    bool cellBaked = false;
     // The shape's size; -1 until known, and for objects without a shape
     // (platforms, sounds, car spawners...), which never set it.
     float size = -1.0f;
@@ -175,6 +178,9 @@ public:
     // environment cube's object distance while the cube is on, whose faces
     // and the cameras' and mirrors' views (renderer task 53) look all round.
     static float gatherDirectionDistance();
+    // This object's: gatherDirectionDistance, or 150 m when its world cell
+    // draws it in the views looking all round (renderer task 55).
+    float gatherDistance() const;
     bool ensureBox();
     virtual bool select();
     virtual bool select(int value);

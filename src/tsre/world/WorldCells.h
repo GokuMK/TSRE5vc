@@ -1,0 +1,72 @@
+/*  This file is part of TSRE5.
+ *
+ *  TSRE5 - train sim game engine and MSTS/OR Editors.
+ *  Copyright (C) 2016 Piotr Gadecki <pgadecki@gmail.com>
+ *
+ *  Licensed under GNU General Public License 3.0 or later.
+ *
+ *  See LICENSE.md or https://www.gnu.org/licenses/gpl.html
+ */
+
+#ifndef WORLDCELLS_H
+#define WORLDCELLS_H
+
+#include <QtGlobal>
+
+class RenderQueue;
+class Route;
+class Tile;
+class WorldObj;
+
+// World cells (renderer task 55): the static world of a square of a tile
+// (256 m by default) baked on a worker into one mesh at its shapes' last
+// level, its textures as layers of a shared texture array (128 x 128), so a
+// view draws a cell in one call. The environment cube, the water's
+// reflection and the cameras' and mirrors' views draw ready cells in place
+// of their objects; the main view draws the objects as before. A cell not
+// ready (baking, uploading, changed) leaves its objects drawn as before.
+//
+// Developer switches, read once: TSRE_CELLS=1 on (off by default while it is
+// tried); TSRE_CELL_SIZE (m: 128, 256, 512; 256); TSRE_CELL_STATS=1 logs each
+// cell baked (objects, left out and why, vertices, layers, time) and a sum
+// every 10 s; TSRE_CELL_DRAW=0 bakes without drawing (the bake's cost alone).
+namespace WorldCells {
+
+bool enabled();
+bool drawn();
+int cellSize();
+
+// Main thread. Once a frame, after the world's gather: cells asked for in
+// reach of the camera (the farthest a cell-drawing view draws, and a
+// margin), baked ones made (their meshes and layers uploaded within a
+// budget), far ones freed.
+void frame(Route &route, const float *playerT, const float *playerW);
+// The ready cells pushed for the views that draw cells (not the main view
+// nor the shadow maps).
+void push(RenderQueue &queue, const float *playerT);
+// Whether an object is drawn by its ready cell in the views that draw
+// cells (Tile::pushRenderItems marks its instances).
+bool baked(const WorldObj &object);
+// The cell an object of a tile lies in changed (an edit): made again, its
+// objects drawn as before meanwhile.
+void changed(int tileX, int tileZ, const float *position);
+// Everything freed (the route left).
+void clear();
+
+// What the cells hold now (tests, logs).
+struct Report {
+    int cells = 0, baking = 0, baked = 0, ready = 0;
+    int objects = 0, bakedObjects = 0;
+    qint64 triangles = 0;
+    int layers = 0;
+    // Bakes asked for so far (a rebake counts again).
+    quint64 bakes = 0;
+};
+Report report();
+// Tests: cells made drawable without a renderer (meshes and items, no
+// texture pages), so objects get marked. Before the first frame.
+void drawWithoutRenderer(bool on);
+
+}
+
+#endif

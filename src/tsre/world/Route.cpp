@@ -82,6 +82,7 @@
 #include <tsre/humans/StationPeople.h>
 #include <tsre/characters/Cast.h>
 #include <tsre/world/WorldTileLoader.h>
+#include <tsre/world/WorldCells.h>
 #include <tsre/renderer/FrameLog.h>
 #include <QElapsedTimer>
 #include <limits>
@@ -654,6 +655,8 @@ int Route::tilesLoading() const {
 void Route::stopTileLoading() {
     if (tileLoader != NULL)
         tileLoader->clear();
+    // The world cells baked from its tiles (renderer task 55).
+    WorldCells::clear();
     // Those not started are freed; one partly made stays (its objects
     // made: as the route's other tiles, kept).
     for (Tile *making : tilesMaking)
@@ -1356,6 +1359,12 @@ void Route::pushRenderItems(RenderQueue &queue, float * playerT, float* playerW,
                 queue.popTransform();
             }
         }
+    }
+    // The world cells (renderer task 55): baked for the loaded tiles near
+    // the camera, the ready ones drawn by the views that draw cells.
+    if (renderMode == RenderQueue::RENDER_DEFAULT) {
+        WorldCells::frame(*this, playerT, playerW);
+        WorldCells::push(queue, playerT);
     }
 
     Game::ignoreLoadLimits = false;

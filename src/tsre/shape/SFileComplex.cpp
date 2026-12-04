@@ -933,6 +933,87 @@ bool SFileComplex::cpuTriangleParts(const QString &path, const QString &texPath,
     return true;
 }
 
+bool SFileComplex::cpuBakeShape(const QString &path, const QString &texPath, int level, BakeShape &out) {
+    out = BakeShape();
+    SFileComplex shape(path, QFileInfo(path).fileName(), texPath);
+    if (!shape.loadData() || shape.d->lods.empty() || shape.d->points.empty())
+        return false;
+    const Data &d = *shape.d;
+    out.levels = int(d.lods.size());
+    out.displays = !d.displays.isEmpty();
+    out.emitters = !d.emitters.isEmpty();
+    for (const Data::Matrix &matrix : d.matrices)
+        out.clock = out.clock || matrix.name.contains(QLatin1String("HAND_CLOCK"), Qt::CaseInsensitive);
+    const int lodIndex = level < 0 || level >= out.levels ? out.levels - 1 : level;
+    std::vector<QMatrix4x4> matrices;
+    shape.fillMatrices(lodIndex, nullptr, false, 0.0f, matrices);
+    for (const auto &mesh : d.lods[size_t(lodIndex)].meshes)
+        for (const auto &p : mesh.parts) {
+            if (p.mode != 0x0004 || p.material < 0 || size_t(p.material) >= d.materials.size())
+                continue;
+            const Data::Material &material = d.materials[size_t(p.material)];
+            if (material.matrix < 0 || size_t(material.matrix) >= matrices.size())
+                continue;
+            // As its packets draw it (SFileComplexGL's alpha).
+            const TrianglePart::Surface surface = material.alpha == 1 ? TrianglePart::Surface::Opaque
+                    : material.alphaTest ? TrianglePart::Surface::AlphaTest : TrianglePart::Surface::Blended;
+            const bool vegetation = material.light == -9 || material.light == -10;
+            QString texture;
+            if (material.image >= 0 && size_t(material.image) < d.images.size())
+                texture = d.texturePath + "/" + d.images[size_t(material.image)].name;
+            BakePart *into = nullptr;
+            for (BakePart &part : out.parts)
+                if (part.texture == texture && part.surface == surface && part.vegetation == vegetation)
+                    into = &part;
+            if (into == nullptr) {
+                out.parts.emplace_back();
+                into = &out.parts.back();
+                into->texture = texture;
+                into->surface = surface;
+                into->vegetation = vegetation;
+            }
+            const QMatrix4x4 &m = matrices[size_t(material.matrix)];
+            const QMatrix3x3 nm = m.normalMatrix();
+            const float *n3 = nm.constData();
+            // Triangles last to first, each turned round, as the packets
+            // (the mirror in x turns the winding).
+            const size_t count = p.indices.size() / 3;
+            for (size_t t = count; t-- > 0;) {
+                const Data::Vertex *corner[3] = {};
+                bool valid = true;
+                for (int k = 0; k < 3; ++k) {
+                    const int index = p.indices[t * 3 + size_t(2 - k)];
+                    if (index < 0 || size_t(index) >= mesh.vertices.size()) {
+                        valid = false;
+                        break;
+                    }
+                    const Data::Vertex &v = mesh.vertices[size_t(index)];
+                    valid = valid && v.point >= 0 && size_t(v.point) < d.points.size() && v.normal >= 0
+                            && size_t(v.normal) < d.normals.size();
+                    corner[k] = &v;
+                }
+                if (!valid)
+                    continue;
+                for (int k = 0; k < 3; ++k) {
+                    const Data::Vertex &v = *corner[k];
+                    const QVector3D at = m.map(d.points[size_t(v.point)]);
+                    const QVector3D n0 = d.normals[size_t(v.normal)];
+                    QVector3D n(n3[0] * n0.x() + n3[3] * n0.y() + n3[6] * n0.z(),
+                                n3[1] * n0.x() + n3[4] * n0.y() + n3[7] * n0.z(),
+                                n3[2] * n0.x() + n3[5] * n0.y() + n3[8] * n0.z());
+                    n.normalize();
+                    const QVector2D uv = v.uv >= 0 && size_t(v.uv) < d.uvs.size() ? d.uvs[size_t(v.uv)] : QVector2D();
+                    into->vertices.insert(into->vertices.end(), {at.x(), at.y(), at.z(), n.x(), n.y(), n.z(),
+                                                                 uv.x(), uv.y()});
+                }
+            }
+        }
+    out.parts.erase(std::remove_if(out.parts.begin(), out.parts.end(),
+                                   [](const BakePart &part) { return part.vertices.empty(); }),
+                    out.parts.end());
+    return true;
+}
+
 bool SFileComplex::partBright(int part) const {
     if (part < 0 || part >= partCount() || d->lods.empty())
         return false;

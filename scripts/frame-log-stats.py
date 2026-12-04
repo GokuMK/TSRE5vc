@@ -57,8 +57,10 @@ for section in ('gather', 'shadows', 'enclosure', 'environment', 'views', 'scene
     describe('  ' + section, [num(r, section + '_ms') for r in frames])
 if frames and 'draws' in frames[0]:
     for key in ('draws', 'draws_shadow', 'draws_environment', 'draws_reflection', 'draws_views',
-                'draws_view'):
-        describe(key, [num(r, key) for r in frames if r.get(key)], '')
+                'draws_view', 'env_terrain', 'env_world', 'env_trains', 'env_cells', 'refl_terrain',
+                'refl_world', 'refl_trains', 'refl_cells'):
+        if key in frames[0]:
+            describe(key, [num(r, key) for r in frames if r.get(key)], '')
 
 for kind in ('world', 'terrain'):
     loading = [r for r in frames if num(r, kind + '_tiles') > 0]

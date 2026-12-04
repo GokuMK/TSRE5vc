@@ -267,9 +267,17 @@ void countDraw(Category category, unsigned int glPrimitive, unsigned int vertexC
         primitives = vertexCount > 2 ? vertexCount - 2 : 0;
     s.current.drawCalls++;
     s.current.categories[category].draws++;
-    if (s.drawPhase >= 0)
+    if (s.drawPhase >= 0) {
         s.current.phases[s.drawPhase].draws++;
+        s.current.phases[s.drawPhase].categoryDraws[category]++;
+    }
     s.current.categories[category].primitives += primitives;
+}
+
+void countCellDraw() {
+    State &s = state();
+    if (s.inFrame && s.drawPhase >= 0)
+        s.current.phases[s.drawPhase].cellDraws++;
 }
 
 void countPassDraw(int pass) {

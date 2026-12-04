@@ -136,6 +136,8 @@ void RenderQueue::resetQueueState() {
     currentLightsShown = true;
     currentLightsOn = true;
     currentViewerInside = false;
+    currentCellBaked = false;
+    currentViewsOnly = false;
     currentBlendedBehind = 0.0f;
     matrixStackDepth = 0;
 }

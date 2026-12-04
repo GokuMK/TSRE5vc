@@ -315,6 +315,36 @@ public:
     };
     static bool readTriangleParts(const QString &path, const QString &texPath, std::vector<TrianglePart> &parts);
 
+    // A shape file's distance level for baking into world cells (task
+    // renderer 55): its triangles by texture and surface, placed at rest in
+    // the shape's space as drawn (an S file's mirrored in x, wound as its
+    // packets are), 8 floats a vertex (position, normal, texture
+    // coordinates), 3 vertices a triangle; the texture's file as the shape
+    // asks for it (TexLib's fallbacks apply), empty for none; the surface as
+    // its packets draw it (opaque, alpha-tested at 0.51, else blended) and
+    // whether it is vegetation (the light materials -9 and -10). What a bake
+    // cannot hold: displays, emitters, clock hands. level -1: the last. Any
+    // thread, without a drawn shape; S files only for now (false for
+    // others, or when the file cannot be read).
+    struct BakePart {
+        std::vector<float> vertices;
+        QString texture;
+        TrianglePart::Surface surface = TrianglePart::Surface::Opaque;
+        bool vegetation = false;
+    };
+    struct BakeShape {
+        std::vector<BakePart> parts;
+        int levels = 0;
+        bool displays = false, emitters = false, clock = false;
+        qint64 bytes() const {
+            qint64 sum = 0;
+            for (const BakePart &part : parts)
+                sum += qint64(part.vertices.size()) * 4;
+            return sum;
+        }
+    };
+    static bool readBakeShape(const QString &path, const QString &texPath, int level, BakeShape &out);
+
     // Author messages about a shape (its .sd's mistakes: ShapeDisplays::
     // report), told once a load: true the first time `topic` asks for the
     // shape at `path`, again after forgetReports (a reload).
