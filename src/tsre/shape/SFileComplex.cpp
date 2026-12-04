@@ -1,5 +1,6 @@
 #include <tsre/fileFunctions/ContentPath.h>
 #include "SFileComplexData.h"
+#include <tsre/shape/NightTextures.h>
 #include <QDataStream>
 #include <QElapsedTimer>
 #include <QFileInfo>
@@ -947,6 +948,10 @@ bool SFileComplex::cpuBakeShape(const QString &path, const QString &texPath, int
     const int lodIndex = level < 0 || level >= out.levels ? out.levels - 1 : level;
     std::vector<QMatrix4x4> matrices;
     shape.fillMatrices(lodIndex, nullptr, false, 0.0f, matrices);
+    // Night textures (task 35) by image, looked up once.
+    const bool nightBit = (d.alternative & NightTextures::AlternativeFlag) != 0;
+    std::vector<QString> nights(d.images.size());
+    std::vector<bool> nightLooked(d.images.size(), false);
     for (const auto &mesh : d.lods[size_t(lodIndex)].meshes)
         for (const auto &p : mesh.parts) {
             if (p.mode != 0x0004 || p.material < 0 || size_t(p.material) >= d.materials.size())
@@ -959,9 +964,16 @@ bool SFileComplex::cpuBakeShape(const QString &path, const QString &texPath, int
                     : material.alphaTest ? TrianglePart::Surface::AlphaTest : TrianglePart::Surface::Blended;
             const bool vegetation = material.light == -9 || material.light == -10;
             const int light = MstsMaterials::lightMaterial(material.light, d.selfLit);
-            QString texture;
-            if (material.image >= 0 && size_t(material.image) < d.images.size())
-                texture = d.texturePath + "/" + d.images[size_t(material.image)].name;
+            QString texture, night;
+            if (material.image >= 0 && size_t(material.image) < d.images.size()) {
+                const size_t image = size_t(material.image);
+                texture = d.texturePath + "/" + d.images[image].name;
+                if (nightBit && !nightLooked[image]) {
+                    nightLooked[image] = true;
+                    nights[image] = NightTextures::find(d.texturePath, d.images[image].name);
+                }
+                night = nights[image];
+            }
             BakePart *into = nullptr;
             for (BakePart &part : out.parts)
                 if (part.texture == texture && part.surface == surface && part.vegetation == vegetation
@@ -974,6 +986,7 @@ bool SFileComplex::cpuBakeShape(const QString &path, const QString &texPath, int
                 into->surface = surface;
                 into->vegetation = vegetation;
                 into->light = light;
+                into->night = night;
             }
             const QMatrix4x4 &m = matrices[size_t(material.matrix)];
             const QMatrix3x3 nm = m.normalMatrix();

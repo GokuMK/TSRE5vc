@@ -1133,6 +1133,16 @@ void Tile::pushRenderItems(RenderQueue &queue, float* playerT, float* playerW, f
     const qint64 now = WorldObj::clock();
     quint32 selectionId = 0;
     float lodx, lodz, lod;
+    // TSRE_OBJECT_DISTANCE=<m>: objects gathered only to this distance, the
+    // views' far planes, terrain and water as before (renderer task 55: the
+    // main view's objects beyond 1,024 m, the distant cells' upper bound;
+    // the cube, the reflection and the shadows reach less); read once.
+    static const float objectDistance = [] {
+        bool ok = false;
+        const float metres = qEnvironmentVariable("TSRE_OBJECT_DISTANCE").toFloat(&ok);
+        return ok && metres > 0.0f ? metres : 0.0f;
+    }();
+    const float objectFar = objectDistance > 0.0f ? std::min(objectDistance, Game::objectLod) : Game::objectLod;
 
     const auto push = [&](int i, WorldObj *obj) {
         if (obj->loaded) {
@@ -1155,7 +1165,7 @@ void Tile::pushRenderItems(RenderQueue &queue, float* playerT, float* playerW, f
             lodz = (z - playerT[1])*2048 + obj->position[2] - playerW[2];
             //console.log(this.x);
             lod = (float) sqrt(lodx * lodx + lodz * lodz);
-            if (lod < Game::objectLod || obj->isInternalLodControl()) {
+            if (lod < objectFar || obj->isInternalLodControl()) {
                 queue.pushTransform();
                 //obiekty[i]->render(gluu, lod, x-playerT[0]*2048, z-playerT[1]*2048);
                 if (renderMode == RenderQueue::RENDER_SELECTION) {

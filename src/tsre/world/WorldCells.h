@@ -59,6 +59,11 @@ struct Report {
     int objects = 0, bakedObjects = 0;
     qint64 triangles = 0;
     int layers = 0;
+    // Night layers held, those in their pages; the cells with night layers,
+    // and those drawing them.
+    int nightLayers = 0, nightLayersIn = 0, nightCells = 0, nightShown = 0;
+    // The ready cells' items, the ready cells with any, and the pages.
+    int items = 0, cellsWithItems = 0, pages = 0, nightPages = 0;
     // Bakes asked for so far (a rebake counts again).
     quint64 bakes = 0;
 };

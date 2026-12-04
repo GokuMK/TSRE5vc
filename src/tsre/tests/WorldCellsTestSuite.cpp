@@ -16,9 +16,12 @@
 #include <QFileInfo>
 #include <QThread>
 
+#include <algorithm>
+
 #include <tsre/Game.h>
 #include <tsre/fileFunctions/ContentPath.h>
 #include <tsre/shape/ComplexShape.h>
+#include <tsre/shape/NightTextures.h>
 #include <tsre/shape/ShapeLib.h>
 #include <tsre/trains/EngLib.h>
 #include <tsre/world/Route.h>
@@ -144,6 +147,44 @@ int TsreTests::runWorldCellsSuite(const TestRunOptions &opts) {
             edited = edited == nullptr ? entry.second : edited;
         }
     check(marked > 0, "no object of the tile marked as drawn by its cell");
+    // One item a page: the light kinds in the vertices (and parts without a
+    // night layer drawn with a page's that has).
+    const int pagePairs = std::max(1, r.pages) * std::max(1, r.nightPages);
+    check(r.items >= r.cellsWithItems && r.items <= r.cellsWithItems * pagePairs,
+          QString("%1 items in %2 cells with items, %3 pages, %4 night pages")
+                  .arg(r.items).arg(r.cellsWithItems).arg(r.pages).arg(r.nightPages));
+    if (r.pages <= 1 && r.nightPages <= 1)
+        check(r.items == r.cellsWithItems, QString("%1 items in %2 cells: not one a cell")
+                                                   .arg(r.items).arg(r.cellsWithItems));
+
+    // 2b. Night textures (task 35): their layers asked for by the bakes, not
+    // built by day; built by night, and each cell with any drawing them
+    // once all its are in.
+    qInfo().noquote() << Log << r.nightLayers << "night layers in" << r.nightCells << "cells";
+    if (r.nightLayers > 0) {
+        check(r.nightLayersIn == 0 && r.nightShown == 0, "night layers built by day");
+        NightTextures::Frame night;
+        night.wanted = true;
+        night.scale = 1.0f;
+        night.enclosedScale = 1.0f;
+        NightTextures::setFrame(night);
+        QElapsedTimer waited;
+        waited.start();
+        while (waited.elapsed() < 60000) {
+            WorldCells::frame(*route, playerT, playerW);
+            r = WorldCells::report();
+            if (r.nightLayersIn >= r.nightLayers && r.nightShown >= r.nightCells)
+                break;
+            QThread::msleep(5);
+        }
+        qInfo().noquote() << Log << r.nightLayersIn << "of" << r.nightLayers << "night layers in," << r.nightShown
+                          << "of" << r.nightCells << "cells drawing theirs after" << waited.elapsed() << "ms";
+        check(r.nightLayersIn >= r.nightLayers, "night layers not all built by night");
+        check(r.nightShown == r.nightCells, "cells with night layers not drawing them");
+        NightTextures::setFrame({});
+    } else {
+        qWarning().noquote() << Log << "no night textures around the tile: the night checks skipped";
+    }
 
     // 3. An edited object: its cell dropped (its objects drawn as before),
     // baked again once the edit has settled; the edited object left out

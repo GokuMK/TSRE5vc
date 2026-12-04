@@ -605,3 +605,20 @@ Also: the texture array in the first stage, not after it; the second
 stage the main view's distant scene beyond 1,024 m; world tiles stay, only
 cells freed; procedural track off for the first measurements, though with
 superelevation it is most of the track. No questions open.
+
+Later the same day (the user, 2026-12-04):
+
+- Night: chosen A, night layers and the light kind in the vertex, the night
+  layer in a tenth float ("Ok, 10th float then"); a swap of day layers for
+  night ones at dusk does not fit, TSRE drawing night textures as emitted
+  light over the lit day texture.
+- Layers from the files' own 128 px level (no full decode and scaling):
+  for the secondary views another mip style is accepted. For the main
+  view's distant cells the levels must come as the user's
+  `core.rendering.shapeTextures.mipmapSource` makes them for shapes
+  (`Texture::MipmapSource`: the file's own, made again, improved), else
+  the change at 1,024 m shows.
+- Shadows: the main view's cells start beyond the shadows' reach (under
+  700 m), so cells never need to cast.
+- Stage two's theoretical gain measured first: the main view's objects to
+  1,024 m against 3,000 m.

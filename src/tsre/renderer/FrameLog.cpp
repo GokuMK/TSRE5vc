@@ -87,7 +87,7 @@ bool enabled() {
                      "whole_view_ms,gather_ms,shadows_ms,enclosure_ms,environment_ms,views_ms,scene_ms,"
                      "overlay_ms,finish_ms,other_ms,gpu_ms,"
                      "textures_made,texture_ms,mesh_ms,uploads_deferred,"
-                     "world_tiles,world_tile_ms,terrain_tiles,terrain_tile_ms,shapes_adopted,"
+                     "world_tiles,world_tile_ms,terrain_tiles,terrain_tile_ms,shapes_adopted,cells_ms,"
                      "log_lines,log_ms,tile_x,tile_z,x,z,speed_mps,camera,"
                      "sim_tick,frame_age_ms,sim_s,watch_train,watch_m,watch_mps,view_tick,view_tick_ms,"
                      "texture_kb,mesh_kb,copy_ms,idle_ms,idle_made,idle_copy_ms,idle_wait_ms,pipelines_made,pipeline_ms,view_w,view_h,"

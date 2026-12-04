@@ -13,6 +13,8 @@
 #include <tsre/fileFunctions/ContentPath.h>
 #include <tsre/fileFunctions/RouteFiles.h>
 #include <tsre/shape/ComplexShape.h>
+#include <tsre/shape/NightTextures.h>
+#include <tsre/renderer/FrameLog.h>
 #include <tsre/texture/AceLib.h>
 #include <tsre/texture/DdsLib.h>
 #include <tsre/texture/DxtCodec.h>
@@ -41,6 +43,7 @@
 #include <atomic>
 #include <cmath>
 #include <deque>
+#include <map>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -62,6 +65,8 @@ struct Switches {
     // Cells nearer the camera than this (m) are not drawn, their objects
     // drawn instead (TSRE_CELL_NEAR; 0).
     float nearRadius = 0.0f;
+    // Night textures' layers (TSRE_CELL_NIGHT=0: none, to compare).
+    bool night = true;
 };
 
 const Switches &switches() {
@@ -77,6 +82,7 @@ const Switches &switches() {
         s.reach = ok && reach > 0.0f ? reach : 0.0f;
         const float nearRadius = qEnvironmentVariable("TSRE_CELL_NEAR").toFloat(&ok);
         s.nearRadius = ok && nearRadius > 0.0f ? nearRadius : 0.0f;
+        s.night = qEnvironmentVariable("TSRE_CELL_NIGHT") != QLatin1String("0");
         return s;
     }();
     return s;
@@ -91,6 +97,13 @@ constexpr float WaterDistance = 500.0f;
 // (TSRE_CELL_PAGE_LAYERS to try others); set by the main thread before the
 // first bake, read by the bakes (a vertex holds its layer in its page).
 std::atomic<int> pageLayers{0};
+// Night layers in a page of their own (fewer textures have night ones):
+// 256 (5.4 MB), TSRE_CELL_NIGHT_PAGE_LAYERS to try others.
+std::atomic<int> nightPageLayers{0};
+
+// Floats a vertex (RenderItem::CELL): position, normal, texture
+// coordinates, the layer and surface, the light kind and night layer.
+constexpr int VertexFloats = RenderItem::CELL;
 
 qint64 keyOf(int tileX, int tileZ, int i, int j) {
     return (qint64(tileX + 131072) << 40) | (qint64(tileZ + 131072) << 20) | (qint64(i) << 8) | qint64(j);
@@ -119,32 +132,49 @@ public:
     // The layer of a file, counted once more; claimed: this caller builds it.
     int acquire(const QString &file, bool &claimed) {
         QMutexLocker lock(&mutex);
-        claimed = false;
-        auto found = byFile.constFind(file);
-        if (found != byFile.constEnd()) {
-            layers[size_t(*found)].refs++;
-            return *found;
-        }
-        int index;
-        if (!unused.empty()) {
-            index = unused.back();
-            unused.pop_back();
-        } else {
-            index = int(layers.size());
-            layers.emplace_back();
-        }
-        Layer &layer = layers[size_t(index)];
-        layer = Layer();
-        layer.file = file;
-        layer.refs = 1;
-        layer.state = Layer::Building;
-        byFile.insert(file, index);
-        claimed = true;
+        bool fresh = false;
+        const int index = slotFor(file, fresh);
+        claimed = fresh;
+        if (fresh)
+            layers[size_t(index)].state = Layer::Building;
         return index;
     }
-    void built(int index, QVector<QByteArray> levels, bool ok) {
+    // The layer of a file, counted once more, built later by whoever claims
+    // it (night layers: while night textures are wanted).
+    int acquireLater(const QString &file) {
         QMutexLocker lock(&mutex);
+        bool fresh = false;
+        const int index = slotFor(file, fresh);
+        if (fresh)
+            asked.emplace_back(index, file);
+        return index;
+    }
+    // Main thread: at most `most` layers asked for, claimed for building.
+    std::vector<std::pair<int, QString>> claimAsked(int most) {
+        QMutexLocker lock(&mutex);
+        std::vector<std::pair<int, QString>> out;
+        while (!asked.empty() && int(out.size()) < most) {
+            const auto next = asked.front();
+            asked.pop_front();
+            if (size_t(next.first) >= layers.size())
+                continue;
+            Layer &layer = layers[size_t(next.first)];
+            if (layer.state != Layer::Asked || layer.file != next.second)
+                continue;
+            layer.state = Layer::Building;
+            out.push_back(next);
+        }
+        return out;
+    }
+    // A layer's levels built (by the claimer: dropped when the layer was let
+    // go meanwhile, or given to another file).
+    void built(int index, const QString &file, QVector<QByteArray> levels, bool ok) {
+        QMutexLocker lock(&mutex);
+        if (size_t(index) >= layers.size())
+            return;
         Layer &layer = layers[size_t(index)];
+        if (layer.state != Layer::Building || layer.file != file)
+            return;
         layer.levels = std::move(levels);
         layer.state = ok ? Layer::Built : Layer::Failed;
         layer.inPage = false;
@@ -212,10 +242,36 @@ public:
         byFile.clear();
         layers.clear();
         unused.clear();
+        asked.clear();
         builtBytes = 0;
         uploadedCount = 0;
     }
 private:
+    // Under the lock: the file's layer counted once more, or a new one
+    // (fresh, state Asked).
+    int slotFor(const QString &file, bool &fresh) {
+        fresh = false;
+        auto found = byFile.constFind(file);
+        if (found != byFile.constEnd()) {
+            layers[size_t(*found)].refs++;
+            return *found;
+        }
+        int index;
+        if (!unused.empty()) {
+            index = unused.back();
+            unused.pop_back();
+        } else {
+            index = int(layers.size());
+            layers.emplace_back();
+        }
+        Layer &layer = layers[size_t(index)];
+        layer = Layer();
+        layer.file = file;
+        layer.refs = 1;
+        byFile.insert(file, index);
+        fresh = true;
+        return index;
+    }
     static qint64 bytesOf(const QVector<QByteArray> &levels) {
         qint64 sum = 0;
         for (const QByteArray &level : levels)
@@ -226,11 +282,19 @@ private:
     QHash<QString, int> byFile;
     std::vector<Layer> layers;
     std::vector<int> unused;
+    std::deque<std::pair<int, QString>> asked;
     qint64 builtBytes = 0;
     int uploadedCount = 0;
 };
 
 Layers &layers() {
+    static Layers l;
+    return l;
+}
+
+// The night textures' layers (task 35's, renderer task 55): built while
+// night textures are wanted.
+Layers &nightLayers() {
     static Layers l;
     return l;
 }
@@ -366,42 +430,63 @@ struct Input {
 struct Output {
     qint64 key = 0;
     quint64 serial = 0;
-    // VNTA (9 floats a vertex): position, normal, texture coordinates, and
-    // the layer and surface as one number (see push).
+    // RenderItem::CELL (VertexFloats a vertex): position, normal, texture
+    // coordinates, the layer and surface as one number (codeOf), the light
+    // kind and night layer as another (nightCodeOf).
     std::vector<float> vertices;
-    std::vector<int> layers;
-    // Its vertices by page and lighting: page, kind (LightKind), first
-    // vertex, vertices.
-    struct Range { int page, kind, first, count; };
+    std::vector<int> layers, nightLayers;
+    // Its vertices by page and night page (-1: none of them has a night
+    // layer): page, night page, first vertex, vertices.
+    struct Range { int page, nightPage, first, count; };
     std::vector<Range> ranges;
     // Which of the input's objects it holds (the rest stay drawn as before).
     std::vector<unsigned char> bakedObjects;
     float box[6] = {0, 0, 0, 0, 0, 0};
     int baked = 0, unreadable = 0, notS = 0, displays = 0, emitters = 0, clocks = 0;
-    int triangles = 0, vegetationTriangles = 0, blendedTriangles = 0, newLayers = 0, failedLayers = 0;
+    int triangles = 0, vegetationTriangles = 0, blendedTriangles = 0, nightTriangles = 0, newLayers = 0,
+        failedLayers = 0;
     double ms = 0.0, layerMs = 0.0;
 };
 
-// How a part is lit, as MstsMaterials::applyLight lights its packets: by
-// its normals (light materials -5 to -7), as foliage (-9, -10: unlit,
-// vegetation), unlit (-8, -11 self-lit, others), unlit at half brightness
-// (-12). An item each.
-enum LightKind { KindLit = 0, KindFoliage, KindUnlit, KindHalf, KindCount };
+// A bake's layers let go (day and night).
+void releaseLayers(const Output &out) {
+    for (int layer : out.layers)
+        layers().release(layer);
+    for (int layer : out.nightLayers)
+        nightLayers().release(layer);
+}
+
+// How a part is lit, as MstsMaterials::applyLight lights its packets (the
+// cell program reads it from the vertex, StandardFog.fs): by its normals
+// (light materials -7 and above), as foliage (-9, -10: unlit, vegetation),
+// unlit, unlit at half brightness (-12), self-lit (-8: its texture its own
+// night texture, at all hours), self-lit at half bright's strength (-11).
+enum LightKind { KindLit = 0, KindFoliage, KindUnlit, KindHalf, KindSelfLit, KindSelfLitHalf };
 int kindOf(int light) {
     if (light >= -7)
         return KindLit;
     if (light == -9 || light == -10)
         return KindFoliage;
+    if (light == -8)
+        return KindSelfLit;
+    if (light == -11)
+        return KindSelfLitHalf;
     return light == -12 ? KindHalf : KindUnlit;
 }
 
-// The vertex's layer and surface: layer * 8 + vegetation * 4 + surface
-// (0 opaque, 1 alpha-tested at 0.51, 2 blended: alpha-tested at 0.9, as the
-// shadow casters, renderer task 49's rules). Exact in a float.
-float codeOf(int layer, bool vegetation, ComplexShape::TrianglePart::Surface surface) {
+// The vertex's layer and surface: layer * 4 + surface (0 opaque, 1
+// alpha-tested at 0.51, 2 blended: alpha-tested at 0.9, as the shadow
+// casters, renderer task 49's rules). Exact in a float.
+float codeOf(int layer, ComplexShape::TrianglePart::Surface surface) {
     const int code = surface == ComplexShape::TrianglePart::Surface::Opaque ? 0
             : surface == ComplexShape::TrianglePart::Surface::AlphaTest ? 1 : 2;
-    return float(layer * 8 + (vegetation ? 4 : 0) + code);
+    return float(layer * 4 + code);
+}
+
+// The vertex's light kind and night layer (in its night page, -1 none):
+// (night layer + 1) * 8 + kind. Exact in a float.
+float nightCodeOf(int nightLayer, int kind) {
+    return float((nightLayer + 1) * 8 + kind);
 }
 
 QString textureFile(const QString &asked) {
@@ -415,13 +500,14 @@ void bake(const Input &input, Output &out) {
     timer.start();
     out.key = input.key;
     out.serial = input.serial;
-    std::vector<int> layerSet;
+    std::vector<int> layerSet, nightSet;
     std::vector<std::pair<int, QString>> claimed;
-    QHash<QString, int> local;
+    QHash<QString, int> local, nightLocal;
     bool first = true;
     const int perPage = std::max(1, pageLayers.load());
-    // Vertices by page and lighting, joined at the end.
-    std::vector<std::vector<float>> byPage;
+    const int nightPerPage = std::max(1, nightPageLayers.load());
+    // Vertices by page and night page, joined at the end.
+    std::map<std::pair<int, int>, std::vector<float>> byPage;
     out.bakedObjects.assign(input.objects.size(), 0);
     for (size_t o = 0; o < input.objects.size(); ++o) {
         const ObjectInput &object = input.objects[o];
@@ -455,14 +541,29 @@ void bake(const Input &input, Output &out) {
                 if (mine)
                     claimed.emplace_back(layer, file);
             }
+            // Its night layer (built later, while night textures are
+            // wanted).
+            int nightLayer = -1;
+            const QString nightFile = switches().night ? textureFile(part.night) : QString();
+            if (!nightFile.isEmpty()) {
+                auto knownNight = nightLocal.constFind(nightFile);
+                if (knownNight != nightLocal.constEnd()) {
+                    nightLayer = *knownNight;
+                } else {
+                    nightLayer = nightLayers().acquireLater(nightFile);
+                    nightLocal.insert(nightFile, nightLayer);
+                    nightSet.push_back(nightLayer);
+                }
+            }
             const int page = layer / perPage;
-            const int slot = page * KindCount + kindOf(part.light);
-            if (int(byPage.size()) <= slot)
-                byPage.resize(size_t(slot) + 1);
-            std::vector<float> &into = byPage[size_t(slot)];
-            const float code = codeOf(layer % perPage, part.vegetation, part.surface);
+            const int nightPage = nightLayer >= 0 ? nightLayer / nightPerPage : -1;
+            std::vector<float> &into = byPage[{page, nightPage}];
+            const float code = codeOf(layer % perPage, part.surface);
+            const float nightCode = nightCodeOf(nightLayer >= 0 ? nightLayer % nightPerPage : -1, kindOf(part.light));
             const size_t vertices = part.vertices.size() / 8;
             out.triangles += int(vertices / 3);
+            if (nightLayer >= 0)
+                out.nightTriangles += int(vertices / 3);
             if (part.vegetation)
                 out.vegetationTriangles += int(vertices / 3);
             if (part.surface == ComplexShape::TrianglePart::Surface::Blended)
@@ -485,19 +586,31 @@ void bake(const Input &input, Output &out) {
                         out.box[3 + r] = p[r];
                 }
                 first = false;
-                into.insert(into.end(), {p[0], p[1], p[2], n[0], n[1], n[2], s[6], s[7], code});
+                into.insert(into.end(), {p[0], p[1], p[2], n[0], n[1], n[2], s[6], s[7], code, nightCode});
             }
         }
     }
-    for (size_t slot = 0; slot < byPage.size(); ++slot) {
-        if (byPage[slot].empty())
+    // Parts without a night layer drawn with a page's that has: one item a
+    // page, mostly.
+    for (auto it = byPage.begin(); it != byPage.end();) {
+        auto withNight = it->first.second < 0 ? byPage.lower_bound({it->first.first, 0}) : byPage.end();
+        if (withNight != byPage.end() && withNight->first.first == it->first.first) {
+            withNight->second.insert(withNight->second.end(), it->second.begin(), it->second.end());
+            it = byPage.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (auto &entry : byPage) {
+        if (entry.second.empty())
             continue;
-        out.ranges.push_back({int(slot) / KindCount, int(slot) % KindCount, int(out.vertices.size() / 9),
-                              int(byPage[slot].size() / 9)});
-        out.vertices.insert(out.vertices.end(), byPage[slot].begin(), byPage[slot].end());
-        std::vector<float>().swap(byPage[slot]);
+        out.ranges.push_back({entry.first.first, entry.first.second, int(out.vertices.size() / VertexFloats),
+                              int(entry.second.size() / VertexFloats)});
+        out.vertices.insert(out.vertices.end(), entry.second.begin(), entry.second.end());
+        std::vector<float>().swap(entry.second);
     }
     out.layers = std::move(layerSet);
+    out.nightLayers = std::move(nightSet);
     // The layers this bake was first to ask for.
     QElapsedTimer layerTimer;
     layerTimer.start();
@@ -506,7 +619,7 @@ void bake(const Input &input, Output &out) {
         const bool ok = !c.second.isEmpty() && buildLayer(c.second, levels);
         if (!ok)
             out.failedLayers++;
-        layers().built(c.first, std::move(levels), ok);
+        layers().built(c.first, c.second, std::move(levels), ok);
     }
     out.newLayers = int(claimed.size());
     out.layerMs = layerTimer.nsecsElapsed() / 1e6;
@@ -522,10 +635,14 @@ struct Cell {
     // Its objects (pointers stay valid: tiles and their objects are kept).
     std::vector<WorldObj *> objects;
     std::unique_ptr<Output> output;
-    // Drawn: its mesh and an item per page.
+    // Drawn: its mesh and an item per page (and night page: each item's,
+    // -1 none).
     MeshHandle mesh;
     std::vector<RenderItem *> items;
+    std::vector<int> itemNightPages;
     qint64 vertexBytes = 0;
+    // Its items given their night pages: all its night layers are in.
+    bool nightShown = false;
     // Its bake's (a newer one replaces an older one's output); when it was
     // asked for (WorldObj::clock); after when it is baked again with the
     // objects left out while being edited (0 none).
@@ -538,18 +655,25 @@ struct Cell {
 
 struct Totals {
     int cells = 0;
-    qint64 vertices = 0, triangles = 0;
+    qint64 vertices = 0, triangles = 0, nightTriangles = 0;
     int objects = 0, baked = 0;
     double bakeMs = 0.0, layerMs = 0.0;
+    // Night layers built (and failed), their time on the workers (ms).
+    std::atomic<int> nightBuilt{0}, nightFailed{0};
+    std::atomic<qint64> nightNs{0};
+    // The main thread's time in frame() and push() (ms), its most a frame.
+    double mainMs = 0.0, mainMostMs = 0.0;
 };
 
 struct State {
     QThreadPool *pool = nullptr;
-    // The pages' array textures (RhiTextures handles), by page.
-    std::vector<unsigned int> pages;
+    // The pages' array textures (RhiTextures handles), by page; the night
+    // layers' likewise.
+    std::vector<unsigned int> pages, nightPages;
     bool drawable = false;
-    // A grey layer for textures that failed.
-    QVector<QByteArray> grey;
+    // A grey layer for textures that failed; a black one for night
+    // textures that failed (no night light).
+    QVector<QByteArray> grey, black;
     QMutex doneMutex;
     std::deque<std::unique_ptr<Output>> done;
     std::unordered_map<qint64, Cell> cells;
@@ -560,6 +684,12 @@ struct State {
     quint64 serials = 0;
     // Cells to bake again (changed): their keys.
     std::vector<qint64> changed;
+    // Since when a cell in reach has not been ready (the time until all
+    // are, logged with the stats).
+    QElapsedTimer pendingClock;
+    int pendingMost = 0;
+    // This frame's main-thread time so far (frame, then push).
+    double frameMs = 0.0;
 };
 
 State &state() {
@@ -672,8 +802,7 @@ void startBake(Tile &tile, int i, int j, std::unordered_map<qint64, Cell> &cells
         if (generation == s.generation)
             s.done.push_back(std::move(out));
         else
-            for (int layer : out->layers)
-                layers().release(layer);
+            releaseLayers(*out);
     });
     if (switches().stats)
         qInfo().noquote() << QString("World cell %1 %2 [%3,%4]: %5 objects to bake; left out %6 animated, %7 procedural, "
@@ -691,9 +820,10 @@ void freeCell(Cell &cell) {
     cell.items.clear();
     if (cell.mesh.valid())
         Meshes::release(cell.mesh);
+    cell.itemNightPages.clear();
+    cell.nightShown = false;
     if (cell.output)
-        for (int layer : cell.output->layers)
-            layers().release(layer);
+        releaseLayers(*cell.output);
     cell.output.reset();
 }
 
@@ -713,25 +843,37 @@ void setUp(State &s) {
     if (rhi != nullptr)
         perPage = std::min(perPage, rhi->resourceLimit(QRhi::TextureArraySizeMax));
     pageLayers.store(std::max(1, perPage));
+    int nightPerPage = 256;
+    const int nightAsked = qEnvironmentVariableIntValue("TSRE_CELL_NIGHT_PAGE_LAYERS");
+    if (nightAsked > 0)
+        nightPerPage = nightAsked;
+    if (rhi != nullptr)
+        nightPerPage = std::min(nightPerPage, rhi->resourceLimit(QRhi::TextureArraySizeMax));
+    nightPageLayers.store(std::max(1, nightPerPage));
     s.drawable = switches().draw && ((Game::renderBackend != QLatin1String("opengl") && rhi != nullptr
             && rhi->isTextureFormatSupported(QRhiTexture::BC3)) || forceDrawable);
-    // The grey layer of textures that failed.
-    QImage grey(4, 4, QImage::Format_RGBA8888);
-    grey.fill(QColor(128, 128, 128, 255));
-    QString error;
-    for (int side = LayerSide; side >= 1; side /= 2) {
-        QByteArray blocks;
-        const QImage level = side >= 4 ? grey.scaled(side, side) : grey;
-        DxtCodec::encode(level.constBits(), level.sizeInBytes(), level.width(), level.height(), 4,
-                         DxtCodec::Format::Dxt5, true, blocks, error);
-        s.grey.push_back(blocks);
+    // The grey layer of textures that failed, the black one of night
+    // textures that failed.
+    for (const auto &fill : {std::make_pair(QColor(128, 128, 128, 255), &s.grey),
+                             std::make_pair(QColor(0, 0, 0, 255), &s.black)}) {
+        QImage colour(4, 4, QImage::Format_RGBA8888);
+        colour.fill(fill.first);
+        QString error;
+        for (int side = LayerSide; side >= 1; side /= 2) {
+            QByteArray blocks;
+            const QImage level = side >= 4 ? colour.scaled(side, side) : colour;
+            DxtCodec::encode(level.constBits(), level.sizeInBytes(), level.width(), level.height(), 4,
+                             DxtCodec::Format::Dxt5, true, blocks, error);
+            fill.second->push_back(blocks);
+        }
     }
-    qInfo().noquote() << QString("World cells: %1 m, %2 layers a page, %3")
-                         .arg(switches().size).arg(pageLayers.load())
+    qInfo().noquote() << QString("World cells: %1 m, %2 layers a page, %3 night layers a page, %4")
+                         .arg(switches().size).arg(pageLayers.load()).arg(nightPageLayers.load())
                          .arg(s.drawable ? "drawn by the secondary views" : "baked, not drawn");
 }
 
-// A baked cell drawn: its mesh, an item per page, its objects marked.
+// A baked cell drawn: its mesh, an item per page (and night page), its
+// objects marked. Its night pages given once its night layers are in.
 void makeDrawable(State &s, Cell &cell, bool nearCamera) {
     Output &out = *cell.output;
     if (!out.vertices.empty()) {
@@ -744,14 +886,14 @@ void makeDrawable(State &s, Cell &cell, bool nearCamera) {
         radius = std::sqrt(radius);
         MeshData data;
         data.format = MeshData::FloatLayout;
-        data.layout = RenderItem::VNTA;
+        data.layout = RenderItem::CELL;
         cell.vertexBytes = qint64(out.vertices.size()) * 4;
         data.vertices = std::move(out.vertices);
         out.vertices = std::vector<float>();
         cell.mesh = Meshes::create(std::move(data));
         for (const Output::Range &range : out.ranges) {
             auto *item = new RenderItem();
-            item->setVertexAttributes(RenderItem::VNTA);
+            item->setVertexAttributes(RenderItem::CELL);
             item->mesh.handle = cell.mesh;
             item->mesh.primitive = RenderItem::PRIMITIVE_TRIANGLES;
             item->mesh.first = unsigned(range.first);
@@ -761,12 +903,11 @@ void makeDrawable(State &s, Cell &cell, bool nearCamera) {
             item->enableTextures(s.pages[size_t(range.page)]);
             item->material.textureAlpha = TextureAlpha::Binary;
             item->material.cell = true;
-            // Lit as the shapes' packets of that light material.
-            item->material.lit = range.kind == KindLit;
-            item->material.vegetation = range.kind == KindFoliage;
-            item->material.brightness = range.kind == KindHalf ? 0.5f : 1.0f;
+            // Lit by each vertex's light kind (the cell program).
+            item->material.lit = true;
             item->setBounds(center, radius);
             cell.items.push_back(item);
+            cell.itemNightPages.push_back(range.nightPage);
         }
     }
     cell.state = Cell::Ready;
@@ -793,6 +934,8 @@ int cellSize() {
 void frame(Route &route, const float *playerT, const float *playerW) {
     if (!switches().on)
         return;
+    QElapsedTimer mainClock;
+    mainClock.start();
     State &s = state();
     setUp(s);
     const int size = switches().size;
@@ -829,6 +972,27 @@ void frame(Route &route, const float *playerT, const float *playerW) {
               [](const auto &a, const auto &b) { return std::get<0>(a) < std::get<0>(b); });
     for (const auto &w : wanted)
         startBake(*std::get<1>(w), std::get<2>(w), std::get<3>(w), s.cells);
+    // Night layers built while night textures are wanted (the sun under 20
+    // degrees, task 35), on the bakes' workers, in eights.
+    if (s.drawable && NightTextures::frame().wanted) {
+        const auto claimed = nightLayers().claimAsked(64);
+        for (size_t k = 0; k < claimed.size(); k += 8) {
+            std::vector<std::pair<int, QString>> batch(claimed.begin() + k,
+                                                       claimed.begin() + std::min(claimed.size(), k + 8));
+            pool().start([batch]() {
+                for (const auto &layer : batch) {
+                    QElapsedTimer timer;
+                    timer.start();
+                    QVector<QByteArray> levels;
+                    const bool ok = buildLayer(layer.second, levels);
+                    nightLayers().built(layer.first, layer.second, std::move(levels), ok);
+                    Totals &t = state().totals;
+                    (ok ? t.nightBuilt : t.nightFailed)++;
+                    t.nightNs += timer.nsecsElapsed();
+                }
+            });
+        }
+    }
     // Bakes done.
     std::deque<std::unique_ptr<Output>> done;
     {
@@ -838,15 +1002,15 @@ void frame(Route &route, const float *playerT, const float *playerW) {
     for (auto &out : done) {
         auto found = s.cells.find(out->key);
         if (found == s.cells.end() || found->second.serial != out->serial) {
-            for (int layer : out->layers)
-                layers().release(layer);
+            releaseLayers(*out);
             continue;
         }
         Cell &cell = found->second;
         Totals &t = s.totals;
         t.cells++;
-        t.vertices += qint64(out->vertices.size() / 9);
+        t.vertices += qint64(out->vertices.size() / VertexFloats);
         t.triangles += out->triangles;
+        t.nightTriangles += out->nightTriangles;
         t.objects += int(cell.objects.size());
         t.baked += out->baked;
         t.bakeMs += out->ms;
@@ -854,15 +1018,16 @@ void frame(Route &route, const float *playerT, const float *playerW) {
         if (switches().stats)
             qInfo().noquote() << QString("World cell %1 %2 [%3,%4] baked: %5 of %6 objects (left out %7 not S files, "
                                          "%8 unreadable, %9 with displays, %10 emitters, %11 clocks), %12 triangles "
-                                         "(%13 vegetation, %14 blended), %15 MB, %16 layers (%17 new, %18 failed), "
-                                         "%19 ms on the worker (layers %20 ms)")
+                                         "(%13 vegetation, %14 blended, %21 with night textures), %15 MB, %16 layers "
+                                         "(%17 new, %18 failed), %22 night layers, %19 ms on the worker (layers %20 ms)")
                                  .arg(cell.tileX).arg(-cell.tileZ).arg(cell.i).arg(cell.j).arg(out->baked)
                                  .arg(cell.objects.size()).arg(out->notS).arg(out->unreadable).arg(out->displays)
                                  .arg(out->emitters).arg(out->clocks).arg(out->triangles)
                                  .arg(out->vegetationTriangles).arg(out->blendedTriangles)
                                  .arg(out->vertices.size() * 4 / 1048576.0, 0, 'f', 2).arg(out->layers.size())
                                  .arg(out->newLayers).arg(out->failedLayers).arg(out->ms, 0, 'f', 1)
-                                 .arg(out->layerMs, 0, 'f', 1);
+                                 .arg(out->layerMs, 0, 'f', 1).arg(out->nightTriangles)
+                                 .arg(out->nightLayers.size());
         cell.output = std::move(out);
         cell.state = Cell::Baked;
     }
@@ -899,6 +1064,47 @@ void frame(Route &route, const float *playerT, const float *playerW) {
             }
             if (all)
                 makeDrawable(s, cell, distanceTo(cell.tileX, cell.tileZ, cell.i, cell.j) < switches().nearRadius);
+        }
+        // Night layers put in their pages as they are built (by night), the
+        // same budget; a cell's items given their night pages once all its
+        // night layers are in (until then its texels are not its own).
+        if (NightTextures::frame().wanted) {
+            const int nightPerPage = nightPageLayers.load();
+            for (auto &entry : s.cells) {
+                Cell &cell = entry.second;
+                if (cell.state != Cell::Ready || !cell.output || cell.nightShown || cell.output->nightLayers.empty())
+                    continue;
+                bool all = true;
+                for (int layer : cell.output->nightLayers) {
+                    if (nightLayers().inPage(layer))
+                        continue;
+                    if (budget <= 0) {
+                        all = false;
+                        break;
+                    }
+                    QVector<QByteArray> levels;
+                    bool failed = false;
+                    if (!nightLayers().takeForPage(layer, levels, failed)) {
+                        all = false;
+                        continue;
+                    }
+                    const size_t page = size_t(layer / nightPerPage);
+                    if (s.nightPages.size() <= page)
+                        s.nightPages.resize(page + 1, 0);
+                    if (s.nightPages[page] == 0)
+                        s.nightPages[page] = RhiTextures::createLayerArray(LayerSide, nightPerPage);
+                    RhiTextures::uploadLayer(s.nightPages[page], layer % nightPerPage, failed ? s.black : levels);
+                    budget--;
+                }
+                if (!all)
+                    continue;
+                cell.nightShown = true;
+                for (size_t k = 0; k < cell.items.size() && k < cell.itemNightPages.size(); ++k) {
+                    const int page = cell.itemNightPages[k];
+                    cell.items[k]->material.nightTextureObject
+                            = page >= 0 && size_t(page) < s.nightPages.size() ? s.nightPages[size_t(page)] : 0;
+                }
+            }
         }
     }
     // Changed cells baked again: an object of one moved, edited or gone
@@ -945,6 +1151,28 @@ void frame(Route &route, const float *playerT, const float *playerW) {
             ++it;
         }
     }
+    // The time until every cell in reach is drawn (from a start or a jump:
+    // the first frame one in reach is not), with the stats.
+    {
+        int pending = int(wanted.size());
+        for (const auto &entry : s.cells) {
+            const Cell &cell = entry.second;
+            if (cell.state != Cell::Ready && distanceTo(cell.tileX, cell.tileZ, cell.i, cell.j) <= within)
+                pending++;
+        }
+        if (pending > 0 && !s.pendingClock.isValid()) {
+            s.pendingClock.start();
+            s.pendingMost = 0;
+        }
+        s.pendingMost = std::max(s.pendingMost, pending);
+        if (pending == 0 && s.pendingClock.isValid()) {
+            if (switches().stats)
+                qInfo().noquote() << QString("World cells: all in reach drawn %1 ms after one was not "
+                                             "(at most %2 waiting)")
+                                     .arg(s.pendingClock.elapsed()).arg(s.pendingMost);
+            s.pendingClock.invalidate();
+        }
+    }
     // The sums every 10 s.
     if (switches().stats) {
         if (!s.statsClock.isValid())
@@ -956,7 +1184,7 @@ void frame(Route &route, const float *playerT, const float *playerW) {
             for (const auto &entry : s.cells) {
                 if (entry.second.output) {
                     live++;
-                    liveVertices += qint64(entry.second.output->vertices.size() / 9);
+                    liveVertices += qint64(entry.second.output->vertices.size() / VertexFloats);
                 } else {
                     baking++;
                 }
@@ -965,27 +1193,48 @@ void frame(Route &route, const float *playerT, const float *playerW) {
                     meshBytes += entry.second.vertexBytes;
                 }
             }
-            qInfo().noquote() << QString("World cells drawn: %1 ready, meshes %2 MB, %3 layers in %4 pages (%5 MB)")
+            int nightShown = 0;
+            for (const auto &entry : s.cells)
+                nightShown += entry.second.nightShown ? 1 : 0;
+            qInfo().noquote() << QString("World cells drawn: %1 ready, meshes %2 MB, %3 layers in %4 pages (%5 MB); "
+                                         "%6 night layers in %7 pages (%8 MB), %9 cells with their night")
                                  .arg(ready).arg(meshBytes / 1048576.0, 0, 'f', 1).arg(layers().uploaded())
                                  .arg(s.pages.size())
-                                 .arg(double(s.pages.size()) * pageLayers.load() * 21872 / 1048576.0, 0, 'f', 1);
+                                 .arg(double(s.pages.size()) * pageLayers.load() * 21872 / 1048576.0, 0, 'f', 1)
+                                 .arg(nightLayers().uploaded()).arg(s.nightPages.size())
+                                 .arg(double(s.nightPages.size()) * nightPageLayers.load() * 21872 / 1048576.0, 0, 'f', 1)
+                                 .arg(nightShown);
+            qInfo().noquote() << QString("World cells: night layers %1 live, built so far %2 (%3 failed), %4 ms on "
+                                         "the workers; %5 triangles with night textures; the main thread %6 ms so far "
+                                         "(at most %7 ms a frame)")
+                                 .arg(nightLayers().live()).arg(s.totals.nightBuilt.load())
+                                 .arg(s.totals.nightFailed.load()).arg(s.totals.nightNs.load() / 1e6, 0, 'f', 0)
+                                 .arg(s.totals.nightTriangles).arg(s.totals.mainMs, 0, 'f', 0)
+                                 .arg(s.totals.mainMostMs, 0, 'f', 1);
             qInfo().noquote() << QString("World cells (%1 m, reach %2 m): %3 live, %4 baking; their vertices %5 MB "
-                                         "(36 bytes each); %6 layers %7 MB; shapes read %8 MB; baked so far %9 cells, "
+                                         "(40 bytes each); %6 layers %7 MB; shapes read %8 MB; baked so far %9 cells, "
                                          "%10 of %11 objects, %12 triangles, %13 ms on the workers (layers %14 ms)")
                                  .arg(size).arg(within, 0, 'f', 0).arg(live).arg(baking)
-                                 .arg(liveVertices * 36 / 1048576.0, 0, 'f', 1).arg(layers().live())
+                                 .arg(liveVertices * VertexFloats * 4 / 1048576.0, 0, 'f', 1).arg(layers().live())
                                  .arg(layers().bytes() / 1048576.0, 0, 'f', 1)
                                  .arg(shapes().size() / 1048576.0, 0, 'f', 1).arg(s.totals.cells)
                                  .arg(s.totals.baked).arg(s.totals.objects).arg(s.totals.triangles)
                                  .arg(s.totals.bakeMs, 0, 'f', 0).arg(s.totals.layerMs, 0, 'f', 0);
         }
     }
+    const double ms = mainClock.nsecsElapsed() / 1e6;
+    s.frameMs = ms;
+    s.totals.mainMs += ms;
+    if (FrameLog::active())
+        FrameLog::add(FrameLog::CellsMs, ms);
 }
 
 void push(RenderQueue &queue, const float *playerT) {
     State &s = state();
     if (!switches().on || !s.drawable)
         return;
+    QElapsedTimer mainClock;
+    mainClock.start();
     const int size = switches().size;
     const int cameraTileX = int(playerT[0]), cameraTileZ = int(playerT[1]);
     queue.setViewsOnly(true);
@@ -1004,6 +1253,12 @@ void push(RenderQueue &queue, const float *playerT) {
     }
     queue.setViewsOnly(false);
     queue.setShadowCasting(true);
+    // The main thread's time: frame()'s and this, the most a frame.
+    const double ms = mainClock.nsecsElapsed() / 1e6;
+    s.totals.mainMs += ms;
+    s.totals.mainMostMs = std::max(s.totals.mainMostMs, s.frameMs + ms);
+    if (FrameLog::active())
+        FrameLog::add(FrameLog::CellsMs, ms);
 }
 
 bool baked(const WorldObj &object) {
@@ -1026,8 +1281,7 @@ void clear() {
         QMutexLocker lock(&s.doneMutex);
         s.generation++;
         for (auto &out : s.done)
-            for (int layer : out->layers)
-                layers().release(layer);
+            releaseLayers(*out);
         s.done.clear();
     }
     if (s.pool != nullptr)
@@ -1039,11 +1293,14 @@ void clear() {
     for (auto &entry : s.cells)
         freeCell(entry.second);
     s.cells.clear();
-    for (unsigned int &page : s.pages)
-        if (page != 0)
-            RhiTextures::release(page);
-    s.pages.clear();
+    for (std::vector<unsigned int> *list : {&s.pages, &s.nightPages}) {
+        for (unsigned int page : *list)
+            if (page != 0)
+                RhiTextures::release(page);
+        list->clear();
+    }
     layers().clear();
+    nightLayers().clear();
     shapes().clear();
 }
 
@@ -1068,6 +1325,19 @@ Report report() {
         }
     }
     r.layers = layers().live();
+    r.nightLayers = nightLayers().live();
+    r.nightLayersIn = nightLayers().uploaded();
+    for (const auto &entry : s.cells) {
+        const Cell &cell = entry.second;
+        r.nightShown += cell.nightShown ? 1 : 0;
+        if (cell.state != Cell::Ready)
+            continue;
+        r.nightCells += cell.output && !cell.output->nightLayers.empty() ? 1 : 0;
+        r.items += int(cell.items.size());
+        r.cellsWithItems += cell.items.empty() ? 0 : 1;
+    }
+    r.pages = int(s.pages.size());
+    r.nightPages = int(s.nightPages.size());
     r.bakes = s.serials;
     return r;
 }

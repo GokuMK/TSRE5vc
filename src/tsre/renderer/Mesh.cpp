@@ -439,6 +439,13 @@ void Meshes::setupAttributes(QOpenGLFunctions *f, const Buffers &buffers) {
         attribute(1, 2, 6);
         attribute(3, 1, 8);
         break;
+    case RenderItem::CELL:
+        attribute(0, 3, 0);
+        attribute(2, 3, 3);
+        attribute(1, 2, 6);
+        attribute(3, 1, 8);
+        attribute(14, 1, 9);
+        break;
     case RenderItem::PBR:
     case RenderItem::PBR_SKINNED:
         attribute(0, 3, 0);

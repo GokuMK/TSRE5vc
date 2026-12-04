@@ -17,7 +17,9 @@ namespace TsreTests {
 
 // World cells (renderer task 55) on the route given (--game-root, --route):
 // a shape's last level read for a bake; the cells around its heaviest tile
-// baked and drawn (without a renderer), their objects marked; an edited
+// baked and drawn (without a renderer), their objects marked, one item a
+// page (the light kinds in the vertices); night textures' layers asked for
+// by day, built by night and drawn by every cell with any; an edited
 // object's cell baked again, without it while it is edited, with it once
 // settled; a deleted object's cell baked again; cells far away freed, none
 // left after clearing.

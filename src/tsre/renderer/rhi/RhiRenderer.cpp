@@ -121,6 +121,8 @@ bool layoutAttribute(RenderItem::VertexAttr layout, int location, int &size, int
     static const std::vector<Entry> vt = {{0, 3, 0}, {1, 2, 3}, {3, 1, 5}};
     static const std::vector<Entry> vnt = {{0, 3, 0}, {2, 3, 3}, {1, 2, 6}};
     static const std::vector<Entry> vnta = {{0, 3, 0}, {2, 3, 3}, {1, 2, 6}, {3, 1, 8}};
+    // World cells (renderer task 55): their light kind and night layer.
+    static const std::vector<Entry> cell = {{0, 3, 0}, {2, 3, 3}, {1, 2, 6}, {3, 1, 8}, {14, 1, 9}};
     static const std::vector<Entry> pbr = {{0, 3, 0}, {2, 3, 3}, {1, 2, 6}, {3, 1, 8},
                                            {4, 4, 9}, {5, 2, 13}, {6, 4, 15}};
     // Skinned (task humans 02): joints at 7, weights at 13.
@@ -133,6 +135,7 @@ bool layoutAttribute(RenderItem::VertexAttr layout, int location, int &size, int
     case RenderItem::VT: entries = &vt; break;
     case RenderItem::VNT: entries = &vnt; break;
     case RenderItem::VNTA: entries = &vnta; break;
+    case RenderItem::CELL: entries = &cell; break;
     case RenderItem::PBR: entries = &pbr; break;
     case RenderItem::PBR_SKINNED: entries = &pbrSkinned; break;
     default: return false;
@@ -3254,6 +3257,12 @@ void RhiRenderer::recordDraw(RenderItem *item, const float *const *matrices, int
     bool nightMipmapped = false;
     if (base != nullptr && item->material.nightTextureId >= 0 && NightTextures::frame().wanted)
         night = libraryTexture(item->material.nightTextureId, nightMipmapped);
+    // A world cell's night layers (renderer task 55), once all are in.
+    if (base != nullptr && item->material.cell && item->material.nightTextureObject != 0
+            && NightTextures::frame().wanted && selectionId == 0) {
+        night = RhiTextures::texture(item->material.nightTextureObject);
+        nightMipmapped = true;
+    }
     const bool ownNight = base != nullptr && selectionId == 0 && item->material.nightFromDay;
     setFloatAt(program, members, UniformNightTextureEnabled, night != nullptr ? 1.0f : ownNight ? 2.0f : 0.0f);
     QRhiTexture *detail = nullptr;
@@ -3376,6 +3385,11 @@ void RhiRenderer::recordDraw(RenderItem *item, const float *const *matrices, int
             // A world cell's layers (renderer task 55), mipmapped, repeated.
             if (slot.binding == 0 && item->material.cell && base != nullptr) {
                 texture = base;
+                slotSampler = sampler(true, false);
+            }
+            // Its night layers (black, unused, without them).
+            if (slot.binding == RhiShaderSource::NightTextureBinding && item->material.cell && night != nullptr) {
+                texture = night;
                 slotSampler = sampler(true, false);
             }
             if (program->kind == RhiProgram::WATER && slot.binding == 15) {

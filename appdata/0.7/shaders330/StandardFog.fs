@@ -11,6 +11,8 @@ in vec4 cabShadowPos;
 #endif
 #ifdef TSRE_CELL
 flat in float vAlpha;
+// Its light kind and night layer: (night layer + 1) * 8 + kind (see main).
+flat in float vCellNight;
 #else
 in float vAlpha;
 #endif
@@ -81,19 +83,33 @@ uniform float secondTexEnabled;
 #ifndef TSRE_TERRAIN
 #ifndef TSRE_PBR
 #ifndef TSRE_WATER
+#ifdef TSRE_CELL
+// A world cell's night layers (renderer task 55): layers of an array; the
+// strength by the vertex's light kind.
+uniform sampler2DArray uNightSampler;
+float nightStrength;
+#else
 uniform sampler2D uNightSampler;
+uniform float nightStrength;
+#endif
 uniform float nightTextureEnabled;
 uniform float nightScale;
 uniform float nightEnclosedScale;
-uniform float nightStrength;
 #endif
 #endif
 #endif
 uniform mat4 uMVMatrix;
 flat in mat4 vModelView;
 uniform mat4 uMSMatrix;
+#ifdef TSRE_CELL
+// A world cell's (renderer task 55): from the vertex's light kind, set at
+// the start of main.
+float enableNormals;
+float colorBrightness;
+#else
 uniform float enableNormals;
 uniform float colorBrightness;
+#endif
 #ifdef TSRE_RHI
 // Undoes auto exposure (task 29) for unlit shading, designed for the screen
 // (display space; 1 without it).
@@ -198,6 +214,23 @@ vec3 mixedLight(vec3 sun, vec3 sky) {
 #endif
 
 void main() {
+#ifdef TSRE_CELL
+    // A world cell (renderer task 55): each vertex's light kind as the
+    // shapes' packets of its MSTS light material are lit
+    // (MstsMaterials::applyLight): 0 by its normals (-7 and above), 1
+    // foliage (-9, -10: unlit, vegetation), 2 unlit, 3 unlit at half
+    // brightness (-12), 4 self-lit (-8, its texture its own night texture),
+    // 5 self-lit at half bright's strength (-11); and its night layer (-1
+    // none).
+    float cellNightCode = floor(vCellNight + 0.5);
+    float cellKind = mod(cellNightCode, 8.0);
+    float cellNightLayer = floor(cellNightCode / 8.0) - 1.0;
+    enableNormals = cellKind < 0.5 ? 1.0 : 0.0;
+    colorBrightness = abs(cellKind - 3.0) < 0.5 ? 0.5 : 1.0;
+    materialVegetation = abs(cellKind - 1.0) < 0.5 ? 1 : 0;
+    // MstsMaterials::nightStrength: 0.75 ^ 2.2 for -11.
+    nightStrength = abs(cellKind - 5.0) < 0.5 ? 0.531 : 1.0;
+#endif
 #ifdef TSRE_VELOCITY
     {
         vec2 now = vCurrentClip.xy / max(vCurrentClip.z, 1e-4);
@@ -236,13 +269,13 @@ void main() {
         } else {
 #ifdef TSRE_CELL
             // A world cell (renderer task 55): the vertex's number is its
-            // texture's layer * 8 + vegetation * 4 + its surface (0 opaque,
-            // 1 alpha-tested at 0.51, 2 blended, cut at 0.9 as the shadow
-            // casters cut it); the cut as a packet's alpha says it.
+            // texture's layer * 4 + its surface (0 opaque, 1 alpha-tested at
+            // 0.51, 2 blended, cut at 0.9 as the shadow casters cut it); the
+            // cut as a packet's alpha says it.
             float cellCode = floor(vAlpha + 0.5);
             float cellSurface = mod(cellCode, 4.0);
             float alphaIn = cellSurface < 0.5 ? 1.0 : (cellSurface < 1.5 ? -0.51 : -0.9);
-            fragColor = texture(uSampler, vec3(vTextureCoord.st, floor(cellCode / 8.0)), textureLodBias);
+            fragColor = texture(uSampler, vec3(vTextureCoord.st, floor(cellCode / 4.0)), textureLodBias);
 #else
             float alphaIn = vAlpha;
             fragColor = texture(uSampler, vec2(vTextureCoord.s, vTextureCoord.t), textureLodBias);
@@ -351,20 +384,33 @@ void main() {
             // facade still lit by the dusk: the lamps' scale is full from
             // sunset.)
 #ifndef TSRE_TERRAIN
-            if (nightTextureEnabled != 0.0) {
+#ifdef TSRE_CELL
+            // A world cell's: its night layer while the cell's are in
+            // (nightTextureEnabled), else its own texture when self-lit.
+            float nightMode = nightTextureEnabled > 0.5 && cellNightLayer >= 0.0 ? 1.0
+                    : (cellKind > 3.5 ? 2.0 : 0.0);
+#else
+            float nightMode = nightTextureEnabled;
+#endif
+            if (nightMode != 0.0) {
                 // Bright light materials (full and half bright, the dials of
                 // cabs) are their own night texture at all hours, shown as
                 // painted whatever the light, as glTF's emissive colour (auto
                 // exposure undone): they stand out in the shade and shine by
                 // night.
-                bool ownNight = nightTextureEnabled > 1.5;
+                bool ownNight = nightMode > 1.5;
 #ifdef TSRE_RHI
                 float nightLight = ownNight ? pow(unlitScale, 2.2) : mix(nightScale, nightEnclosedScale, enclosed);
 #else
                 float nightLight = ownNight ? 1.0 : nightScale;
 #endif
-                vec3 nightTexel = pow(max(ownNight ? dayTexel : texture(uNightSampler, vTextureCoord).rgb,
-                                          vec3(0.0)), vec3(2.2)) * nightStrength;
+#ifdef TSRE_CELL
+                vec3 nightSample = ownNight ? dayTexel
+                        : texture(uNightSampler, vec3(vTextureCoord.st, cellNightLayer)).rgb;
+#else
+                vec3 nightSample = ownNight ? dayTexel : texture(uNightSampler, vTextureCoord).rgb;
+#endif
+                vec3 nightTexel = pow(max(nightSample, vec3(0.0)), vec3(2.2)) * nightStrength;
                 vec3 night = nightTexel * (nightLight * colorBrightness);
                 fragColor.rgb = pow(max(pow(max(fragColor.rgb, vec3(0.0)), vec3(2.2)), night), vec3(1.0 / 2.2));
 #ifdef TSRE_RHI

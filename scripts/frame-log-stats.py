@@ -62,6 +62,14 @@ if frames and 'draws' in frames[0]:
         if key in frames[0]:
             describe(key, [num(r, key) for r in frames if r.get(key)], '')
 
+if frames and 'cells_ms' in frames[0]:
+    # World cells' main-thread time (task renderer 55): every frame, and the
+    # frames over 1 ms.
+    cells = [num(r, 'cells_ms') for r in frames]
+    describe('cells_ms', cells)
+    print('cells: %.1f ms on the main thread in all, %d frames over 1 ms, %d over 4 ms' % (
+        sum(cells), sum(1 for c in cells if c > 1.0), sum(1 for c in cells if c > 4.0)))
+
 for kind in ('world', 'terrain'):
     loading = [r for r in frames if num(r, kind + '_tiles') > 0]
     tiles = sum(num(r, kind + '_tiles') for r in loading)

@@ -22,6 +22,8 @@ const QHash<QString, int> &attributeLocations() {
         {"tangent", 4}, {"aTextureCoord1", 5}, {"vertexColor", 6},
         // Skinned meshes (task humans 02).
         {"joints", 7}, {"weights", 13},
+        // World cells' light kind and night layer (renderer task 55).
+        {"cellNight", 14},
         {"instanceColumn0", 8}, {"instanceColumn1", 9},
         {"instanceColumn2", 10}, {"instanceColumn3", 11}, {"instanceMotion", 12}};
     return locations;

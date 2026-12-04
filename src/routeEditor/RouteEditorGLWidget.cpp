@@ -2172,9 +2172,13 @@ void RouteEditorGLWidget::paintScene(){
         }
         drawUiScreen();
     }
+    // The cube's faces 48 px (TSRE_CUBE_PREVIEW_FACE: other sizes, to compare
+    // captures of it; read once).
+    static const int previewFace = qEnvironmentVariableIntValue("TSRE_CUBE_PREVIEW_FACE") > 0
+            ? qEnvironmentVariableIntValue("TSRE_CUBE_PREVIEW_FACE") : 48;
     if (!selectionPass && Game::environmentMapPreview && environmentMap != NULL
             && environmentMap->complete())
-        environmentMap->drawPreview(8, 8, qRound(48 * Game::PixelRatio));
+        environmentMap->drawPreview(8, 8, qRound(previewFace * Game::PixelRatio));
     RenderStats::endPhase(RenderStats::PhaseUi);
 
     // Handle Selection

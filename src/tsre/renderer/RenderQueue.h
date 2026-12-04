@@ -248,6 +248,7 @@ public:
     // or drawn only in those views (the cells themselves, never in the
     // shadow maps). A new frame turns both off.
     void setCellBaked(bool baked) { currentCellBaked = baked; }
+    bool cellBaked() const { return currentCellBaked; }
     void setViewsOnly(bool only) { currentViewsOnly = only; }
     // Blended packets submitted after it sorted this much farther (metres,
     // back to front): a MaSzyna car's low-poly interior seen from outside,

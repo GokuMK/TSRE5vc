@@ -187,8 +187,13 @@ uniform sampler2D skyEnclosureOpenMap;
 uniform sampler2D skyEnclosureFarOpenMap;
 uniform vec2 skyEnclosureOpen;
 // Vegetation (1): trees, bushes and hedges are never under a roof, and the
-// maps leave them out; open sky without lookups (task 37).
+// maps leave them out; open sky without lookups (task 37). A world cell's
+// (renderer task 55) from its vertex's light kind (StandardFog.fs's main).
+#ifdef TSRE_CELL
+int materialVegetation;
+#else
 uniform int materialVegetation;
+#endif
 // Vegetation's own shadow maps (task 37), with the main maps' matrices:
 // whether they are drawn, and the share of the sun vegetation itself loses
 // deep in their shade.

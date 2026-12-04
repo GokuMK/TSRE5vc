@@ -334,6 +334,9 @@ public:
         // The MSTS light material as its packets take it
         // (MstsMaterials::lightMaterial: -8 and -11 lit unless self-lit).
         int light = -5;
+        // Its night texture (task 35: the shape's night bit and the file in
+        // a NIGHT folder, NightTextures::find); empty none.
+        QString night;
     };
     struct BakeShape {
         std::vector<BakePart> parts;
