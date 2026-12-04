@@ -1970,7 +1970,9 @@ void RouteEditorGLWidget::paintScene(){
                 view.width = aspect >= 1.0f ? side : std::max(1, qRound(side * aspect));
                 view.height = aspect >= 1.0f ? std::max(1, qRound(side / aspect)) : side;
             }
+            RenderStats::beginPhase(RenderStats::PhaseViews);
             renderer->drawViews(views, environmentLimits());
+            RenderStats::endPhase(RenderStats::PhaseViews);
             Ui::RouteDisplays::instance().viewsDrawn(views);
         }
     }

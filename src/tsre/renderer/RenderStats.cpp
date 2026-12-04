@@ -41,6 +41,9 @@ struct State {
     bool inFrame = false;
     Category category = CategoryOther;
     int activePhase = -1;
+    // The phase draws are counted in: as activePhase, kept without GL
+    // queries too (QRhi).
+    int drawPhase = -1;
     bool samplesPaused = false;
     FrameStats current;
     FrameStats last;
@@ -109,6 +112,7 @@ void beginFrame() {
     s.renderItemsAtStart = renderItemCounter.load(std::memory_order_relaxed);
     s.matrixClonesAtStart = matrixCloneCounter.load(std::memory_order_relaxed);
     s.activePhase = -1;
+    s.drawPhase = -1;
     s.samplesPaused = false;
     s.queryPoolUsed = 0;
     s.pending.clear();
@@ -157,6 +161,8 @@ void beginPhase(Phase phase) {
     State &s = state();
     if (!s.inFrame || phase < 0 || phase >= PhaseCount)
         return;
+    if (s.drawPhase < 0)
+        s.drawPhase = phase;
     // GL does not allow nested queries of one target; keep the outer phase.
     if (s.activePhase >= 0)
         return;
@@ -177,6 +183,8 @@ void beginPhase(Phase phase) {
 
 void endPhase(Phase phase) {
     State &s = state();
+    if (s.inFrame && s.drawPhase == phase)
+        s.drawPhase = -1;
     if (!s.inFrame || s.activePhase != phase)
         return;
     QOpenGLExtraFunctions *f = queryFunctions();
@@ -259,6 +267,8 @@ void countDraw(Category category, unsigned int glPrimitive, unsigned int vertexC
         primitives = vertexCount > 2 ? vertexCount - 2 : 0;
     s.current.drawCalls++;
     s.current.categories[category].draws++;
+    if (s.drawPhase >= 0)
+        s.current.phases[s.drawPhase].draws++;
     s.current.categories[category].primitives += primitives;
 }
 
@@ -278,6 +288,7 @@ const char *phaseName(Phase phase) {
     case PhaseUi: return "ui";
     case PhaseEnvironment: return "environment";
     case PhaseReflection: return "reflection";
+    case PhaseViews: return "views";
     default: return "unknown";
     }
 }

@@ -17,6 +17,7 @@
 #include <QtMath>
 #include <cmath>
 #include <settings/SettingsAccess.h>
+#include <tsre/renderer/RenderStats.h>
 
 namespace FrameLog {
 
@@ -48,6 +49,8 @@ struct State {
     double simAgeMs = 0.0, simTime = 0.0, watchTravelled = 0.0, watchSpeed = 0.0, viewTickMs = 0.0;
     int watchTrain = -1;
     int lines = 0;
+    // The RenderStats frame the last line's draws came from.
+    quint64 statsFrame = 0;
     // The last lines at exit.
     ~State() {
         if (on)
@@ -87,7 +90,8 @@ bool enabled() {
                      "world_tiles,world_tile_ms,terrain_tiles,terrain_tile_ms,shapes_adopted,"
                      "log_lines,log_ms,tile_x,tile_z,x,z,speed_mps,camera,"
                      "sim_tick,frame_age_ms,sim_s,watch_train,watch_m,watch_mps,view_tick,view_tick_ms,"
-                     "texture_kb,mesh_kb,copy_ms,idle_ms,idle_made,idle_copy_ms,idle_wait_ms,pipelines_made,pipeline_ms,view_w,view_h\n";
+                     "texture_kb,mesh_kb,copy_ms,idle_ms,idle_made,idle_copy_ms,idle_wait_ms,pipelines_made,pipeline_ms,view_w,view_h,"
+                     "draws,draws_shadow,draws_environment,draws_reflection,draws_views,draws_view\n";
             s.clock.start();
             open.store(true, std::memory_order_relaxed);
         }
@@ -222,6 +226,23 @@ void frameEnd() {
     for (double value : s.uploads)
         s.out << ',' << f(value);
     s.out << ',' << s.viewWidth << ',' << s.viewHeight;
+    // The frame's draw calls by phase (task renderer 55), while RenderStats
+    // counts (the capture harness): all, then the shadow maps (with the
+    // lamps' and the sky enclosure's), the environment cube, the water's
+    // reflection, the cameras' and mirrors' views, and the rest (the view).
+    const RenderStats::FrameStats stats = RenderStats::lastFrame();
+    if (RenderStats::enabled() && stats.frameIndex != s.statsFrame) {
+        s.statsFrame = stats.frameIndex;
+        const quint64 shadow = stats.phases[RenderStats::PhaseShadow].draws;
+        const quint64 environment = stats.phases[RenderStats::PhaseEnvironment].draws;
+        const quint64 reflection = stats.phases[RenderStats::PhaseReflection].draws;
+        const quint64 views = stats.phases[RenderStats::PhaseViews].draws;
+        const quint64 others = shadow + environment + reflection + views;
+        s.out << ',' << stats.drawCalls << ',' << shadow << ',' << environment << ',' << reflection << ','
+              << views << ',' << (stats.drawCalls > others ? stats.drawCalls - others : 0);
+    } else {
+        s.out << ",,,,,,";
+    }
     s.out << '\n';
     s.hasSimulation = false;
     if (++s.lines % 60 == 0)
