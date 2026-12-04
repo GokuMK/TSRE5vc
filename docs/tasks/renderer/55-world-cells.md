@@ -5,7 +5,10 @@ Status: steps 0 to 4 built and measured on `feature/world-cells` (worktree
 1 ... Then do 2-5"); step 1 on its own branch `feature/worker-tiles` (task
 [world tile-streaming](../world/tile-streaming.md), item 1), merged into this
 one. Off by default (`TSRE_CELLS=1`). Results under "Built and measured";
-not merged into main. The design and the user's answers follow it.
+not merged into main. Night textures and the light kind in the vertex
+built 2026-12-05 (283b6461, the user's choice "A", "10th float"); stage
+two's upper bound measured (both below "Left, and found"). The design and
+the user's answers follow.
 
 Related: [task 40](40-cpu-frame-cost.md) (the processor's frame at
 Prudnik; its part 4 noted static batches per cell), [task 52](52-ride-stutter.md)
@@ -172,11 +175,11 @@ dense cell at the freight station: 197 objects, 30,044 triangles, 3.1 MB,
   dropped after upload: the bake needs the generators on a worker or a kept
   copy.
 - **Second stage**: the main view's distant scene beyond 1,024 m from the
-  cells (the user's next step), needing night layers, lights from the cells
-  and a change at 1,024 m that does not show.
-- **Not in cells yet**: glTF and e3d shapes (S files only), night textures
-  (cells draw day textures), self-lit materials, MSTS specular; seasons'
-  textures are taken at bake time, a season change does not bake again;
+  cells (the user's next step), needing a change at 1,024 m that does not
+  show (layers' mips as the user's setting makes the shapes'); its upper
+  bound measured under "Stage two", night layers built.
+- **Not in cells yet**: glTF and e3d shapes (S files only), MSTS specular;
+  seasons' textures are taken at bake time, a season change does not bake again;
   objects placed after a bake are drawn as objects until their cell is
   baked again; the near radius is one radius around the camera, not per
   view.
@@ -188,10 +191,13 @@ dense cell at the freight station: 197 objects, 30,044 triangles, 3.1 MB,
 - **Hardware**: the GPU cost (one larger mesh a cell, BC3 arrays) to be seen
   on the Deck; nothing here measures it.
 
-## Next: night textures, the light kind in the vertex (chosen 2026-12-04)
+## Night textures, the light kind in the vertex (chosen 2026-12-04, built 2026-12-05)
 
 The user's choice (2026-12-04: "A is our choice as recommended"), with the
-light kind moved into the vertex. Design only: not built, not a go.
+light kind moved into the vertex; storage (a), the tenth float ("Ok, 10th
+float then. If nothing to agree, proceed."). Built on
+`feature/world-cells` (283b6461); the design as chosen, then what was
+built and measured.
 
 Not a swap of day layers for night ones at dusk, as MSTS and Open Rails
 draw night textures: TSRE draws the night texture as emitted light over
@@ -218,9 +224,10 @@ night as emissivity than just replacement"), so a cell carries both.
   night texel times `nightScale` (`nightEnclosedScale` under cover), the
   glow where the night texel is brighter than the day one.
 - **When**: night layers built while night textures are wanted (the sun
-  below 20 degrees, released above 23, as the shapes hold theirs). A night
-  layer not built yet is black, which the "brighter of" rule draws as
-  today's lit day texture: no pop, no wait.
+  below 20 degrees, released above 23, as the shapes hold theirs). Built:
+  a cell's items get their night page only once all the cell's night
+  layers are in (a reused layer's old texels never show); until then the
+  cell draws its lit day textures, as before.
 - **Storage (open)**: (a) a tenth float a vertex, a new layout (VNTA and
   one: an entry in `Mesh.cpp` and in `RhiRenderer.cpp`'s
   `layoutAttribute`), 4 bytes more a vertex (the ride's 30.1 MB of meshes
@@ -243,6 +250,96 @@ night as emissivity than just replacement"), so a cell carries both.
 - **Measured by**: night captures (the freight station and Zabrze: cube
   and reflection with cells off, on as now, on with night layers) and the
   null-backend numbers again with the light kind in the vertex.
+
+### Built and measured (2026-12-05)
+
+- **Vertex**: `RenderItem::CELL`, VNTA and `cellNight` (location 14): the
+  ninth float layer * 4 + surface, the tenth (night layer + 1) * 8 + light
+  kind (lit, foliage, unlit, half bright, self-lit -8, self-lit -11). The
+  cell variant sets `enableNormals`, `colorBrightness`,
+  `materialVegetation` and `nightStrength` from it (plain variables in
+  `StandardFog.vs/.fs` and `ShadowSampling.glsl` under `TSRE_CELL`); one
+  item a page (and night page: parts without a night layer join a page's
+  item that has one).
+- **Night layers**: `BakePart::night` (the shape's night bit,
+  `NightTextures::find`), a second layer registry (`acquireLater`,
+  `claimAsked`), built on the bakes' workers in eights while night
+  textures are wanted, uploaded with the day layers' budget (64 a frame)
+  into night pages of 256 layers (5.4 MB, `TSRE_CELL_NIGHT_PAGE_LAYERS`);
+  failed ones black. `TSRE_CELL_NIGHT=0`: none (to compare).
+- **Lamp discs**: queued without the cell flag, drawn in every view
+  (discs are used only without local lights or on OpenGL; with them the
+  lamps come from the light gather, which never looked at the flag). Not
+  seen in a capture: no disc in view at the freight station.
+- **Measuring**: `cells_ms` in the frame log (the cells' main-thread
+  time, `frame-log-stats.py` sums it); `TSRE_CELL_STATS` logs the time
+  until every cell in reach is drawn and the night counts;
+  `TSRE_CUBE_PREVIEW_FACE=<px>` draws the cube preview larger (captures of
+  the cube).
+- **Suites**: `world-cells` (one item a cell; around Prudnik's heaviest
+  tile 184 night layers in 32 of 36 cells, none built by day, all built
+  and drawn 1.1 s after night textures are wanted), `rhi-shaders`
+  174/174, `shape-complex-gl`, `mesh-store`, `environment-map-gl`,
+  `water-gl`, `route-load`, `world-tile-loading`, ctest 11/11.
+- **Images** (lavapipe, 23:00, AgX and auto exposure, overlays hidden,
+  the cube preview at 170 px a face; `~/world-cells/images/night/`):
+  with cells off the cube shows a lit block of flats and a lit roof; cells
+  without night layers draw both dark (`cube-big-three.png`: off, cells
+  without, cells with); with night layers the flats' windows are back as
+  with cells off, a little softer at 128 px; the far roof's small lit dots
+  fainter (small windows averaged into the dark at 128 px); thin bright
+  edges along some outlines with night layers only, not explained yet
+  (`cube-zoom.png`). Cells off is the same image before and after (PSNR
+  infinite).
+- **CPU** (null backend, Release; medians): the freight station by day,
+  the build before and after alternating twice: cell draws in the cube 64
+  to 23, in the reflection 45 to 15; the cube 3.0 to 2.7 ms, the
+  reflection 2.5 to 2.3 ms; the gather and the main view the same. Runs
+  minutes apart differ by 1 to 2 ms in the gather and the main view (the
+  machine), so only back-to-back runs compare. By night the night layers
+  add no draws (cube 3.5 against 3.3 ms without them, reflection 3.0
+  against 2.9 ms: within the noise); 34 night
+  layers there, 162 ms on the workers, one 5.3 MB page, 17 of 51 cells
+  drawing theirs. The ride: the cube 4.9 to 3.8 ms, 22 cell draws (one a
+  cell).
+- **Main thread**: the cells' time a frame 0.04 to 0.07 ms (median); the
+  ride's 14,515 frames have 6 over 1 ms, all load or jump frames (0.5 to
+  2 s each anyway): 22 ms the first frame (the objects of about 80 cells
+  taken at once), 8 ms the jump to the train, 13 ms and 8 ms the harness's
+  jumps at the end.
+- **Until drawn**: every cell in reach drawn 3.0 s after the start and
+  1.6 s after the jump to the train (76 and 78 cells waiting); riding,
+  20 to 600 ms (one or two cells waiting).
+- **By day on the ride**: 135 night layers asked for; 27 built in its
+  first seconds (most likely the clock before the timetable's 15:05),
+  none after.
+
+## Stage two: the main view beyond 1,024 m, the upper bound (2026-12-05)
+
+The user: "let's made first measurements 1024 vs 3000 to see theoretical
+gain first". `core.rendering.objectLodDistance` turned out to be every
+view's far plane (terrain, water, the cube, fog: at 1,024 m the water's
+reflection went), so `TSRE_OBJECT_DISTANCE=<m>` gathers world objects only
+to that distance, far planes, terrain and water as before; the cube (300
+m), the reflection (500 m) and the shadows (under 700 m) reach less, so at
+1,024 m only the main view loses objects. Cells off, back to back, null
+backend (`~/world-cells/step5`):
+
+| | gather | main view | paint | main view's draws |
+| --- | --- | --- | --- | --- |
+| freight station, objects to 3,000 m | 9.5 | 12.9 | 18.3 | 7,821 |
+| freight station, objects to 1,024 m | 7.2 | 9.3 | 14.3 | 6,122 |
+| ride (moving frames), 3,000 m | 4.7 | 11.6 | 25.6 | 7,185 |
+| ride, 1,024 m | 3.6 | 9.3 | 21.0 | 5,422 |
+
+Objects beyond 1,024 m cost the main view about 1,700 draws (22 to 25 %
+of its draws) and 3.4 to 5.8 ms of the gather and the main view together
+(the paint 4 to 4.6 ms less). Cells would give some of it back: about one
+draw per visible cell, the ring from 1 to 3 km about 380 cells of 256 m,
+some 75 of them in a 70 degree view: 75 to 150 draws in place of 1,700.
+Not counted: the cells' memory out to 3 km (about 380 cells, 130 to 200 MB
+of meshes at the ride's 0.34 to 0.53 MB a cell, likely a second layer
+page) and their bakes; simplified far cells (section 8) would cut both.
 
 ## The idea (the user, 2026-12-04)
 
