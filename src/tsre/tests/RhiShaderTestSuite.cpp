@@ -78,7 +78,9 @@ int TsreTests::runRhiShaderSuite(bool verbose) {
         {"StandardFog", "StandardFog", {"TSRE_VELOCITY", "TSRE_PBR"}},
         {"StandardFog", "StandardFog", {"TSRE_VELOCITY", "TSRE_WATER"}},
         // Smoke and steam's light pass (task 41).
-        {"ExhaustLight", "ExhaustLight", {}}};
+        {"ExhaustLight", "ExhaustLight", {}},
+        // World cells (renderer task 55): a texture array's layer per vertex.
+        {"StandardFog", "StandardFog", {"TSRE_SHADOW_CHEAP", "TSRE_CELL"}}};
     const QString directory = GLUU::shaderDirectory();
     for (QRhi::Implementation implementation : {QRhi::Vulkan, QRhi::OpenGLES2}) {
         const QString api = implementation == QRhi::Vulkan ? "SPIR-V" : "GLSL 330";
