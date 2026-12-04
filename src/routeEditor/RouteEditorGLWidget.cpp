@@ -595,8 +595,11 @@ void RouteEditorGLWidget::leaveRoute() {
     doneCurrent();
     mapLabelSources.clear();
     mapLabelsInvalid = true;
-    if (route != NULL)
+    if (route != NULL) {
+        // The worker reads the route's tiles by its name, which changes next.
+        route->stopTileLoading();
         QObject::disconnect(route, nullptr, this, nullptr);
+    }
     RouteSwitch::leave();
 }
 
@@ -1970,7 +1973,9 @@ void RouteEditorGLWidget::paintScene(){
                 view.width = aspect >= 1.0f ? side : std::max(1, qRound(side * aspect));
                 view.height = aspect >= 1.0f ? std::max(1, qRound(side / aspect)) : side;
             }
+            RenderStats::beginPhase(RenderStats::PhaseViews);
             renderer->drawViews(views, environmentLimits());
+            RenderStats::endPhase(RenderStats::PhaseViews);
             Ui::RouteDisplays::instance().viewsDrawn(views);
         }
     }

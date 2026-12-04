@@ -27,6 +27,8 @@ enum Phase {
     PhaseUi,
     PhaseEnvironment,
     PhaseReflection,
+    // The cameras' and mirrors' views (renderer task 53).
+    PhaseViews,
     PhaseCount
 };
 
@@ -45,6 +47,9 @@ enum Category {
 struct PhaseCounters {
     quint64 primitives = 0;
     quint64 samples = 0;
+    // Draw calls recorded within the phase (either renderer; the outer
+    // phase when phases nest).
+    quint64 draws = 0;
 };
 
 struct CategoryCounters {

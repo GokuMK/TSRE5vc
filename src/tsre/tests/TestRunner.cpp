@@ -75,6 +75,7 @@
 #include <tsre/tdb/TSection.h>
 #include <tsre/tdb/TSectionDAT.h>
 #include <tsre/tests/RouteLoadTestSuite.h>
+#include <tsre/tests/WorldTileLoadingTestSuite.h>
 #include <tsre/tests/SelectionIdTestSuite.h>
 #include <tsre/tests/ShapeMaterialsTestSuite.h>
 #include <tsre/tests/ShapeLightsTestSuite.h>
@@ -4617,6 +4618,7 @@ QStringList TsreTests::listSuites() {
         "people-steering-benchmark",
         "procedural-policy",
         "route-load",
+        "world-tile-loading",
         "selection-id",
         "shape-materials",
         "shape-lights",
@@ -4791,6 +4793,8 @@ int TsreTests::run(const TestRunOptions &opts) {
 
     if (suite == "route-load")
         return runRouteLoadSuite(opts);
+    if (suite == "world-tile-loading")
+        return runWorldTileLoadingSuite(opts);
 
     if (suite == "selection-id")
         return runSelectionIdSuite(opts.verbose);
