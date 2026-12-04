@@ -94,8 +94,9 @@ results in `~/world-cells`. Medians, ms and draw calls.
 
 Prudnik's freight station (`cpu-profile-prudnik.json`, still, the last 50
 of 150 frames; the first two rows run back to back after the light-kind
-fix below, the others before it, when a cell drew about half as many
-items):
+fix below, the others before it, when a cell drew about a third as many
+items: 23 cell draws in the cube against 64, 15 in the reflection against
+45):
 
 | | cube | its draws (world) | reflection | its draws (world) | gather | main view |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -186,6 +187,62 @@ dense cell at the freight station: 197 objects, 30,044 triangles, 3.1 MB,
   textures; files' own mips (a 128 level read directly) would cut it.
 - **Hardware**: the GPU cost (one larger mesh a cell, BC3 arrays) to be seen
   on the Deck; nothing here measures it.
+
+## Next: night textures, the light kind in the vertex (chosen 2026-12-04)
+
+The user's choice (2026-12-04: "A is our choice as recommended"), with the
+light kind moved into the vertex. Design only: not built, not a go.
+
+Not a swap of day layers for night ones at dusk, as MSTS and Open Rails
+draw night textures: TSRE draws the night texture as emitted light over
+the lit day texture (task 35; the user: "day is treated as diffuse and
+night as emissivity than just replacement"), so a cell carries both.
+
+- **Night layers**: the night textures of shapes with the night bit
+  (0x100 of `ESD_Alternative_Texture`, found by `NightTextures::find`)
+  become 128 x 128 BC3 layers in a night array of their own (its own
+  pages, smaller than the day ones), shared by the cells as the day layers
+  are, bound to `uNightSampler` as an array in the cell variant.
+- **In the vertex**: each vertex names its night layer (or none) and its
+  light kind, so a cell draws one item per page again (at the freight
+  station about 23 cell draws in the cube instead of 64, 15 in the
+  reflection instead of 45: the counts before the light-kind split). The
+  shared shader code reads `enableNormals`, `colorBrightness` and
+  `materialVegetation` as uniforms (`StandardFog.vs/.fs`,
+  `ShadowSampling.glsl`, `PbrShading.glsl`); in the cell variant they
+  become plain variables set from the vertex at the start of `main`.
+- **Self-lit** (-8, -11: `nightFromDay`): the night layer is the part's own
+  day layer, shown at all hours as the shapes show it (`unlitScale`; -11 at
+  `MstsMaterials::nightStrength`).
+- **Shading**: as the shapes': the brighter of the lit day texel and the
+  night texel times `nightScale` (`nightEnclosedScale` under cover), the
+  glow where the night texel is brighter than the day one.
+- **When**: night layers built while night textures are wanted (the sun
+  below 20 degrees, released above 23, as the shapes hold theirs). A night
+  layer not built yet is black, which the "brighter of" rule draws as
+  today's lit day texture: no pop, no wait.
+- **Storage (open)**: (a) a tenth float a vertex, a new layout (VNTA and
+  one: an entry in `Mesh.cpp` and in `RhiRenderer.cpp`'s
+  `layoutAttribute`), 4 bytes more a vertex (the ride's 30.1 MB of meshes
+  about 3 MB more, the 1 km cube's 41.3 MB about 5), room for more
+  (specular); or (b) packed into today's float: day layer, night layer,
+  surface and light kind in 24 bits, the float's exact limit: no memory,
+  but full, and a page capped at 1,024 layers.
+- **Cost (estimates, to be measured)**: PRUDNIK has 1,078 of 5,695 `.sd`
+  files with the night bit and 1,853 files in `TEXTURES/NIGHT`. If a fifth
+  to a third of the ride's 608 layers have night ones: 120 to 210 night
+  layers, 3 to 5 MB, 1 to 2 s on the workers at dusk (about 10 ms a
+  layer). No draws added (fewer, the light kind in the vertex); by day no
+  GPU cost (a uniform branch); by night one more texture read for the
+  fragments of parts with a night texture.
+- **Lamps' glow discs** (read in the code, no capture): `gatherLights`
+  ignores the cell flag, so baked objects' lamps still light every view;
+  their discs are queued under the object's cell flag and are likely
+  missing from the secondary views. A night capture first; if so, the
+  discs queued without the flag.
+- **Measured by**: night captures (the freight station and Zabrze: cube
+  and reflection with cells off, on as now, on with night layers) and the
+  null-backend numbers again with the light kind in the vertex.
 
 ## The idea (the user, 2026-12-04)
 
@@ -412,8 +469,8 @@ parts per object.
 
 1. **Per-object textures:** repaints, displays' overrides, night textures
    at dusk (task 35), seasons and snow. First test: cells draw day
-   textures, objects with repaints or displays left out. Open: a night
-   layer per texture and a flag.
+   textures, objects with repaints or displays left out. Night: chosen,
+   see "Next: night textures, the light kind in the vertex".
 2. **Self-lit and lights:** MSTS full and half bright materials and
    `ESD_TSRESelfLit` as a vertex flag; lights stay per object (the light
    grid takes them from the gather).
