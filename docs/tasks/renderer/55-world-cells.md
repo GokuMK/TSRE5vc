@@ -1,8 +1,11 @@
 # Task 55 - World cells: the static world baked into 256 m cells
 
-Status: design (2026-12-04, the user's idea; the user's answers the same
-day, in the text and under Answers), branch `feature/world-cells` (worktree
-`../TSRE5vc-world-cells`), nothing built.
+Status: steps 0 to 4 built and measured on `feature/world-cells` (worktree
+`../TSRE5vc-world-cells`), 2026-12-04, the user's go ("start with 0 and then
+1 ... Then do 2-5"); step 1 on its own branch `feature/worker-tiles` (task
+[world tile-streaming](../world/tile-streaming.md), item 1), merged into this
+one. Off by default (`TSRE_CELLS=1`). Results under "Built and measured";
+not merged into main. The design and the user's answers follow it.
 
 Related: [task 40](40-cpu-frame-cost.md) (the processor's frame at
 Prudnik; its part 4 noted static batches per cell), [task 52](52-ride-stutter.md)
@@ -10,6 +13,177 @@ Prudnik; its part 4 noted static batches per cell), [task 52](52-ride-stutter.md
 [task 53](53-view-surfaces.md) (mirrors and cameras drawn from the cube's
 gather), [task 17](17-environment-map.md), [task 37](37-vegetation-shadows.md)
 (impostors, cached shadow maps), [task 43](43-idle-time-uploads.md).
+
+## Built and measured (2026-12-04)
+
+### What is built
+
+- **Step 0, the baseline**, from main's code (the worktree before any
+  change; no images): the frame log's draw calls by phase (shadows, cube,
+  reflection, views, the view) and, after step 3, the cube's and the
+  reflection's by producer (terrain, world, trains) and cell
+  (`env_*`, `refl_*`); `scripts/null-measure.sh` (a capture spec on QRhi's
+  null backend with fixed settings: shadows, the cube at 2 faces a frame,
+  256 px, 300 m, the shaded water with its reflection, lamps, procedural
+  track `Enabled`), `scripts/frame-log-stats.py`; the capture harness's
+  `runPaints` now rides the view's train (it never did: only `runLive`).
+- **Step 1, world tiles on a worker**: see
+  [tile-streaming](../world/tile-streaming.md), item 1.
+- **Step 2, the bake** (`src/tsre/world/WorldCells.cpp`): each frame the
+  loaded tiles' 256 m squares within reach of the camera (the cube's object
+  distance or the water's 500 m, whichever is farther, and a cell) are
+  asked for, nearest first. The main thread takes each cell's objects:
+  static shapes, gantries, collision objects and MSTS track shapes, not
+  animated (`WorldObj::animates`: the Animate flag, signals, level
+  crossings, car spawners), not repainted, not drawn procedurally
+  (`TrackObj::drawsProcedurally`), not being edited; each object's shape
+  file, texture folder and matrix in the cell's space. Two workers bake
+  (`QThreadPool`): each shape's last level read once and shared
+  (`ComplexShape::readBakeShape`, S files; positions, normals, texture
+  coordinates, as its packets draw them; at most 256 MB kept), objects with
+  displays, emitters or clock hands left out; the vertices in the cell's
+  space (VNTA: the alpha float holds the vertex's layer, vegetation flag and
+  surface), grouped by array page. Each texture becomes a layer once,
+  shared by the cells and counted: read as TexLib's loaders read it (ACE,
+  DDS, images), scaled to 128 x 128 (a non-square one stretched), every mip
+  to 1 x 1, BC3 (`DxtCodec`); a texture that fails is a grey layer.
+  `TSRE_CELL_STATS=1` logs each cell asked for (what was left out and why)
+  and baked (objects, triangles, MB, layers, worker ms), and the sums every
+  10 s.
+- **Step 3, drawn by the secondary views**: the layers go into array pages
+  (`RhiTextures::createLayerArray`, BC3, 1024 layers a page, 21.4 MB; at
+  most 64 layers uploaded a frame), each cell becomes one mesh and an item
+  per page it uses (`RenderItem::Material::cell`), pushed each frame as
+  views-only (`RenderQueue::setViewsOnly`: no shadows, no sky enclosure).
+  The objects of a ready cell are marked (`WorldObj::cellBaked` ->
+  `RenderQueue::setCellBaked`); `QueueRenderer::drawnInView` leaves them out
+  of the secondary views (the cube, the water's reflection, the cameras'
+  and mirrors' views) and leaves the cells out of every other view (the
+  main view, shadow maps, lamp maps). The cell program is the cube's lit
+  program with `TSRE_CELL`: the base texture a `sampler2DArray`, the layer
+  and the cut from the vertex (opaque; alpha-tested at 0.51; blended cut
+  at 0.9, the shadow casters' rule), the depth pre-pass not used. Marked
+  objects are gathered only to 150 m behind the camera again (task 53's
+  all round is for objects not in cells; `TSRE_CELL_GATHER_ALL_ROUND=1` to
+  compare). QRhi only: the OpenGL renderer draws as before.
+- **Step 4, made and freed as the camera moves**: cells beyond reach and two
+  cells are freed (their layers counted down, a page's slot taken again);
+  a cell is baked again when one of its objects changed (`changedAt`) or was
+  deleted (`Tile::deleteObject` -> `WorldCells::changed`), its objects drawn
+  as before meanwhile; an object being edited stays out and its cell is
+  baked again a second after the edit; a bake's serial drops an older bake
+  of the same cell. `TSRE_CELL_NEAR=<m>`: cells nearer the camera than that
+  not drawn, their objects drawn (one radius around the camera, not per
+  view). Leaving the route clears everything.
+- **Switches** (developer options): `TSRE_CELLS=1`, `TSRE_CELL_SIZE` (128,
+  256, 512, 1024), `TSRE_CELL_REACH`, `TSRE_CELL_NEAR`, `TSRE_CELL_DRAW=0`
+  (bake only), `TSRE_CELL_STATS=1`, `TSRE_CELL_PAGE_LAYERS`,
+  `TSRE_CELL_GATHER_ALL_ROUND=1`.
+- **Tests**: suite `world-cells` on PRUDNIK (a shape's last level read;
+  the 36 cells around its heaviest tile baked and drawn without a renderer,
+  4,919 of 4,919 objects, 690,050 triangles, 775 layers; an edited object
+  dropped, left out while edited, baked again once settled; a deleted
+  object's cell baked again; far cells freed; nothing left after clearing);
+  suite `world-tile-loading`; the build of `all`.
+
+### Measured
+
+This machine, Release, QRhi's null backend (the renderer's CPU without a
+GPU: gather, culling, recording; no GPU numbers), `scripts/null-measure.sh`;
+results in `~/world-cells`. Medians, ms and draw calls.
+
+Prudnik's freight station (`cpu-profile-prudnik.json`, still, the last 50
+of 150 frames):
+
+| | cube | its draws (world) | reflection | its draws (world) | gather | main view |
+| --- | --- | --- | --- | --- | --- | --- |
+| cells off | 5.1 | 2,473 (1,262) | 6.4 | 3,977 (2,566) | 9.7 | 13.8 |
+| cells 256 m | 3.1 | 1,351 (140, 23 cells) | 2.7 | 1,523 (112, 15 cells) | 6.6 | 8.7 |
+| cells 128 m | 3.0 | 1,372 (161, 38 cells) | 2.7 | 1,564 (153, 29 cells) | 6.7 | 8.4 |
+| cells off, cube 1 km | 9.0 | 3,108 (1,891) | 7.4 | 3,979 | 11.2 | 14.6 |
+| cells 256 m, cube 1 km | 3.5 | 1,404 (187, 36 cells) | 2.9 | 1,525 | 9.4 | 12.6 |
+
+The cab ride through Zabrze (`ride-zabrze-prudnik.json`, train 248, 300 s,
+the moving frames):
+
+| | cube | its draws: world, trains, terrain | gather | main view |
+| --- | --- | --- | --- | --- |
+| cells off | 5.4 | 3,656: 1,476, 1,531, 273 | 4.7 | 12.7 |
+| cells 256 m | 4.0 | 2,282: 100 + 22 cells, 1,571, 274 | 4.8 | 12.0 |
+| cells 128 m | 4.0 | 2,300: 118 + 38 cells, 1,569, 273 | 4.8 | 12.0 |
+| cells off, cube 1 km | 6.9 | 4,682: 2,632, 1,594, 278 | 5.2 | 12.1 |
+| cells 256 m, cube 1 km | 4.1 | 2,335: 170 + 47 cells, 1,602, 278 | 4.8 | 12.0 |
+
+What the cells hold (the ride, `TSRE_CELL_STATS`): at 256 m and the cube's
+300 m (reach 756 m) 57 cells drawn at once, meshes 30.1 MB, 608 layers in
+one page (21.4 MB); over the ride 144 cells baked, 4,269 of 4,271 objects,
+772,111 triangles, 7.7 s on the workers (6.3 s of it the layers). At 128 m
+122 cells, 20.6 MB, 443 layers. With the cube at 1 km (reach 1,256 m): 120
+cells, 41.3 MB, 844 layers, one page; 1.0 M triangles baked in 10.2 s. A
+dense cell at the freight station: 197 objects, 30,044 triangles, 3.1 MB,
+86 ms on a worker (46 of them its new layers). The shapes read: 13 to 17 MB.
+
+- **The objects' share of the secondary views drops by about 90 %**: the
+  cube's world draws 1,262 to 163 at the freight station, 1,476 to 122 on
+  the ride; the reflection's 2,566 to 127. The CPU: the cube 5.1 to 3.1 ms,
+  the reflection 6.4 to 2.7 ms at the station; the cube 5.4 to 4.0 ms on
+  the ride.
+- **The cube at 1 km costs less with cells than today's at 300 m** (3.5
+  against 5.1 ms at the station, 4.1 against 5.4 on the ride); without cells
+  9.0 and 6.9.
+- **128 m cells bring nothing over 256 m**: the same CPU, more draws, a
+  smaller mesh total (finer reach). 256 m kept.
+- **The gather and the main view at the station**: 9.7 to 6.6 and 13.8 to
+  8.7 ms, the draws the same (7,821): the marked objects gathered only to
+  150 m behind the camera, so fewer instances culled and ordered. Task 53's
+  all-round gather cost more there than its +1.1 ms on the ride. On the ride
+  (few objects behind the cab) the gather and view stay alike.
+- **What is left in the secondary views** is not the static world:
+  - trains: 1,531 of the cube's 3,656 draws on the ride (the ridden
+    freight's wagons in every face), per object;
+  - terrain: 270 draws in the cube, 586 in the reflection (the detailed
+    tiles), and about 900 in the cube's other producers at the station
+    (the distant terrain, gathered with the overlays, sky and water).
+- **Images** (lavapipe, `~/world-cells/images`): the freight station's
+  main view the same but for single pixels (PSNR 65 dB outside the cube's
+  preview: it draws as before; what reads the cube may shift a pixel); the
+  cube's faces (the preview, 256 px) alike, the track textures coarser at
+  128 x 128 (PSNR 29 dB within the preview). At Zabrze (the ride's view at
+  34.7 s; the main view PSNR 60 dB) the first cells drew the trees dark:
+  their foliage (light materials -9, -10) lit by its normals. Fixed: a cell
+  has an item per page and light kind (lit, foliage, unlit, half bright),
+  lit as the shapes' packets of that material (`MstsMaterials::applyLight`).
+  Left: the track. A cell draws the track shapes' last level, whose bed
+  texture paints dark sleepers; the cube today shows only ballast near the
+  camera (the main view rails and sleepers). Files:
+  `~/world-cells/images/` `freight-cells-{off,on}.png`, `cube-off-on.png`,
+  `zabrze-cells-{off,on,on2}.png`, `zabrze-cube-off-on2.png` (after the fix).
+
+### Left, and found
+
+- **Next levers for the secondary views**: trains (a lower level or no
+  ridden train in the cube's faces), and terrain (the cube draws the
+  detailed tiles to 1 km and the distant patches).
+- **Procedural track**: off for these measurements; with superelevation
+  most of the track (the user). Its geometry is made on the main thread and
+  dropped after upload: the bake needs the generators on a worker or a kept
+  copy.
+- **Second stage**: the main view's distant scene beyond 1,024 m from the
+  cells (the user's next step), needing night layers, lights from the cells
+  and a change at 1,024 m that does not show.
+- **Not in cells yet**: glTF and e3d shapes (S files only), night textures
+  (cells draw day textures), self-lit materials, MSTS specular; seasons'
+  textures are taken at bake time, a season change does not bake again;
+  objects placed after a bake are drawn as objects until their cell is
+  baked again; the near radius is one radius around the camera, not per
+  view.
+- **Objects behind the camera beyond 150 m are not gathered** once their
+  cell is ready: as before task 53, they cast no shadows there and are not
+  in a lamp map drawn then (the cube no longer needs them).
+- **Layers**: 6.3 s of the ride's 7.7 s of baking is decoding and encoding
+  textures; files' own mips (a 128 level read directly) would cut it.
+- **Hardware**: the GPU cost (one larger mesh a cell, BC3 arrays) to be seen
+  on the Deck; nothing here measures it.
 
 ## The idea (the user, 2026-12-04)
 

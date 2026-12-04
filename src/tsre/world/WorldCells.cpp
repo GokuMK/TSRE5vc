@@ -370,8 +370,9 @@ struct Output {
     // the layer and surface as one number (see push).
     std::vector<float> vertices;
     std::vector<int> layers;
-    // Its vertices by page: page, first vertex, vertices.
-    struct Range { int page, first, count; };
+    // Its vertices by page and lighting: page, kind (LightKind), first
+    // vertex, vertices.
+    struct Range { int page, kind, first, count; };
     std::vector<Range> ranges;
     // Which of the input's objects it holds (the rest stay drawn as before).
     std::vector<unsigned char> bakedObjects;
@@ -380,6 +381,19 @@ struct Output {
     int triangles = 0, vegetationTriangles = 0, blendedTriangles = 0, newLayers = 0, failedLayers = 0;
     double ms = 0.0, layerMs = 0.0;
 };
+
+// How a part is lit, as MstsMaterials::applyLight lights its packets: by
+// its normals (light materials -5 to -7), as foliage (-9, -10: unlit,
+// vegetation), unlit (-8, -11 self-lit, others), unlit at half brightness
+// (-12). An item each.
+enum LightKind { KindLit = 0, KindFoliage, KindUnlit, KindHalf, KindCount };
+int kindOf(int light) {
+    if (light >= -7)
+        return KindLit;
+    if (light == -9 || light == -10)
+        return KindFoliage;
+    return light == -12 ? KindHalf : KindUnlit;
+}
 
 // The vertex's layer and surface: layer * 8 + vegetation * 4 + surface
 // (0 opaque, 1 alpha-tested at 0.51, 2 blended: alpha-tested at 0.9, as the
@@ -406,7 +420,7 @@ void bake(const Input &input, Output &out) {
     QHash<QString, int> local;
     bool first = true;
     const int perPage = std::max(1, pageLayers.load());
-    // Vertices by page, joined at the end.
+    // Vertices by page and lighting, joined at the end.
     std::vector<std::vector<float>> byPage;
     out.bakedObjects.assign(input.objects.size(), 0);
     for (size_t o = 0; o < input.objects.size(); ++o) {
@@ -442,9 +456,10 @@ void bake(const Input &input, Output &out) {
                     claimed.emplace_back(layer, file);
             }
             const int page = layer / perPage;
-            if (int(byPage.size()) <= page)
-                byPage.resize(size_t(page) + 1);
-            std::vector<float> &into = byPage[size_t(page)];
+            const int slot = page * KindCount + kindOf(part.light);
+            if (int(byPage.size()) <= slot)
+                byPage.resize(size_t(slot) + 1);
+            std::vector<float> &into = byPage[size_t(slot)];
             const float code = codeOf(layer % perPage, part.vegetation, part.surface);
             const size_t vertices = part.vertices.size() / 8;
             out.triangles += int(vertices / 3);
@@ -474,12 +489,13 @@ void bake(const Input &input, Output &out) {
             }
         }
     }
-    for (size_t page = 0; page < byPage.size(); ++page) {
-        if (byPage[page].empty())
+    for (size_t slot = 0; slot < byPage.size(); ++slot) {
+        if (byPage[slot].empty())
             continue;
-        out.ranges.push_back({int(page), int(out.vertices.size() / 9), int(byPage[page].size() / 9)});
-        out.vertices.insert(out.vertices.end(), byPage[page].begin(), byPage[page].end());
-        std::vector<float>().swap(byPage[page]);
+        out.ranges.push_back({int(slot) / KindCount, int(slot) % KindCount, int(out.vertices.size() / 9),
+                              int(byPage[slot].size() / 9)});
+        out.vertices.insert(out.vertices.end(), byPage[slot].begin(), byPage[slot].end());
+        std::vector<float>().swap(byPage[slot]);
     }
     out.layers = std::move(layerSet);
     // The layers this bake was first to ask for.
@@ -745,6 +761,10 @@ void makeDrawable(State &s, Cell &cell, bool nearCamera) {
             item->enableTextures(s.pages[size_t(range.page)]);
             item->material.textureAlpha = TextureAlpha::Binary;
             item->material.cell = true;
+            // Lit as the shapes' packets of that light material.
+            item->material.lit = range.kind == KindLit;
+            item->material.vegetation = range.kind == KindFoliage;
+            item->material.brightness = range.kind == KindHalf ? 0.5f : 1.0f;
             item->setBounds(center, radius);
             cell.items.push_back(item);
         }

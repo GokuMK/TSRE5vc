@@ -331,6 +331,9 @@ public:
         QString texture;
         TrianglePart::Surface surface = TrianglePart::Surface::Opaque;
         bool vegetation = false;
+        // The MSTS light material as its packets take it
+        // (MstsMaterials::lightMaterial: -8 and -11 lit unless self-lit).
+        int light = -5;
     };
     struct BakeShape {
         std::vector<BakePart> parts;

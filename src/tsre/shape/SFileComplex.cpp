@@ -958,12 +958,14 @@ bool SFileComplex::cpuBakeShape(const QString &path, const QString &texPath, int
             const TrianglePart::Surface surface = material.alpha == 1 ? TrianglePart::Surface::Opaque
                     : material.alphaTest ? TrianglePart::Surface::AlphaTest : TrianglePart::Surface::Blended;
             const bool vegetation = material.light == -9 || material.light == -10;
+            const int light = MstsMaterials::lightMaterial(material.light, d.selfLit);
             QString texture;
             if (material.image >= 0 && size_t(material.image) < d.images.size())
                 texture = d.texturePath + "/" + d.images[size_t(material.image)].name;
             BakePart *into = nullptr;
             for (BakePart &part : out.parts)
-                if (part.texture == texture && part.surface == surface && part.vegetation == vegetation)
+                if (part.texture == texture && part.surface == surface && part.vegetation == vegetation
+                        && part.light == light)
                     into = &part;
             if (into == nullptr) {
                 out.parts.emplace_back();
@@ -971,6 +973,7 @@ bool SFileComplex::cpuBakeShape(const QString &path, const QString &texPath, int
                 into->texture = texture;
                 into->surface = surface;
                 into->vegetation = vegetation;
+                into->light = light;
             }
             const QMatrix4x4 &m = matrices[size_t(material.matrix)];
             const QMatrix3x3 nm = m.normalMatrix();
