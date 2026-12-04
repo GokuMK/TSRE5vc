@@ -1,7 +1,8 @@
 # Task 55 - World cells: the static world baked into 256 m cells
 
-Status: design (2026-12-04, the user's idea), branch `feature/world-cells`
-(worktree `../TSRE5vc-world-cells`), nothing built.
+Status: design (2026-12-04, the user's idea; the user's answers the same
+day, in the text and under Answers), branch `feature/world-cells` (worktree
+`../TSRE5vc-world-cells`), nothing built.
 
 Related: [task 40](40-cpu-frame-cost.md) (the processor's frame at
 Prudnik; its part 4 noted static batches per cell), [task 52](52-ride-stutter.md)
@@ -84,8 +85,8 @@ the secondary views all go through `Renderer::renderLayeredView` with a
   a jump or the start (the loading screen) still loads at once.
 - The editor's paths stay synchronous: `newTile`, `reloadTile`,
   `ensureWorldTile`, route merging, selecting by range.
-- World tiles are still not freed (editing, the track database's links,
-  the simulation hold them); the cells are freed instead.
+- World tiles stay loaded, as now (the user: their memory is minimal);
+  only the cells are freed.
 
 ### 2. The cells
 
@@ -112,9 +113,12 @@ the secondary views all go through `Renderer::renderLayeredView` with a
 - **Level:** the shape's last mesh level (MSTS's last distance level,
   glTF's last `MSFT_lod` mesh level, never its impostor);
   `TSRE_CELL_LEVEL` to try others.
-- **Surfaces:** opaque and alpha-tested as drawn; blended parts alpha
-  tested at their material's cut (the user: alpha test only). Glass then
-  turns into holes or into opaque panes by its alpha (question 5).
+- **Surfaces:** alpha test only (the user), by the shadow casters' rules
+  (`RhiRenderer::shadowAlphaCut`, the user's answer 5): blended parts
+  (`RenderItem::drawSurface`, after the blend classes) cut at 0.9, glass
+  letting the view through, with a MaSzyna part's `alphaKeepBelow`; PBR
+  parts at their own cutoff; the rest at the shared cut. Each vertex
+  carries its cut in its flags.
 - **Inputs:** the bake never reads a `WorldObj`. Its input is a list per
   cell, made once: each object's shape path, texture directory (the
   season's included), matrix in the cell's space and flags. On a first load
@@ -132,23 +136,24 @@ the secondary views all go through `Renderer::renderLayeredView` with a
   cell at the levels chosen. A budget caps it (cells past it are not made
   and draw per object).
 
-### 3. Textures: one draw per cell
+### 3. Textures: one draw per cell, from the start
 
-- **Phase A** (the exact look first): a cell's vertices grouped by texture,
-  one draw per texture with the shapes' normal programs and textures. The
-  draws are the textures of the cells in view. Images compare with per
-  object drawing at the same level (`TSRE_SHAPE_LEVEL`), a baseline for
-  phase B.
-- **Phase B** (the user's one draw): small copies of the textures in a
-  shared texture array, a layer each (128 x 128 by default, 64 x 64 to try),
-  mipmapped, BC1 or BC3 (`DxtCodec`), made on the worker from the texture
-  file (the ACE and DDS readers), counted by the cells using them and
-  freed with the last. Repeating texture coordinates work in a layer (an
-  atlas would break MSTS's tiled walls and ballast). Pages of the device's
-  layer limit (256 guaranteed, 2,048 common): a cell draws once per page it
-  uses, mostly one. Sizes for all of OR_PSK's 3,515 textures: 128 x 128 BC3
-  with mips about 75 MB, 64 x 64 about 19 MB (RGBA8 at 128 x 128 would be
+The texture array is part of the first stage (the user, 2026-12-04: MSTS
+shapes use many textures, so a draw per texture and cell would cut few
+draws, and repeated objects already instance; measurements without it
+would say little). No draw-per-texture stage.
+
+- Small copies of the textures in a shared texture array, a layer each,
+  128 x 128 (the user's answer 3), mipmapped, BC1 or BC3 (`DxtCodec`), made
+  on the worker from the texture file (the ACE and DDS readers), counted
+  by the cells using them and freed with the last. Repeating texture
+  coordinates work in a layer (an atlas would break MSTS's tiled walls and
+  ballast). Pages of the device's layer limit (256 guaranteed, 2,048
+  common): a cell draws once per page it uses, mostly one. All of OR_PSK's
+  3,515 textures at 128 x 128 BC3 with mips: about 75 MB (RGBA8 would be
   300 MB).
+- Images: against per-object drawing at the same level
+  (`TSRE_SHAPE_LEVEL`), which shows what the small textures change.
 - **The program:** the main lit program with `TSRE_CELL` (an array
   sampler, the layer from the vertex, the alpha test, flags for self-lit
   surfaces and the light materials), the cube's cheap lookups (one shadow
@@ -174,8 +179,8 @@ the secondary views all go through `Renderer::renderLayeredView` with a
   views: the gather's all-round (task 53) shrinks back to the per-object
   rest.
 - Lights, smoke, people, trains: per object, unchanged.
-- With cells cheap, the cube's object distance (300 m) could grow
-  (question 4).
+- With cells cheap, the cube's object distance (300 m) could grow:
+  measured at 300 m and farther (the user's answer 4).
 
 ### 5. Made and freed as the camera moves
 
@@ -198,25 +203,27 @@ the secondary views all go through `Renderer::renderLayeredView` with a
 instance (one per tree kind and frame), so trees add few draws, but every
 tree costs the gather and culling in every view.
 
-- A. Left out, drawn per object (the first test).
-- B. Impostor cells (recommended next): per cell and tree kind a buffer of
-  the trees' matrices; the vertex shader picks each tree's frame by the
-  direction from the view's own eye (the frames' directions, cells and
-  extents in a small table). One draw per tree kind and cell, no CPU per
-  tree in any view, the right frame in mirrors and the reflection (today
-  every view takes the main camera's). Serves the main view later too
-  (forests of thousands of trees).
+- A. Left out, drawn per object: decided (the user's answer 2). Impostors
+  are used only by forests, which instance their trees themselves, and by
+  people, who move anyway.
+- B. Impostor cells, if placed single trees with impostors become common:
+  per cell and tree kind a buffer of the trees' matrices, the vertex
+  shader picking each tree's frame by the direction from the view's own
+  eye. One draw per tree kind and cell, the right frame in mirrors and the
+  reflection. Not needed now.
 - C. Baked as crossed quads: a frame of a 16-frame atlas gets about 32
   pixels at a 128 layer, and crossed quads show flat from above (the water
   reflection). Not recommended.
 
-**Procedural objects.** Nothing procedural in the first test: track
-profiles are about 1 % of Prudnik's track (task 40 part 3), so the
-measurement holds without them. Their meshes are made on the main thread
-and dropped after upload, so a bake needs the generators on the worker
+**Procedural objects.** Off for the first test and its measurements
+(`core.track.proceduralMode=Enabled`, the default). With `Superelevation`
+(task tracks 16) procedural track is most of the track (the user): task 40
+part 3's "about 1 %" was without it. So baking procedural track comes soon
+after the first measurements. Its meshes are made on the main thread and
+dropped after upload, so the bake needs the generators on the worker
 (their caches checked for threads, `ComplexTrackCache`) or a kept copy.
-MSTS forests (crossed quads) and dynamic track next, if step 2's counts
-show them. Transfers stay per object (blended decals).
+Dynamic track with it. MSTS forests stay per object (they instance
+themselves); transfers too (blended decals).
 
 **Animated shapes.** `animates()` left out (the Animate flag, signals, level
 crossings, car spawners) and clocks. Switches (`TrackObj` junctions, not
@@ -249,40 +256,44 @@ parts per object.
 8. **Switches for testing:** `TSRE_CELLS=0/1`, `TSRE_CELL_STATS=1`,
    `TSRE_CELL_LEVEL`, `TSRE_CELL_NEAR_*` (developer options, not settings);
    a user setting only if the look needs a choice.
-9. **Memory duplication:** step 2 decides the cell size (256 m, or 128 m
-   for finer culling and near radius at four times the draws) and the
-   budget.
+9. **Memory duplication and cell size:** both 256 m and 128 m measured
+   (the user's answer 1: 128 m culls finer, with four times the draws);
+   step 2's counts set the budget.
 
 ### 8. Later, after the first test
 
-- **The main view's far band:** ready cells beyond a distance (500 to 800
-  m) drawn in place of their objects, which the gather then skips: the
-  main view's draws and the gather drop, the larger lever for the 26 to 40
-  ms frames. Needs night layers, lights from a cell's list, impostor
-  cells, a distance that matches the shapes' own level switch.
+- **Second stage (the user): the main view's distant scene.** Ready cells
+  beyond 1,024 m drawn in place of their objects, which the gather then
+  skips there: the main view's draws and the gather drop, the larger lever
+  for the 26 to 40 ms frames. Needs night layers, lights from a cell's
+  list, and the change at 1,024 m not to show (the shapes' own level
+  switch, a fade).
+- **Procedural track in the bake** (superelevation, above).
 - **Cached maps from cells:** the static sun shadow caches (tasks 37, 48),
   the lamps' cached maps (46) and the sky enclosure (27) redraw thousands
   of casters at once (today's spikes); depth only, the alpha test from
   the layer.
-- **Impostor cells** (B above).
 - **Simplified far cells** (meshoptimizer: a third-party library, source
   only, to ask first).
 
 ### 9. Alternatives
 
-1. **Static submissions kept between frames** (task 40 part 4): less
-   gather and queue work in every view, the same draws. Complementary: the
-   main view's near band keeps per-object drawing.
-2. **Instancing across packets, multi-draw:** QRhi (Qt 6.10) has no
+Not pursued (the user, 2026-12-04: "It's a train sim, so all those 'when
+not moving' performance gains have little use. Gather is shared between
+render targets, so gain would be small"):
+
+1. **Static submissions kept between frames** (task 40 part 4): cuts the
+   gather and the queue's ordering, not the draws; the gather runs once a
+   frame for all views.
+2. **A parallel gather:** the same, the gather once a frame.
+3. **The cube's static picture reused** after the eye has moved some
+   metres: a ride moves it all the time.
+
+Ruled out by the API:
+
+4. **Instancing across packets, multi-draw:** QRhi (Qt 6.10) has no
    indirect or multi-draw calls (task 40); static batches are the way, and
    cells are static batches.
-3. **The cube's static picture reused:** a face's static content drawn
-   again only after the eye has moved some metres, moving things over a
-   copy each frame. No new data, a large cut on a ride; the cube only
-   (mirrors turn with the train). A quick win if cells take long.
-4. **A parallel gather:** tiles gathered on workers into queues of their
-   own, merged; the gather is bound by memory latency per object. Recording
-   stays on one thread (QRhi records one command buffer).
 5. **Fewer views a frame:** already 1-2 faces and one view; the cost per
    view is what this task cuts.
 
@@ -299,7 +310,12 @@ parts per object.
   still) and task 52's cab ride (`PSK_2026.timetable_or`, train 248
   `1505_Tow_Swie-Nysa`, from 15:05:20) for tiles arriving, the cube at two
   faces a frame and the water reflection on. Game root
-  `~/ORTS/OR_PSK` here.
+  `~/ORTS/OR_PSK` here. Procedural track as the default
+  (`core.track.proceduralMode=Enabled`, no superelevation) in every run.
+- **Variants:** cells of 256 m and of 128 m; the cube's objects at 300 m
+  and farther (1 km), each against the baseline.
+- **The baseline** from main (always there to take again; the user): the
+  same views and settings before any change.
 - **Numbers:** per view its draws and CPU ms (a cube face, the reflection,
   a mirror), the gather, tile-arrival frames before and after step 1;
   cells: count, vertices, CPU and GPU MB, layers and MB of the array, bake
@@ -308,20 +324,21 @@ parts per object.
 
 ## Steps (one at a time, each on the user's go)
 
-0. Baseline on Prudnik: draws and CPU per view, tile-arrival frames.
+0. Baseline on Prudnik from main: draws and CPU per view, tile-arrival
+   frames.
 1. World tiles on a worker, the ring ahead. Checks: the same objects and
    UiDs as a synchronous load, editor paths unchanged, no tile-arrival
    frames on the ride.
 2. The bake on the worker, nothing drawn: inputs, the level reader, the
-   shape cache, `TSRE_CELL_STATS`. Prudnik's counts decide cell size,
-   budget, exclusions.
-3. Phase A in the secondary views (a draw per texture per cell); images
-   against per object at the same level; measure.
-4. Phase B: the texture array and the cell program (a draw per cell);
-   measure; images.
-5. Residency and rebuilds (edits, seasons), the upload budget, the near
+   shape cache, the 128 x 128 layers, `TSRE_CELL_STATS` at 256 m and 128
+   m. Prudnik's counts set the budget and the exclusions.
+3. The cells drawn in the secondary views: the texture array and the cell
+   program, a draw per cell; images against per object at the same level;
+   measure (256 and 128 m, the cube at 300 m and 1 km).
+4. Residency and rebuilds (edits, seasons), the upload budget, the near
    radius per view; suites.
-6. Report; decide the later uses (the main view's far band first).
+5. Report; then the second stage (the main view beyond 1,024 m) and
+   procedural track in the bake.
 
 ## Tests
 
@@ -332,17 +349,26 @@ parts per object.
   baked (vertex count, transform), a cell stale after an edit, freed by
   distance.
 - Renderer: the cube's faces and a mirror's view with cells on and off,
-  read back (both phases).
+  read back.
 - Before a merge: the environment map, water, displays (views), shadow
   suites and `simulation-ui`.
 
-## Questions for the user
+## Answers (the user, 2026-12-04)
 
-1. Cell size: 256 m (yours), with 128 m tried from step 2's counts?
-2. Impostors: left out for the first test (A), impostor cells (B) next?
-3. Array layers: 128 x 128 by default, 64 x 64 to try?
-4. The cube's object distance: grow it (300 m to 1 km?) once cells draw?
-5. Blended parts (glass) under "alpha test only": at their cut (holes or
-   panes by alpha), or left out of the bake?
-6. Order: the baseline (step 0) before the worker tiles, or straight to
-   step 1?
+The questions as asked, then the answers (not a go to build):
+
+1. Cell size 256 m, 128 m tried? "Worth to measure both."
+2. Impostors left out first? "Ok, leave them out. For now we use them only
+   on Forests that handle instancing itself and humans that are animated
+   anyway."
+3. Layers 128 x 128? "128".
+4. The cube's object distance grown? "Worth to measure".
+5. Glass under alpha test only? "We have already rules for conversion
+   blend - test in shadow rendering. Could reuse here."
+6. The baseline first? "Worth taking baseline. Of course, main is always
+   available if you want to take it later."
+
+Also: the texture array in the first stage, not after it; the second
+stage the main view's distant scene beyond 1,024 m; world tiles stay, only
+cells freed; procedural track off for the first measurements, though with
+superelevation it is most of the track. No questions open.
