@@ -768,7 +768,7 @@ void TrackObj::pushRenderItems(RenderQueue &queue, float lod, float posx, float 
     if (jestPQ < 2) return;
     
     if (size > 0) {
-        if (lod > size + gatherDistance()) {
+        if (lod > size + gatherDirectionDistance()) {
             float v1[2];
             v1[0] = playerW[0] - (target[0]);
             v1[1] = playerW[2] - (target[2]);

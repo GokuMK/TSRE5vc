@@ -7,8 +7,9 @@ Status: steps 0 to 4 built and measured on `feature/world-cells` (worktree
 one. Off by default (`TSRE_CELLS=1`). Results under "Built and measured";
 not merged into main. Night textures and the light kind in the vertex
 built 2026-12-05 (283b6461, the user's choice "A", "10th float"); stage
-two's upper bound measured (both below "Left, and found"). The design and
-the user's answers follow.
+two's upper bound measured (both below "Left, and found"). Baked objects
+gathered all round again (2026-12-05, the user: "go back to 300"). The
+design and the user's answers follow.
 
 Related: [task 40](40-cpu-frame-cost.md) (the processor's frame at
 Prudnik; its part 4 noted static batches per cell), [task 52](52-ride-stutter.md)
@@ -66,9 +67,9 @@ gather), [task 17](17-environment-map.md), [task 37](37-vegetation-shadows.md)
   program with `TSRE_CELL`: the base texture a `sampler2DArray`, the layer
   and the cut from the vertex (opaque; alpha-tested at 0.51; blended cut
   at 0.9, the shadow casters' rule), the depth pre-pass not used. Marked
-  objects are gathered only to 150 m behind the camera again (task 53's
-  all round is for objects not in cells; `TSRE_CELL_GATHER_ALL_ROUND=1` to
-  compare). QRhi only: the OpenGL renderer draws as before.
+  objects were gathered only to 150 m behind the camera here; gathered all
+  round as every object again since 2026-12-05 (task 53's distance; the
+  measurement under "What else uses objects beyond 1,024 m"). QRhi only: the OpenGL renderer draws as before.
 - **Step 4, made and freed as the camera moves**: cells beyond reach and two
   cells are freed (their layers counted down, a page's slot taken again);
   a cell is baked again when one of its objects changed (`changedAt`) or was
@@ -80,8 +81,7 @@ gather), [task 17](17-environment-map.md), [task 37](37-vegetation-shadows.md)
   view). Leaving the route clears everything.
 - **Switches** (developer options): `TSRE_CELLS=1`, `TSRE_CELL_SIZE` (128,
   256, 512, 1024), `TSRE_CELL_REACH`, `TSRE_CELL_NEAR`, `TSRE_CELL_DRAW=0`
-  (bake only), `TSRE_CELL_STATS=1`, `TSRE_CELL_PAGE_LAYERS`,
-  `TSRE_CELL_GATHER_ALL_ROUND=1`.
+  (bake only), `TSRE_CELL_STATS=1`, `TSRE_CELL_PAGE_LAYERS`.
 - **Tests**: suite `world-cells` on PRUDNIK (a shape's last level read;
   the 36 cells around its heaviest tile baked and drawn without a renderer,
   4,919 of 4,919 objects, 690,050 triangles, 775 layers; an edited object
@@ -142,7 +142,8 @@ dense cell at the freight station: 197 objects, 30,044 triangles, 3.1 MB,
 - **The gather and the main view at the station**: 9.9 to 8.3 and 14.0 to
   10.5 ms, the draws the same (7,821): the marked objects gathered only to
   150 m behind the camera, so fewer instances culled and ordered (task 53's
-  all-round gather). On the ride (few objects behind the cab) the gather
+  all-round gather; that part 0.4-0.8 ms by the later measurement, and
+  gathered all round again since 2026-12-05). On the ride (few objects behind the cab) the gather
   and the view stay alike.
 - **What is left in the secondary views** is not the static world:
   - trains: 1,531 of the cube's 3,656 draws on the ride (the ridden
@@ -183,9 +184,9 @@ dense cell at the freight station: 197 objects, 30,044 triangles, 3.1 MB,
   objects placed after a bake are drawn as objects until their cell is
   baked again; the near radius is one radius around the camera, not per
   view.
-- **Objects behind the camera beyond 150 m are not gathered** once their
-  cell is ready: as before task 53, they cast no shadows there and are not
-  in a lamp map drawn then (the cube no longer needs them).
+- **Objects behind the camera beyond 150 m were not gathered** once their
+  cell was ready (no shadows from behind, not in a lamp map drawn then):
+  gathered all round again since 2026-12-05.
 - **Layers**: 6.3 s of the ride's 7.7 s of baking is decoding and encoding
   textures; files' own mips (a 128 level read directly) would cut it.
 - **Hardware**: the GPU cost (one larger mesh a cell, BC3 arrays) to be seen
@@ -431,6 +432,12 @@ less (4.48 against 4.57 ms), the paint within the noise, the same draws.
 The objects it leaves out are culled by every view anyway; it saves only
 their gathering, and the maps above draw from that gather.
 
+The user, 2026-12-05: "Ok, go back to 300." Baked objects are gathered as
+every other object (`WorldObj::gatherDirectionDistance`: the cube's object
+distance all round while the cube is on, else 150 m); `gatherDistance` and
+`TSRE_CELL_GATHER_ALL_ROUND` taken out. The three maps above see what they
+saw without cells.
+
 ## The idea (the user, 2026-12-04)
 
 "After adding many rendering targets: env cube maps, reflections, mirrors,
@@ -597,7 +604,8 @@ would say little). No draw-per-texture stage.
   the images.
 - Objects in ready cells behind the camera need no submission for the
   views: the gather's all-round (task 53) shrinks back to the per-object
-  rest.
+  rest. (Built in step 4, taken back 2026-12-05: shadows, the sky
+  enclosure and lamp maps draw from the same gather; it saved 0.1-0.8 ms.)
 - Lights, smoke, people, trains: per object, unchanged.
 - With cells cheap, the cube's object distance (300 m) could grow:
   measured at 300 m and farther (the user's answer 4).

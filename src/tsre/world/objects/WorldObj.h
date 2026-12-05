@@ -178,9 +178,6 @@ public:
     // environment cube's object distance while the cube is on, whose faces
     // and the cameras' and mirrors' views (renderer task 53) look all round.
     static float gatherDirectionDistance();
-    // This object's: gatherDirectionDistance, or 150 m when its world cell
-    // draws it in the views looking all round (renderer task 55).
-    float gatherDistance() const;
     bool ensureBox();
     virtual bool select();
     virtual bool select(int value);
