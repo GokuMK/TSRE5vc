@@ -396,11 +396,22 @@ The change at 1,024 m, as the user's settings make objects (as for mips):
   0.51 and one without transparent texels as opaque (the texture's alpha
   class, `core.rendering.blendedParts`); cells cut every blended part at
   0.9 (thinner blended foliage and fences). The layer's alpha class at
-  bake.
-- MSTS specular (-6, -7) is not in cells (glints at a distance).
-- The main view's program: cells there need its full variant (cloud
-  shadows, haze, the enclosure's open sky past its maps, motion output),
-  not the cube's cheap one.
+  bake. The user (2026-12-05): a developer switch for the main view's cells
+  (blended parts per object, as objects draw them, or cut in the cell),
+  decided by comparing images; past 1 km dropping the blend for an alpha
+  cut may do.
+- MSTS specular (-6, -7) is not in cells (glints at a distance); the light
+  kind's two spare values (6, 7) would hold specular 25 and 750.
+- The main view's program: the cell program as it is (corrected
+  2026-12-05; the user: the sky enclosure does not reach 1 km, little
+  motion there). The cube's programs differ from the main ones only by
+  `TSRE_SHADOW_CHEAP` (one tap a shadow map, no near map), and past the
+  shadow maps (the far one 700 m around a point 140 m ahead) neither
+  samples them. What matters at that distance comes from the view's
+  uniforms, the same in both: haze, the clouds' shadow, the terrain's
+  shade (hills, past 700 m), the fog's sun, the night layers and their
+  glow, the texture bias. The sky enclosure's maps end at 600 m; static
+  draws write no motion (the blur takes it from the depth, cells' too).
 - A season change bakes nothing again yet.
 
 Found on the way, today's cells (step 4): baked objects behind the camera
