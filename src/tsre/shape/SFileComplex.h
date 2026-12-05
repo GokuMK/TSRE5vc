@@ -126,6 +126,7 @@ class SFileComplex final : public ComplexShape {
     const QVector<ShapeEmitters::Emitter> &emitters() const override;
     const QStringList &emitterProblems() const override;
     void pushLights(RenderQueue &queue, unsigned int) override;
+    void pushLightsAndDiscs(RenderQueue &queue, unsigned int) override;
     QStringList imageNames() const override;
     int partCount() const override;
     QString partName(int) const override;
@@ -152,7 +153,8 @@ class SFileComplex final : public ComplexShape {
     // PBR shaders by theirs) and vegetation (light material -9, -10).
     static bool cpuTriangleParts(const QString &path, const QString &texPath, std::vector<TrianglePart> &parts);
     // ComplexShape::readBakeShape's for S files (task renderer 55).
-    static bool cpuBakeShape(const QString &path, const QString &texPath, int level, BakeShape &out);
+    static bool cpuBakeShape(const QString &path, const QString &texPath, int level, BakeShape &out,
+                             float levelDistance = 0.0f, int lodBias = 0);
     // Whether all of a part's triangles there are in a bright light
     // material, MSTS full or half bright (-8, -11), as a 3D cab's lit
     // overlays are; false for a part with none.

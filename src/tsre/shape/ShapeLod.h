@@ -84,6 +84,13 @@ struct Drawing {
 // What an object draws at this place, no level set (its smoke's check).
 Drawing drawing(const ComplexShape &shape, const Place &place);
 
+// The level an MSTS shape's object draws at this horizontal distance, as
+// level() picks it (the forced level, the bias's ends, its levels' distances
+// scaled by 1 + bias / 100 with its radius), the last past them all, 0 in the
+// Off mode; for copies made on workers (world cells, renderer task 55): any
+// thread, the bias given (lodBias() on the main thread).
+int levelAtDistance(const float *distances, int count, float radius, float distance, int bias);
+
 // The level to draw at this place, -1 for none (past the last level in Cull
 // mode, or a shape whose extension is None).
 int level(const ComplexShape &shape, const Place &place);

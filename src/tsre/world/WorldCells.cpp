@@ -14,6 +14,7 @@
 #include <tsre/fileFunctions/RouteFiles.h>
 #include <tsre/shape/ComplexShape.h>
 #include <tsre/shape/NightTextures.h>
+#include <tsre/shape/ShapeLod.h>
 #include <tsre/renderer/FrameLog.h>
 #include <tsre/texture/AceLib.h>
 #include <tsre/texture/DdsLib.h>
@@ -39,9 +40,11 @@
 #include <QImage>
 #include <QMutex>
 #include <QThreadPool>
+#include <QWaitCondition>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstring>
 #include <deque>
 #include <map>
 #include <memory>
@@ -67,6 +70,19 @@ struct Switches {
     float nearRadius = 0.0f;
     // Night textures' layers (TSRE_CELL_NIGHT=0: none, to compare).
     bool night = true;
+    // The main view draws ready cells whose square lies beyond this (m) in
+    // place of their objects (TSRE_CELL_MAIN; 0 none).
+    float mainDistance = 0.0f;
+    // Shapes baked at the level their objects draw at this distance (m;
+    // TSRE_CELL_LEVEL_DISTANCE, 0: the last level): the main view's
+    // distance and a metre, else 1,025 m (the user, 2026-12-05).
+    float levelDistance = 1025.0f;
+    // The main view's blended parts (TSRE_CELL_BLENDED): drawn by their
+    // objects ("object", the default; 2: every one cut away in the cell),
+    // or cut in the cell at this alpha ("cut", 0.9; "cut:0.5").
+    float mainBlendedCut = 2.0f;
+    // Objects drawn to this distance (m; TSRE_OBJECT_DISTANCE, Tile.cpp).
+    float objectDistance = 0.0f;
 };
 
 const Switches &switches() {
@@ -83,6 +99,19 @@ const Switches &switches() {
         const float nearRadius = qEnvironmentVariable("TSRE_CELL_NEAR").toFloat(&ok);
         s.nearRadius = ok && nearRadius > 0.0f ? nearRadius : 0.0f;
         s.night = qEnvironmentVariable("TSRE_CELL_NIGHT") != QLatin1String("0");
+        const float main = qEnvironmentVariable("TSRE_CELL_MAIN").toFloat(&ok);
+        s.mainDistance = ok && main > 0.0f ? main : 0.0f;
+        s.levelDistance = s.mainDistance > 0.0f ? s.mainDistance + 1.0f : 1025.0f;
+        const float level = qEnvironmentVariable("TSRE_CELL_LEVEL_DISTANCE").toFloat(&ok);
+        if (ok)
+            s.levelDistance = std::max(0.0f, level);
+        const QString blended = qEnvironmentVariable("TSRE_CELL_BLENDED");
+        if (blended.startsWith(QLatin1String("cut"))) {
+            const float cut = blended.section(QLatin1Char(':'), 1).toFloat(&ok);
+            s.mainBlendedCut = ok && cut > 0.0f && cut <= 1.0f ? cut : 0.9f;
+        }
+        const float objects = qEnvironmentVariable("TSRE_OBJECT_DISTANCE").toFloat(&ok);
+        s.objectDistance = ok && objects > 0.0f ? objects : 0.0f;
         return s;
     }();
     return s;
@@ -92,6 +121,9 @@ const Switches &switches() {
 // (RouteEditorGLWidget's WaterReflectionObjectDistance).
 constexpr int LayerSide = 128;
 constexpr float WaterDistance = 500.0f;
+// The secondary views' cut of blended parts (the shadow casters', renderer
+// task 49).
+constexpr float ViewsBlendedCut = 0.9f;
 
 // Layers in an array texture (a page): the device's limit, at most 1024
 // (TSRE_CELL_PAGE_LAYERS to try others); set by the main thread before the
@@ -125,6 +157,8 @@ struct Layer {
     // Uploaded into its page since it was last (re)built.
     bool inPage = false;
     QVector<QByteArray> levels;
+    // Its texture's alpha (TextureAlpha::Class), once built.
+    unsigned char alpha = TextureAlpha::Unknown;
 };
 
 class Layers {
@@ -168,7 +202,8 @@ public:
     }
     // A layer's levels built (by the claimer: dropped when the layer was let
     // go meanwhile, or given to another file).
-    void built(int index, const QString &file, QVector<QByteArray> levels, bool ok) {
+    void built(int index, const QString &file, QVector<QByteArray> levels, bool ok,
+               unsigned char alpha = TextureAlpha::Unknown) {
         QMutexLocker lock(&mutex);
         if (size_t(index) >= layers.size())
             return;
@@ -177,9 +212,22 @@ public:
             return;
         layer.levels = std::move(levels);
         layer.state = ok ? Layer::Built : Layer::Failed;
+        layer.alpha = ok ? alpha : TextureAlpha::Opaque;
         layer.inPage = false;
         if (ok)
             builtBytes += bytesOf(layer.levels);
+        builtCondition.wakeAll();
+    }
+    // A bake's layer's alpha class, waiting while another bake builds it
+    // (a bake waits only once it built its own: no two wait on each other).
+    unsigned char alphaOf(int index, const QString &file) {
+        QMutexLocker lock(&mutex);
+        while (size_t(index) < layers.size() && layers[size_t(index)].state == Layer::Building
+               && layers[size_t(index)].file == file)
+            builtCondition.wait(&mutex);
+        if (size_t(index) >= layers.size() || layers[size_t(index)].file != file)
+            return TextureAlpha::Unknown;
+        return layers[size_t(index)].alpha;
     }
     // Main thread: the layer's levels for its page, once (a failed one
     // gets the grey layer); empty when it is not built yet or already in.
@@ -279,6 +327,7 @@ private:
         return sum;
     }
     mutable QMutex mutex;
+    QWaitCondition builtCondition;
     QHash<QString, int> byFile;
     std::vector<Layer> layers;
     std::vector<int> unused;
@@ -299,45 +348,72 @@ Layers &nightLayers() {
     return l;
 }
 
-// A texture file's layer levels: read as TexLib's loaders read it, decoded,
-// scaled to the layer (a non-square texture stretched: its coordinates are
-// 0 to 1 either way), mipmapped down to 4 x 4, BC3.
-bool buildLayer(const QString &file, QVector<QByteArray> &levels) {
-    QImage image;
+// A texture file's layer levels and alpha class: its RGBA levels as the GPU
+// takes them for shapes by the user's mipmap settings
+// (core.rendering.shapeTextures.*, Texture::shapeRgbaLevels: level 0, then
+// the file's mipmaps, ours or improved ones), each of the layer's levels from
+// the first whose longer side is within it, stretched square (a non-square
+// or small texture's coordinates are 0 to 1 either way); BC3, those under
+// 4 x 4 as one block. Far cells then sample the levels their objects do.
+bool buildLayer(const QString &file, QVector<QByteArray> &levels, unsigned char &alpha) {
+    alpha = TextureAlpha::Unknown;
+    Texture texture(file);
     QString error;
     const QString suffix = QFileInfo(file).suffix().toLower();
     if (suffix == QLatin1String("dds")) {
-        DdsImageInfo info;
-        if (!DdsLib::loadImage(file, image, info, error))
+        if (!DdsLib::load(file, texture, DdsReadOptions(), error))
             return false;
     } else if (suffix == QLatin1String("ace")) {
-        Texture texture(file);
         AceLoadOptions options;
         options.cpuPixels = true;
-        options.stageMipmaps = false;
-        if (!AceLib::load(file, texture, options, error) || !texture.decodeToCpu() || texture.imageData == nullptr)
+        options.stageMipmaps = true;
+        if (!AceLib::load(file, texture, options, error))
             return false;
-        const QImage::Format format = texture.bytesPerPixel == 4 ? QImage::Format_RGBA8888 : QImage::Format_RGB888;
-        image = QImage(texture.imageData, texture.width, texture.height, texture.width * texture.bytesPerPixel,
-                       format).copy();
-    } else if (!image.load(file)) {
-        return false;
+    } else {
+        QImage image;
+        if (!image.load(file) || image.isNull())
+            return false;
+        image = image.convertToFormat(QImage::Format_RGBA8888);
+        texture.width = image.width();
+        texture.height = image.height();
+        texture.bytesPerPixel = 4;
+        texture.bpp = 32;
+        texture.type = 0x1908; // GL_RGBA
+        texture.imageSize = image.width() * image.height() * 4;
+        texture.imageData = new unsigned char[size_t(texture.imageSize)];
+        for (int y = 0; y < image.height(); ++y)
+            std::memcpy(texture.imageData + qsizetype(y) * image.width() * 4, image.constScanLine(y),
+                        size_t(image.width()) * 4);
+        texture.editable = true;
+        texture.classifyAlpha();
     }
-    if (image.isNull())
+    QVector<QByteArray> rgba;
+    if (texture.width <= 0 || texture.height <= 0 || !texture.shapeRgbaLevels(rgba) || rgba.isEmpty())
         return false;
-    image = image.convertToFormat(QImage::Format_RGBA8888)
-                    .scaled(LayerSide, LayerSide, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-    // Every level to 1 x 1; those under 4 x 4 one block of the level
-    // stretched to 4 x 4.
+    alpha = texture.alphaClass.load();
+    std::vector<int> widths, heights;
+    for (int k = 0, w = texture.width, h = texture.height; k < rgba.size(); ++k) {
+        widths.push_back(w);
+        heights.push_back(h);
+        w = std::max(1, w / 2);
+        h = std::max(1, h / 2);
+    }
     for (int side = LayerSide; side >= 1; side /= 2) {
-        const QImage block = side >= 4 ? image : image.scaled(4, 4, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+        int k = 0;
+        while (k + 1 < rgba.size() && std::max(widths[size_t(k)], heights[size_t(k)]) > side)
+            ++k;
+        if (rgba[k].size() < qsizetype(widths[size_t(k)]) * heights[size_t(k)] * 4)
+            return false;
+        const QImage level(reinterpret_cast<const uchar *>(rgba[k].constData()), widths[size_t(k)],
+                           heights[size_t(k)], widths[size_t(k)] * 4, QImage::Format_RGBA8888);
+        const int block = std::max(side, 4);
+        const QImage square = level.width() == block && level.height() == block
+                ? level : level.scaled(block, block, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         QByteArray blocks;
-        if (!DxtCodec::encode(block.constBits(), block.sizeInBytes(), block.width(), block.height(), 4,
+        if (!DxtCodec::encode(square.constBits(), square.sizeInBytes(), square.width(), square.height(), 4,
                               DxtCodec::Format::Dxt5, true, blocks, error))
             return false;
         levels.push_back(blocks);
-        if (side > 1)
-            image = image.scaled(side / 2, side / 2, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     }
     return true;
 }
@@ -348,8 +424,11 @@ bool buildLayer(const QString &file, QVector<QByteArray> &levels) {
 // past a budget.
 class Shapes {
 public:
-    std::shared_ptr<const ComplexShape::BakeShape> get(const QString &file, const QString &textures) {
-        const QString key = file + QLatin1Char('\n') + textures;
+    // At the level drawn at levelDistance with this LOD bias (0: the last).
+    std::shared_ptr<const ComplexShape::BakeShape> get(const QString &file, const QString &textures,
+                                                       float levelDistance, int lodBias) {
+        const QString key = file + QLatin1Char('\n') + textures + QLatin1Char('\n') + QString::number(levelDistance)
+                + QLatin1Char('\n') + QString::number(lodBias);
         {
             QMutexLocker lock(&mutex);
             auto found = shapes.find(key);
@@ -359,7 +438,7 @@ public:
             }
         }
         auto shape = std::make_shared<ComplexShape::BakeShape>();
-        if (!ComplexShape::readBakeShape(file, textures, -1, *shape))
+        if (!ComplexShape::readBakeShape(file, textures, -1, *shape, levelDistance, lodBias))
             shape.reset();
         QMutexLocker lock(&mutex);
         Entry &entry = shapes[key];
@@ -425,6 +504,10 @@ struct Input {
     std::vector<ObjectInput> objects;
     // Left out on the main thread, by reason (stats).
     int animated = 0, procedural = 0, repainted = 0, kinds = 0, editing = 0;
+    // The main thread's settings: the level's distance (0 the last) and the
+    // LOD bias; core.rendering.blendedParts (RenderItem::drawSurface).
+    float levelDistance = 0.0f;
+    int lodBias = 0, blendedParts = 1;
 };
 
 struct Output {
@@ -439,12 +522,17 @@ struct Output {
     // layer): page, night page, first vertex, vertices.
     struct Range { int page, nightPage, first, count; };
     std::vector<Range> ranges;
-    // Which of the input's objects it holds (the rest stay drawn as before).
+    // Which of the input's objects it holds (the rest stay drawn as before):
+    // Baked, and Translucent when one of its blended parts stays blended
+    // (its texture partly transparent: the main view's blended mode).
+    enum { Baked = 1, Translucent = 2 };
     std::vector<unsigned char> bakedObjects;
     float box[6] = {0, 0, 0, 0, 0, 0};
     int baked = 0, unreadable = 0, notS = 0, displays = 0, emitters = 0, clocks = 0;
     int triangles = 0, vegetationTriangles = 0, blendedTriangles = 0, nightTriangles = 0, newLayers = 0,
         failedLayers = 0;
+    // Objects baked at a level before their last (levelDistance).
+    int notLast = 0;
     double ms = 0.0, layerMs = 0.0;
 };
 
@@ -460,9 +548,15 @@ void releaseLayers(const Output &out) {
 // cell program reads it from the vertex, StandardFog.fs): by its normals
 // (light materials -7 and above), as foliage (-9, -10: unlit, vegetation),
 // unlit, unlit at half brightness (-12), self-lit (-8: its texture its own
-// night texture, at all hours), self-lit at half bright's strength (-11).
-enum LightKind { KindLit = 0, KindFoliage, KindUnlit, KindHalf, KindSelfLit, KindSelfLitHalf };
+// night texture, at all hours), self-lit at half bright's strength (-11); lit
+// with MSTS specular 25 (-6) and 750 (-7, MstsMaterials::specularPower).
+enum LightKind { KindLit = 0, KindFoliage, KindUnlit, KindHalf, KindSelfLit, KindSelfLitHalf, KindSpecular25,
+                 KindSpecular750 };
 int kindOf(int light) {
+    if (light == -6)
+        return KindSpecular25;
+    if (light == -7)
+        return KindSpecular750;
     if (light >= -7)
         return KindLit;
     if (light == -9 || light == -10)
@@ -475,12 +569,28 @@ int kindOf(int light) {
 }
 
 // The vertex's layer and surface: layer * 4 + surface (0 opaque, 1
-// alpha-tested at 0.51, 2 blended: alpha-tested at 0.9, as the shadow
-// casters, renderer task 49's rules). Exact in a float.
-float codeOf(int layer, ComplexShape::TrianglePart::Surface surface) {
-    const int code = surface == ComplexShape::TrianglePart::Surface::Opaque ? 0
-            : surface == ComplexShape::TrianglePart::Surface::AlphaTest ? 1 : 2;
+// alpha-tested at 0.51, 2 blended: cut at the view's alpha, the secondary
+// views' 0.9 as the shadow casters, renderer task 49's rules). Exact in a
+// float.
+enum SurfaceCode { CodeOpaque = 0, CodeAlphaTest = 1, CodeBlended = 2 };
+float codeOf(int layer, int code) {
     return float(layer * 4 + code);
+}
+int surfaceCodeOf(ComplexShape::TrianglePart::Surface surface) {
+    return surface == ComplexShape::TrianglePart::Surface::Opaque ? CodeOpaque
+            : surface == ComplexShape::TrianglePart::Surface::AlphaTest ? CodeAlphaTest : CodeBlended;
+}
+// A blended part's surface by its texture's alpha, as its packets draw it
+// (RenderItem::drawSurface, core.rendering.blendedParts): no transparent
+// texels opaque, binary alpha alpha-tested (2 and up), else blended.
+int blendedCodeOf(unsigned char alpha, int blendedParts) {
+    if (blendedParts == 0)
+        return CodeBlended;
+    if (alpha == TextureAlpha::Opaque)
+        return CodeOpaque;
+    if (alpha == TextureAlpha::Binary && blendedParts >= 2)
+        return CodeAlphaTest;
+    return CodeBlended;
 }
 
 // The vertex's light kind and night layer (in its night page, -1 none):
@@ -508,6 +618,17 @@ void bake(const Input &input, Output &out) {
     const int nightPerPage = std::max(1, nightPageLayers.load());
     // Vertices by page and night page, joined at the end.
     std::map<std::pair<int, int>, std::vector<float>> byPage;
+    // Blended parts, their surface set once their layer's alpha is known:
+    // their page's vertices from first, how many, their layer (its index in
+    // its page, and its file) and object.
+    struct BlendedPart {
+        std::pair<int, int> page;
+        size_t first, vertices;
+        int inPage, layer;
+        QString file;
+        size_t object;
+    };
+    std::vector<BlendedPart> blended;
     out.bakedObjects.assign(input.objects.size(), 0);
     for (size_t o = 0; o < input.objects.size(); ++o) {
         const ObjectInput &object = input.objects[o];
@@ -516,7 +637,7 @@ void bake(const Input &input, Output &out) {
             out.notS++;
             continue;
         }
-        const auto shape = shapes().get(object.shape, object.textures);
+        const auto shape = shapes().get(object.shape, object.textures, input.levelDistance, input.lodBias);
         if (!shape) {
             out.unreadable++;
             continue;
@@ -525,7 +646,9 @@ void bake(const Input &input, Output &out) {
         if (shape->emitters) { out.emitters++; continue; }
         if (shape->clock) { out.clocks++; continue; }
         out.baked++;
-        out.bakedObjects[o] = 1;
+        out.bakedObjects[o] = Output::Baked;
+        if (shape->level < shape->levels - 1)
+            out.notLast++;
         const float *m = object.matrix;
         for (const ComplexShape::BakePart &part : shape->parts) {
             int layer = -1;
@@ -558,7 +681,7 @@ void bake(const Input &input, Output &out) {
             const int page = layer / perPage;
             const int nightPage = nightLayer >= 0 ? nightLayer / nightPerPage : -1;
             std::vector<float> &into = byPage[{page, nightPage}];
-            const float code = codeOf(layer % perPage, part.surface);
+            const float code = codeOf(layer % perPage, surfaceCodeOf(part.surface));
             const float nightCode = nightCodeOf(nightLayer >= 0 ? nightLayer % nightPerPage : -1, kindOf(part.light));
             const size_t vertices = part.vertices.size() / 8;
             out.triangles += int(vertices / 3);
@@ -567,7 +690,7 @@ void bake(const Input &input, Output &out) {
             if (part.vegetation)
                 out.vegetationTriangles += int(vertices / 3);
             if (part.surface == ComplexShape::TrianglePart::Surface::Blended)
-                out.blendedTriangles += int(vertices / 3);
+                blended.push_back({{page, nightPage}, into.size(), vertices, layer % perPage, layer, file, o});
             for (size_t v = 0; v < vertices; ++v) {
                 const float *s = part.vertices.data() + v * 8;
                 float p[3], n[3];
@@ -590,6 +713,32 @@ void bake(const Input &input, Output &out) {
             }
         }
     }
+    // The layers this bake was first to ask for, then the blended parts'
+    // surfaces by their textures' alpha (another bake's layer waited for).
+    QElapsedTimer layerTimer;
+    layerTimer.start();
+    for (const auto &c : claimed) {
+        QVector<QByteArray> levels;
+        unsigned char alpha = TextureAlpha::Unknown;
+        const bool ok = !c.second.isEmpty() && buildLayer(c.second, levels, alpha);
+        if (!ok)
+            out.failedLayers++;
+        layers().built(c.first, c.second, std::move(levels), ok, alpha);
+    }
+    out.newLayers = int(claimed.size());
+    out.layerMs = layerTimer.nsecsElapsed() / 1e6;
+    for (const BlendedPart &part : blended) {
+        const int code = blendedCodeOf(layers().alphaOf(part.layer, part.file), input.blendedParts);
+        if (code == CodeBlended) {
+            out.blendedTriangles += int(part.vertices / 3);
+            out.bakedObjects[part.object] |= Output::Translucent;
+            continue;
+        }
+        std::vector<float> &vertices = byPage[part.page];
+        const float value = codeOf(part.inPage, code);
+        for (size_t v = 0; v < part.vertices; ++v)
+            vertices[part.first + v * VertexFloats + 8] = value;
+    }
     // Parts without a night layer drawn with a page's that has: one item a
     // page, mostly.
     for (auto it = byPage.begin(); it != byPage.end();) {
@@ -611,18 +760,6 @@ void bake(const Input &input, Output &out) {
     }
     out.layers = std::move(layerSet);
     out.nightLayers = std::move(nightSet);
-    // The layers this bake was first to ask for.
-    QElapsedTimer layerTimer;
-    layerTimer.start();
-    for (const auto &c : claimed) {
-        QVector<QByteArray> levels;
-        const bool ok = !c.second.isEmpty() && buildLayer(c.second, levels);
-        if (!ok)
-            out.failedLayers++;
-        layers().built(c.first, c.second, std::move(levels), ok);
-    }
-    out.newLayers = int(claimed.size());
-    out.layerMs = layerTimer.nsecsElapsed() / 1e6;
     out.ms = timer.nsecsElapsed() / 1e6;
 }
 
@@ -651,6 +788,10 @@ struct Cell {
     qint64 editedUntil = 0;
     // Within the near radius: not drawn, its objects drawn instead.
     bool nearNow = false;
+    // Drawn by the main view in place of its objects (TSRE_CELL_MAIN);
+    // within the secondary views' reach (pushed for them).
+    bool mainFar = false;
+    bool inViews = true;
 };
 
 struct Totals {
@@ -690,6 +831,18 @@ struct State {
     int pendingMost = 0;
     // This frame's main-thread time so far (frame, then push).
     double frameMs = 0.0;
+    // The LOD bias the cells were baked with (another bakes them again).
+    int lodBias = 0;
+    bool lodBiasSet = false;
+    // The last look for cells to bake: the camera's place then (tile and
+    // metres), frames since; again after a move, a while, or a cell let go.
+    int scanTileX = 0, scanTileZ = 0;
+    float scanX = 0.0f, scanZ = 0.0f;
+    int framesSinceScan = 1 << 20;
+    bool rescan = true;
+    // WorldObj::modifications when the cells' objects were last looked at
+    // for edits (every object only after one).
+    quint64 modificationsSeen = ~quint64(0);
 };
 
 State &state() {
@@ -739,13 +892,41 @@ bool eligible(WorldObj *object, Input &input) {
     return true;
 }
 
+// How far the main view draws objects (TSRE_OBJECT_DISTANCE within the far
+// plane).
+float objectDistance() {
+    return switches().objectDistance > 0.0f ? std::min(switches().objectDistance, Game::objectLod) : Game::objectLod;
+}
+
 float reach() {
     if (switches().reach > 0.0f)
         return switches().reach;
-    return std::max(Game::environmentMapObjectDistance, WaterDistance) + float(switches().size);
+    float views = std::max(Game::environmentMapObjectDistance, WaterDistance);
+    // The main view's cells as far as it draws objects.
+    if (switches().mainDistance > 0.0f)
+        views = std::max(views, objectDistance());
+    return views + float(switches().size);
 }
 
-void startBake(Tile &tile, int i, int j, std::unordered_map<qint64, Cell> &cells) {
+// A tile's objects by the cell they lie in (its matrix, as it is drawn):
+// one pass a tile for all its cells' bakes.
+std::vector<std::vector<WorldObj *>> objectsByCell(Tile &tile) {
+    const int size = switches().size;
+    const int count = cellsPerTile();
+    std::vector<std::vector<WorldObj *>> byCell(size_t(count * count));
+    for (auto &entry : tile.obiekty) {
+        WorldObj *object = entry.second;
+        if (object == nullptr || !object->loaded)
+            continue;
+        const int ci = std::clamp(int(std::floor((object->matrix[12] + 1024.0f) / size)), 0, count - 1);
+        const int cj = std::clamp(int(std::floor((object->matrix[14] + 1024.0f) / size)), 0, count - 1);
+        byCell[size_t(ci * count + cj)].push_back(object);
+    }
+    return byCell;
+}
+
+void startBake(Tile &tile, int i, int j, const std::vector<WorldObj *> &objects,
+               std::unordered_map<qint64, Cell> &cells) {
     const int size = switches().size;
     auto input = std::make_shared<Input>();
     input->tileX = tile.x;
@@ -753,6 +934,9 @@ void startBake(Tile &tile, int i, int j, std::unordered_map<qint64, Cell> &cells
     input->i = i;
     input->j = j;
     input->key = keyOf(tile.x, tile.z, i, j);
+    input->levelDistance = switches().levelDistance;
+    input->lodBias = ShapeLod::lodBias();
+    input->blendedParts = Game::blendedParts;
     Cell &cell = cells[input->key];
     State &state0 = state();
     input->serial = ++state0.serials;
@@ -765,16 +949,8 @@ void startBake(Tile &tile, int i, int j, std::unordered_map<qint64, Cell> &cells
     cell.j = j;
     const float originX = -1024.0f + (float(i) + 0.5f) * size;
     const float originZ = -1024.0f + (float(j) + 0.5f) * size;
-    const int count = cellsPerTile();
-    for (auto &entry : tile.obiekty) {
-        WorldObj *object = entry.second;
-        if (object == nullptr || !object->loaded)
-            continue;
-        // Its cell by its place in the tile (its matrix, as it is drawn).
-        const int ci = std::clamp(int(std::floor((object->matrix[12] + 1024.0f) / size)), 0, count - 1);
-        const int cj = std::clamp(int(std::floor((object->matrix[14] + 1024.0f) / size)), 0, count - 1);
-        if (ci != i || cj != j)
-            continue;
+    const QString textures = ContentPath::normalize(Game::root + "/ROUTES/" + Game::route + "/TEXTURES");
+    for (WorldObj *object : objects) {
         const int editingBefore = input->editing;
         if (!eligible(object, *input)) {
             // Baked again a second after its last edit.
@@ -784,7 +960,7 @@ void startBake(Tile &tile, int i, int j, std::unordered_map<qint64, Cell> &cells
         }
         ObjectInput in;
         in.shape = ContentPath::normalize(QString(object->resPath + "/" + object->fileName).replace('\\', '/'));
-        in.textures = ContentPath::normalize(Game::root + "/ROUTES/" + Game::route + "/TEXTURES");
+        in.textures = textures;
         std::copy(object->matrix, object->matrix + 16, in.matrix);
         in.matrix[12] -= originX;
         in.matrix[14] -= originZ;
@@ -813,8 +989,11 @@ void startBake(Tile &tile, int i, int j, std::unordered_map<qint64, Cell> &cells
 }
 
 void freeCell(Cell &cell) {
-    for (WorldObj *object : cell.objects)
+    for (WorldObj *object : cell.objects) {
         object->cellBaked = false;
+        object->cellFar = 0;
+    }
+    cell.mainFar = false;
     for (RenderItem *item : cell.items)
         Renderer::retirePacket(item);
     cell.items.clear();
@@ -867,9 +1046,15 @@ void setUp(State &s) {
             fill.second->push_back(blocks);
         }
     }
-    qInfo().noquote() << QString("World cells: %1 m, %2 layers a page, %3 night layers a page, %4")
+    qInfo().noquote() << QString("World cells: %1 m, %2 layers a page, %3 night layers a page, %4; shapes at the "
+                                 "level drawn at %5 m; the main view: %6")
                          .arg(switches().size).arg(pageLayers.load()).arg(nightPageLayers.load())
-                         .arg(s.drawable ? "drawn by the secondary views" : "baked, not drawn");
+                         .arg(s.drawable ? "drawn by the secondary views" : "baked, not drawn")
+                         .arg(switches().levelDistance, 0, 'f', 0)
+                         .arg(switches().mainDistance <= 0.0f ? QString("objects")
+                              : QString("cells beyond %1 m, blended parts %2").arg(switches().mainDistance, 0, 'f', 0)
+                                    .arg(switches().mainBlendedCut > 1.0f ? QString("by their objects")
+                                         : QString("cut at %1").arg(switches().mainBlendedCut)));
 }
 
 // A baked cell drawn: its mesh, an item per page (and night page), its
@@ -938,6 +1123,12 @@ void frame(Route &route, const float *playerT, const float *playerW) {
     mainClock.start();
     State &s = state();
     setUp(s);
+    // Baked again with another LOD bias (their levels).
+    const int bias = ShapeLod::lodBias();
+    if (s.lodBiasSet && bias != s.lodBias && switches().levelDistance > 0.0f)
+        clear();
+    s.lodBias = bias;
+    s.lodBiasSet = true;
     const int size = switches().size;
     const float within = reach();
     const float freeBeyond = within + 2.0f * size;
@@ -952,26 +1143,45 @@ void frame(Route &route, const float *playerT, const float *playerW) {
         const float dz = std::max({z0 - playerW[2], 0.0f, playerW[2] - (z0 + size)});
         return std::sqrt(dx * dx + dz * dz);
     };
-    // Bakes asked for: loaded tiles' cells in reach, nearest first.
-    const int tiles = int(std::ceil(within / 2048.0f)) + 1;
+    // Bakes asked for: loaded tiles' cells in reach, nearest first; looked
+    // for after the camera moved 32 m, every 15 frames (tiles loading) and
+    // after a cell was let go.
+    const float movedX = float(cameraTileX - s.scanTileX) * 2048.0f + playerW[0] - s.scanX;
+    const float movedZ = float(cameraTileZ - s.scanTileZ) * 2048.0f + playerW[2] - s.scanZ;
     std::vector<std::tuple<float, Tile *, int, int>> wanted;
-    for (int dx = -tiles; dx <= tiles; ++dx)
-        for (int dz = -tiles; dz <= tiles; ++dz) {
-            Tile *tile = route.tile.value((cameraTileX + dx) * 10000 + cameraTileZ + dz, nullptr);
-            if (tile == nullptr || tile->loaded != 1)
-                continue;
-            for (int i = 0; i < count; ++i)
-                for (int j = 0; j < count; ++j) {
-                    const float distance = distanceTo(tile->x, tile->z, i, j);
-                    if (distance > within || s.cells.count(keyOf(tile->x, tile->z, i, j)) != 0)
-                        continue;
-                    wanted.emplace_back(distance, tile, i, j);
-                }
+    if (s.rescan || ++s.framesSinceScan >= 15 || movedX * movedX + movedZ * movedZ > 32.0f * 32.0f) {
+        s.rescan = false;
+        s.framesSinceScan = 0;
+        s.scanTileX = cameraTileX;
+        s.scanTileZ = cameraTileZ;
+        s.scanX = playerW[0];
+        s.scanZ = playerW[2];
+        const int tiles = int(std::ceil(within / 2048.0f)) + 1;
+        for (int dx = -tiles; dx <= tiles; ++dx)
+            for (int dz = -tiles; dz <= tiles; ++dz) {
+                Tile *tile = route.tile.value((cameraTileX + dx) * 10000 + cameraTileZ + dz, nullptr);
+                if (tile == nullptr || tile->loaded != 1)
+                    continue;
+                for (int i = 0; i < count; ++i)
+                    for (int j = 0; j < count; ++j) {
+                        const float distance = distanceTo(tile->x, tile->z, i, j);
+                        if (distance > within || s.cells.count(keyOf(tile->x, tile->z, i, j)) != 0)
+                            continue;
+                        wanted.emplace_back(distance, tile, i, j);
+                    }
+            }
+        std::sort(wanted.begin(), wanted.end(),
+                  [](const auto &a, const auto &b) { return std::get<0>(a) < std::get<0>(b); });
+        std::unordered_map<Tile *, std::vector<std::vector<WorldObj *>>> byTile;
+        for (const auto &w : wanted) {
+            Tile *tile = std::get<1>(w);
+            auto found = byTile.find(tile);
+            if (found == byTile.end())
+                found = byTile.emplace(tile, objectsByCell(*tile)).first;
+            startBake(*tile, std::get<2>(w), std::get<3>(w),
+                      found->second[size_t(std::get<2>(w) * count + std::get<3>(w))], s.cells);
         }
-    std::sort(wanted.begin(), wanted.end(),
-              [](const auto &a, const auto &b) { return std::get<0>(a) < std::get<0>(b); });
-    for (const auto &w : wanted)
-        startBake(*std::get<1>(w), std::get<2>(w), std::get<3>(w), s.cells);
+    }
     // Night layers built while night textures are wanted (the sun under 20
     // degrees, task 35), on the bakes' workers, in eights.
     if (s.drawable && NightTextures::frame().wanted) {
@@ -984,8 +1194,9 @@ void frame(Route &route, const float *playerT, const float *playerW) {
                     QElapsedTimer timer;
                     timer.start();
                     QVector<QByteArray> levels;
-                    const bool ok = buildLayer(layer.second, levels);
-                    nightLayers().built(layer.first, layer.second, std::move(levels), ok);
+                    unsigned char alpha = TextureAlpha::Unknown;
+                    const bool ok = buildLayer(layer.second, levels, alpha);
+                    nightLayers().built(layer.first, layer.second, std::move(levels), ok, alpha);
                     Totals &t = state().totals;
                     (ok ? t.nightBuilt : t.nightFailed)++;
                     t.nightNs += timer.nsecsElapsed();
@@ -1019,7 +1230,8 @@ void frame(Route &route, const float *playerT, const float *playerW) {
             qInfo().noquote() << QString("World cell %1 %2 [%3,%4] baked: %5 of %6 objects (left out %7 not S files, "
                                          "%8 unreadable, %9 with displays, %10 emitters, %11 clocks), %12 triangles "
                                          "(%13 vegetation, %14 blended, %21 with night textures), %15 MB, %16 layers "
-                                         "(%17 new, %18 failed), %22 night layers, %19 ms on the worker (layers %20 ms)")
+                                         "(%17 new, %18 failed), %22 night layers, %19 ms on the worker (layers %20 ms); "
+                                         "%23 objects at a level before their last")
                                  .arg(cell.tileX).arg(-cell.tileZ).arg(cell.i).arg(cell.j).arg(out->baked)
                                  .arg(cell.objects.size()).arg(out->notS).arg(out->unreadable).arg(out->displays)
                                  .arg(out->emitters).arg(out->clocks).arg(out->triangles)
@@ -1027,7 +1239,7 @@ void frame(Route &route, const float *playerT, const float *playerW) {
                                  .arg(out->vertices.size() * 4 / 1048576.0, 0, 'f', 2).arg(out->layers.size())
                                  .arg(out->newLayers).arg(out->failedLayers).arg(out->ms, 0, 'f', 1)
                                  .arg(out->layerMs, 0, 'f', 1).arg(out->nightTriangles)
-                                 .arg(out->nightLayers.size());
+                                 .arg(out->nightLayers.size()).arg(out->notLast);
         cell.output = std::move(out);
         cell.state = Cell::Baked;
     }
@@ -1110,11 +1322,15 @@ void frame(Route &route, const float *playerT, const float *playerW) {
     // Changed cells baked again: an object of one moved, edited or gone
     // (WorldObj::changedAt, Tile::deleteObject), or one left out while it
     // was edited settled; their objects drawn as before meanwhile.
+    // Their objects looked at only after an edit somewhere (thousands of
+    // objects within the main view's cells).
     const qint64 now = WorldObj::clock();
+    const bool edited = WorldObj::modifications != s.modificationsSeen;
+    s.modificationsSeen = WorldObj::modifications;
     for (auto &entry : s.cells) {
         Cell &cell = entry.second;
         bool changed = cell.editedUntil > 0 && now >= cell.editedUntil;
-        for (size_t o = 0; !changed && o < cell.objects.size(); ++o)
+        for (size_t o = 0; edited && !changed && o < cell.objects.size(); ++o)
             changed = !cell.objects[o]->loaded || cell.objects[o]->changedAt > cell.bakedAt;
         if (changed)
             s.changed.push_back(entry.first);
@@ -1125,6 +1341,7 @@ void frame(Route &route, const float *playerT, const float *playerW) {
             continue;
         freeCell(found->second);
         s.cells.erase(found);
+        s.rescan = true;
     }
     s.changed.clear();
     // The near radius: cells nearer than it not drawn, their objects drawn.
@@ -1141,12 +1358,47 @@ void frame(Route &route, const float *playerT, const float *playerW) {
                 if (cell.output->bakedObjects[o])
                     cell.objects[o]->cellBaked = !nearCamera;
         }
+    // The main view's (TSRE_CELL_MAIN): the ready cells whose square lies
+    // beyond its distance, drawn there in place of their objects, which
+    // the gather then leaves out (Tile::pushRenderItems: their lights
+    // alone, or their partly transparent blended parts alone when their
+    // objects draw them). Decided before the gather, as the cells are
+    // pushed after it.
+    if (switches().mainDistance > 0.0f) {
+        const bool blendedByObjects = switches().mainBlendedCut > 1.0f;
+        const bool nightWanted = s.drawable && NightTextures::frame().wanted;
+        // Not a cell wholly past the object distance (baked ahead of the
+        // camera only).
+        const float mainFarthest = objectDistance();
+        const float viewsReach = std::max(Game::environmentMapObjectDistance, WaterDistance) + float(size);
+        for (auto &entry : s.cells) {
+            Cell &cell = entry.second;
+            const float distance = distanceTo(cell.tileX, cell.tileZ, cell.i, cell.j);
+            cell.inViews = distance <= viewsReach;
+            // By night only with its night layers in (its objects show
+            // their night textures meanwhile).
+            const bool far = cell.state == Cell::Ready && cell.output && !cell.items.empty() && !cell.nearNow
+                    && distance >= switches().mainDistance && distance < mainFarthest
+                    && (!nightWanted || cell.nightShown || cell.output->nightLayers.empty());
+            if (far == cell.mainFar)
+                continue;
+            cell.mainFar = far;
+            for (size_t o = 0; o < cell.objects.size() && o < cell.output->bakedObjects.size(); ++o) {
+                const unsigned char baked = cell.output->bakedObjects[o];
+                if (baked & Output::Baked)
+                    cell.objects[o]->cellFar = !far ? 0
+                            : (blendedByObjects && (baked & Output::Translucent)) ? WorldObj::CellFarBlended
+                                                                                   : WorldObj::CellFarLights;
+            }
+        }
+    }
     // Far cells freed.
     for (auto it = s.cells.begin(); it != s.cells.end();) {
         Cell &cell = it->second;
         if (cell.state != Cell::Baking && distanceTo(cell.tileX, cell.tileZ, cell.i, cell.j) > freeBeyond) {
             freeCell(cell);
             it = s.cells.erase(it);
+            s.rescan = true;
         } else {
             ++it;
         }
@@ -1229,7 +1481,7 @@ void frame(Route &route, const float *playerT, const float *playerW) {
         FrameLog::add(FrameLog::CellsMs, ms);
 }
 
-void push(RenderQueue &queue, const float *playerT) {
+void push(RenderQueue &queue, const float *playerT, const float *playerW, const float *target) {
     State &s = state();
     if (!switches().on || !s.drawable)
         return;
@@ -1237,16 +1489,30 @@ void push(RenderQueue &queue, const float *playerT) {
     mainClock.start();
     const int size = switches().size;
     const int cameraTileX = int(playerT[0]), cameraTileZ = int(playerT[1]);
-    queue.setViewsOnly(true);
+    // The camera's direction on the ground: the main view's far cells behind
+    // it left out (no other view reaches them).
+    float forward[2] = {target[0] - playerW[0], target[2] - playerW[2]};
+    const float forwardLength = std::sqrt(forward[0] * forward[0] + forward[1] * forward[1]);
+    if (forwardLength > 1e-4f) {
+        forward[0] /= forwardLength;
+        forward[1] /= forwardLength;
+    }
+    const float cellRadius = 0.7072f * float(size);
     queue.setShadowCasting(false);
     for (auto &entry : s.cells) {
         Cell &cell = entry.second;
-        if (cell.state != Cell::Ready || cell.items.empty() || cell.nearNow)
+        if (cell.state != Cell::Ready || cell.items.empty() || cell.nearNow || (!cell.mainFar && !cell.inViews))
             continue;
+        const float x = float(cell.tileX - cameraTileX) * 2048.0f - 1024.0f + (float(cell.i) + 0.5f) * size;
+        const float z = float(cell.tileZ - cameraTileZ) * 2048.0f - 1024.0f + (float(cell.j) + 0.5f) * size;
+        if (!cell.inViews && forwardLength > 1e-4f
+                && (x - playerW[0]) * forward[0] + (z - playerW[2]) * forward[1] < -cellRadius)
+            continue;
+        // The main view's too beyond its distance (never a shadow map's:
+        // QueueRenderer leaves cells out of casters).
+        queue.setViewsOnly(!cell.mainFar);
         queue.pushTransform();
-        Mat4::translate(queue.transform(), queue.transform(),
-                        float(cell.tileX - cameraTileX) * 2048.0f - 1024.0f + (float(cell.i) + 0.5f) * size, 0.0f,
-                        float(cell.tileZ - cameraTileZ) * 2048.0f - 1024.0f + (float(cell.j) + 0.5f) * size);
+        Mat4::translate(queue.transform(), queue.transform(), x, 0.0f, z);
         for (RenderItem *item : cell.items)
             queue.submit(item);
         queue.popTransform();
@@ -1265,6 +1531,10 @@ bool baked(const WorldObj &object) {
     return object.cellBaked;
 }
 
+float blendedCut(bool secondaryView) {
+    return secondaryView ? ViewsBlendedCut : switches().mainBlendedCut;
+}
+
 void changed(int tileX, int tileZ, const float *position) {
     if (!switches().on || position == nullptr)
         return;
@@ -1277,6 +1547,7 @@ void changed(int tileX, int tileZ, const float *position) {
 
 void clear() {
     State &s = state();
+    s.rescan = true;
     {
         QMutexLocker lock(&s.doneMutex);
         s.generation++;
@@ -1338,6 +1609,13 @@ Report report() {
     }
     r.pages = int(s.pages.size());
     r.nightPages = int(s.nightPages.size());
+    for (const auto &entry : s.cells) {
+        if (!entry.second.mainFar)
+            continue;
+        r.mainCells++;
+        for (unsigned char baked : entry.second.output->bakedObjects)
+            r.mainObjects += (baked & Output::Baked) ? 1 : 0;
+    }
     r.bakes = s.serials;
     return r;
 }

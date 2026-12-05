@@ -250,6 +250,11 @@ public:
     void setCellBaked(bool baked) { currentCellBaked = baked; }
     bool cellBaked() const { return currentCellBaked; }
     void setViewsOnly(bool only) { currentViewsOnly = only; }
+    // Following submissions drawn in the main view only as far as they are
+    // partly transparent blended parts (RenderItem::drawSurface): an object
+    // whose cell the main view draws, its blended parts drawn by it
+    // (TSRE_CELL_BLENDED=object). A new frame turns it off.
+    void setBlendedOnly(bool only) { currentBlendedOnly = only; }
     // Blended packets submitted after it sorted this much farther (metres,
     // back to front): a MaSzyna car's low-poly interior seen from outside,
     // its glass behind the car's own whatever their pivots (the user,
@@ -290,6 +295,7 @@ protected:
     bool currentViewerInside = false;
     bool currentCellBaked = false;
     bool currentViewsOnly = false;
+    bool currentBlendedOnly = false;
     float currentBlendedBehind = 0.0f;
     std::vector<std::array<float, 3>> waitingShapes;
 

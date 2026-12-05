@@ -29,6 +29,7 @@
 #include <tsre/Game.h>
 #include <settings/SettingsAccess.h>
 #include "RhiAnisotropy.h"
+#include <tsre/world/WorldCells.h>
 #include <tsre/math3d/GLMatrix.h>
 #include <tsre/ogl/GLUU.h>
 #include <tsre/renderer/Mesh.h>
@@ -933,6 +934,9 @@ void RhiRenderer::writeItemUniforms(RhiProgram *program, RenderItem *item, quint
         setFloatAt(program, members, UniformAlphaTest, cut);
         setFloatAt(program, members, UniformShadowAlphaDrop, drop);
     }
+    // A world cell's blended parts cut at the view's alpha (renderer task 55).
+    if (item->material.cell)
+        setFloatAt(program, members, UniformAlphaTest, WorldCells::blendedCut(secondaryView));
     program->setAt(members[UniformSelectionId], &selectionId, 4);
     const QVector3D remap = item->terrain.textureRemap;
     setVecAt(program, members, UniformTerrainTextureRemap, remap.x(), remap.y(), remap.z());

@@ -32,7 +32,7 @@ uniform vec3 shadowNormalOffset;
 uniform vec3 shadowLightDirection;
 #ifdef TSRE_CELL
 // A world cell's (renderer task 55): lit by its normals when its light kind
-// (cellNight) is 0; set at the start of main.
+// (cellNight) is 0, 6 or 7; set at the start of main.
 float enableNormals;
 #else
 uniform float enableNormals;
@@ -113,7 +113,8 @@ out vec3 vLightPosition;
 
 void main() {
 #ifdef TSRE_CELL
-    enableNormals = mod(floor(cellNight + 0.5), 8.0) < 0.5 ? 1.0 : 0.0;
+    float cellKind = mod(floor(cellNight + 0.5), 8.0);
+    enableNormals = cellKind < 0.5 || cellKind > 5.5 ? 1.0 : 0.0;
     vCellNight = cellNight;
 #endif
     // QRhi has no packed 2_10_10_10 vertex format: the paged terrain normal

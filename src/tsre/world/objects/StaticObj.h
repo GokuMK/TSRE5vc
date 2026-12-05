@@ -50,6 +50,7 @@ public:
     void loadingFixes();
     ErrorMessage* checkForErrors();
     void pushRenderItems(RenderQueue &queue, float lod, float posx, float posz, float* playerW, float* target, float fov, quint32 selectionId);
+    void pushCellLights(RenderQueue &queue, float lod, float posx, float posz, float* playerW) override;
     bool castsShadows() override;
     void updateSim(float deltaTime);
     void pushContextMenuActions(QMenu *menu);

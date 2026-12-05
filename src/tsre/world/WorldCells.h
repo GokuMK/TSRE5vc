@@ -41,9 +41,16 @@ int cellSize();
 // margin), baked ones made (their meshes and layers uploaded within a
 // budget), far ones freed.
 void frame(Route &route, const float *playerT, const float *playerW);
-// The ready cells pushed for the views that draw cells (not the main view
-// nor the shadow maps).
-void push(RenderQueue &queue, const float *playerT);
+// The ready cells pushed for the views that draw cells (not the shadow
+// maps): the secondary views, and the main view those beyond its distance
+// (TSRE_CELL_MAIN). Before Tile::pushRenderItems: frame() marks the objects
+// those cells draw (WorldObj::cellFar).
+// The camera's place and the point it looks at (metres in its tile): far
+// cells wholly behind it are left out.
+void push(RenderQueue &queue, const float *playerT, const float *playerW, const float *target);
+// The alpha a view cuts cells' blended parts at: the secondary views 0.9,
+// the main view TSRE_CELL_BLENDED's (above 1: none, their objects draw them).
+float blendedCut(bool secondaryView);
 // Whether an object is drawn by its ready cell in the views that draw
 // cells (Tile::pushRenderItems marks its instances).
 bool baked(const WorldObj &object);
@@ -66,6 +73,8 @@ struct Report {
     int items = 0, cellsWithItems = 0, pages = 0, nightPages = 0;
     // Bakes asked for so far (a rebake counts again).
     quint64 bakes = 0;
+    // Ready cells the main view draws (TSRE_CELL_MAIN), their objects.
+    int mainCells = 0, mainObjects = 0;
 };
 Report report();
 // Tests: cells made drawable without a renderer (meshes and items, no

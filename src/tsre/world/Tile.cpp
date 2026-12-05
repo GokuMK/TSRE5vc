@@ -1166,6 +1166,18 @@ void Tile::pushRenderItems(RenderQueue &queue, float* playerT, float* playerW, f
             //console.log(this.x);
             lod = (float) sqrt(lodx * lodx + lodz * lodz);
             if (lod < objectFar || obj->isInternalLodControl()) {
+                // Its shape drawn by its world cell in the main view too
+                // (renderer task 55, TSRE_CELL_MAIN): its lights alone, or
+                // its partly transparent blended parts as well. Picking
+                // draws every object.
+                const bool cellFar = obj->cellFar != WorldObj::CellFarNone
+                        && renderMode != RenderQueue::RENDER_SELECTION;
+                if (cellFar && obj->cellFar == WorldObj::CellFarLights) {
+                    queue.pushTransform();
+                    obj->pushCellLights(queue, lod, lodx, lodz, playerW);
+                    queue.popTransform();
+                    return;
+                }
                 queue.pushTransform();
                 //obiekty[i]->render(gluu, lod, x-playerT[0]*2048, z-playerT[1]*2048);
                 if (renderMode == RenderQueue::RENDER_SELECTION) {
@@ -1185,7 +1197,9 @@ void Tile::pushRenderItems(RenderQueue &queue, float* playerT, float* playerW, f
                 // Drawn by its ready world cell in the views that draw
                 // cells (renderer task 55).
                 queue.setCellBaked(obj->cellBaked);
+                queue.setBlendedOnly(cellFar);
                 obj->pushRenderItems(queue, lod, lodx, lodz, playerW, target, fov, selectionId);
+                queue.setBlendedOnly(false);
                 queue.setCellBaked(false);
                 queue.setShadowCasting(true);
                 queue.setShadowDynamic(false);

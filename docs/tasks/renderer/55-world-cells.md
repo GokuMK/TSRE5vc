@@ -8,8 +8,12 @@ one. Off by default (`TSRE_CELLS=1`). Results under "Built and measured";
 not merged into main. Night textures and the light kind in the vertex
 built 2026-12-05 (283b6461, the user's choice "A", "10th float"); stage
 two's upper bound measured (both below "Left, and found"). Baked objects
-gathered all round again (2026-12-05, the user: "go back to 300"). The
-design and the user's answers follow.
+gathered all round again (2026-12-05, the user: "go back to 300"). Stage
+two's prototype built and measured 2026-12-05/06 (the user's go: "if all
+clear, build the prototype"): the main view draws cells beyond 1,024 m
+(`TSRE_CELL_MAIN`), 1.35 ms less a frame route wide; levels at a distance
+left (below "Stage two prototype"). The design and the user's answers
+follow.
 
 Related: [task 40](40-cpu-frame-cost.md) (the processor's frame at
 Prudnik; its part 4 noted static batches per cell), [task 52](52-ride-stutter.md)
@@ -384,8 +388,8 @@ Lost beyond 1,024 m unless stage two keeps them:
 The change at 1,024 m, as the user's settings make objects (as for mips):
 
 - Texture mips by `core.rendering.shapeTextures.mipmapSource` (and
-  mipmaps on or off); anisotropic filtering, which the cells' sampler
-  does not have.
+  mipmaps on or off); anisotropic filtering (the cells' sampler had it
+  already: `RhiRenderer::sampler(true, false)`; this line was wrong).
 - The level: objects from 1 to about 1.5 km may still draw a level before
   their last (and `core.rendering.lodBias` moves them): a far cell bakes
   the level its objects draw at its distance, by bands, not the last.
@@ -448,6 +452,158 @@ every other object (`WorldObj::gatherDirectionDistance`: the cube's object
 distance all round while the cube is on, else 150 m); `gatherDistance` and
 `TSRE_CELL_GATHER_ALL_ROUND` taken out. The three maps above see what they
 saw without cells.
+
+## Stage two prototype: the main view's cells beyond 1,024 m (built 2026-12-05)
+
+The user's go (2026-12-05): "Ok, if al clear, build the prototype", with
+the level drawn at 1,025 m in every cell ("we could consider putting in
+cache LOD at 1025 ... shouldnt be measurable difference"), blended parts
+by a switch decided in images, objects whose levels end before 1 km
+(interiors) later. Off by default (`TSRE_CELLS=1 TSRE_CELL_MAIN=1024`).
+
+### What is built
+
+- **The main view's cells** (`TSRE_CELL_MAIN=<m>`): ready cells whose
+  square lies beyond the distance and starts within the object distance
+  are drawn by the main view in place of their objects. Cells are baked as
+  far as the main view draws objects (`objectLodDistance`,
+  `TSRE_OBJECT_DISTANCE`) and a cell. Decided in `WorldCells::frame`, now
+  called before the gather (`Route::pushRenderItems`); the cells pushed
+  after it, not views-only for the main view (no caster list takes a cell:
+  `QueueRenderer`'s casters leave `material.cell` out). Such an object
+  (`WorldObj::cellFar`) gives out only its lights and their discs
+  (`StaticObj::pushCellLights`, `ComplexShape::pushLightsAndDiscs`);
+  picking draws every object. By night a far cell is drawn only once its
+  night layers are in.
+- **Levels**: shapes baked at the level drawn at `TSRE_CELL_LEVEL_DISTANCE`
+  (default the main distance and a metre, else 1,025 m; 0 the last), by
+  `ShapeLod::levelAtDistance` (`level()`'s rule, the LOD bias given); all
+  baked again when the bias changes.
+- **Layers by the user's mipmaps**: from the objects' own chain
+  (`Texture::shapeRgbaLevels`: `core.rendering.shapeTextures.mipmaps` and
+  `mipmapSource`, as `applyShapeMipmaps`), each layer level from the first
+  chain level whose longer side fits, stretched square.
+- **Blended parts** by their texture's alpha at bake, as
+  `RenderItem::drawSurface` takes it (no transparent texels: opaque;
+  binary: alpha-tested at 0.51 with `blendedParts` 2 and up); a bake waits
+  for another bake's layer once its own are built. The partly transparent
+  rest: the secondary views cut at 0.9; the main view by
+  `TSRE_CELL_BLENDED`: `object` (the default: their objects give out only
+  those parts, `RenderQueue::setBlendedOnly`) or `cut[:alpha]` (0.9). The
+  cut is the item's `alphaTest`.
+- **MSTS specular** in cells: light kinds 6 and 7 (-6, -7).
+- **Per frame**: objects looked at for edits only after one
+  (`WorldObj::modifications`); cells to bake looked for after a 32 m move,
+  every 15 frames or a cell let go; a tile's objects bucketed once for its
+  cells' bakes; cells no view reaches not pushed, far cells wholly behind
+  the camera not either.
+
+### Measured (null backend, back to back, one binary)
+
+The freight station (`~/world-cells/freight-main.json`, 1,500 frames, the
+last 200; `~/world-cells/step7`), ms:
+
+| | paint | gather | main view | cells' own | main view's draws |
+| --- | --- | --- | --- | --- | --- |
+| cells for the secondary views | 15.28-15.38 | 7.39-7.90 | 9.82-10.22 | 0.04-0.11 | 7,821 |
+| and the main view's beyond 1,024 m | 13.38-13.70 | 6.62-6.87 | 7.96-8.53 | 0.17 | 6,751 |
+| the same, blended parts cut at 0.5 | 13.38-13.57 | 6.59-6.74 | 7.80-8.26 | 0.17 | 6,693 |
+
+The cells' own time was 0.40 ms before the per-frame changes above. The
+upper bound (no objects past 1,024 m) was 3.4 to 5.8 ms and 6,122 draws:
+procedural track, objects not baked and the cells' own draws make the rest.
+
+The Zabrze ride (moving frames, two pairs): paint 22.84 to 22.34 and 22.75
+to 20.48 ms; gather 4.69 to 4.11 and 4.61 to 4.02; the main view 11.18 to
+10.50 and 11.05 to 9.62; draws 10,512 to 9,111.
+
+Route wide (`~/world-cells/route-stations.json`: the stations of
+`memory-jumps.json`, 5 m above the ground, three headings each, the last
+200 of 300 frames; A B B A, `~/world-cells/step8`). The first heading of
+each station was placed before its ground loaded (underground) and is left
+out; Zabrze's views did not match between runs; Bedzin's height is in
+doubt. Paint (ms) and the main view's draws:
+
+| station | paint | change | draws |
+| --- | --- | --- | --- |
+| Prudnik | 8.00 to 7.62 | -0.39 | 2,980 to 2,796 |
+| Nysa | 7.66 to 7.65 | 0.00 | 2,256 to 2,198 |
+| Glucholazy | 5.55 to 5.53 | 0.00 | 1,622 to 1,580 |
+| Opole Gl. | 14.97 to 12.83 | -2.15 | 5,849 to 4,773 |
+| Kedzierzyn-Kozle | 12.02 to 10.94 | -1.07 | 3,577 to 3,241 |
+| Gliwice | 12.37 to 10.60 | -1.77 | 4,555 to 3,843 |
+| Katowice | 11.75 to 9.74 | -2.01 | 5,414 to 4,428 |
+| Sosnowiec Gl. | 15.25 to 12.96 | -2.28 | 4,283 to 3,618 |
+| Bedzin | 15.08 to 12.74 | -2.34 | 3,945 to 3,338 |
+| Myslowice | 12.01 to 10.89 | -1.12 | 4,006 to 3,249 |
+| route (31 views) | 11.58 to 10.23 | -1.35 | 3,852 to 3,308 |
+
+Route wide the gather 7.32 to 6.09 ms, the main view 5.70 to 4.37, the cube
+2.45 to 2.15, the shadows 0.93 to 0.83; the cells' own 0.03 to 0.19. Small
+towns in fields gain nothing, cities 2 ms and more.
+
+The freight station's cells to 3 km: 549 cells, 157 MB of meshes, 802
+layers, all drawn 2.7 s after the start (24 s on lavapipe). The level at
+1,025 m against the last in the secondary views' cells: 456,061 against
+428,257 triangles (+6.5 %), 52.2 against 49.0 MB, 34 of 2,064 objects at a
+level before their last; the cube's time the same. Layers from the
+objects' chain: about 6 to 9 ms each.
+
+The first frame spends 520 to 540 ms (210 with the secondary views' 756 m)
+in `TrackObj::useProceduralShape`, which `eligible()` calls for every track
+object in reach; inside the start's frame of 2 s either way. No object came
+out procedural there (`proceduralMode=Enabled`). A review (read only):
+`OrtsTrackProfileCatalog::selectionNames` rebuilt for every object (a
+quadratic case-insensitive dedup and a sort of 118 profile ids, an
+estimated 0.15-0.45 ms) and unread in Enabled and Superelevation without a
+template; the filters' 28 patterns matched for every object of a shape
+file; the catalog's load inside the first call. Fixes without a change of
+behaviour: an early return after the filter when there is no template and
+the mode is not Forced, the names cached in the catalog, the filter's
+answer cached by shape file, the catalog loaded with the route. Not done:
+the user's word, here or as a tracks task.
+
+### Images (`~/world-cells/images/stage2`)
+
+The freight station 40 m up, four headings, slightly down (lavapipe,
+captures in `build/renderer-horizon/PRUDNIK/h-*`): objects only against the
+main view's cells, blended parts by objects, cut at 0.5 and at 0.9. 48 to
+62 dB against objects only; the differences only in the horizon band (the
+cells' objects, `diff-object-*.png`, eight times); at two times not told
+apart (`zoom-horizon-0.png`). Blended parts by objects against cut at 0.5:
+three pixels at 16 times (`diff-object-cut05-0.png`): past 1 km the cut
+does.
+
+One difference: on heading 3 a forest edge at 2 to 3 km stands higher with
+cells, over the distant terrain's band (`zoom-streak-3.png`). The level:
+with the last level (`TSRE_CELL_LEVEL_DISTANCE=0`) it is as objects draw
+it, cells only to 2,700 m change nothing (`zoom-streak-3-diag.png`; rows:
+objects, cells, cells at the last level, cells to 2,700 m). Shapes with
+levels past 1 km (191 objects within 3 km there) draw their 1,025 m level
+at 3 km in cells, their last as objects.
+
+### Left
+
+- **Levels at a distance**: a far cell's objects at the level each draws
+  at its distance (at least 1,025 m), the cell baked again once the
+  camera moved more than the nearest of its objects' level boundaries
+  (only cells holding shapes with levels past 1 km; their objects drawn
+  meanwhile). Proposed, not built.
+- Cells straddling the object distance draw their objects past it (by
+  whole cells); not seen in the images. A per-object cut in the vertex
+  shader (its place in the cell packed into the two codes' free bits)
+  would follow the objects' rule.
+- The track decision's cost (above).
+- Objects whose levels end before 1 km (`ESD_TSREDistanceLevelExtension
+  None`, `TSRE_SHAPE_LOD=2`; interiors): drawn on by cells (the user:
+  later).
+- Editor overlays and a selected object's box past the distance; far
+  objects no longer cast into the far shadow map (only with a low sun).
+- Layers from full size whatever the texture quality setting; a
+  non-square texture's levels a level off along its shorter side; without
+  shape mipmaps our levels where the GPU makes them.
+- Night: not captured yet; the Deck's GPU and memory (157 MB of meshes at
+  3 km); the OpenGL renderer draws no cells.
 
 ## The idea (the user, 2026-12-04)
 

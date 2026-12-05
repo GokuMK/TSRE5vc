@@ -244,6 +244,10 @@ public:
     virtual void setLightStrength(unsigned int stateId, int light, float strength);
     // Its lights alone, without its parts: a car's, seen from its cab.
     virtual void pushLights(RenderQueue &queue, unsigned int stateId);
+    // Its lights and their discs, without its parts: an object whose world
+    // cell draws its shape (renderer task 55). Its lights alone where the
+    // shape has no discs.
+    virtual void pushLightsAndDiscs(RenderQueue &queue, unsigned int stateId) { pushLights(queue, stateId); }
     // Its emitters (task shapes 15): its .sd's ESD_TSREEmitter blocks (S
     // shapes); none until loaded. The .sd's problems, for the messages.
     virtual const QVector<ShapeEmitters::Emitter> &emitters() const;
@@ -340,7 +344,8 @@ public:
     };
     struct BakeShape {
         std::vector<BakePart> parts;
-        int levels = 0;
+        // Its levels (the first LOD control's), the one read.
+        int levels = 0, level = 0;
         bool displays = false, emitters = false, clock = false;
         qint64 bytes() const {
             qint64 sum = 0;
@@ -349,7 +354,10 @@ public:
             return sum;
         }
     };
-    static bool readBakeShape(const QString &path, const QString &texPath, int level, BakeShape &out);
+    // levelDistance above 0 (level -1): the level its object draws at that
+    // distance (ShapeLod::levelAtDistance, with the LOD bias given).
+    static bool readBakeShape(const QString &path, const QString &texPath, int level, BakeShape &out,
+                              float levelDistance = 0.0f, int lodBias = 0);
 
     // Author messages about a shape (its .sd's mistakes: ShapeDisplays::
     // report), told once a load: true the first time `topic` asks for the

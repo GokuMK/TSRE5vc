@@ -153,6 +153,23 @@ bool pastLast(const ComplexShape &shape, int level) {
 }
 }
 
+int levelAtDistance(const float *distances, int count, float radius, float distance, int bias) {
+    if (count <= 0 || mode() == Mode::Off)
+        return 0;
+    if (forcedLevel() >= 0)
+        return std::min(forcedLevel(), count - 1);
+    if (bias >= 100)
+        return 0;
+    if (bias <= -100)
+        return count - 1;
+    // levelAt's rule for shapes without coverages.
+    const float detail = 1.0f + bias / 100.0f;
+    for (int i = 0; i < count; ++i)
+        if (distance < distances[i] * detail + radius)
+            return i;
+    return count - 1;
+}
+
 Drawing drawing(const ComplexShape &shape, const Place &place) {
     if (mode() == Mode::Off || !pastLast(shape, levelAt(shape, place, 1.0f)))
         return {};

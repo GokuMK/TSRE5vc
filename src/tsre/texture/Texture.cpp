@@ -1330,6 +1330,18 @@ static bool applyShapeMipmaps(const Texture &t, QVector<QByteArray> &levels, int
     return true;
 }
 
+bool Texture::shapeRgbaLevels(QVector<QByteArray> &levels) {
+    if (!rgbaLevels(*this, true, levels) || levels.isEmpty())
+        return false;
+    if (shapeMipmaps.load(std::memory_order_relaxed))
+        return applyShapeMipmaps(*this, levels, 0);
+    // Without, the GPU makes the levels a file lacks: ours in their place.
+    const bool cutout = !data && alphaClass.load() == TextureAlpha::Binary;
+    levels = QVector<QByteArray>{levels.first()}
+            + shapeMipChain(levels.first(), width, height, levels.mid(1), MipmapSource::File, cutout, data);
+    return true;
+}
+
 bool Texture::prepareForRhi() {
     const int blocks = RhiTextures::blocksSupportKnown();
     if (blocks < 0 || Game::renderBackend != "qrhi" || width <= 0 || height <= 0 || (bytesPerPixel != 3 && bytesPerPixel != 4))

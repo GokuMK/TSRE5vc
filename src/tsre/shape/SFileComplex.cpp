@@ -16,6 +16,7 @@
 #include <tsre/Game.h>
 #include <tsre/fileFunctions/SimisTextReader.h>
 #include <tsre/shape/ShapeLoader.h>
+#include <tsre/shape/ShapeLod.h>
 #include <tsre/shape/ShapeMetadata.h>
 #include <tsre/world/TerrainSeason.h>
 #include <tsre/texture/TexLib.h>
@@ -756,6 +757,9 @@ void SFileComplex::setLightStrength(unsigned int id, int light, float strength) 
 void SFileComplex::pushLights(RenderQueue &queue, unsigned int id) {
     drawnLights.push(queue, *this, id, 0, ShapeLights::Drawn::What::Lights);
 }
+void SFileComplex::pushLightsAndDiscs(RenderQueue &queue, unsigned int id) {
+    drawnLights.push(queue, *this, id, 0, ShapeLights::Drawn::What::LightsAndDiscs);
+}
 QStringList SFileComplex::imageNames() const {
     QStringList names;
     for (const auto &image : d->images)
@@ -934,7 +938,8 @@ bool SFileComplex::cpuTriangleParts(const QString &path, const QString &texPath,
     return true;
 }
 
-bool SFileComplex::cpuBakeShape(const QString &path, const QString &texPath, int level, BakeShape &out) {
+bool SFileComplex::cpuBakeShape(const QString &path, const QString &texPath, int level, BakeShape &out,
+                                float levelDistance, int lodBias) {
     out = BakeShape();
     SFileComplex shape(path, QFileInfo(path).fileName(), texPath);
     if (!shape.loadData() || shape.d->lods.empty() || shape.d->points.empty())
@@ -945,7 +950,19 @@ bool SFileComplex::cpuBakeShape(const QString &path, const QString &texPath, int
     out.emitters = !d.emitters.isEmpty();
     for (const Data::Matrix &matrix : d.matrices)
         out.clock = out.clock || matrix.name.contains(QLatin1String("HAND_CLOCK"), Qt::CaseInsensitive);
-    const int lodIndex = level < 0 || level >= out.levels ? out.levels - 1 : level;
+    // The level asked for, else the one drawn at levelDistance (the first
+    // LOD control's levels, as distanceLevelCount), else the last.
+    int lodIndex = level < 0 || level >= out.levels ? out.levels - 1 : level;
+    if (level < 0 && levelDistance > 0.0f) {
+        int count = 0;
+        while (count < out.levels && d.lods[size_t(count)].control == d.lods[0].control)
+            ++count;
+        std::vector<float> distances(static_cast<size_t>(count));
+        for (int i = 0; i < count; ++i)
+            distances[size_t(i)] = d.lods[size_t(i)].distance;
+        lodIndex = ShapeLod::levelAtDistance(distances.data(), count, d.size * 0.5f, levelDistance, lodBias);
+    }
+    out.level = lodIndex;
     std::vector<QMatrix4x4> matrices;
     shape.fillMatrices(lodIndex, nullptr, false, 0.0f, matrices);
     // Night textures (task 35) by image, looked up once.

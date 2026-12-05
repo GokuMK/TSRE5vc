@@ -1339,6 +1339,11 @@ void Route::pushRenderItems(RenderQueue &queue, float * playerT, float* playerW,
     const bool tilesAtOnce = Game::ignoreLoadLimits || renderMode == RenderQueue::RENDER_SELECTION;
     if (renderMode == RenderQueue::RENDER_DEFAULT)
         advanceTileLoading(playerT, tilesAtOnce);
+    // The world cells (renderer task 55): baked for the loaded tiles near
+    // the camera, made ready, and the objects marked that the ready ones
+    // draw, before the gather; the ready ones pushed after it.
+    if (renderMode == RenderQueue::RENDER_DEFAULT)
+        WorldCells::frame(*this, playerT, playerW);
     Tile *tTile;
     for (int i = mintile; i <= maxtile; i++) {
         for (int j = maxtile; j >= mintile; j--) {
@@ -1360,11 +1365,9 @@ void Route::pushRenderItems(RenderQueue &queue, float * playerT, float* playerW,
             }
         }
     }
-    // The world cells (renderer task 55): baked for the loaded tiles near
-    // the camera, the ready ones drawn by the views that draw cells.
+    // The ready world cells, for the views that draw them.
     if (renderMode == RenderQueue::RENDER_DEFAULT) {
-        WorldCells::frame(*this, playerT, playerW);
-        WorldCells::push(queue, playerT);
+        WorldCells::push(queue, playerT, playerW, target);
     }
 
     Game::ignoreLoadLimits = false;

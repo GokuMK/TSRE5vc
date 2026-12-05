@@ -217,15 +217,17 @@ void main() {
 #ifdef TSRE_CELL
     // A world cell (renderer task 55): each vertex's light kind as the
     // shapes' packets of its MSTS light material are lit
-    // (MstsMaterials::applyLight): 0 by its normals (-7 and above), 1
+    // (MstsMaterials::applyLight): 0 by its normals (-5 and above), 1
     // foliage (-9, -10: unlit, vegetation), 2 unlit, 3 unlit at half
     // brightness (-12), 4 self-lit (-8, its texture its own night texture),
-    // 5 self-lit at half bright's strength (-11); and its night layer (-1
+    // 5 self-lit at half bright's strength (-11), 6 and 7 by its normals
+    // with MSTS specular 25 (-6) and 750 (-7); and its night layer (-1
     // none).
     float cellNightCode = floor(vCellNight + 0.5);
     float cellKind = mod(cellNightCode, 8.0);
     float cellNightLayer = floor(cellNightCode / 8.0) - 1.0;
-    enableNormals = cellKind < 0.5 ? 1.0 : 0.0;
+    enableNormals = cellKind < 0.5 || cellKind > 5.5 ? 1.0 : 0.0;
+    materialSpecular = abs(cellKind - 6.0) < 0.5 ? 25.0 : (abs(cellKind - 7.0) < 0.5 ? 750.0 : 0.0);
     colorBrightness = abs(cellKind - 3.0) < 0.5 ? 0.5 : 1.0;
     materialVegetation = abs(cellKind - 1.0) < 0.5 ? 1 : 0;
     // MstsMaterials::nightStrength: 0.75 ^ 2.2 for -11.
@@ -270,11 +272,13 @@ void main() {
 #ifdef TSRE_CELL
             // A world cell (renderer task 55): the vertex's number is its
             // texture's layer * 4 + its surface (0 opaque, 1 alpha-tested at
-            // 0.51, 2 blended, cut at 0.9 as the shadow casters cut it); the
+            // 0.51, 2 blended, cut at the view's alpha: the secondary views'
+            // 0.9 as the shadow casters cut it, the main view's by
+            // TSRE_CELL_BLENDED, above 1 none: their objects draw them); the
             // cut as a packet's alpha says it.
             float cellCode = floor(vAlpha + 0.5);
             float cellSurface = mod(cellCode, 4.0);
-            float alphaIn = cellSurface < 0.5 ? 1.0 : (cellSurface < 1.5 ? -0.51 : -0.9);
+            float alphaIn = cellSurface < 0.5 ? 1.0 : (cellSurface < 1.5 ? -0.51 : -alphaTest);
             fragColor = texture(uSampler, vec3(vTextureCoord.st, floor(cellCode / 4.0)), textureLodBias);
 #else
             float alphaIn = vAlpha;

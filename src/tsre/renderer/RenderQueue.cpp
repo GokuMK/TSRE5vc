@@ -138,6 +138,7 @@ void RenderQueue::resetQueueState() {
     currentViewerInside = false;
     currentCellBaked = false;
     currentViewsOnly = false;
+    currentBlendedOnly = false;
     currentBlendedBehind = 0.0f;
     matrixStackDepth = 0;
 }
