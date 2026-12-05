@@ -421,6 +421,16 @@ Options: baked objects behind the camera submitted to their reach as
 casters only (shadows, enclosure, lamp maps), or those maps redrawn on a
 turn. Not seen in a capture yet.
 
+The 150 m was step 4's own (1460b9f7: the old distance before task 53's
+300 m all round), not the user's. Measured against all round
+(`TSRE_CELL_GATHER_ALL_ROUND=1`), cells on, back to back
+(`~/world-cells/step6`): the freight station's gather 0.4 and 0.8 ms
+less with 150 m (two pairs), the shadows 0.2 ms less, the main view and
+the paint within the noise, the same draws; the ride's gather 0.09 ms
+less (4.48 against 4.57 ms), the paint within the noise, the same draws.
+The objects it leaves out are culled by every view anyway; it saves only
+their gathering, and the maps above draw from that gather.
+
 ## The idea (the user, 2026-12-04)
 
 "After adding many rendering targets: env cube maps, reflections, mirrors,
