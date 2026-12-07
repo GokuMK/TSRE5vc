@@ -209,6 +209,12 @@ places outside the view; its setting goes (question 2: yes).
   players: asked before a login), the character by name, Connect; the
   server's route behind the menu, its run's trains and players, Drive,
   Join or Walk; Leave disconnects. Page 2 in a run: later (its key).
+- [ ] 09 [Track monitor: the driver's timetable](09-driver-timetable.md)
+  (design 2026-12-07, waiting for the user's answers): F4's second mode,
+  the Polish driver's timetable (WRJ) top to bottom, Shift+F4 its live
+  first column; a route book of the whole path (named points from
+  platforms and marker sidings by name rules, km from mileposts, line
+  speeds, times), also for the MaSzyna timetable displays.
 
 Later, not designed yet:
 - **Options** in RmlUi: pages made from the settings registry (names,
