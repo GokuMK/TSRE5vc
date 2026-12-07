@@ -1,9 +1,10 @@
 # Explore task 09 - Track monitor: the driver's timetable mode
 
-Status 2026-12-07: built on feature/explore, steps 1-5 (As built below),
-not merged: the F4 mode (shown to the user, train rows after their
-review), then the displays on the user's word ("now upgrade of those
-timetable displays?"). Part of
+Status 2026-12-07: built on feature/explore, steps 1-5 (As built below):
+the F4 mode (shown to the user, train rows after their review), then the
+displays on the user's word ("now upgrade of those timetable
+displays?"); merged into main 949cc26c the same day (the user's go). Part
+of
 the [explore set](00-task-roadmap.md); the second mode of the track
 monitor ([07](07-track-monitor.md)).
 
