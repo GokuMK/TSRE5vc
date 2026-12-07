@@ -1,8 +1,8 @@
 # Explore task 09 - Track monitor: the driver's timetable mode
 
-Status 2026-12-07: review and design, nothing built. The user answered
-the questions the same day (below); the design follows the answers. It
-waits for an explicit go. Part of
+Status 2026-12-07: the F4 mode built on feature/explore (steps 1-4, As
+built below), not merged; shown to the user. The displays (step 5) wait
+until the user has seen it (answer 4). Part of
 the [explore set](00-task-roadmap.md); the second mode of the track
 monitor ([07](07-track-monitor.md)).
 
@@ -278,6 +278,67 @@ For the guide later (the format settles first):
 4. Captures on Xvfb (CMK and PRUDNIK), shown to the user.
 5. After the user has seen it: the displays (`train.book`, the stops'
    additions, `maszyna_table.lua`), then the checks.
+
+## As built (2026-12-07, steps 1-4, feature/explore)
+- **`Sim::RouteBook`** (`src/tsre/sim/RouteBook.h/.cpp`): rows `Start`,
+  `Station`, `Stop`, `Marker`, `Speed` along every part of the path.
+  - Markers: platform or siding item pairs on one node at most
+    `MarkerLength` (2.1 m) apart; a siding by its name, a platform by its
+    station name; the same name again within 300 m is one row.
+  - Stations and stops: the longer platforms on the path's way grouped by
+    station name (spans within 2 km of each other one station); a plan's
+    stop matched by its platform item, else by its place within 300 m. A
+    station where the path's junction sections lie between the stop
+    signals around its span (without signals: within 3 km of it).
+  - Speed rows where the line speed changes (the train's limits, the
+    route's where none; a change within 1 m of a station goes into its
+    row). A `Start` row where no row lies within 200 m of the start.
+  - Km: `MilepostReading` at the row, else the distance from the start
+    (the route's units), greyed.
+  - Times: booked arrival and departure; Open Rails' `P` cells now kept
+    in the plan (`TrainPlan::passes`, station and time; not in the
+    digest) and matched by station name; else worked out: a speed profile
+    in 25 m steps (the lower of the line speed and the train's top speed,
+    the plan's acceleration and braking, zero at stops and part ends),
+    its running times scaled between booked anchors (the start time,
+    arrivals, departures, passing times), unscaled past the last.
+  - The header: the plan's number and name (else its service), origin and
+    destination (else first and last stations), the locos (ENG names),
+    mass, length, top speed.
+- **Mileposts** (`TrackNetwork`): `Projection::milepostMarks`, each
+  value's exact place: CMK puts a post every 100 m carrying the whole km,
+  so a run of equal values marks the km where the run starts (going up)
+  or ends (going down); a single post marks its own place.
+  `MilepostReading` interpolates between the nearest two marks and reads
+  up to `MilepostBeyond` (1 km) past the first or last post of the way
+  (before: whole km only, nothing before the first post).
+- **The mode** (`Explore::Monitor`, `book`): F4 Off, ORTS, Timetable,
+  Off. `explore-monitor-book.rml` with its styles in `explore.rcss`:
+  columns Km, V, Station, Time (arrival over departure, or the passing
+  time; the half-minute as a raised 5), Run (the running time from the
+  previous timed row); estimated times and km from the start greyed;
+  stations bold. The first column: the track ahead's objects as rows of
+  their own by their km (signal lamps, diverging switches, the reversal,
+  the authority's end, the train ahead), hidden with Shift+F4. The
+  window (420 dp) keeps the train's line a third from its top; rows
+  passed greyed. The book is made when the mode first shows a train and
+  kept until the train or the run changes.
+- **Not built** (from the design): the delay against the timetable,
+  " ; ph" for passenger stops, the V_L and line number columns (blank in
+  the design, left out of the layout for now).
+- **Checks**: `track-monitor` 56 (the book on hand-made track: rows in
+  order, the 20 m siding not a marker, km from mileposts and from the
+  start, passing times fitted after a booked departure, the mode's rows
+  drawn and passed). Also passed: simulation-core, -wire, -host, -ui,
+  driving, timetable-read, -trains, -commands, -commands-more, rmlui,
+  displays; EUROPE1 simulation-route and server-simulation, PRUDNIK
+  timetable-route.
+- **Live** (Xvfb): CMK (explore run, path ES_CMK1_SKI1-WWKM2, EN57):
+  exact km (65.799 Skierniewice, 61.455 podg Miedniewice, 55.073
+  Radziwillow Mazowiecki), speed rows, estimated passing times, the
+  objects column; PRUDNIK timetable PSK_2026 train 0825_TOW_Kt_Kop_Myszkow:
+  km from the start (no mileposts on its way), booked stops (Dorota
+  Posterunek 08:52/08:59), switches. Captures in ~/track-monitor/book.
 
 ## Questions
 All answered (2026-12-07, above).
