@@ -77,10 +77,13 @@ double SimulationCore::allowedSpeedOf(int train) const {
     double limit = std::min(double(in->routeSpeedLimit), double(topSpeedOf(train, now)));
     if (s.signalSpeed > 0.0f)
         limit = std::min(limit, double(s.signalSpeed));
+    // The lowest limit over its length (Open Rails: a higher limit only once
+    // its rear has passed the post; the AI's own rule).
     if (s.part >= 0 && size_t(s.part) < rt.limits.size()) {
         const std::vector<SpeedLimit> &limits = rt.limits[size_t(s.part)];
+        const double rear = s.front - rt.length;
         for (size_t k = std::min(rt.limit, limits.size()); k < limits.size() && limits[k].from <= s.front; ++k)
-            if (limits[k].to > s.front)
+            if (limits[k].to > rear)
                 limit = std::min(limit, double(limits[k].speed));
     }
     return limit;

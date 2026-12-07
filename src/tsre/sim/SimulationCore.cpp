@@ -3287,7 +3287,8 @@ void SimulationCore::takePassing(int train, size_t index) {
     rt.ways[part] = std::move(made.way);
     // Its limits from the speed posts on it (the activity's speed zones on
     // this part are not kept).
-    rt.limits[part] = SpeedLimits(rt.ways[part], *in->network, runtime[size_t(train)].passenger, {}, 0.0f, rt.parts[part].length());
+    rt.limits[part] = SpeedLimits(rt.ways[part], *in->network, runtime[size_t(train)].passenger, {}, 0.0f, rt.parts[part].length(),
+                                  PartSpeedBehind(*in->network, rt.parts[part], runtime[size_t(train)].passenger));
     rt.limit = 0;
     for (StopPlan &stop : rt.stops)
         if (size_t(stop.part) == part) {
@@ -4571,7 +4572,8 @@ void SimulationCore::reprojectPart(int train, int part) {
     if (rt.limits.size() <= size_t(part))
         rt.limits.resize(size_t(part) + 1);
     rt.limits[size_t(part)] = SpeedLimits(rt.ways[size_t(part)], *in->network, rt.passenger, {}, 0.0f,
-                                          rt.parts[size_t(part)].length());
+                                          rt.parts[size_t(part)].length(),
+                                          PartSpeedBehind(*in->network, rt.parts[size_t(part)], rt.passenger));
     rt.limit = 0;
     refreshStretches(train);
     findExits(train);

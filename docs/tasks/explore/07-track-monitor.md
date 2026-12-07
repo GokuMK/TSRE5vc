@@ -752,3 +752,40 @@ Built on `feature/explore` the same day, after the user's go.
   the loco controls, mileposts in miles (EUROPE1's units), lamps, switch
   arrows, the station's bars, the eye, the train and its arrow; Shift+F4
   Static only; F4 off and on. Screens in `~/track-monitor/live`.
+
+## After: the limit where a train starts (2026-12-07)
+A user's report (the user, 2026-12-07): "when train starts after
+speedpost, he drives with a route max speed". A side task before the
+track viewer's next mode.
+
+- **TSRE before:** a route part's limits started with none and changed
+  only at the posts on the part (`SpeedLimits`), so a post behind where a
+  train is put on the track never counted: it ran at the route's limit
+  until the first post ahead. A restricted zone it started in was missed
+  too (a zone needed both ends on the part).
+- **Open Rails** (`Train.InitializeSignals`): a train put on the track
+  scans back from its rear (`ScanRoute`, through junctions as set, no
+  length limit) to the first speed post facing it; its limit applies (a
+  resume post: none); the posts beside the train then count from rear to
+  front, a higher limit only once the rear has passed it.
+- **Now:** `TrackNetwork::walk` and `speedBehind` (the first facing post
+  walking back from a place, through junctions as `nextSignalWhere` goes;
+  a resume ends it with none; warning posts left out, as no limit;
+  within 50 km); `PartSpeedBehind` gives each route part's limit at its
+  start, `SpeedLimits` starts from it (`FinishPart`, AI passing paths,
+  `reprojectPart`). A zone with one end on a part counts when its other
+  end lies behind the part's start or past its end (20 km).
+  `allowedSpeedOf` (the monitor's Limit row, level crossings) takes the
+  lowest limit over the train's length, as the AI already did.
+- **Cost:** once per route part when the input is made (and when a part
+  is rebuilt), a short walk; nothing per step.
+- **Checks:** `track-monitor` 49 (+4: a 60 km/h post behind a trailing
+  junction gives 60 from the start, a resume behind gives the route's
+  limit, a zone begun behind gives 25, a higher post beside the train
+  applies once the rear has passed it); with the scan switched off the
+  first and the last fail (108, 100). The simulation, timetable, driving
+  and level-crossing suites pass; EUROPE1 `simulation-route` 9,
+  `server-simulation` 68, `simulation-session` 11, `timetable-route`;
+  PRUDNIK `server-simulation` 65, `simulation-session` 11,
+  `timetable-route` 3; PRUDNIK `simulation-route` fails the same 3
+  checks with the fix switched off (the network's and its activities').

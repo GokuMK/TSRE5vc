@@ -825,7 +825,7 @@ size_t SimulationInput::memory(bool withGeometry) const {
 
 std::vector<SpeedLimit> SpeedLimits(const Projection &way, const TrackNetwork &network, bool passenger,
                                     const std::vector<std::pair<double, double>> &zones, float zoneSpeed,
-                                    double partLength) {
+                                    double partLength, float startSpeed) {
     // Where the posts' limit changes (a negative speed: none).
     std::vector<std::pair<double, float>> changes;
     for (const ProjectedItem &item : way.speedPosts) {
@@ -845,7 +845,8 @@ std::vector<SpeedLimit> SpeedLimits(const Projection &way, const TrackNetwork &n
     std::sort(cuts.begin(), cuts.end());
     std::vector<SpeedLimit> limits;
     size_t change = 0;
-    float post = -1.0f;
+    // From the part's start, the limit a post behind it set.
+    float post = startSpeed;
     for (size_t k = 0; k + 1 < cuts.size(); ++k) {
         const double from = std::max(0.0, cuts[k]), to = std::min(partLength, cuts[k + 1]);
         while (change < changes.size() && changes[change].first <= from + 1e-6)
@@ -921,17 +922,72 @@ Driving DrivingOf(const std::vector<Vehicle> &vehicles) {
     return known && (force > 0.0 || power > 0.0) ? Driving::Physics : Driving::Simple;
 }
 
+namespace {
+// A route part's first and last places on the track (a node, a distance,
+// the way it runs there); false for a part off the track.
+bool partEnd(const RouteTrack &part, bool last, int &node, float &distance, bool &forward) {
+    const std::vector<RouteInterval> &intervals = part.intervals();
+    for (size_t k = 0; k < intervals.size(); ++k) {
+        const RouteInterval &interval = intervals[last ? intervals.size() - 1 - k : k];
+        if (interval.node <= 0 || std::fabs(interval.to - interval.from) < 1e-4f)
+            continue;
+        node = interval.node;
+        distance = last ? interval.to : interval.from;
+        forward = interval.forward();
+        return true;
+    }
+    return false;
+}
+
+// A place on the track within reach of a part's end along the track:
+// behind its start (`beyond` false) or past its end.
+bool placeNear(const TrackNetwork &network, const RouteTrack &part, bool beyond, int node, float distance) {
+    int n = -1;
+    float d = 0.0f;
+    bool forward = true;
+    if (!partEnd(part, beyond, n, d, forward))
+        return false;
+    bool found = false;
+    network.walk(n, d, beyond ? forward : !forward, 20000.0, [&](int at, float from, float to, bool) {
+        found = at == node && distance >= std::min(from, to) - 0.05f && distance <= std::max(from, to) + 0.05f;
+        return found;
+    });
+    return found;
+}
+}
+
+float PartSpeedBehind(const TrackNetwork &network, const RouteTrack &part, bool passenger) {
+    int node = -1;
+    float distance = 0.0f;
+    bool forward = true;
+    return partEnd(part, false, node, distance, forward) ? network.speedBehind(node, distance, forward, passenger)
+                                                        : -1.0f;
+}
+
 void FinishPart(const SimulationInput &input, const TrainPlan &plan, const RouteTrack &part, Projection &way,
                 std::vector<SpeedLimit> &limits) {
     way = input.network->project(part);
-    // The zones whose both ends this part passes.
+    // The zones this part passes: both their ends on it; or one, the other
+    // behind its start (the train starts in the zone) or past its end (it
+    // reverses or ends in it), as Open Rails finds a zone's posts.
     std::vector<std::pair<double, double>> passed;
     for (const SimulationInput::Zone &zone : input.zones) {
         double a = 0.0, b = 0.0;
-        if (part.find(zone.node[0], zone.distance[0], a) && part.find(zone.node[1], zone.distance[1], b))
+        const bool first = part.find(zone.node[0], zone.distance[0], a);
+        const bool second = part.find(zone.node[1], zone.distance[1], b);
+        if (first && second) {
             passed.push_back({std::min(a, b), std::max(a, b)});
+        } else if (first != second) {
+            const double at = first ? a : b;
+            const int other = first ? 1 : 0;
+            if (placeNear(*input.network, part, false, zone.node[other], zone.distance[other]))
+                passed.push_back({0.0, at});
+            else if (placeNear(*input.network, part, true, zone.node[other], zone.distance[other]))
+                passed.push_back({at, part.length()});
+        }
     }
-    limits = SpeedLimits(way, *input.network, plan.passenger, passed, input.restrictedSpeed, part.length());
+    limits = SpeedLimits(way, *input.network, plan.passenger, passed, input.restrictedSpeed, part.length(),
+                         PartSpeedBehind(*input.network, part, plan.passenger));
 }
 
 namespace {
