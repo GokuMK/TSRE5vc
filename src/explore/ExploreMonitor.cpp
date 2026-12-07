@@ -104,6 +104,9 @@ struct BookRowModel {
     float y = 0.0f;
     float h = 0.0f;
     Rml::String cls, km, speed, name, arrive, depart, pass, run, icon;
+    // A train row's (the train's details across the row): its locos (in
+    // `name`) and its figures.
+    Rml::String figures;
     bool arriveHalf = false, departHalf = false, passHalf = false;
 };
 
@@ -297,7 +300,7 @@ struct Monitor::Data {
     double shownPosition = -1e18;
     const Sim::TrackAhead *shownBookAhead = nullptr;
     bool shownBookStatic = false;
-    Rml::String mBookTitle, mBookRelation, mBookTrain;
+    Rml::String mBookTitle, mBookRelation;
     Rml::Vector<BookRowModel> mBookRows;
     float mBookMarker = 0.0f, mBookScroll = 0.0f;
 
@@ -423,9 +426,15 @@ struct Monitor::Data {
             BookRowModel row;
         };
         std::vector<Line> lines;
-        // The rows of the book.
+        // The rows of the book. A train row is passed once the train is
+        // past the next one (its details hold until then).
+        size_t trainNow = b.rows.size();
+        for (size_t k = 0; k < b.rows.size(); ++k)
+            if (b.rows[k].kind == Sim::BookRow::Train && b.rows[k].fromStart < position - 1.0)
+                trainNow = k;
         double lastTime = -1.0;
-        for (const Sim::BookRow &r : b.rows) {
+        for (size_t k = 0; k < b.rows.size(); ++k) {
+            const Sim::BookRow &r = b.rows[k];
             Line line;
             line.g = r.fromStart;
             BookRowModel &m = line.row;
@@ -436,6 +445,29 @@ struct Monitor::Data {
             case Sim::BookRow::Stop: cls = "stop"; line.h = 26.0f; break;
             case Sim::BookRow::Marker: cls = "marker"; line.h = 22.0f; break;
             case Sim::BookRow::Speed: cls = "speed"; line.h = 18.0f; break;
+            case Sim::BookRow::Train: cls = "train"; line.h = 22.0f; break;
+            }
+            if (r.kind == Sim::BookRow::Train) {
+                // Across the row: the locos (a second line for a long
+                // list, as its width holds about 40 letters), then mass,
+                // length and top speed.
+                const QString locos = r.consist.locos.join(", ");
+                if (locos.size() > 40)
+                    line.h = 34.0f;
+                QStringList figures;
+                if (r.consist.mass > 0.0)
+                    figures << locale.toString(std::round(r.consist.mass / 1000.0), 'f', 0) + " t";
+                if (r.consist.length > 0.0)
+                    figures << locale.toString(std::round(r.consist.length), 'f', 0) + " m";
+                if (r.consist.topSpeed > 0.0f)
+                    figures << Sim::AheadSpeedText(r.consist.topSpeed, metric) + (metric ? " km/h" : " mph");
+                if (trainNow < b.rows.size() && k < trainNow)
+                    cls += " passed";
+                m.cls = rml(cls);
+                m.name = rml(locos);
+                m.figures = rml(figures.join(QString(" ") + QChar(0x00B7) + QString(" ")));
+                lines.push_back(line);
+                continue;
             }
             if (!r.kmFromPosts)
                 cls += " km-start";
@@ -539,16 +571,6 @@ struct Monitor::Data {
         mBookTitle = rml((b.number + " " + b.name.toUpper()).trimmed());
         mBookRelation = rml(b.origin.isEmpty() && b.destination.isEmpty() ? QString()
                                                                          : b.origin + " - " + b.destination);
-        QStringList consist;
-        if (!b.locos.isEmpty())
-            consist << b.locos.join(", ");
-        if (b.mass > 0.0)
-            consist << locale.toString(std::round(b.mass / 1000.0), 'f', 0) + " t";
-        if (b.length > 0.0)
-            consist << locale.toString(std::round(b.length), 'f', 0) + " m";
-        if (b.topSpeed > 0.0f)
-            consist << Sim::AheadSpeedText(b.topSpeed, metric) + (metric ? " km/h" : " mph");
-        mBookTrain = rml(consist.join("  "));
         mStatic = staticOnly;
         mMode = mode >= 0 ? rml(modes().value(mode)) : Rml::String();
         if (handle)
@@ -590,6 +612,7 @@ Monitor::Monitor(Rml::Context &context) : d(new Data(context)) {
         row.RegisterMember("pass", &BookRowModel::pass);
         row.RegisterMember("run", &BookRowModel::run);
         row.RegisterMember("icon", &BookRowModel::icon);
+        row.RegisterMember("figures", &BookRowModel::figures);
         row.RegisterMember("arrive_half", &BookRowModel::arriveHalf);
         row.RegisterMember("depart_half", &BookRowModel::departHalf);
         row.RegisterMember("pass_half", &BookRowModel::passHalf);
@@ -617,7 +640,6 @@ Monitor::Monitor(Rml::Context &context) : d(new Data(context)) {
     constructor.Bind("ahead", &d->mAhead);
     constructor.Bind("book_title", &d->mBookTitle);
     constructor.Bind("book_relation", &d->mBookRelation);
-    constructor.Bind("book_train", &d->mBookTrain);
     constructor.Bind("book_rows", &d->mBookRows);
     constructor.Bind("book_marker", &d->mBookMarker);
     constructor.Bind("book_scroll", &d->mBookScroll);
@@ -778,13 +800,13 @@ QString Monitor::value(const QString &name) const {
             out << QString::fromStdString(row.cls).section(' ', 0, 0) + ":" + QString::fromStdString(row.km) + ":"
                     + QString::fromStdString(row.speed) + ":" + QString::fromStdString(row.name) + ":"
                     + QString::fromStdString(row.arrive) + "/" + QString::fromStdString(row.depart) + "/"
-                    + QString::fromStdString(row.pass);
+                    + QString::fromStdString(row.pass)
+                    + (row.figures.empty() ? QString() : ":" + QString::fromStdString(row.figures));
         return out.join(" | ");
     }
     if (name == "book_marker") return QString::number(double(d->mBookMarker), 'f', 1);
     if (name == "book_scroll") return QString::number(double(d->mBookScroll), 'f', 1);
     if (name == "book_title") return QString::fromStdString(d->mBookTitle);
-    if (name == "book_train") return QString::fromStdString(d->mBookTrain);
     return QString();
 }
 

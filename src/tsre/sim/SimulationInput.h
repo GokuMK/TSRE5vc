@@ -413,6 +413,13 @@ struct TrainPlan {
     std::vector<ShuntRange> shunting;
 };
 
+// Open Rails' choices (TTTrain.GetUnitsToDetach) on cars listed from one end
+// (the front): how many a `$detach` or `$transfer` portion takes, at that
+// end or the other. Power is an engine or a tender; a unit a car; `units`
+// from that end, -n from the other. (SimulationCore.cpp; the driver's
+// timetable reads it too.)
+size_t UnitsOf(const std::vector<Vehicle> &cars, TrainPlan::Detach::Portion portion, int units, bool &atFront);
+
 // Task 10: a train's shunting ranges from its commands. An Open Rails
 // timetable's: from its last stop on when its run ends coupling (`$attach`,
 // `$pickup`, `$transfer`), up to its first stop when it is formed of cars

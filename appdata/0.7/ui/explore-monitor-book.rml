@@ -10,10 +10,12 @@
      off, Shift+F4 hides its first column (the track ahead's objects:
      Static only). Its data model "monitor" is TSRE's
      (src/explore/ExploreMonitor.cpp): `book_rows`, each with its place
-     (y, h in dp), classes (start, station, stop, marker, speed, object;
-     passed, km-start, estimated) and texts (km, speed, name, arrive,
-     depart, pass, run; icon); the train's place (`book_marker`) and the
-     window's scroll (`book_scroll`); the header. Another country's
+     (y, h in dp), classes (start, station, stop, marker, speed, train,
+     object; passed, km-start, estimated) and texts (km, speed, name,
+     arrive, depart, pass, run; icon; a train row's locos in name, its
+     mass, length and top speed in figures); the train's place
+     (`book_marker`) and the window's scroll (`book_scroll`); the header
+     (number, relation). Another country's
      layout is another document reading the same model. -->
 <body class="page" data-model="monitor">
     <div id="book" class="panel">
@@ -21,7 +23,6 @@
         <div id="book-head">
             <div id="book-number">{{book_title}}</div>
             <div id="book-relation">{{book_relation}}</div>
-            <div id="book-train">{{book_train}}</div>
         </div>
         <div class="panel-separator"></div>
         <div id="book-columns">
@@ -47,6 +48,7 @@
                     <span class="bk-depart" data-if="row.depart != ''">{{row.depart}}<span class="bk-half" data-if="row.depart_half">5</span></span>
                     <span class="bk-pass" data-if="row.pass != ''">{{row.pass}}<span class="bk-half" data-if="row.pass_half">5</span></span>
                     <span class="bk-run">{{row.run}}</span>
+                    <span class="bk-figures" data-if="row.figures != ''">{{row.figures}}</span>
                 </div>
             </div>
             <div id="book-marker" data-style-top="(book_marker - book_scroll) + 'dp'"><div class="bk-marker-train"></div></div>

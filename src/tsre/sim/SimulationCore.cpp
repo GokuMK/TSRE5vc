@@ -4581,11 +4581,6 @@ void SimulationCore::reprojectPart(int train, int part) {
         findSpots(train, part);
 }
 
-namespace {
-
-// Open Rails' choices (TTTrain.GetUnitsToDetach) on cars listed from one end
-// (the front): how many, at that end or the other. Power is an engine or a
-// tender; a unit a car; `units` from that end, -n from the other.
 size_t UnitsOf(const std::vector<Vehicle> &cars, TrainPlan::Detach::Portion portion, int units, bool &atFront) {
     using Portion = TrainPlan::Detach::Portion;
     const size_t n = cars.size();
@@ -4643,6 +4638,8 @@ size_t UnitsOf(const std::vector<Vehicle> &cars, TrainPlan::Detach::Portion port
     }
     return 0;
 }
+
+namespace {
 
 // A track (intervals end to end) without its first `fromStart` and last
 // `fromEnd` metres.

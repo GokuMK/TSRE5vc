@@ -420,14 +420,99 @@ RouteBook MakeRouteBook(const SimulationInput &in, int train, TDB &tdb) {
             if (plan.fields[TrainFields::Destination].isEmpty())
                 book.destination = row.name;
         }
-    for (const Vehicle &vehicle : plan.vehicles) {
-        book.mass += vehicle.definition ? vehicle.mass() : 0.0;
-        if (vehicle.definition && vehicle.type() >= 4)
-            book.locos << (!vehicle.definition->engName.isEmpty() ? vehicle.definition->engName
-                                                                   : QFileInfo(vehicle.file).completeBaseName());
+
+    // The train's details: as it starts (after its `$detach` as it
+    // starts), then after each stop where its timetable cuts cars off. The
+    // cars kept as the plan lists them; the core's portion rule on them
+    // from the front (turned on every other part: each part after a
+    // reversal).
+    std::vector<Vehicle> cars = plan.vehicles;
+    const auto cutOff = [&](const TrainPlan::Detach &what, int part) {
+        std::vector<Vehicle> front = cars;
+        if (part % 2 == 1)
+            std::reverse(front.begin(), front.end());
+        const size_t n = front.size();
+        if (n < 2)
+            return false;
+        bool atFront = true;
+        size_t count = UnitsOf(front, what.portion, what.units, atFront);
+        if (what.portion == TrainPlan::Detach::Portion::Units)
+            count = std::min(count, n - 1);
+        if (count == 0 || count >= n)
+            return false;
+        if (atFront)
+            front.erase(front.begin(), front.begin() + long(count));
+        else
+            front.erase(front.end() - long(count), front.end());
+        if (part % 2 == 1)
+            std::reverse(front.begin(), front.end());
+        cars = front;
+        return true;
+    };
+    const auto details = [&](int part) {
+        std::vector<Vehicle> front = cars;
+        if (part % 2 == 1)
+            std::reverse(front.begin(), front.end());
+        BookTrain t;
+        QString last;
+        int repeated = 0;
+        const auto flush = [&]() {
+            if (!last.isEmpty())
+                t.locos << (repeated > 1 ? last + QString(" ") + QChar(0x00D7) + QString::number(repeated) : last);
+        };
+        for (const Vehicle &vehicle : front) {
+            t.mass += vehicle.definition ? vehicle.mass() : 0.0;
+            t.length += vehicle.definition ? vehicle.length() : 0.0;
+            if (!vehicle.definition || vehicle.type() < 4)
+                continue;
+            const QString name = !vehicle.definition->engName.isEmpty() ? vehicle.definition->engName
+                                                                          : QFileInfo(vehicle.file).completeBaseName();
+            if (name == last) {
+                ++repeated;
+                continue;
+            }
+            flush();
+            last = name;
+            repeated = 1;
+        }
+        flush();
+        // The plan's length where the cars are its own (the consist's
+        // couplers counted as the run counts them).
+        if (cars.size() == plan.vehicles.size())
+            t.length = plan.length;
+        t.topSpeed = float(top);
+        return t;
+    };
+    for (const TrainPlan::Detach &what : plan.detaches)
+        if (what.where == TrainPlan::Detach::Where::Start)
+            cutOff(what, 0);
+    const auto trainRow = [&](const BookRow &at) {
+        BookRow row;
+        row.kind = BookRow::Train;
+        row.part = at.part;
+        row.at = at.at;
+        row.fromStart = at.fromStart;
+        row.km = at.km;
+        row.kmFromPosts = at.kmFromPosts;
+        row.speed = at.speed;
+        row.consist = details(at.part);
+        return row;
+    };
+    if (!book.rows.empty())
+        book.rows.insert(book.rows.begin(), trainRow(book.rows.front()));
+    for (size_t k = 0; k < book.rows.size(); ++k) {
+        const BookRow &row = book.rows[k];
+        if (row.kind == BookRow::Train || row.stop < 0)
+            continue;
+        bool cut = false;
+        for (const TrainPlan::Detach &what : plan.detaches)
+            if (what.where == TrainPlan::Detach::Where::Stop && what.stop == row.stop)
+                cut = cutOff(what, row.part) || cut;
+        if (cut) {
+            book.rows.insert(book.rows.begin() + long(k) + 1, trainRow(row));
+            ++k;
+        }
     }
-    book.length = plan.length;
-    book.topSpeed = float(top);
     return book;
 }
 

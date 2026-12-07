@@ -303,8 +303,15 @@ For the guide later (the format settles first):
     its running times scaled between booked anchors (the start time,
     arrivals, departures, passing times), unscaled past the last.
   - The header: the plan's number and name (else its service), origin and
-    destination (else first and last stations), the locos (ENG names),
-    mass, length, top speed.
+    destination (else first and last stations).
+  - Train rows (the user, 2026-12-07: no train line in the header, a row
+    across the table where the train's details change): one where the
+    run starts (after its `$detach` as it starts), one after each stop
+    where its timetable cuts cars off (`$detach` at a stop, the core's
+    portion rule `UnitsOf`, the cars turned on every other part); the
+    locos (ENG names from the front, a repeated name once with its count:
+    `SM42 ×2`), mass, length, top speed. Not yet: changes the run makes
+    alone (the player's coupling, an activity's pickups).
 - **Mileposts** (`TrackNetwork`): `Projection::milepostMarks`, each
   value's exact place: CMK puts a post every 100 m carrying the whole km,
   so a run of equal values marks the km where the run starts (going up)
@@ -317,7 +324,9 @@ For the guide later (the format settles first):
   columns Km, V, Station, Time (arrival over departure, or the passing
   time; the half-minute as a raised 5), Run (the running time from the
   previous timed row); estimated times and km from the start greyed;
-  stations bold. The first column: the track ahead's objects as rows of
+  stations bold. Train rows across the table (a band over the column
+  lines, the locos on the left, two lines when long, mass, length and
+  top speed on the right), greyed once the next one is in force. The first column: the track ahead's objects as rows of
   their own by their km (signal lamps, diverging switches, the reversal,
   the authority's end, the train ahead), hidden with Shift+F4. The
   window (420 dp) keeps the train's line a third from its top; rows
@@ -326,10 +335,11 @@ For the guide later (the format settles first):
 - **Not built** (from the design): the delay against the timetable,
   " ; ph" for passenger stops, the V_L and line number columns (blank in
   the design, left out of the layout for now).
-- **Checks**: `track-monitor` 56 (the book on hand-made track: rows in
+- **Checks**: `track-monitor` 58 (the book on hand-made track: rows in
   order, the 20 m siding not a marker, km from mileposts and from the
-  start, passing times fitted after a booked departure, the mode's rows
-  drawn and passed). Also passed: simulation-core, -wire, -host, -ui,
+  start, passing times fitted after a booked departure, the train's
+  details at its start and after a `$detach` at a stop, the mode's rows
+  drawn and passed). No content timetable here has a `$detach`. Also passed: simulation-core, -wire, -host, -ui,
   driving, timetable-read, -trains, -commands, -commands-more, rmlui,
   displays; EUROPE1 simulation-route and server-simulation, PRUDNIK
   timetable-route.

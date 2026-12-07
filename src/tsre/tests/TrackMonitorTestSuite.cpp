@@ -18,6 +18,7 @@
 #include <tsre/sim/TrainRoute.h>
 #include <tsre/tdb/SigCfg.h>
 #include <tsre/trains/PathTrack.h>
+#include <tsre/trains/VehicleDefinition.h>
 #include <tsre/ui/UiRouteDisplays.h>
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/ui/UiScreen.h>
@@ -442,7 +443,9 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
     // 20 m at 2700 (no row). Posts: 80 km/h at 500 on track 10, 60 at 1200
     // on track 11; mileposts 10, 11, 12 at 0, 1000, 2000 on track 11. The
     // path from 100 m on track 10 to 2900 on track 11; a stop at Alpha,
-    // leaving at 08:00.
+    // leaving at 08:00, where its timetable cuts off its two wagons at the
+    // rear (`$detach /units=-2`). The train: two SM42 (15 m, 72 t), two
+    // wagons (20 m, 30 t).
     {
         QTemporaryDir folder;
         writeUtf16(folder.path() + "/sigcfg.dat", HomeSignals);
@@ -489,8 +492,19 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
         made->network = std::make_shared<const Sim::TrackNetwork>(db, *geometry, &signalConfig, false);
         made->routeSpeedLimit = 30.0f;
         Sim::TrainPlan plan;
-        plan.vehicles = {Sim::Vehicle{20.0f, false, 4}, Sim::Vehicle{20.0f, false, 1}};
-        plan.length = 40.0f;
+        const auto car = [](float length, int type, double mass, const QString &name) {
+            auto own = std::make_shared<VehicleDefinition>();
+            own->size[2] = length;
+            own->wagonTypeId = type;
+            own->massKg = mass;
+            own->engName = name;
+            Sim::Vehicle vehicle;
+            vehicle.definition = own;
+            return vehicle;
+        };
+        plan.vehicles = {car(15.0f, 4, 72000.0, "SM42"), car(15.0f, 4, 72000.0, "SM42"),
+                         car(20.0f, 1, 30000.0, QString()), car(20.0f, 1, 30000.0, QString())};
+        plan.length = 70.0f;
         plan.maxSpeed = 30.0f;
         plan.passenger = true;
         Sim::SetRates(plan);
@@ -517,14 +531,22 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
         stop.departure = 8 * 3600;
         stop.platform = "Alpha";
         plan.stops.push_back(stop);
+        Sim::TrainPlan::Detach cutOff;
+        cutOff.where = Sim::TrainPlan::Detach::Where::Stop;
+        cutOff.stop = 0;
+        cutOff.portion = Sim::TrainPlan::Detach::Portion::Units;
+        cutOff.units = -2;
+        plan.detaches.push_back(cutOff);
         made->trains.push_back(plan);
         const Sim::RouteBook book = Sim::MakeRouteBook(*made, 0, *db);
         QStringList kinds;
-        static const char *names[] = {"start", "station", "stop", "marker", "speed"};
+        static const char *names[] = {"start", "station", "stop", "marker", "speed", "train"};
         for (const Sim::BookRow &row : book.rows)
             kinds << QString(names[int(row.kind)]) + (row.name.isEmpty() ? QString() : ":" + row.name);
-        test.check(kinds.join(", ") == "start, speed, marker:Delta Post, station:Alpha, speed, stop:Beta, marker:podg Gamma",
-                   "the book's rows in the path's order (the 20 m siding none): " + kinds.join(", "));
+        test.check(kinds.join(", ")
+                           == "train, start, speed, marker:Delta Post, station:Alpha, train, speed, stop:Beta, marker:podg Gamma",
+                   "the book's rows in the path's order (the 20 m siding none; the train's details at its start and "
+                   "after Alpha's cut): " + kinds.join(", "));
         const auto rowNamed = [&](const QString &name) -> const Sim::BookRow * {
             for (const Sim::BookRow &row : book.rows)
                 if (row.name == name)
@@ -544,9 +566,21 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
                            && gamma != nullptr && gamma->passing > beta->passing,
                    QString("the booked departure at Alpha; passing times worked out after it (Beta %1 s, Gamma %2 s after)")
                            .arg(beta ? beta->passing - 8 * 3600 : -1).arg(gamma ? gamma->passing - 8 * 3600 : -1));
-        test.check(book.number == "TEST 1" && book.origin == "Alpha" && book.destination == "Beta"
-                           && near(book.length, 40.0, 0.01) && near(book.topSpeed, 30.0, 0.01),
-                   "the header: its service, its first and last stations, its length and top speed");
+        test.check(book.number == "TEST 1" && book.origin == "Alpha" && book.destination == "Beta",
+                   "the header: its service, its first and last stations");
+        std::vector<const Sim::BookRow *> trains;
+        for (const Sim::BookRow &row : book.rows)
+            if (row.kind == Sim::BookRow::Train)
+                trains.push_back(&row);
+        const auto consistText = [](const Sim::BookRow *row) {
+            return row->consist.locos.join(", ") + QString(" %1 t %2 m %3 km/h")
+                    .arg(row->consist.mass / 1000.0).arg(row->consist.length).arg(double(row->consist.topSpeed) * 3.6);
+        };
+        test.check(trains.size() == 2 && consistText(trains[0]) == QString("SM42 ") + QChar(0x00D7) + "2 204 t 70 m 108 km/h"
+                           && consistText(trains[1]) == QString("SM42 ") + QChar(0x00D7) + "2 144 t 30 m 108 km/h"
+                           && alpha != nullptr && near(trains[1]->fromStart, alpha->fromStart, 0.01),
+                   "the train's details at its start, then after Alpha without the two wagons cut off: "
+                           + (trains.size() == 2 ? consistText(trains[0]) + " | " + consistText(trains[1]) : QString()));
         // The monitor's book mode on it: rows in the window, the train's
         // place.
         const QString uiFolder = QDir::current().filePath(QString("appdata/") + Game::AppDataVersion + "/ui");
@@ -574,6 +608,11 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
                                    .arg(elementCount(document, ".bk-row")).arg(monitor.value("book_marker")));
                 test.check(elementCount(document, ".bk-row.passed") >= 3 && elementCount(document, ".bk-row.station") == 1,
                            QString("rows passed greyed: %1").arg(elementCount(document, ".bk-row.passed")));
+                test.check(elementCount(document, ".bk-row.train") == 2 && elementCount(document, ".bk-row.train.passed") == 1
+                                   && elementCount(document, ".bk-figures") == 2 && elementCount(document, "#book-train") == 0
+                                   && rows.contains(QString("SM42 ") + QChar(0x00D7) + "2://:144 t " + QChar(0x00B7) + " 30 m"),
+                           "the train's details across their rows (the header has none), the start's passed once "
+                           "Alpha's are in force: " + rows.section(" | ", 5, 5));
                 monitor.showBook(nullptr, 0.0);
             }
             if (document != nullptr)

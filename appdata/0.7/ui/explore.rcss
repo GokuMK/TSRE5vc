@@ -1804,7 +1804,7 @@ body.loading
     font-weight: bold;
 }
 
-#book-relation, #book-train
+#book-relation
 {
     font-size: 13dp;
 }
@@ -1895,6 +1895,42 @@ body.loading
 .bk-row.object .bk-speed { top: 1dp; font-size: 12dp; }
 .bk-row.object .bk-name { top: 1dp; font-size: 12dp; color: #9a9a9a; }
 .bk-row.passed, .bk-row.passed .bk-run, .bk-row.passed .bk-km { color: #6c6c6c; }
+
+/* The train's details across the row (where its run starts, and after a
+   stop where its timetable cuts cars off), over the column lines: its
+   locos (two lines when long), then mass, length and top speed. */
+.bk-row.train
+{
+    box-sizing: border-box;
+    border-left: 3dp #c4a480;
+    background-color: #1c1f25;
+}
+
+.bk-row.train .bk-name
+{
+    left: 16dp;
+    width: 252dp;
+    height: 28dp;
+    top: 4dp;
+    white-space: normal;
+    font-size: 12dp;
+    line-height: 14dp;
+    color: #e8dcc8;
+}
+
+.bk-row.train .bk-figures
+{
+    right: 6dp;
+    width: 136dp;
+    top: 4dp;
+    text-align: right;
+    font-size: 12dp;
+    line-height: 14dp;
+    color: #e8dcc8;
+}
+
+.bk-row.train.passed { border-left-color: #6c6c6c; }
+.bk-row.train.passed .bk-name, .bk-row.train.passed .bk-figures { color: #6c6c6c; }
 
 /* The first column's icons: a signal's lamp (two halves), a switch's
    arrow, the authority's end, a train ahead, a reversal. */

@@ -15,6 +15,16 @@ struct SimulationInput;
 // bottom, made once from the input, the network and the track database's
 // names (main thread). Speeds in m/s, times in seconds after the run's
 // first midnight, distances in metres.
+// The train as it runs from a Train row on: its locos (their names from
+// the front, a name repeated in a row once with its count), mass (kg),
+// length (m), top speed (m/s).
+struct BookTrain {
+    QStringList locos;
+    double mass = 0.0;
+    double length = 0.0;
+    float topSpeed = 0.0f;
+};
+
 struct BookRow {
     enum Kind : unsigned char {
         // Where the path starts, when no station or marker is there.
@@ -28,7 +38,11 @@ struct BookRow {
         // MarkerLength long (TSRE places 2 m), named as written.
         Marker,
         // Where the line speed changes, alone.
-        Speed
+        Speed,
+        // The train's details (`consist`): where its run starts, and after
+        // a stop where its timetable cuts cars off (`$detach`). No km,
+        // speed or times of its own.
+        Train
     };
     Kind kind = Station;
     // Where: the route part and its route distance; the distance travelled
@@ -56,6 +70,8 @@ struct BookRow {
     bool estimated = false;
     // A station's platforms' length on the path (its span), a marker's.
     double length = 0.0;
+    // A Train row's.
+    BookTrain consist;
 };
 
 struct RouteBook {
@@ -64,15 +80,11 @@ struct RouteBook {
     bool metricRoute = true;
     // The header: the train's number (its fields', else its service),
     // name, origin and destination (its fields', else its first and last
-    // stations), its locos (their names), mass (kg), length (m), top speed.
+    // stations). Its details are its Train rows'.
     QString number;
     QString name;
     QString origin;
     QString destination;
-    QStringList locos;
-    double mass = 0.0;
-    double length = 0.0;
-    float topSpeed = 0.0f;
     bool valid() const { return train >= 0; }
 };
 
