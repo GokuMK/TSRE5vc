@@ -1,6 +1,7 @@
 #pragma once
 #include <QString>
 #include <QStringList>
+#include <memory>
 #include <vector>
 
 class TDB;
@@ -93,7 +94,12 @@ struct RouteBook {
 constexpr double MarkerLength = 2.1;
 
 // The book of input train `train`; empty (!valid()) for none.
-RouteBook MakeRouteBook(const SimulationInput &in, int train, TDB &tdb);
+RouteBook MakeRouteBook(const SimulationInput &in, int train, const TDB &tdb);
+
+// The same, made once and kept while `in` and `tdb` are the run's (the
+// track monitor's and the displays' one copy; main thread). Null for no
+// such train.
+std::shared_ptr<const RouteBook> SharedRouteBook(const SimulationInput &in, int train, const TDB &tdb);
 
 // The route position (part, route distance) as the distance travelled from
 // the train's start, as the book counts it.

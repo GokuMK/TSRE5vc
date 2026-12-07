@@ -581,6 +581,21 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
                            && alpha != nullptr && near(trains[1]->fromStart, alpha->fromStart, 0.01),
                    "the train's details at its start, then after Alpha without the two wagons cut off: "
                            + (trains.size() == 2 ? consistText(trains[0]) + " | " + consistText(trains[1]) : QString()));
+        // An Eng display's train (task explore 09): the book made once
+        // (shared with the monitor), the stops' km and line speed from it.
+        {
+            const std::shared_ptr<const Sim::RouteBook> once = Sim::SharedRouteBook(*made, 0, *db);
+            Ui::DisplayDocument::Data shown = Ui::RouteDisplays::trainData(0, *db, made.get(), nullptr, 7 * 3600.0);
+            Ui::RouteDisplays::addBook(shown.train, 0, *db, made.get(), nullptr);
+            const QVector<Ui::DisplayDocument::Stop> &stops = shown.train.stops;
+            test.check(once && shown.train.book == once && once->rows.size() == book.rows.size() && stops.size() == 1
+                               && alpha != nullptr && stops[0].kmText == QString::number(alpha->km, 'f', 3)
+                               && stops[0].speedText == "80" && shown.train.bookAt < 0.0,
+                       QString("an Eng display's train gets the book (made once) and its stops their km and line "
+                               "speed: Alpha %1 km, %2 km/h")
+                               .arg(stops.isEmpty() ? QString() : stops[0].kmText)
+                               .arg(stops.isEmpty() ? QString() : stops[0].speedText));
+        }
         // The monitor's book mode on it: rows in the window, the train's
         // place.
         const QString uiFolder = QDir::current().filePath(QString("appdata/") + Game::AppDataVersion + "/ui");

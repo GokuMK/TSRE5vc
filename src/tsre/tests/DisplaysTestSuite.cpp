@@ -14,6 +14,7 @@
 #include <tsre/fileFunctions/ReadFile.h>
 #include <tsre/fileFunctions/ParserX.h>
 #include <tsre/shape/ShapeMetadata.h>
+#include <tsre/sim/RouteBook.h>
 #include <tsre/sim/SimulationFrame.h>
 #include <tsre/sim/SimulationInput.h>
 #include <tsre/tdb/StationPlatforms.h>
@@ -279,6 +280,53 @@ end
 </script>
 </head>
 <body ondisplayupdate="luaDataCheck(document)"></body>
+</rml>)RML";
+
+// An Eng display's train's driver's timetable (task explore 09): its Lua
+// reads `display.train.book` and the stops' km, and MaSzyna's table
+// (displays.maszyna_table) makes its rows of the book's points: the line
+// speed's changes in the Km and V columns, the traction (black where it
+// changes), the half minutes, the running times.
+const char *const BookDataDocument = R"RML(<rml>
+<head>
+<style>
+body { display: block; margin: 0; width: 64px; height: 32px; background-color: #ff0000; }
+</style>
+<script>
+function bookDataCheck(document)
+    local d = display
+    local b = d and d.train.book
+    local ok = b ~= nil and b.known and b.metric and b.at == 1500 and b.current == 5 and #b.rows == 6
+    ok = ok and b.rows[1].kind == "train" and b.rows[1].locos == "SM42 ×2" and b.rows[1].mass == 204
+        and b.rows[1].length == 70 and b.rows[1].top_speed_text == "108" and not b.rows[1].passed
+        and b.rows[2].kind == "station" and b.rows[2].name == "Alpha" and b.rows[2].km_text == "10.000"
+        and b.rows[2].speed_text == "80" and b.rows[2].speed_changes and b.rows[2].stop == 1
+        and b.rows[2].departs == "08:00" and b.rows[2].passed
+        and b.rows[4].kind == "marker" and b.rows[4].passes == "08:01" and b.rows[4].passes_half
+        and b.rows[4].estimated and b.rows[4].passed and b.rows[4].passing == 28895
+        and b.rows[5].arrives == "08:05" and b.rows[5].departs_half and not b.rows[5].passed
+        and b.rows[5].distance == 2000 and d.train.stops[2].km_text == "12.000" and d.train.stops[2].speed_text == "100"
+    local tables = require "displays.maszyna_table"
+    local t = tables.train()
+    local r = t and t.stops or {}
+    ok = ok and t.book and #r == 3 and r[1].station == "Alpha" and #r[1].speeds == 2
+        and r[1].speeds[1].km == "10.000" and r[1].speeds[1].speed == "80" and r[1].speeds[2].km == "10.500"
+        and r[1].speeds[2].speed == "100" and r[1].height == 96 and r[2].height == 48
+        and r[1].train_change and not r[2].train_change and r[3].train_change
+        and r[1].traction.mass == 204 and r[3].traction.mass == 144 and r[3].traction.locos[1] == "SM42 ×2"
+        and r[2].arrives == "" and r[2].departs == "08:01" and r[2].departs_half
+        and tables.firstOpen(t) == 3 and tables.rowHeight(1) == 96
+    local X = { 0, 45, 125, 210, 500, 577, 617, 677, 737, 797 }
+    local rml = tables.rows(t, X, 1, 3, 0, 10000)
+    local function has(text) return rml:find(text, 1, true) ~= nil end
+    ok = ok and has(">10.500<") and has(">100<") and has(">podg Gamma<") and has(">Beta ; ph<")
+        and has(">144<") and has(">1.5<") and has(">3.5<") and has(">12.000<") and has("vertical-align: super")
+        and has("color: #696969")
+    document.style["background-color"] = ok and "#00ff00" or "#0000ff"
+end
+</script>
+</head>
+<body ondisplayupdate="bookDataCheck(document)"></body>
 </rml>)RML";
 
 // A camera's view in a picture (task scripting 11): the left half the
@@ -1042,10 +1090,74 @@ void checkLuaData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QStrin
     document.release(renderer);
 }
 
+// An Eng display's train's book (task explore 09) as its Lua reads it, and
+// MaSzyna's table made of it (BookDataDocument).
+void checkBookData(TokenTest::Suite &test, QOpenGLExtraFunctions *f, const QString &bookDataPath) {
+    OpenGL3Renderer renderer;
+    Ui::DisplayDocument document(bookDataPath, QSize(64, 32), 0.0f, ShapeDisplays::Display::Input::Eng);
+    auto book = std::make_shared<Sim::RouteBook>();
+    book->train = 0;
+    // Its rows' references below stay good: room for all.
+    book->rows.reserve(8);
+    const auto add = [&](Sim::BookRow::Kind kind, const QString &name, double fromStart, double km) -> Sim::BookRow & {
+        Sim::BookRow row;
+        row.kind = kind;
+        row.name = name;
+        row.fromStart = fromStart;
+        row.km = km;
+        row.kmFromPosts = true;
+        book->rows.push_back(row);
+        return book->rows.back();
+    };
+    Sim::BookRow &start = add(Sim::BookRow::Train, QString(), 0.0, 10.0);
+    start.consist.locos = {QString("SM42 ") + QChar(0x00D7) + "2"};
+    start.consist.mass = 204000.0;
+    start.consist.length = 70.0;
+    start.consist.topSpeed = 30.0f;
+    Sim::BookRow &alpha = add(Sim::BookRow::Station, "Alpha", 0.0, 10.0);
+    alpha.speed = 80.0f / 3.6f;
+    alpha.speedChanges = true;
+    alpha.stop = 0;
+    alpha.departure = 8 * 3600;
+    Sim::BookRow &change = add(Sim::BookRow::Speed, QString(), 500.0, 10.5);
+    change.speed = 100.0f / 3.6f;
+    change.speedChanges = true;
+    Sim::BookRow &gamma = add(Sim::BookRow::Marker, "podg Gamma", 1200.0, 11.2);
+    gamma.speed = change.speed;
+    gamma.passing = 8 * 3600 + 95;
+    gamma.estimated = true;
+    Sim::BookRow &beta = add(Sim::BookRow::Stop, "Beta", 2000.0, 12.0);
+    beta.speed = change.speed;
+    beta.stop = 1;
+    beta.arrival = 8 * 3600 + 300;
+    beta.departure = 8 * 3600 + 330;
+    Sim::BookRow &cut = add(Sim::BookRow::Train, QString(), 2000.0, 12.0);
+    cut.consist = start.consist;
+    cut.consist.mass = 144000.0;
+    cut.consist.length = 30.0;
+    Ui::DisplayDocument::Data data;
+    data.train.fields[TrainFields::Number] = "TEST 1";
+    data.train.stops = {{"Alpha", "1", "", "08:00", true}, {"Beta", "2", "08:05", "08:05", false}};
+    data.train.stops[1].km = 12.0;
+    data.train.stops[1].kmText = "12.000";
+    data.train.stops[1].speed = change.speed;
+    data.train.stops[1].speedText = "100";
+    data.train.book = book;
+    data.train.bookAt = 1500.0;
+    document.draw(renderer, QDateTime(QDate(2026, 12, 7), QTime(8, 3)), data);
+    const QByteArray rows = document.texture() != 0 ? readGl(f, document.texture(), 0, 64, 32) : QByteArray();
+    test.check(!rows.isEmpty() && looks(at(rows, 64, 32, 16), 0, 255, 0),
+               "an Eng display's train's book in its Lua (`display.train.book`: rows, km, line speeds, times with "
+               "their halves, passed, the traction) and the stops' km; MaSzyna's table of its points (the line "
+               "speed's changes in the Km and V columns, a taller row, the traction black where it changes, "
+               "running times in halves): " + (rows.isEmpty() ? QString("none") : text(at(rows, 64, 32, 16))));
+    document.release(renderer);
+}
+
 void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &extraPath, const QString &trainPath,
                  const QString &functionsPath, const QString &picturePath, const QString &carPath,
                  const QString &engPath, const QString &devicePath, const QString &keysPath,
-                 const QString &viewPath, const QString &luaDataPath) {
+                 const QString &viewPath, const QString &luaDataPath, const QString &bookDataPath) {
     QOpenGLContext context;
     QSurfaceFormat format;
     format.setVersion(3, 3);
@@ -1066,6 +1178,7 @@ void checkOpenGl(TokenTest::Suite &test, const QString &path, const QString &ext
     checkViewsOpenGl(test, f, viewPath);
     checkViewDrawingOpenGl(test, f);
     checkLuaData(test, f, luaDataPath);
+    checkBookData(test, f, bookDataPath);
     {
         OpenGL3Renderer renderer;
         Ui::Display display(64, 32);
@@ -3017,6 +3130,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     const QString keysPath = write("keys.rml", KeysDocument);
     const QString viewPath = write("view.rml", ViewDocument);
     const QString luaDataPath = write("lua-data.rml", LuaDataDocument);
+    const QString bookDataPath = write("book-data.rml", BookDataDocument);
     const QString presetPath = write("preset.rml", PresetDocument);
     const QString gamePath = write("game.rml", GameDocument);
     const QString clipPath = write("clip.rml", ClipDocument);
@@ -3051,7 +3165,7 @@ int TsreTests::runDisplaysSuite(bool verbose) {
     checkPowerValues(test);
     checkSquareHits(test);
     checkOpenGl(test, path, extraPath, trainPath, functionsPath, picturePath, carPath, engPath, devicePath, keysPath,
-                viewPath, luaDataPath);
+                viewPath, luaDataPath, bookDataPath);
     checkLuaEnvironments(test, environmentPathA, environmentPathB);
     checkOpenGlClipMasks(test, clipPath, manyPath);
     checkOpenGlGradients(test, gradientPath);

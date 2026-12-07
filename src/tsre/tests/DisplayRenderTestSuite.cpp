@@ -15,6 +15,8 @@
 #include <tsre/renderer/rhi/RhiContext.h>
 #include <tsre/renderer/rhi/RhiTextures.h>
 #include <tsre/renderer/rhi/RhiUiDrawer.h>
+#include <tsre/sim/RouteBook.h>
+#include <tsre/sim/TrackAhead.h>
 #include <tsre/ui/UiDeviceStart.h>
 #include <tsre/ui/UiDisplayDocument.h>
 #include <tsre/ui/UiRuntime.h>
@@ -286,6 +288,59 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
                                             stop.value("arrives").toString(), stop.value("departs").toString(),
                                             stop.value("passed").toBool()});
             }
+            // Its driver's timetable (task explore 09): `book` with `metric`,
+            // `at` (the train's front, m from its start) and `rows`: each
+            // with `kind` (start, station, stop, marker, speed, train),
+            // `name`, `distance` (m from the start), `km`, `posts` (the km
+            // from mileposts), `speed` (km/h, mph where not metric) and
+            // `speed_changes`, `stop` (its stop's place from 0; -1 none),
+            // `arrival`, `departure`, `passing` ("HH:MM:SS"), `estimated`;
+            // a train row's `locos` (names), `mass` (t), `length` (m),
+            // `top_speed`. The stops get their km and line speed from it.
+            const QJsonObject bookJson = train.value("book").toObject();
+            if (!bookJson.isEmpty()) {
+                auto book = std::make_shared<Sim::RouteBook>();
+                book->train = 0;
+                book->metricRoute = bookJson.value("metric").toBool(true);
+                const double unit = book->metricRoute ? 1.0 / 3.6 : 1609.344 / 3600.0;
+                const auto seconds = [](const QJsonValue &v) {
+                    const QStringList p = v.toString().split(':');
+                    return p.size() >= 2 ? p[0].toInt() * 3600 + p[1].toInt() * 60 + (p.size() > 2 ? p[2].toInt() : 0)
+                                         : -1;
+                };
+                static const QStringList kinds = {"start", "station", "stop", "marker", "speed", "train"};
+                for (const QJsonValue &rowValue : bookJson.value("rows").toArray()) {
+                    const QJsonObject r = rowValue.toObject();
+                    Sim::BookRow row;
+                    row.kind = Sim::BookRow::Kind(std::max(0, int(kinds.indexOf(r.value("kind").toString("station")))));
+                    row.name = r.value("name").toString();
+                    row.fromStart = r.value("distance").toDouble();
+                    row.km = r.value("km").toDouble();
+                    row.kmFromPosts = r.value("posts").toBool(true);
+                    row.speed = float(r.value("speed").toDouble() * unit);
+                    row.speedChanges = r.value("speed_changes").toBool();
+                    row.stop = r.value("stop").toInt(-1);
+                    row.arrival = seconds(r.value("arrival"));
+                    row.departure = seconds(r.value("departure"));
+                    row.passing = seconds(r.value("passing"));
+                    row.estimated = r.value("estimated").toBool();
+                    for (const QJsonValue &loco : r.value("locos").toArray())
+                        row.consist.locos << loco.toString();
+                    row.consist.mass = r.value("mass").toDouble() * 1000.0;
+                    row.consist.length = r.value("length").toDouble();
+                    row.consist.topSpeed = float(r.value("top_speed").toDouble() * unit);
+                    if (row.stop >= 0 && row.stop < data.train.stops.size()) {
+                        Ui::DisplayDocument::Stop &stop = data.train.stops[row.stop];
+                        stop.km = row.km;
+                        stop.kmText = QString::number(row.km, 'f', 3);
+                        stop.speed = row.speed;
+                        stop.speedText = Sim::AheadSpeedText(row.speed, book->metricRoute);
+                    }
+                    book->rows.push_back(row);
+                }
+                data.train.book = book;
+                data.train.bookAt = bookJson.value("at").toDouble(-1.0);
+            }
             const QString stem = QFileInfo(path).completeBaseName();
             bool loaded = true;
             int index = 0;
@@ -306,6 +361,8 @@ int runDisplayRenderSuite(const QString &casesFile, bool verbose) {
                 }
                 shown.device.on = frame.value("on").toBool(true);
                 shown.sun = frame.value("sun").toDouble(data.sun);
+                if (frame.contains("book_at"))
+                    shown.train.bookAt = frame.value("book_at").toDouble();
                 if (frame.contains("seconds"))
                     now = now.addMSecs(qint64(frame.value("seconds").toDouble() * 1000.0));
                 // Loaded first (its keys and touches need it).

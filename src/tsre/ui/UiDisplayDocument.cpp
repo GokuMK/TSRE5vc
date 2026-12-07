@@ -19,6 +19,7 @@
 #include <tsre/ui/UiDocumentFunctions.h>
 #include <tsre/ui/UiRuntime.h>
 #include <tsre/tdb/StationPlatforms.h>
+#include <tsre/sim/RouteBook.h>
 #include <tsre/sim/TrackAhead.h>
 #include <tsre/units/Units.h>
 #include <tsre/script/ScriptState.h>
@@ -30,6 +31,7 @@
 #include <lauxlib.h>
 #include <lua.h>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <map>
 #include <vector>
@@ -154,10 +156,12 @@ struct ModelCar {
     bool flipped = false;
 };
 
-// A stop of the data model's train or row.
+// A stop of the data model's train or row; its km and line speed from an
+// Eng display's train's book (-1 not known).
 struct ModelStop {
-    Rml::String station, platform, platformNumber, edge, arrives, departs;
+    Rml::String station, platform, platformNumber, edge, arrives, departs, kmText, speedText;
     bool passed = false;
+    double km = -1.0, speed = -1.0;
 };
 
 // The data model's row.
@@ -187,14 +191,113 @@ struct ModelAhead {
     std::vector<ModelAheadItem> items;
 };
 
+// An Eng display's train's driver's timetable (task explore 09,
+// Sim::RouteBook): its rows in the path's order, top to bottom: `kind`
+// (start, station, stop, marker, speed, train), `name`, `distance` (m from
+// the train's start), `km` (the route's units: km, else miles) and
+// `km_text` (three decimals), `km_from_posts`
+// (false: from the train's start), `speed` (the line speed from it on,
+// m/s) and `speed_text` (the route's units), `speed_changes`, `stop` (its
+// place in `stops`, from 1; 0 none), `arrives`, `departs`, `passes`
+// (HH:MM, empty none) with `arrival`, `departure`, `passing` (seconds after
+// midnight, -1 none) and `arrives_half`, `departs_half`, `passes_half` (a
+// half minute more), `estimated` (worked out, not booked), `passed`; a
+// train row's (the train's details from there on) `locos` (their names,
+// joined), `mass` (t), `length` (m), `top_speed` (m/s), `top_speed_text`.
+// The book's `known`, `metric`, `at` (the train's front, m from its start;
+// -1 not known), `current` (the first row not passed, from 1; 0 none).
+struct ModelBookRow {
+    Rml::String kind, name, kmText, speedText, arrives, departs, passes, locos, topSpeedText;
+    double distance = 0.0, km = 0.0, speed = 0.0, mass = 0.0, length = 0.0, topSpeed = 0.0;
+    int stop = 0, arrival = -1, departure = -1, passing = -1;
+    bool kmFromPosts = false, speedChanges = false, arrivesHalf = false, departsHalf = false, passesHalf = false,
+         estimated = false, passed = false;
+};
+
+struct ModelBook {
+    bool known = false, metric = true;
+    double at = -1.0;
+    int current = 0;
+    std::vector<ModelBookRow> rows;
+};
+
 struct ModelTrain : ModelFields {
     Rml::String id, state, at, next, previous, platform, platformNumber, edge, departs, arrives, distance, delay;
     std::vector<ModelStop> stops;
     ModelExtra extra;
     std::vector<ModelCar> cars;
     ModelAhead ahead;
+    ModelBook book;
     bool reversed = false;
 };
+
+// HH:MM of seconds after midnight (the minutes whole), and whether a half
+// minute follows.
+Rml::String bookClock(int seconds, bool &half) {
+    half = false;
+    if (seconds < 0)
+        return Rml::String();
+    const int t = ((seconds % 86400) + 86400) % 86400;
+    half = t % 60 >= 30;
+    char text[8];
+    std::snprintf(text, sizeof(text), "%02d:%02d", t / 3600, t / 60 % 60);
+    return text;
+}
+
+ModelBook modelBook(const DisplayDocument::Train &train) {
+    ModelBook out;
+    const Sim::RouteBook *book = train.book.get();
+    if (book == nullptr || !book->valid())
+        return out;
+    out.known = true;
+    out.metric = book->metricRoute;
+    out.at = train.bookAt;
+    static const char *kinds[] = {"start", "station", "stop", "marker", "speed", "train"};
+    // A train row holds until the train passes the next.
+    size_t trainNow = book->rows.size();
+    for (size_t k = 0; k < book->rows.size(); ++k)
+        if (book->rows[k].kind == Sim::BookRow::Train && train.bookAt >= 0.0
+                && book->rows[k].fromStart < train.bookAt - 1.0)
+            trainNow = k;
+    out.rows.reserve(book->rows.size());
+    for (size_t k = 0; k < book->rows.size(); ++k) {
+        const Sim::BookRow &r = book->rows[k];
+        ModelBookRow row;
+        row.kind = kinds[std::min<int>(r.kind, 5)];
+        row.name = r.name.toStdString();
+        row.distance = r.fromStart;
+        row.km = r.km;
+        row.kmText = QString::number(r.km, 'f', 3).toStdString();
+        row.kmFromPosts = r.kmFromPosts;
+        row.speed = r.speed;
+        row.speedText = Sim::AheadSpeedText(r.speed, book->metricRoute).toStdString();
+        row.speedChanges = r.speedChanges;
+        row.stop = r.stop + 1;
+        row.arrival = r.arrival;
+        row.departure = r.departure;
+        row.passing = r.stop < 0 ? r.passing : -1;
+        row.arrives = bookClock(row.arrival, row.arrivesHalf);
+        row.departs = bookClock(row.departure, row.departsHalf);
+        row.passes = bookClock(row.passing, row.passesHalf);
+        row.estimated = r.estimated;
+        if (r.kind == Sim::BookRow::Train) {
+            row.locos = r.consist.locos.join(", ").toStdString();
+            row.mass = r.consist.mass / 1000.0;
+            row.length = r.consist.length;
+            row.topSpeed = r.consist.topSpeed;
+            row.topSpeedText = Sim::AheadSpeedText(r.consist.topSpeed, book->metricRoute).toStdString();
+            row.passed = trainNow < book->rows.size() && k < trainNow;
+        } else if (r.stop >= 0 && r.stop < train.stops.size()) {
+            row.passed = train.stops[r.stop].passed;
+        } else {
+            row.passed = train.bookAt >= 0.0 && r.fromStart < train.bookAt - 1.0;
+        }
+        if (out.current == 0 && !row.passed && r.kind != Sim::BookRow::Train)
+            out.current = int(k) + 1;
+        out.rows.push_back(std::move(row));
+    }
+    return out;
+}
 
 const char *aheadKindName(Sim::AheadItem::Kind kind) {
     switch (kind) {
@@ -310,6 +413,10 @@ ModelStop modelStop(const DisplayDocument::Stop &stop) {
     out.arrives = stop.arrives.toStdString();
     out.departs = stop.departs.toStdString();
     out.passed = stop.passed;
+    out.km = stop.km;
+    out.kmText = stop.kmText.toStdString();
+    out.speed = stop.speed;
+    out.speedText = stop.speedText.toStdString();
     return out;
 }
 
@@ -349,6 +456,7 @@ ModelTrain modelTrain(const DisplayDocument::Train &train) {
     for (const DisplayDocument::Car &car : train.cars)
         out.cars.push_back(modelCar(car));
     out.ahead = modelAhead(train.ahead.get());
+    out.book = modelBook(train);
     out.reversed = train.reversed;
     return out;
 }
@@ -400,7 +508,7 @@ void pushFieldsInto(lua_State *L, const ModelFields &f) {
 }
 
 void pushStopTable(lua_State *L, const ModelStop &s) {
-    lua_createtable(L, 0, 7);
+    lua_createtable(L, 0, 11);
     pushText(L, "station", s.station);
     pushText(L, "platform", s.platform);
     pushText(L, "platform_number", s.platformNumber);
@@ -409,6 +517,55 @@ void pushStopTable(lua_State *L, const ModelStop &s) {
     pushText(L, "departs", s.departs);
     lua_pushboolean(L, s.passed);
     lua_setfield(L, -2, "passed");
+    lua_pushnumber(L, s.km);
+    lua_setfield(L, -2, "km");
+    pushText(L, "km_text", s.kmText);
+    lua_pushnumber(L, s.speed);
+    lua_setfield(L, -2, "speed");
+    pushText(L, "speed_text", s.speedText);
+}
+
+void pushBookRowTable(lua_State *L, const ModelBookRow &r) {
+    lua_createtable(L, 0, 26);
+    pushText(L, "kind", r.kind);
+    pushText(L, "name", r.name);
+    lua_pushnumber(L, r.distance);
+    lua_setfield(L, -2, "distance");
+    lua_pushnumber(L, r.km);
+    lua_setfield(L, -2, "km");
+    pushText(L, "km_text", r.kmText);
+    lua_pushboolean(L, r.kmFromPosts);
+    lua_setfield(L, -2, "km_from_posts");
+    lua_pushnumber(L, r.speed);
+    lua_setfield(L, -2, "speed");
+    pushText(L, "speed_text", r.speedText);
+    lua_pushboolean(L, r.speedChanges);
+    lua_setfield(L, -2, "speed_changes");
+    lua_pushinteger(L, r.stop);
+    lua_setfield(L, -2, "stop");
+    pushText(L, "arrives", r.arrives);
+    pushText(L, "departs", r.departs);
+    pushText(L, "passes", r.passes);
+    const std::pair<const char *, int> times[] = {{"arrival", r.arrival}, {"departure", r.departure}, {"passing", r.passing}};
+    for (const auto &[key, value] : times) {
+        lua_pushinteger(L, value);
+        lua_setfield(L, -2, key);
+    }
+    const std::pair<const char *, bool> flags[] = {{"arrives_half", r.arrivesHalf}, {"departs_half", r.departsHalf},
+                                                   {"passes_half", r.passesHalf},   {"estimated", r.estimated},
+                                                   {"passed", r.passed}};
+    for (const auto &[key, value] : flags) {
+        lua_pushboolean(L, value);
+        lua_setfield(L, -2, key);
+    }
+    pushText(L, "locos", r.locos);
+    lua_pushnumber(L, r.mass);
+    lua_setfield(L, -2, "mass");
+    lua_pushnumber(L, r.length);
+    lua_setfield(L, -2, "length");
+    lua_pushnumber(L, r.topSpeed);
+    lua_setfield(L, -2, "top_speed");
+    pushText(L, "top_speed_text", r.topSpeedText);
 }
 
 void pushCarTable(lua_State *L, const ModelCar &c) {
@@ -488,6 +645,20 @@ void pushTrainTable(lua_State *L, const ModelTrain &t) {
     pushList(L, "cars", t.cars, pushCarTable);
     lua_pushboolean(L, t.reversed);
     lua_setfield(L, -2, "reversed");
+    // Its driver's timetable (an Eng display's train), else none (nil).
+    if (t.book.known) {
+        lua_createtable(L, 0, 5);
+        lua_pushboolean(L, true);
+        lua_setfield(L, -2, "known");
+        lua_pushboolean(L, t.book.metric);
+        lua_setfield(L, -2, "metric");
+        lua_pushnumber(L, t.book.at);
+        lua_setfield(L, -2, "at");
+        lua_pushinteger(L, t.book.current);
+        lua_setfield(L, -2, "current");
+        pushList(L, "rows", t.book.rows, pushBookRowTable);
+        lua_setfield(L, -2, "book");
+    }
 }
 
 }
@@ -771,6 +942,10 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             stop.RegisterMember("arrives", &ModelStop::arrives);
             stop.RegisterMember("departs", &ModelStop::departs);
             stop.RegisterMember("passed", &ModelStop::passed);
+            stop.RegisterMember("km", &ModelStop::km);
+            stop.RegisterMember("km_text", &ModelStop::kmText);
+            stop.RegisterMember("speed", &ModelStop::speed);
+            stop.RegisterMember("speed_text", &ModelStop::speedText);
         }
         constructor.RegisterArray<std::vector<ModelStop>>();
         if (auto device = constructor.RegisterStruct<ModelDevice>()) {
@@ -828,6 +1003,42 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             ahead.RegisterMember("rear_free", &ModelAhead::rearFree);
             ahead.RegisterMember("items", &ModelAhead::items);
         }
+        if (auto row = constructor.RegisterStruct<ModelBookRow>()) {
+            row.RegisterMember("kind", &ModelBookRow::kind);
+            row.RegisterMember("name", &ModelBookRow::name);
+            row.RegisterMember("distance", &ModelBookRow::distance);
+            row.RegisterMember("km", &ModelBookRow::km);
+            row.RegisterMember("km_text", &ModelBookRow::kmText);
+            row.RegisterMember("km_from_posts", &ModelBookRow::kmFromPosts);
+            row.RegisterMember("speed", &ModelBookRow::speed);
+            row.RegisterMember("speed_text", &ModelBookRow::speedText);
+            row.RegisterMember("speed_changes", &ModelBookRow::speedChanges);
+            row.RegisterMember("stop", &ModelBookRow::stop);
+            row.RegisterMember("arrives", &ModelBookRow::arrives);
+            row.RegisterMember("departs", &ModelBookRow::departs);
+            row.RegisterMember("passes", &ModelBookRow::passes);
+            row.RegisterMember("arrival", &ModelBookRow::arrival);
+            row.RegisterMember("departure", &ModelBookRow::departure);
+            row.RegisterMember("passing", &ModelBookRow::passing);
+            row.RegisterMember("arrives_half", &ModelBookRow::arrivesHalf);
+            row.RegisterMember("departs_half", &ModelBookRow::departsHalf);
+            row.RegisterMember("passes_half", &ModelBookRow::passesHalf);
+            row.RegisterMember("estimated", &ModelBookRow::estimated);
+            row.RegisterMember("passed", &ModelBookRow::passed);
+            row.RegisterMember("locos", &ModelBookRow::locos);
+            row.RegisterMember("mass", &ModelBookRow::mass);
+            row.RegisterMember("length", &ModelBookRow::length);
+            row.RegisterMember("top_speed", &ModelBookRow::topSpeed);
+            row.RegisterMember("top_speed_text", &ModelBookRow::topSpeedText);
+        }
+        constructor.RegisterArray<std::vector<ModelBookRow>>();
+        if (auto book = constructor.RegisterStruct<ModelBook>()) {
+            book.RegisterMember("known", &ModelBook::known);
+            book.RegisterMember("metric", &ModelBook::metric);
+            book.RegisterMember("at", &ModelBook::at);
+            book.RegisterMember("current", &ModelBook::current);
+            book.RegisterMember("rows", &ModelBook::rows);
+        }
         if (auto train = constructor.RegisterStruct<ModelTrain>()) {
             train.RegisterMember("id", &ModelTrain::id);
             registerFields(train);
@@ -847,6 +1058,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             train.RegisterMember("cars", &ModelTrain::cars);
             train.RegisterMember("reversed", &ModelTrain::reversed);
             train.RegisterMember("ahead", &ModelTrain::ahead);
+            train.RegisterMember("book", &ModelTrain::book);
         }
         Model &m = *model;
         registerDocumentFunctions(constructor);

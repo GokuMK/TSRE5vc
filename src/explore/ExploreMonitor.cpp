@@ -292,8 +292,6 @@ struct Monitor::Data {
     // The driver's timetable (task explore 09): the driven train's book,
     // made once for its input; the checks' own; what is shown.
     std::shared_ptr<const Sim::RouteBook> book;
-    const Sim::SimulationInput *bookInput = nullptr;
-    int bookTrain = -1;
     const Sim::RouteBook *testBook = nullptr;
     double testPosition = 0.0;
     const Sim::RouteBook *shownBook = nullptr;
@@ -718,11 +716,7 @@ void Monitor::frame(bool driving) {
             const std::shared_ptr<const Sim::SimulationFrame> frame = simulation->frame();
             in = input.get();
             if (in != nullptr && train >= 0 && size_t(train) < in->trains.size() && Game::trackDB != nullptr) {
-                if (d->bookInput != in || d->bookTrain != train || d->book == nullptr) {
-                    d->book = std::make_shared<const Sim::RouteBook>(Sim::MakeRouteBook(*in, train, *Game::trackDB));
-                    d->bookInput = in;
-                    d->bookTrain = train;
-                }
+                d->book = Sim::SharedRouteBook(*in, train, *Game::trackDB);
                 book = d->book.get();
                 if (frame != nullptr && size_t(train) < frame->trains.size()) {
                     part = frame->trains[size_t(train)].state.part;
@@ -768,7 +762,6 @@ void Monitor::hide() {
     d->shownRaw = nullptr;
     d->shownBook = nullptr;
     d->book.reset();
-    d->bookInput = nullptr;
 }
 
 QString Monitor::value(const QString &name) const {

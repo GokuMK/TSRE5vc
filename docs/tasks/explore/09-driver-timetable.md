@@ -1,8 +1,9 @@
 # Explore task 09 - Track monitor: the driver's timetable mode
 
-Status 2026-12-07: the F4 mode built on feature/explore (steps 1-4, As
-built below), not merged; shown to the user. The displays (step 5) wait
-until the user has seen it (answer 4). Part of
+Status 2026-12-07: built on feature/explore, steps 1-5 (As built below),
+not merged: the F4 mode (shown to the user, train rows after their
+review), then the displays on the user's word ("now upgrade of those
+timetable displays?"). Part of
 the [explore set](00-task-roadmap.md); the second mode of the track
 monitor ([07](07-track-monitor.md)).
 
@@ -349,6 +350,47 @@ For the guide later (the format settles first):
   objects column; PRUDNIK timetable PSK_2026 train 0825_TOW_Kt_Kop_Myszkow:
   km from the start (no mileposts on its way), booked stops (Dorota
   Posterunek 08:52/08:59), switches. Captures in ~/track-monitor/book.
+
+## As built: the displays (2026-12-07, step 5)
+- **`train.book`** on a cab's display (`Input ( Eng )`): the book (one
+  copy, `Sim::SharedRouteBook`, kept per train while the run's input and
+  TDB stay; the track monitor uses the same), the train's place along it,
+  its rows with km, line speed, times (HH:MM, their halves, seconds),
+  passed, the train rows' traction; `current`, `at`, `metric`. In the data
+  model and in Lua (`display.train.book`, nil elsewhere). **Not** on Train
+  and Car displays (a change from the design): every AI train's destination
+  boards would build a book; the timetable family is cab devices. They can
+  have it later if a document needs it.
+- **`train.stops[i]`**: `km`, `km_text`, `speed`, `speed_text` from the
+  book (cab displays).
+- **`displays.maszyna_table`** (appdata; the timetable book, the Aksels,
+  the KM tablet, the new Ente read it unchanged): with a book its rows are
+  every point of the path (stations, stops, markers: posts and the
+  passing points MaSzyna lists), each with its km under its name (grey
+  where counted from the start), the line speed's changes from it to the
+  next point in the Km and V columns (the row 24 px taller for each, as
+  MaSzyna's 72 px row for one), arrival and departure or a dash and the
+  passing time, half minutes as a raised 5, running times in halves, the
+  traction (up to three locos, mass and top speed, length; black at the
+  start and where the timetable cuts cars off, else grey, as MaSzyna's).
+  Stations bold by the book's kind (TSRE's junction rule), else by
+  MaSzyna's name rule. Without a book (an older TSRE, other displays) as
+  before. The shared documents in the user's assets needed no change.
+- **display-render**: a train's `book` in its cases (rows by kind, km,
+  speeds, times, traction; `book_at` per frame).
+- **Checks**: displays 100 (a document's Lua reads the book and the
+  stops' km; the table made of it: speed changes, heights, traction,
+  halves, running times), track-monitor 59 (an Eng display's train gets
+  the shared book and its stops' km); rmlui, simulation-ui, driving,
+  mmd-cab, script pass. Renders (a CMK-like stopping train cutting one
+  EN57 at Zyrardow) of the book, the Aksel, the KM tablet and the new Ente:
+  `~/track-monitor/book/displays` (`make-case.py`, `book.json`, `png/`).
+  Live: the ET22's book in its cab on PRUDNIK (the earlier session's
+  capture, km from the start there).
+- **Left**: the KM tablet's rows run under its bottom bar (its page of
+  490 px, as before; taller rows show it more); the line number, tracks,
+  facilities and braking % stay blank; the Aksel and the Ente show
+  estimated passing times as booked ones.
 
 ## Questions
 All answered (2026-12-07, above).

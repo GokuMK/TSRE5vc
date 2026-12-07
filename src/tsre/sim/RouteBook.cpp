@@ -42,7 +42,7 @@ struct Pair {
     }
 };
 
-std::vector<Pair> itemPairs(TDB &tdb) {
+std::vector<Pair> itemPairs(const TDB &tdb) {
     QHash<int, int> nodeOfItem;
     for (const auto &entry : tdb.trackNodes) {
         const TRnode *node = entry.second;
@@ -103,7 +103,7 @@ double BookDistance(const SimulationInput &in, int train, int part, double at) {
     return offset + at;
 }
 
-RouteBook MakeRouteBook(const SimulationInput &in, int train, TDB &tdb) {
+RouteBook MakeRouteBook(const SimulationInput &in, int train, const TDB &tdb) {
     RouteBook book;
     if (train < 0 || size_t(train) >= in.trains.size() || in.network == nullptr)
         return book;
@@ -513,6 +513,39 @@ RouteBook MakeRouteBook(const SimulationInput &in, int train, TDB &tdb) {
             ++k;
         }
     }
+    return book;
+}
+
+std::shared_ptr<const RouteBook> SharedRouteBook(const SimulationInput &in, int train, const TDB &tdb) {
+    if (train < 0 || size_t(train) >= in.trains.size())
+        return nullptr;
+    // A train's book is kept while its plan stays the one it was made of
+    // (its service, start, stops, parts, cars: a train re-planned gets
+    // another); another input or track database drops them all.
+    struct Kept {
+        int train = -1;
+        QString key;
+        std::shared_ptr<const RouteBook> book;
+    };
+    static const SimulationInput *input = nullptr;
+    static const TDB *db = nullptr;
+    static std::vector<Kept> kept;
+    const TrainPlan &plan = in.trains[size_t(train)];
+    const QString key = plan.service + "|" + QString::number(plan.startTime) + "|" + QString::number(plan.stops.size())
+            + "|" + QString::number(plan.route.parts.size()) + "|" + QString::number(plan.vehicles.size()) + "|"
+            + QString::number(plan.startFront, 'f', 3);
+    if (input != &in || db != &tdb) {
+        kept.clear();
+        input = &in;
+        db = &tdb;
+    }
+    for (const Kept &k : kept)
+        if (k.train == train && k.key == key)
+            return k.book;
+    kept.erase(std::remove_if(kept.begin(), kept.end(), [train](const Kept &k) { return k.train == train; }),
+               kept.end());
+    auto book = std::make_shared<const RouteBook>(MakeRouteBook(in, train, tdb));
+    kept.push_back({train, key, book});
     return book;
 }
 

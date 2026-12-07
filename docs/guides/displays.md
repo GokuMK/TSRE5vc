@@ -354,7 +354,9 @@ What the Lua reads and calls:
   arguments, as in an expression.
 - **Shared Lua**: `require "displays.common"` (escaping text for RML,
   times as minutes, a value counting as on, pages as classes) and
-  `require "displays.maszyna_table"` (MaSzyna's driver's timetable table)
+  `require "displays.maszyna_table"` (MaSzyna's driver's timetable table:
+  with `train.book`, every point of the path with its km, the line speed's
+  changes and the traction)
   from TSRE; a pack's own modules in the user's `assets` folder
   (`assets/displays/x.lua` is `require "displays.x"`), TSRE's own found
   first.
@@ -417,11 +419,12 @@ With `Input ( Train )` (a car's display):
 | `train.departs`, `train.arrives` | Booked departure from where it stands (or its first stop while waiting); booked arrival at `next`. |
 | `train.distance` | Metres to its next stop, where known. |
 | `train.delay` | Minutes late. |
-| `train.stops` | Its stops on the route, a list: `station`, `platform`, `arrives`, `departs` (booked), `passed` (left already). |
+| `train.stops` | Its stops on the route, a list: `station`, `platform`, `arrives`, `departs` (booked), `passed` (left already); on a cab's (`Input ( Eng )`) display also `km`, `km_text`, `speed` (the line speed from there, m/s; -1 not known) and `speed_text` from `train.book`. |
 | `train.extra.<key>` | The user's own data (section 7). |
 | `train.cars` | Its cars from its front, as they are now (cars coupled or cut off), a list: `index` (from 0), `number`, `tags` (section 7), `kind` (`engine`, `carriage`, `freight`, `tender`), `name` (the vehicle's file name; a MaSzyna car's is its consist row, `<type>\|<skin>`, `218ma_a_p4\|sa132-006a`), `length` (its body, m; 0 not known), `doors` (its shape's doors, none until its shape is read: each `position`, its middle's distance in m from the car's end that leads, the way the train runs; `width` (m); `side`, `left` or `right` as the driver sees it, as the vehicle's `doorsLeft` and `doorsRight`), `maxSpeed` (its top speed, m/s; 0 not known: its file's `MaxVelocity`, a MaSzyna car's `.fiz` `Vmax`), `flipped` (it stands turned round in its consist: its front toward the consist's rear; with `train.reversed` it faces the way the train runs when both are the same). |
 | `train.reversed` | It runs toward its last car (a driver at its rear cab, an odd number of reversals); `train.cars` stay listed from its consist's front. |
 | `train.ahead` | A driven train's track ahead, as explore mode's track monitor shows it; `train.ahead.known` is false for any other train. `speed`, `projected`, `limit` (m/s) and `speed_text`, `projected_text`, `limit_text` (the user's units); `control` (`Auto Signal`, `Node : End Path`) and `why`; `gradient` (%, + uphill); `direction` (1 forward, 0, -1 back); `milepost` and `has_milepost` (the reading at its front); `metric_route`; `items` by distance, a list: `kind` (`signal`, `speed_signal`, `speed_post`, `milepost`, `station`, `reversal`, `switch`, `authority`), `distance` (m) and `distance_text`, `speed` (m/s, -1 none) and `speed_text` (both texts in the route's units, as on its signs), `speed_kind` (`standard`, `warning`, `zone_start`, `zone_end`), `aspect` (`clear_2` to `stop`, `permission`, `none`), `side` (a switch's `left` or `right`), `text` (a milepost's value), `length` (a station's platform), `enabled` (a reversal within reach), `authority`. |
+| `train.book` | On a cab's (`Input ( Eng )`) display, the train's driver's timetable over its whole path, as explore mode's track monitor shows it in its second mode; `nil` in Lua (`known` false) on other displays. `metric` (km, else miles), `at` (its front, m from its start; -1 not known), `current` (the first row not passed, from 1); `rows` in the path's order: `kind` (`start`, `station`, `stop`, `marker`: a named point, `speed`: a line speed change alone, `train`: the train's details from there on), `name`, `distance` (m from the train's start), `km` and `km_text` (the mileposts' reading, three decimals; `km_from_posts` false: counted from the start), `speed` (the line speed from there, m/s) and `speed_text` (the route's units), `speed_changes`, `stop` (its place in `train.stops`, from 1; 0 none), `arrives`, `departs`, `passes` (HH:MM) with `arrival`, `departure`, `passing` (seconds after midnight, -1 none) and `arrives_half`, `departs_half`, `passes_half` (a half minute more), `estimated` (a time worked out, not booked), `passed`; a `train` row's `locos`, `mass` (t), `length` (m), `top_speed` (m/s) and `top_speed_text`. |
 
 With `Input ( Car )`, all of that and the car the display is on, each car a
 document of its own:
