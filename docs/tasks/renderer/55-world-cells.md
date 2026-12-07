@@ -12,8 +12,9 @@ gathered all round again (2026-12-05, the user: "go back to 300"). Stage
 two's prototype built and measured 2026-12-05/06 (the user's go: "if all
 clear, build the prototype"): the main view draws cells beyond 1,024 m
 (`TSRE_CELL_MAIN`), 1.35 ms less a frame route wide; levels at a distance
-left (below "Stage two prototype"). The design and the user's answers
-follow.
+left (below "Stage two prototype"). Objects to 5 km measured 2026-12-07:
+2.8 ms less with the main view's cells; a leak in the layers' build found
+and fixed. The design and the user's answers follow.
 
 Related: [task 40](40-cpu-frame-cost.md) (the processor's frame at
 Prudnik; its part 4 noted static batches per cell), [task 52](52-ride-stutter.md)
@@ -582,13 +583,74 @@ objects, cells, cells at the last level, cells to 2,700 m). Shapes with
 levels past 1 km (191 objects within 3 km there) draw their 1,025 m level
 at 3 km in cells, their last as objects.
 
+### Objects to 5 km, and a leak (2026-12-07)
+
+The user: main-view cells still questionable (gain against cost; real GPU
+tests to come); the processor and memory with objects to 5 km meanwhile.
+The route spec with fixed heights (`~/world-cells/route-stations-5k.json`:
+memory-jumps.json's less 20, all 44 views 5 m up; Zabrze's ground is not
+found at its spot), `objectLodDistance=5000`, `tileRadius=3`; cells off
+(A), for the secondary views only (B), the main view's beyond 1,024 m too
+(C); A B C C B A, null backend, one binary (`~/world-cells/step9`,
+`queue10.sh`). Each station within 0.2 ms of its repeat but three (Katowice
+and Sosnowiec in off-2, Sosnowiec in views-2: twice as slow, something else
+on the machine), so each view's lower repeat (ms a frame):
+
+| Station | Off | Views | Main | Main against views |
+|---|---|---|---|---|
+| Prudnik | 9.51 | 8.76 | 8.34 | -0.42 |
+| Nysa | 10.90 | 9.22 | 8.67 | -0.55 |
+| Głuchołazy | 8.69 | 8.14 | 7.54 | -0.60 |
+| Opole Gł. | 22.05 | 18.90 | 15.67 | -3.23 |
+| Kędzierzyn-Koźle | 19.08 | 16.39 | 13.73 | -2.65 |
+| Gliwice | 16.35 | 14.53 | 12.18 | -2.35 |
+| Zabrze | 11.59 | 10.65 | 8.91 | -1.74 |
+| Katowice | 15.47 | 13.97 | 11.55 | -2.42 |
+| Sosnowiec Gł. | 26.61 | 23.71 | 17.46 | -6.25 |
+| Będzin | 25.25 | 22.69 | 16.80 | -5.89 |
+| Mysłowice | 20.95 | 19.19 | 14.43 | -4.76 |
+| Route (44 views) | 16.95 | 15.11 | 12.30 | -2.81 |
+
+Route wide: gather 12.74, 12.11, 8.53; the cube 5.83, 3.53, 2.55; shadows
+1.32, 1.25, 0.81; the main view's draws 4,872, 4,872, 3,951; cells 0.40 ms
+on the main thread. The main view's cells save 2.8 ms here against 1.35 at
+3 km.
+
+**The leak**: `buildLayer` left each layer's decoded pixels behind
+(`Texture` leaves `imageData` to its caller), day and night layers, again
+whenever a cell came back in reach: resident memory at the eleventh station
+11.2 GB with views only and 20.5 GB with the main view's, 6.1 GB off.
+Fixed: freed on every way out of `buildLayer` (the timing above unaffected).
+
+Memory with the fix (`views-fix`, `main-fix`: `TSRE_CELL_STATS`, resident
+memory sampled each second, `~/world-cells/rss-run.sh`, `mem-route.py`). On
+the null backend buffers are host copies (textures are not), so the
+resident memory counts the cells' meshes too:
+
+- Resident at the eleventh station: off 6.1 to 6.3 GB (the stations'
+  shapes, textures and tiles kept), views 6.0, main 6.8 GB.
+- The cells' own, by station: views only meshes 21 to 85 MB, layer pages
+  21 MB, shapes read 12 to 69 MB; main meshes 113 to 540 MB (Sosnowiec,
+  Będzin over 500), pages 21 to 64 MB, shapes read 28 to 142 MB (256 MB
+  budget). On a GPU the main view's cells take up to 0.6 GB more (meshes
+  and pages; night pages not measured, by day); the processor about
+  0.15 GB (shapes).
+- Bakes with the main view's cells: 11,541 cells and 23 M triangles over
+  the route, 820 s on the workers, 89 % of it layers. The cells' main
+  thread at most 1.7 s in one frame (a jump's; not split yet: the track
+  decision was 0.5 s at 3 km). Stats runs run three times slower (a log
+  line per cell), so their times until all cells are drawn are left out.
+
 ### Left
 
 - **Levels at a distance**: a far cell's objects at the level each draws
   at its distance (at least 1,025 m), the cell baked again once the
   camera moved more than the nearest of its objects' level boundaries
   (only cells holding shapes with levels past 1 km; their objects drawn
-  meanwhile). Proposed, not built.
+  meanwhile). Proposed, not built; the user (2026-12-07): not needed for
+  now.
+- Meshes: 40 bytes a vertex and no indices (up to 540 MB at 5 km);
+  indices or packed normals would make them smaller.
 - Cells straddling the object distance draw their objects past it (by
   whole cells); not seen in the images. A per-object cut in the vertex
   shader (its place in the cell packed into the two codes' free bits)

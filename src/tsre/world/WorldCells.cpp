@@ -358,6 +358,15 @@ Layers &nightLayers() {
 bool buildLayer(const QString &file, QVector<QByteArray> &levels, unsigned char &alpha) {
     alpha = TextureAlpha::Unknown;
     Texture texture(file);
+    // Texture leaves its raw pixels to the caller: freed on every way out
+    // (each layer built leaked its decoded image before).
+    struct Pixels {
+        Texture &texture;
+        ~Pixels() {
+            delete[] texture.imageData;
+            texture.imageData = nullptr;
+        }
+    } pixels{texture};
     QString error;
     const QString suffix = QFileInfo(file).suffix().toLower();
     if (suffix == QLatin1String("dds")) {
