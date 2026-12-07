@@ -166,6 +166,11 @@ public:
     // task scripting 03). Nothing for no train.
     static DisplayDocument::Data trainData(int train, const TDB &tdb, const Sim::SimulationInput *in,
                                            const Sim::SimulationFrame *frame, double now);
+    // An Eng display's train's driver's timetable (task explore 09): its
+    // book (Sim::SharedRouteBook, made once), its front's place along it by
+    // `frame`, its stops' km and line speed from the book's rows.
+    static void addBook(DisplayDocument::Train &shows, int train, const TDB &tdb, const Sim::SimulationInput *in,
+                        const Sim::SimulationFrame *frame);
     // A Car display's: its train's (trainData) and its car, `car` from the
     // train's front; a standing train's car (`standing` its place in the
     // frame's, `train` -1): its car only.

@@ -1,0 +1,58 @@
+<rml>
+<head>
+    <title>Driver's timetable</title>
+    <link type="text/rcss" href="base.rcss"/>
+    <link type="text/rcss" href="explore.rcss"/>
+</head>
+<!-- Explore mode's track monitor (task explore 09), its second mode: the
+     driver's timetable as the Polish railways lay it out (wewnętrzny
+     rozkład jazdy), the km advancing down the page. F4 steps to it and
+     off, Shift+F4 hides its first column (the track ahead's objects:
+     Static only). Its data model "monitor" is TSRE's
+     (src/explore/ExploreMonitor.cpp): `book_rows`, each with its place
+     (y, h in dp), classes (start, station, stop, marker, speed, train,
+     object; passed, km-start, estimated) and texts (km, speed, name,
+     arrive, depart, pass, run; icon; a train row's locos in name, its
+     mass, length and top speed in figures); the train's place
+     (`book_marker`) and the window's scroll (`book_scroll`); the header
+     (number, relation). Another country's
+     layout is another document reading the same model. -->
+<body class="page" data-model="monitor">
+    <div id="book" class="panel">
+        <handle id="book-handle" class="panel-title" move_target="#parent">ui.explore.monitor.book.title</handle>
+        <div id="book-head">
+            <div id="book-number">{{book_title}}</div>
+            <div id="book-relation">{{book_relation}}</div>
+        </div>
+        <div class="panel-separator"></div>
+        <div id="book-columns">
+            <span class="bk-col-km">ui.explore.monitor.book.km</span>
+            <span class="bk-col-speed">ui.explore.monitor.book.speed</span>
+            <span class="bk-col-name">ui.explore.monitor.book.station</span>
+            <span class="bk-col-time">ui.explore.monitor.book.time</span>
+            <span class="bk-col-run">ui.explore.monitor.book.run</span>
+        </div>
+        <div id="book-view">
+            <div class="bk-line bk-line-1"></div>
+            <div class="bk-line bk-line-2"></div>
+            <div class="bk-line bk-line-3"></div>
+            <div class="bk-line bk-line-4"></div>
+            <div class="bk-line bk-line-5"></div>
+            <div id="book-rows" data-style-top="(0 - book_scroll) + 'dp'">
+                <div data-for="row : book_rows" data-attr-class="'bk-row ' + row.cls" data-style-top="row.y + 'dp'" data-style-height="row.h + 'dp'">
+                    <div data-if="row.icon != ''" data-attr-class="'bk-icon ' + row.icon"><div class="top"></div><div class="bottom"></div></div>
+                    <span class="bk-km">{{row.km}}</span>
+                    <span class="bk-speed">{{row.speed}}</span>
+                    <span class="bk-name">{{row.name}}</span>
+                    <span class="bk-arrive" data-if="row.arrive != ''">{{row.arrive}}<span class="bk-half" data-if="row.arrive_half">5</span></span>
+                    <span class="bk-depart" data-if="row.depart != ''">{{row.depart}}<span class="bk-half" data-if="row.depart_half">5</span></span>
+                    <span class="bk-pass" data-if="row.pass != ''">{{row.pass}}<span class="bk-half" data-if="row.pass_half">5</span></span>
+                    <span class="bk-run">{{row.run}}</span>
+                    <span class="bk-figures" data-if="row.figures != ''">{{row.figures}}</span>
+                </div>
+            </div>
+            <div id="book-marker" data-style-top="(book_marker - book_scroll) + 'dp'"><div class="bk-marker-train"></div></div>
+        </div>
+    </div>
+</body>
+</rml>

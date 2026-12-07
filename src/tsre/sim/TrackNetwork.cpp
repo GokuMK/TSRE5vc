@@ -707,6 +707,28 @@ Projection TrackNetwork::project(const RouteTrack &route) const {
     std::stable_sort(projection.heads.begin(), projection.heads.end(), byAt);
     std::stable_sort(projection.speedPosts.begin(), projection.speedPosts.end(), byAt);
     std::stable_sort(projection.mileposts.begin(), projection.mileposts.end(), byAt);
+    // Each value's exact place: a run of one value has it at its end next
+    // to the lower value (a post alone: its own).
+    {
+        const std::vector<ProjectedItem> &posts = projection.mileposts;
+        const auto valueOf = [&](size_t k) { return milepostItems[size_t(posts[k].index)].value; };
+        size_t start = 0;
+        while (start < posts.size()) {
+            size_t end = start;
+            while (end + 1 < posts.size() && valueOf(end + 1) == valueOf(start))
+                ++end;
+            const float value = valueOf(start);
+            size_t mark = start;
+            if (end != start) {
+                if (start > 0 && valueOf(start - 1) < value)
+                    mark = start;
+                else if (end + 1 < posts.size() && valueOf(end + 1) < value)
+                    mark = end;
+            }
+            projection.milepostMarks.push_back({posts[mark].at, value});
+            start = end + 1;
+        }
+    }
     std::stable_sort(projection.levelCrossings.begin(), projection.levelCrossings.end(), byAt);
     // Stop signals: the facing heads' signals with NORMAL heads, each with
     // the first section of its block.
@@ -873,22 +895,27 @@ size_t TrackNetwork::memory() const {
 }
 
 bool MilepostReading(const Projection &way, const TrackNetwork &network, double at, float &value) {
+    (void)network;
     const std::vector<ProjectedItem> &posts = way.mileposts;
-    if (posts.empty() || at < posts.front().at - Same || at > posts.back().at + Same)
+    const std::vector<std::pair<double, float>> &marks = way.milepostMarks;
+    if (posts.empty() || marks.empty() || at < posts.front().at - MilepostBeyond
+            || at > posts.back().at + MilepostBeyond)
         return false;
-    auto after = std::lower_bound(posts.begin(), posts.end(), at,
-                                  [](const ProjectedItem &item, double d) { return item.at < d; });
-    if (after == posts.end())
-        after = posts.end() - 1;
-    const auto valueOf = [&](const ProjectedItem &item) { return network.mileposts()[size_t(item.index)].value; };
-    if (after == posts.begin() || after->at - at < Same) {
-        value = valueOf(*after);
+    if (marks.size() == 1) {
+        value = marks.front().second;
         return true;
     }
-    const ProjectedItem &before = *(after - 1);
-    const double span = after->at - before.at;
-    const double share = span > Same ? (at - before.at) / span : 0.0;
-    value = float(valueOf(before) + (valueOf(*after) - valueOf(before)) * share);
+    // The two marks around it, else the nearest two.
+    auto after = std::lower_bound(marks.begin(), marks.end(), at,
+                                  [](const std::pair<double, float> &m, double d) { return m.first < d; });
+    if (after == marks.begin())
+        ++after;
+    if (after == marks.end())
+        --after;
+    const auto &a = *(after - 1);
+    const auto &b = *after;
+    const double span = b.first - a.first;
+    value = span > Same ? float(a.second + (b.second - a.second) * (at - a.first) / span) : a.second;
     return true;
 }
 

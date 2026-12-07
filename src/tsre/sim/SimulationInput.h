@@ -368,6 +368,15 @@ struct TrainPlan {
     // Route distance of the front at the start, on the first part.
     double startFront = 0.0;
     std::vector<StopPlan> stops;
+    // An Open Rails timetable's passing times (`P` cells, task explore 09):
+    // the station row's key (lower case) and when; no stop, for the
+    // driver's timetable alone (not in the digest: the run does not use
+    // them).
+    struct Pass {
+        QString station;
+        int time = -1;
+    };
+    std::vector<Pass> passes;
     std::vector<WaitPlan> waits;
     // Each route part's way through the track network.
     std::vector<Projection> projection;
@@ -403,6 +412,13 @@ struct TrainPlan {
     };
     std::vector<ShuntRange> shunting;
 };
+
+// Open Rails' choices (TTTrain.GetUnitsToDetach) on cars listed from one end
+// (the front): how many a `$detach` or `$transfer` portion takes, at that
+// end or the other. Power is an engine or a tender; a unit a car; `units`
+// from that end, -n from the other. (SimulationCore.cpp; the driver's
+// timetable reads it too.)
+size_t UnitsOf(const std::vector<Vehicle> &cars, TrainPlan::Detach::Portion portion, int units, bool &atFront);
 
 // Task 10: a train's shunting ranges from its commands. An Open Rails
 // timetable's: from its last stop on when its run ends coupling (`$attach`,

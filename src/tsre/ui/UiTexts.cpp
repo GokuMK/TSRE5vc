@@ -307,6 +307,19 @@ namespace {
     QT_TRID_NOOP("ui.explore.monitor.column.limit"),
     //% "Dist"
     QT_TRID_NOOP("ui.explore.monitor.distance"),
+    // The driver's timetable (task explore 09).
+    //% "Driver's timetable"
+    QT_TRID_NOOP("ui.explore.monitor.book.title"),
+    //% "Km"
+    QT_TRID_NOOP("ui.explore.monitor.book.km"),
+    //% "V"
+    QT_TRID_NOOP("ui.explore.monitor.book.speed"),
+    //% "Station"
+    QT_TRID_NOOP("ui.explore.monitor.book.station"),
+    //% "Time"
+    QT_TRID_NOOP("ui.explore.monitor.book.time"),
+    //% "Run"
+    QT_TRID_NOOP("ui.explore.monitor.book.run"),
     // The Multiplayer window (explore-menu.rml, task explore 08) and the
     // game menu's Leave on a server's run.
     //% "Servers"

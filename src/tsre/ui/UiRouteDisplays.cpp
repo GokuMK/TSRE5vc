@@ -14,9 +14,11 @@
 #include <tsre/renderer/RenderQueue.h>
 #include <tsre/environment/WorldClock.h>
 #include <tsre/shape/ComplexShape.h>
+#include <tsre/sim/RouteBook.h>
 #include <tsre/sim/SimulationController.h>
 #include <tsre/sim/SimulationFrame.h>
 #include <tsre/sim/SimulationInput.h>
+#include <tsre/sim/TrackAhead.h>
 #include <tsre/tdb/TDB.h>
 #include <tsre/tdb/TRitem.h>
 #include <tsre/trains/CabControls.h>
@@ -478,6 +480,8 @@ void RouteDisplays::frame(Renderer &renderer) {
             if (eng) {
                 own.eng = engValues(now.get(), e.train, e.car);
                 own.cab = cabValues(now.get(), e.train, e.car);
+                if (Game::trackDB != nullptr)
+                    addBook(own.train, e.train, *Game::trackDB, in.get(), now.get());
                 // Its train's cars' values (a unit's other cars).
                 for (int i = 0; i < own.train.cars.size(); ++i)
                     own.train.cars[i].eng = i == e.car ? own.eng : engValues(now.get(), e.train, i);
@@ -678,6 +682,28 @@ DisplayDocument::Car RouteDisplays::standingCar(const Sim::SimulationFrame *fram
     if (car < 0 || size_t(car) >= st.vehicles.size())
         return DisplayDocument::Car();
     return carOf(st.vehicles[size_t(car)], car);
+}
+
+void RouteDisplays::addBook(DisplayDocument::Train &shows, int train, const TDB &tdb, const Sim::SimulationInput *in,
+                            const Sim::SimulationFrame *frame) {
+    if (in == nullptr || train < 0 || size_t(train) >= in->trains.size())
+        return;
+    shows.book = Sim::SharedRouteBook(*in, train, tdb);
+    if (!shows.book || !shows.book->valid())
+        return;
+    if (frame != nullptr && size_t(train) < frame->trains.size()) {
+        const Sim::TrainState &state = frame->trains[size_t(train)].state;
+        shows.bookAt = Sim::BookDistance(*in, train, state.part, state.front);
+    }
+    for (const Sim::BookRow &row : shows.book->rows) {
+        if (row.stop < 0 || row.stop >= shows.stops.size())
+            continue;
+        DisplayDocument::Stop &stop = shows.stops[row.stop];
+        stop.km = row.km;
+        stop.kmText = QString::number(row.km, 'f', 3);
+        stop.speed = row.speed;
+        stop.speedText = Sim::AheadSpeedText(row.speed, shows.book->metricRoute);
+    }
 }
 
 DisplayDocument::Data RouteDisplays::carData(int train, int car, int standing, const TDB &tdb,

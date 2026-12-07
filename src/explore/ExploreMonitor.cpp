@@ -10,6 +10,8 @@
 
 #include <explore/ExploreMonitor.h>
 #include <explore/ExplorePanel.h>
+#include <tsre/Game.h>
+#include <tsre/sim/RouteBook.h>
 #include <tsre/sim/SimulationController.h>
 #include <tsre/sim/SimulationFrame.h>
 #include <tsre/sim/SimulationInput.h>
@@ -95,6 +97,26 @@ struct AheadRow {
     Rml::String side;
     Rml::String text;
 };
+
+// A row of the driver's timetable as its document draws it (task explore
+// 09): its place (dp), classes, columns' texts.
+struct BookRowModel {
+    float y = 0.0f;
+    float h = 0.0f;
+    Rml::String cls, km, speed, name, arrive, depart, pass, run, icon;
+    // A train row's (the train's details across the row): its locos (in
+    // `name`) and its figures.
+    Rml::String figures;
+    bool arriveHalf = false, departHalf = false, passHalf = false;
+};
+
+// A time as the driver's timetable writes it: HH:MM, and whether a half
+// minute follows (its small 5).
+QString bookTime(int seconds, bool &half) {
+    const int t = ((seconds % 86400) + 86400) % 86400;
+    half = t % 60 >= 30;
+    return QString("%1:%2").arg(t / 3600, 2, 10, QChar('0')).arg(t % 3600 / 60, 2, 10, QChar('0'));
+}
 
 QString &rememberedKey() {
     static QString key = "monitor";
@@ -245,7 +267,7 @@ MonitorLayout MonitorLayout::make(const Sim::TrackAhead &ahead, bool staticOnly,
 }
 
 const QStringList &Monitor::modes() {
-    static const QStringList names = {"orts"};
+    static const QStringList names = {"orts", "book"};
     return names;
 }
 
@@ -266,6 +288,19 @@ struct Monitor::Data {
     // The checks' own track ahead.
     const Sim::TrackAhead *testAhead = nullptr;
     bool testTimetable = false;
+
+    // The driver's timetable (task explore 09): the driven train's book,
+    // made once for its input; the checks' own; what is shown.
+    std::shared_ptr<const Sim::RouteBook> book;
+    const Sim::RouteBook *testBook = nullptr;
+    double testPosition = 0.0;
+    const Sim::RouteBook *shownBook = nullptr;
+    double shownPosition = -1e18;
+    const Sim::TrackAhead *shownBookAhead = nullptr;
+    bool shownBookStatic = false;
+    Rml::String mBookTitle, mBookRelation;
+    Rml::Vector<BookRowModel> mBookRows;
+    float mBookMarker = 0.0f, mBookScroll = 0.0f;
 
     // The model's variables.
     Rml::String mSpeed, mProjected, mLimit, mControl, mGradient, mGradientClass, mMilepost, mRails, mArrow, mMode;
@@ -373,6 +408,172 @@ struct Monitor::Data {
         if (handle)
             handle.DirtyAllVariables();
     }
+
+    // The driver's timetable: its rows laid out top to bottom, the train
+    // at `position` (metres from its start), the track ahead's objects in
+    // the first column unless Static only; the window around the train.
+    // `in`, `train`, `part`, `front`: the run's, for the objects' km (null
+    // in the checks: from the start).
+    void showBook(const Sim::RouteBook &b, double position, const Sim::TrackAhead *ahead,
+                  const Sim::SimulationInput *in, int train, int part, double front) {
+        const QLocale locale;
+        const bool metric = b.metricRoute;
+        struct Line {
+            double g = 0.0;
+            float h = 0.0f;
+            BookRowModel row;
+        };
+        std::vector<Line> lines;
+        // The rows of the book. A train row is passed once the train is
+        // past the next one (its details hold until then).
+        size_t trainNow = b.rows.size();
+        for (size_t k = 0; k < b.rows.size(); ++k)
+            if (b.rows[k].kind == Sim::BookRow::Train && b.rows[k].fromStart < position - 1.0)
+                trainNow = k;
+        double lastTime = -1.0;
+        for (size_t k = 0; k < b.rows.size(); ++k) {
+            const Sim::BookRow &r = b.rows[k];
+            Line line;
+            line.g = r.fromStart;
+            BookRowModel &m = line.row;
+            QString cls;
+            switch (r.kind) {
+            case Sim::BookRow::Start: cls = "start"; line.h = 22.0f; break;
+            case Sim::BookRow::Station: cls = "station"; line.h = 30.0f; break;
+            case Sim::BookRow::Stop: cls = "stop"; line.h = 26.0f; break;
+            case Sim::BookRow::Marker: cls = "marker"; line.h = 22.0f; break;
+            case Sim::BookRow::Speed: cls = "speed"; line.h = 18.0f; break;
+            case Sim::BookRow::Train: cls = "train"; line.h = 22.0f; break;
+            }
+            if (r.kind == Sim::BookRow::Train) {
+                // Across the row: the locos (a second line for a long
+                // list, as its width holds about 40 letters), then mass,
+                // length and top speed.
+                const QString locos = r.consist.locos.join(", ");
+                if (locos.size() > 40)
+                    line.h = 34.0f;
+                QStringList figures;
+                if (r.consist.mass > 0.0)
+                    figures << locale.toString(std::round(r.consist.mass / 1000.0), 'f', 0) + " t";
+                if (r.consist.length > 0.0)
+                    figures << locale.toString(std::round(r.consist.length), 'f', 0) + " m";
+                if (r.consist.topSpeed > 0.0f)
+                    figures << Sim::AheadSpeedText(r.consist.topSpeed, metric) + (metric ? " km/h" : " mph");
+                if (trainNow < b.rows.size() && k < trainNow)
+                    cls += " passed";
+                m.cls = rml(cls);
+                m.name = rml(locos);
+                m.figures = rml(figures.join(QString(" ") + QChar(0x00B7) + QString(" ")));
+                lines.push_back(line);
+                continue;
+            }
+            if (!r.kmFromPosts)
+                cls += " km-start";
+            if (r.estimated)
+                cls += " estimated";
+            if (r.fromStart < position - 1.0 && !(r.stop >= 0 && std::fabs(r.fromStart - position) < 200.0))
+                cls += " passed";
+            m.cls = rml(cls);
+            m.km = rml(locale.toString(r.km, 'f', 3));
+            if (r.speedChanges)
+                m.speed = rml(Sim::AheadSpeedText(r.speed, metric));
+            m.name = rml(r.name);
+            if (r.stop >= 0) {
+                if (r.arrival >= 0)
+                    m.arrive = rml(bookTime(r.arrival, m.arriveHalf));
+                if (r.departure >= 0)
+                    m.depart = rml(bookTime(r.departure, m.departHalf));
+            } else if (r.kind != Sim::BookRow::Speed && r.passing >= 0) {
+                m.pass = rml(bookTime(r.passing, m.passHalf));
+            }
+            // The running time from the last timed row (minutes, halves).
+            const double comes = r.arrival >= 0 ? r.arrival : r.stop < 0 && r.kind != Sim::BookRow::Speed ? r.passing : -1;
+            if (comes >= 0 && lastTime >= 0)
+                m.run = rml(locale.toString(std::round((comes - lastTime) / 30.0) / 2.0, 'g', 4));
+            const double leaves = r.departure >= 0 ? r.departure : comes;
+            if (leaves >= 0)
+                lastTime = leaves;
+            lines.push_back(line);
+        }
+        // The track ahead's objects (what the ORTS mode has): rows of
+        // their own, unless Static only.
+        if (ahead != nullptr && !staticOnly) {
+            const Sim::TrainPlan *plan = in != nullptr && train >= 0 && size_t(train) < in->trains.size()
+                    ? &in->trains[size_t(train)] : nullptr;
+            for (const Sim::AheadItem &item : ahead->items) {
+                QString icon;
+                switch (item.kind) {
+                case Sim::AheadItem::Signal: icon = QString("lamp ") + Sim::MonitorAspectName(item.aspect); break;
+                case Sim::AheadItem::Switch: icon = item.right ? "switch-right" : "switch-left"; break;
+                case Sim::AheadItem::Reversal: icon = item.enabled ? "reversal on" : "reversal"; break;
+                case Sim::AheadItem::Authority:
+                    if (item.authority == Sim::AuthorityEnd::TrainAhead)
+                        icon = "train-ahead";
+                    else if (item.authority == Sim::AuthorityEnd::EndOfPath)
+                        icon = "end-authority";
+                    break;
+                default: break;
+                }
+                if (icon.isEmpty())
+                    continue;
+                Line line;
+                line.g = position + item.distance;
+                line.h = 18.0f;
+                BookRowModel &m = line.row;
+                m.cls = "object";
+                m.icon = rml(icon);
+                double km = line.g / (metric ? 1000.0 : 1609.344);
+                bool posts = false;
+                float reading = 0.0f;
+                if (plan != nullptr && part >= 0 && size_t(part) < plan->projection.size() && in->network != nullptr
+                        && Sim::MilepostReading(plan->projection[size_t(part)], *in->network, front + item.distance, reading)) {
+                    km = reading;
+                    posts = true;
+                }
+                m.km = rml(locale.toString(km, 'f', 3));
+                if (!posts)
+                    m.cls += " km-start";
+                if (item.kind == Sim::AheadItem::Signal && item.speed > 0.0f && item.aspect != Sim::MonitorAspect::Stop)
+                    m.speed = rml(Sim::AheadSpeedText(item.speed, metric));
+                m.name = rml(Sim::AheadDistanceText(item.distance, metric));
+                lines.push_back(line);
+            }
+        }
+        std::stable_sort(lines.begin(), lines.end(), [](const Line &a, const Line &c) { return a.g < c.g; });
+        // Top to bottom; the train between the rows around its place.
+        float y = 0.0f;
+        for (Line &line : lines) {
+            line.row.y = y;
+            line.row.h = line.h;
+            y += line.h;
+        }
+        float marker = 0.0f;
+        for (size_t k = 0; k < lines.size(); ++k) {
+            const float mid = lines[k].row.y + lines[k].h / 2.0f;
+            if (lines[k].g <= position) {
+                marker = mid;
+                if (k + 1 < lines.size() && lines[k + 1].g > position) {
+                    const float next = lines[k + 1].row.y + lines[k + 1].h / 2.0f;
+                    const double span = lines[k + 1].g - lines[k].g;
+                    marker = mid + float(span > 1e-6 ? (position - lines[k].g) / span : 0.0) * (next - mid);
+                }
+            }
+        }
+        mBookMarker = marker;
+        mBookScroll = std::max(0.0f, std::min(marker - Monitor::BookRoom / 3.0f, y - Monitor::BookRoom));
+        // The rows in the window (and a little around it).
+        mBookRows.clear();
+        for (const Line &line : lines)
+            if (line.row.y + line.h >= mBookScroll - 60.0f && line.row.y <= mBookScroll + Monitor::BookRoom + 60.0f)
+                mBookRows.push_back(line.row);
+        mBookTitle = rml((b.number + " " + b.name.toUpper()).trimmed());
+        mBookRelation = rml(b.origin.isEmpty() && b.destination.isEmpty() ? QString()
+                                                                         : b.origin + " - " + b.destination);
+        mStatic = staticOnly;
+        mMode = mode >= 0 ? rml(modes().value(mode)) : Rml::String();
+        if (handle)
+            handle.DirtyAllVariables();
+    }
 };
 
 Monitor::Monitor(Rml::Context &context) : d(new Data(context)) {
@@ -397,6 +598,24 @@ Monitor::Monitor(Rml::Context &context) : d(new Data(context)) {
         row.RegisterMember("text", &AheadRow::text);
     }
     constructor.RegisterArray<Rml::Vector<AheadRow>>();
+    if (Rml::StructHandle<BookRowModel> row = constructor.RegisterStruct<BookRowModel>()) {
+        row.RegisterMember("y", &BookRowModel::y);
+        row.RegisterMember("h", &BookRowModel::h);
+        row.RegisterMember("cls", &BookRowModel::cls);
+        row.RegisterMember("km", &BookRowModel::km);
+        row.RegisterMember("speed", &BookRowModel::speed);
+        row.RegisterMember("name", &BookRowModel::name);
+        row.RegisterMember("arrive", &BookRowModel::arrive);
+        row.RegisterMember("depart", &BookRowModel::depart);
+        row.RegisterMember("pass", &BookRowModel::pass);
+        row.RegisterMember("run", &BookRowModel::run);
+        row.RegisterMember("icon", &BookRowModel::icon);
+        row.RegisterMember("figures", &BookRowModel::figures);
+        row.RegisterMember("arrive_half", &BookRowModel::arriveHalf);
+        row.RegisterMember("depart_half", &BookRowModel::departHalf);
+        row.RegisterMember("pass_half", &BookRowModel::passHalf);
+    }
+    constructor.RegisterArray<Rml::Vector<BookRowModel>>();
     constructor.Bind("speed", &d->mSpeed);
     constructor.Bind("projected", &d->mProjected);
     constructor.Bind("limit", &d->mLimit);
@@ -417,6 +636,11 @@ Monitor::Monitor(Rml::Context &context) : d(new Data(context)) {
     constructor.Bind("lamps", &d->mLamps);
     constructor.Bind("icons", &d->mIcons);
     constructor.Bind("ahead", &d->mAhead);
+    constructor.Bind("book_title", &d->mBookTitle);
+    constructor.Bind("book_relation", &d->mBookRelation);
+    constructor.Bind("book_rows", &d->mBookRows);
+    constructor.Bind("book_marker", &d->mBookMarker);
+    constructor.Bind("book_scroll", &d->mBookScroll);
     d->handle = constructor.GetModelHandle();
     d->made = true;
 }
@@ -477,6 +701,45 @@ void Monitor::frame(bool driving) {
         timetable = input != nullptr && train >= 0 && size_t(train) < input->trains.size()
                 && input->trains[size_t(train)].timetableTrain;
     }
+    // The driver's timetable (task explore 09): the driven train's book and
+    // place.
+    if (d->mode >= 0 && modes().value(d->mode) == "book") {
+        const Sim::RouteBook *book = d->testBook;
+        double position = d->testPosition;
+        const Sim::SimulationInput *in = nullptr;
+        int train = -1, part = -1;
+        double front = 0.0;
+        if (book == nullptr && driving) {
+            Sim::SimulationController *simulation = Sim::SimulationController::instance();
+            train = simulation->driven();
+            const std::shared_ptr<const Sim::SimulationInput> input = simulation->input();
+            const std::shared_ptr<const Sim::SimulationFrame> frame = simulation->frame();
+            in = input.get();
+            if (in != nullptr && train >= 0 && size_t(train) < in->trains.size() && Game::trackDB != nullptr) {
+                d->book = Sim::SharedRouteBook(*in, train, *Game::trackDB);
+                book = d->book.get();
+                if (frame != nullptr && size_t(train) < frame->trains.size()) {
+                    part = frame->trains[size_t(train)].state.part;
+                    front = frame->trains[size_t(train)].state.front;
+                    position = Sim::BookDistance(*in, train, part, front);
+                }
+            }
+        }
+        const bool show = driving && book != nullptr && book->valid();
+        d->showOnly(show ? d->mode : -1);
+        if (!show)
+            return;
+        if (book == d->shownBook && std::fabs(position - d->shownPosition) < 0.5 && raw == d->shownBookAhead
+                && d->shownBookStatic == d->staticOnly)
+            return;
+        d->shownBook = book;
+        d->shownPosition = position;
+        d->shownBookAhead = raw;
+        d->shownBookStatic = d->staticOnly;
+        d->shownAhead = ahead;
+        d->showBook(*book, position, raw, in, train, part, front);
+        return;
+    }
     const bool show = driving && d->mode >= 0 && raw != nullptr;
     d->showOnly(show ? d->mode : -1);
     if (!show)
@@ -497,6 +760,8 @@ void Monitor::hide() {
     d->showOnly(-1);
     d->shownAhead.reset();
     d->shownRaw = nullptr;
+    d->shownBook = nullptr;
+    d->book.reset();
 }
 
 QString Monitor::value(const QString &name) const {
@@ -522,6 +787,19 @@ QString Monitor::value(const QString &name) const {
     if (name == "distances") return join(d->mDistances);
     if (name == "lamps") return join(d->mLamps);
     if (name == "icons") return join(d->mIcons);
+    if (name == "book") {
+        QStringList out;
+        for (const BookRowModel &row : d->mBookRows)
+            out << QString::fromStdString(row.cls).section(' ', 0, 0) + ":" + QString::fromStdString(row.km) + ":"
+                    + QString::fromStdString(row.speed) + ":" + QString::fromStdString(row.name) + ":"
+                    + QString::fromStdString(row.arrive) + "/" + QString::fromStdString(row.depart) + "/"
+                    + QString::fromStdString(row.pass)
+                    + (row.figures.empty() ? QString() : ":" + QString::fromStdString(row.figures));
+        return out.join(" | ");
+    }
+    if (name == "book_marker") return QString::number(double(d->mBookMarker), 'f', 1);
+    if (name == "book_scroll") return QString::number(double(d->mBookScroll), 'f', 1);
+    if (name == "book_title") return QString::fromStdString(d->mBookTitle);
     return QString();
 }
 
@@ -540,6 +818,13 @@ void Monitor::showAhead(const Sim::TrackAhead *ahead, bool timetable) {
     d->testAhead = ahead;
     d->testTimetable = timetable;
     d->shownRaw = nullptr;
+    d->shownBook = nullptr;
+}
+
+void Monitor::showBook(const Sim::RouteBook *book, double position) {
+    d->testBook = book;
+    d->testPosition = position;
+    d->shownBook = nullptr;
 }
 
 }

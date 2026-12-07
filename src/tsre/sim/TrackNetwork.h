@@ -188,6 +188,11 @@ struct Projection {
     std::vector<ProjectedItem> levelCrossings;
     // Mileposts on its way, either way (task explore 07), each once.
     std::vector<ProjectedItem> mileposts;
+    // Where each whole value is exact (task explore 09): a run of posts of
+    // one value (hectometre posts carry their km, as CMK's) has it at the
+    // run's end next to the lower value; a post alone has its own. Route
+    // distance and value, in order.
+    std::vector<std::pair<double, float>> milepostMarks;
     // In the order passed.
     std::vector<ProjectedSignal> stopSignals;
 };
@@ -331,9 +336,12 @@ private:
 };
 
 // The milepost reading at route distance `at` on a way (task explore 07):
-// between the two mileposts around it, in proportion to the distance (at a
-// post, its value); false outside the way's first and last mileposts.
+// between the two marks around it (Projection::milepostMarks), in
+// proportion to the distance; beyond the first or last mark, on as the
+// nearest two go, up to MilepostBeyond past the way's first or last
+// milepost; false further.
 bool MilepostReading(const Projection &way, const TrackNetwork &network, double at, float &value);
+constexpr double MilepostBeyond = 1000.0;
 
 // The sigcfg.dat the simulation reads for the current route: the route's
 // OpenRails/sigcfg.dat when there is one (as Open Rails does), else the

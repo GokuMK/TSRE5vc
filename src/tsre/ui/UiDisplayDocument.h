@@ -29,6 +29,7 @@
 class Renderer;
 
 namespace Sim {
+struct RouteBook;
 struct TrackAhead;
 }
 
@@ -64,7 +65,11 @@ void displayMessage(bool error, const QString &text, const QString &action = QSt
 // `departs` (booked, from at, or from its first stop while waiting),
 // `arrives` (booked, at next), `distance` (m to next, where known),
 // `delay`, `stops` (its stops on the route: `station`, `platform`,
-// `arrives`, `departs`, `passed`: left already) and `extra`; for an Eng
+// `arrives`, `departs`, `passed`: left already; on an Eng display also
+// `km`, `km_text`, `speed`, `speed_text` from its book) and `extra`; an Eng
+// display's train has `book` (task explore 09: the driver's timetable of
+// its whole path, Sim::RouteBook: its `rows`, `metric`, `at`, `current`;
+// see DisplayDocument's ModelBook); for an Eng
 // display (a cab's, task scripting 07) also `eng`: the values its vehicle's
 // model publishes, by name (`eng.speed`: numbers, flags and text as the
 // model gives them; a name it has not 0), each of its train's cars' too
@@ -121,6 +126,12 @@ public:
     struct Stop {
         QString station, platform, arrives, departs;
         bool passed = false;
+        // From the train's book (an Eng display's, task explore 09): the
+        // stop's km (the route's units; -1 not known) and the line speed
+        // from it (m/s; -1 not known), with their texts.
+        double km = -1.0;
+        float speed = -1.0f;
+        QString kmText, speedText;
     };
     // A train at a station or a platform: its time there (a list's: a
     // departure's, an arrival's; a platform's train its next), its booked
@@ -145,6 +156,11 @@ public:
         QVector<Car> cars;
         // A driven train's track ahead (task explore 07), null for another.
         std::shared_ptr<const Sim::TrackAhead> ahead;
+        // Its driver's timetable (task explore 09; an Eng display's train,
+        // null for others) and its front's place along it (m from its
+        // start; -1 not known).
+        std::shared_ptr<const Sim::RouteBook> book;
+        double bookAt = -1.0;
     };
     // What a display shows besides the clock: a station's departures and
     // arrivals, a platform's trains in the order they come (task scripting

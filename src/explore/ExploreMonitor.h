@@ -22,6 +22,7 @@ class ElementDocument;
 }
 
 namespace Sim {
+struct RouteBook;
 struct TrackAhead;
 }
 
@@ -109,6 +110,12 @@ public:
     bool shown() const;
     // The checks: the track ahead shown instead of the simulation's.
     void showAhead(const Sim::TrackAhead *ahead, bool timetable = false);
+    // The checks: the driver's timetable (task explore 09) shown instead of
+    // the driven train's, the train at `position` (metres from its start).
+    void showBook(const Sim::RouteBook *book, double position);
+    // The driver's timetable's layout (task explore 09): its rows' heights
+    // (dp) and its window's room for them.
+    static constexpr float BookRoom = 420.0f;
 
 private:
     struct Data;
