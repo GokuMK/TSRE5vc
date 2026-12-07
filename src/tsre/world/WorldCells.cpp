@@ -58,10 +58,13 @@ namespace {
 // --- Switches (developer options, read once) ---
 
 struct Switches {
-    bool on = false;
+    // On by default (TSRE_CELLS=0: off; the user, 2026-12-08).
+    bool on = true;
     bool draw = true;
     bool stats = false;
-    int size = 256;
+    // 128 m by default (the Deck: the cube's and the reflection's GPU less
+    // than with 256 m, whose cells reach past the cube's 300 m).
+    int size = 128;
     // Bake within this distance (m) of the camera; 0: the farthest a view
     // drawing cells draws (the cube's objects, the water's 500 m) and a
     // cell.
@@ -72,8 +75,8 @@ struct Switches {
     // Night textures' layers (TSRE_CELL_NIGHT=0: none, to compare).
     bool night = true;
     // The main view draws ready cells whose square lies beyond this (m) in
-    // place of their objects (TSRE_CELL_MAIN; 0 none).
-    float mainDistance = 0.0f;
+    // place of their objects (TSRE_CELL_MAIN; 1,024 by default, 0 none).
+    float mainDistance = 1024.0f;
     // Shapes baked at the level their objects draw at this distance (m;
     // TSRE_CELL_LEVEL_DISTANCE, 0: the last level): the main view's
     // distance and a metre, else 1,025 m (the user, 2026-12-05).
@@ -89,11 +92,11 @@ struct Switches {
 const Switches &switches() {
     static const Switches s = [] {
         Switches s;
-        s.on = qEnvironmentVariable("TSRE_CELLS") == QLatin1String("1");
+        s.on = qEnvironmentVariable("TSRE_CELLS") != QLatin1String("0");
         s.draw = qEnvironmentVariable("TSRE_CELL_DRAW") != QLatin1String("0");
         s.stats = qEnvironmentVariable("TSRE_CELL_STATS") == QLatin1String("1");
         const int size = qEnvironmentVariableIntValue("TSRE_CELL_SIZE");
-        s.size = size == 128 || size == 512 || size == 1024 ? size : 256;
+        s.size = size == 256 || size == 512 || size == 1024 ? size : 128;
         bool ok = false;
         const float reach = qEnvironmentVariable("TSRE_CELL_REACH").toFloat(&ok);
         s.reach = ok && reach > 0.0f ? reach : 0.0f;
@@ -101,7 +104,8 @@ const Switches &switches() {
         s.nearRadius = ok && nearRadius > 0.0f ? nearRadius : 0.0f;
         s.night = qEnvironmentVariable("TSRE_CELL_NIGHT") != QLatin1String("0");
         const float main = qEnvironmentVariable("TSRE_CELL_MAIN").toFloat(&ok);
-        s.mainDistance = ok && main > 0.0f ? main : 0.0f;
+        if (ok)
+            s.mainDistance = main > 0.0f ? main : 0.0f;
         s.levelDistance = s.mainDistance > 0.0f ? s.mainDistance + 1.0f : 1025.0f;
         const float level = qEnvironmentVariable("TSRE_CELL_LEVEL_DISTANCE").toFloat(&ok);
         if (ok)
@@ -1086,7 +1090,9 @@ void setUp(State &s) {
     qInfo().noquote() << QString("World cells: %1 m, %2 layers a page, %3 night layers a page, %4; shapes at the "
                                  "level drawn at %5 m; the main view: %6")
                          .arg(switches().size).arg(pageLayers.load()).arg(nightPageLayers.load())
-                         .arg(s.drawable ? "drawn by the secondary views" : "baked, not drawn")
+                         .arg(s.drawable ? "drawn by the secondary views"
+                              : switches().draw ? "off (they cannot be drawn: the OpenGL renderer or no BC3)"
+                                                : "baked, not drawn (TSRE_CELL_DRAW=0)")
                          .arg(switches().levelDistance, 0, 'f', 0)
                          .arg(switches().mainDistance <= 0.0f ? QString("objects")
                               : QString("cells beyond %1 m, blended parts %2").arg(switches().mainDistance, 0, 'f', 0)
@@ -1174,6 +1180,10 @@ void frame(Route &route, const float *playerT, const float *playerW) {
     mainClock.start();
     State &s = state();
     setUp(s);
+    // Nothing baked where cells cannot be drawn (the OpenGL renderer, no
+    // BC3), unless only the bakes are asked for (TSRE_CELL_DRAW=0).
+    if (!s.drawable && switches().draw)
+        return;
     // Baked again with another LOD bias (their levels).
     const int bias = ShapeLod::lodBias();
     if (s.lodBiasSet && bias != s.lodBias && switches().levelDistance > 0.0f)
@@ -1744,8 +1754,9 @@ Report report() {
         r.objects += int(cell.objects.size());
         if (cell.output) {
             r.triangles += cell.output->triangles;
+            // A flag byte each (Baked, Translucent): the baked ones counted.
             for (unsigned char baked : cell.output->bakedObjects)
-                r.bakedObjects += baked;
+                r.bakedObjects += (baked & Output::Baked) ? 1 : 0;
         }
     }
     r.layers = layers().live();

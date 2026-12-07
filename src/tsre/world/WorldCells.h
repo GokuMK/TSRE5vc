@@ -19,17 +19,21 @@ class Tile;
 class WorldObj;
 
 // World cells (renderer task 55): the static world of a square of a tile
-// (256 m by default) baked on a worker into one mesh at its shapes' last
-// level, its textures as layers of a shared texture array (128 x 128), so a
-// view draws a cell in one call. The environment cube, the water's
-// reflection and the cameras' and mirrors' views draw ready cells in place
-// of their objects; the main view draws the objects as before. A cell not
-// ready (baking, uploading, changed) leaves its objects drawn as before.
+// (128 m by default) baked on a worker into one mesh at the level its shapes
+// draw at 1,025 m, its textures as layers of a shared texture array
+// (128 x 128), so a view draws a cell in one call. The environment cube, the
+// water's reflection and the cameras' and mirrors' views draw ready cells in
+// place of their objects; the main view those beyond 1,024 m, its objects
+// nearer. A cell not ready (baking, uploading, changed) leaves its objects
+// drawn as before.
 //
-// Developer switches, read once: TSRE_CELLS=1 on (off by default while it is
-// tried); TSRE_CELL_SIZE (m: 128, 256, 512; 256); TSRE_CELL_STATS=1 logs each
-// cell baked (objects, left out and why, vertices, layers, time) and a sum
-// every 10 s; TSRE_CELL_DRAW=0 bakes without drawing (the bake's cost alone).
+// Developer switches, read once: TSRE_CELLS=0 off (on by default, the user
+// 2026-12-08, with the QRhi renderer: nothing baked where cells cannot be
+// drawn, the OpenGL renderer or no BC3); TSRE_CELL_SIZE (m: 128, 256, 512,
+// 1024; 128); TSRE_CELL_MAIN (m; 1,024; 0: the main view draws objects
+// only); TSRE_CELL_STATS=1 logs each cell baked (objects, left out and why,
+// vertices, layers, time) and a sum every 10 s; TSRE_CELL_DRAW=0 bakes
+// without drawing (the bake's cost alone).
 namespace WorldCells {
 
 bool enabled();

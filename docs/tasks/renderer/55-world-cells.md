@@ -15,8 +15,11 @@ clear, build the prototype"): the main view draws cells beyond 1,024 m
 left (below "Stage two prototype"). Objects to 5 km measured 2026-12-07:
 2.8 ms less with the main view's cells; a leak in the layers' build found
 and fixed. Measured on the Deck 2026-12-07, and the cells' per-frame work
-made to follow what changes, not the cells held (below "On the Deck"). The
-design and the user's answers follow.
+made to follow what changes, not the cells held (below "On the Deck").
+On by default since 2026-12-08 (the user, after the review of the Deck's
+commit: "enable feature by default both for secondary and main render and
+merge with main"): 128 m cells, the main view's beyond 1,024 m (below "On
+by default"). The design and the user's answers follow.
 
 Related: [task 40](40-cpu-frame-cost.md) (the processor's frame at
 Prudnik; its part 4 noted static batches per cell), [task 52](52-ride-stutter.md)
@@ -86,9 +89,11 @@ gather), [task 17](17-environment-map.md), [task 37](37-vegetation-shadows.md)
   of the same cell. `TSRE_CELL_NEAR=<m>`: cells nearer the camera than that
   not drawn, their objects drawn (one radius around the camera, not per
   view). Leaving the route clears everything.
-- **Switches** (developer options): `TSRE_CELLS=1`, `TSRE_CELL_SIZE` (128,
-  256, 512, 1024), `TSRE_CELL_REACH`, `TSRE_CELL_NEAR`, `TSRE_CELL_DRAW=0`
-  (bake only), `TSRE_CELL_STATS=1`, `TSRE_CELL_PAGE_LAYERS`.
+- **Switches** (developer options): `TSRE_CELLS=1` (on by default since
+  2026-12-08: `TSRE_CELLS=0` off), `TSRE_CELL_SIZE` (128, 256, 512, 1024;
+  256 then, 128 since 2026-12-08), `TSRE_CELL_REACH`, `TSRE_CELL_NEAR`,
+  `TSRE_CELL_DRAW=0` (bake only), `TSRE_CELL_STATS=1`,
+  `TSRE_CELL_PAGE_LAYERS`.
 - **Tests**: suite `world-cells` on PRUDNIK (a shape's last level read;
   the 36 cells around its heaviest tile baked and drawn without a renderer,
   4,919 of 4,919 objects, 690,050 triangles, 775 layers; an edited object
@@ -737,9 +742,33 @@ cube's and the reflection's, 0.3 to 0.7 ms less each with 128. Suite
 - Layers from full size whatever the texture quality setting; a
   non-square texture's levels a level off along its shorter side; without
   shape mipmaps our levels where the GPU makes them.
-- 128 m cells as the default (the cube's and the reflection's GPU), now
-  that their per-frame cost is gone: pairs repeated at the places above.
-- The OpenGL renderer draws no cells.
+- The OpenGL renderer draws no cells (nor bakes them since 2026-12-08).
+- A jump's frame (every tile loaded at once) about 0.1 to 1.1 s longer
+  with the main view's cells at 5 km (1.0 to 4.4 s against 0.9 to 3.3 s;
+  `~/world-cells/step9`), partly the track decision's cost (above); rides
+  not touched (the cells' main thread at most 1.6 to 6.8 ms in a frame,
+  none over 16 ms in about 27,000 moving frames, `step7`).
+
+### On by default (2026-12-08)
+
+The user, after the review of the Deck's commit (2d28f2c8: no faults
+found; the list of cells pushed is made again after every free, and
+`frame()` and `push()` run in the same frames): "128 m cell as default
+waited on your review, if all good, we can set it to default. If nothing
+else important left, enable feature by default both for secondary and main
+render".
+
+- `TSRE_CELLS` on unless `0`; `TSRE_CELL_MAIN` 1,024 m unless given (`0`:
+  the main view draws objects only); `TSRE_CELL_SIZE` 128 unless 256, 512
+  or 1024.
+- Where cells cannot be drawn (the OpenGL renderer, no BC3) nothing is
+  baked (before: baked and kept, not drawn); `TSRE_CELL_DRAW=0` still
+  bakes without drawing.
+- The report counted an object's flag byte (3 for a translucent one), so
+  `world-cells` read 14,970 of 13,812 objects baked; now the baked ones
+  (13,812 of 13,812).
+- The suite `world-cells` passes with the defaults (1,974 cells of 128 m,
+  the main view's on).
 
 ## The idea (the user, 2026-12-04)
 
