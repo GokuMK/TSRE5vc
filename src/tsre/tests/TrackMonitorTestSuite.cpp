@@ -336,6 +336,100 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
                    "a driven train's displays get its track ahead (train.ahead); another's none");
     }
 
+    // ---- The limit where a train starts (the speed post behind it). ----
+    // Track 20 (1000 m) from track end 1 to junction 3's main output, its
+    // other output track 22 (1000 m) to end 5, its input track 10 (3000 m)
+    // to end 4. A 60 km/h post at 300 m on track 20 facing trains toward
+    // the junction, a 30 km/h one on track 22, a 40 km/h one facing the
+    // other way at 200 m on track 10. A train put on track 10 with its
+    // front at 540 m (its route's lead-in 41 m behind its path's start at
+    // 500 m), Open Rails' rule: the first post behind it, through the
+    // junction by its main route.
+    {
+        QTemporaryDir folder;
+        writeUtf16(folder.path() + "/sigcfg.dat", HomeSignals);
+        const SigCfg signalConfig(folder.path() + "/sigcfg.dat");
+        // resume: a resume post at 600 m on track 20 (nearer than the 60);
+        // zone: a restricted zone from 800 m on track 20 to 1000 m on track
+        // 10; higher: a 100 km/h post at 520 m on track 10, the front past
+        // it; front: where the front starts on track 10.
+        const auto startAt = [&](bool resume, bool zone, bool higher, double front) {
+            TestTrack::Layout l;
+            l.end(1, 20);
+            l.track(20, 1, 3, 10, true);
+            l.junction(3, 10, 20, 22);
+            l.track(22, 3, 5, 10, true);
+            l.end(5, 22);
+            l.track(10, 3, 4, 30, true);
+            l.end(4, 10);
+            TestTrack::speedLimit(l, 20, 901, 300.0f, true, 60.0f);
+            TestTrack::speedLimit(l, 22, 902, 300.0f, true, 30.0f);
+            TestTrack::speedLimit(l, 10, 903, 200.0f, false, 40.0f);
+            if (resume)
+                post(l, 20, 904, 600.0f, TRitem::RESUME, 0.0f);
+            if (higher)
+                TestTrack::speedLimit(l, 10, 905, 520.0f, true, 100.0f);
+            TDB *db = &l.db;
+            QScopedValueRollback<TDB *> restoreTrack(Game::trackDB, db);
+            const auto geometry = std::make_shared<const Sim::TrackGeometry>(db);
+            const PathTrack::Result path = PathTrack::endAt(db, PathTrack::startAt(db, {10, 500.0f}).nodes, {10, 2900.0f});
+            const Sim::TrainRoute route = Sim::BuildRoute(db, path.nodes, PathTrack::legs(db, path.nodes), 41.0);
+            auto made = std::make_shared<Sim::SimulationInput>();
+            made->startTime = 8 * 3600;
+            made->geometry = geometry;
+            made->network = std::make_shared<const Sim::TrackNetwork>(db, *geometry, &signalConfig, false);
+            made->routeSpeedLimit = 30.0f;
+            made->restrictedSpeed = 25.0f / 3.6f;
+            if (zone) {
+                Sim::SimulationInput::Zone z;
+                z.node[0] = 20;
+                z.distance[0] = 800.0f;
+                z.node[1] = 10;
+                z.distance[1] = 1000.0f;
+                made->zones.push_back(z);
+            }
+            Sim::TrainPlan plan;
+            plan.vehicles = {Sim::Vehicle{20.0f, false, 4}, Sim::Vehicle{20.0f, false, 1}};
+            plan.length = 40.0f;
+            plan.maxSpeed = 30.0f;
+            plan.passenger = true;
+            Sim::SetRates(plan);
+            plan.startTime = made->startTime;
+            plan.route = route;
+            plan.startFront = route.pathStart + (front - 500.0);
+            for (const Sim::RouteTrack &part : route.parts) {
+                Sim::Projection way;
+                std::vector<Sim::SpeedLimit> limits;
+                Sim::FinishPart(*made, plan, part, way, limits);
+                plan.projection.push_back(way);
+                plan.limits.push_back(limits);
+            }
+            made->trains.push_back(plan);
+            Sim::SimulationCore core(made);
+            core.step(0.1);
+            Sim::TrackAhead ahead;
+            core.trackAhead(0, ahead);
+            return double(ahead.allowed);
+        };
+        const double kmh = 3.6;
+        const double plain = startAt(false, false, false, 540.0);
+        test.check(near(plain * kmh, 60.0, 0.1),
+                   QString("put on the track past a 60 km/h post (behind it, through a trailing junction's main route): "
+                           "%1 km/h from the start, not the route's 108")
+                           .arg(plain * kmh, 0, 'f', 1));
+        const double resumed = startAt(true, false, false, 540.0);
+        test.check(near(resumed * kmh, 108.0, 0.1),
+                   QString("a resume post nearer behind it: the route's limit, %1 km/h").arg(resumed * kmh, 0, 'f', 1));
+        const double zoned = startAt(false, true, false, 540.0);
+        test.check(near(zoned * kmh, 25.0, 0.1),
+                   QString("put on the track in a restricted zone begun behind it: %1 km/h").arg(zoned * kmh, 0, 'f', 1));
+        const double beside = startAt(false, false, true, 540.0);
+        const double past = startAt(false, false, true, 600.0);
+        test.check(near(beside * kmh, 60.0, 0.1) && near(past * kmh, 100.0, 0.1),
+                   QString("a higher post beside the train applies once its rear has passed it: %1, then %2 km/h")
+                           .arg(beside * kmh, 0, 'f', 1).arg(past * kmh, 0, 'f', 1));
+    }
+
     // ---- Open Rails' layout. ----
     using Layout = Explore::MonitorLayout;
     const auto markText = [](const std::vector<Layout::Mark> &marks) {

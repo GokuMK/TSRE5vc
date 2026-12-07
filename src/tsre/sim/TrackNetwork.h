@@ -251,6 +251,22 @@ public:
     int nextSignalWhere(int node, float distance, bool forward, const std::vector<int> &switches, double reach,
                         std::vector<int> *facing, const std::function<bool(const SignalHead &)> &wanted,
                         bool opposite = false, int self = -1) const;
+    // Walks the track from a place on a vector node, the node's way when
+    // `forward`, through junctions as nextSignalWhere goes (a facing one
+    // by its main route, a trailing one to its input), within `reach`
+    // metres: `visit` gets each node's stretch passed (the node, from, to,
+    // the way walked) and ends the walk by returning true. On the nodes
+    // after the first, `from` lies just beyond the node's end, so items at
+    // the very end count.
+    void walk(int node, float distance, bool forward, double reach,
+              const std::function<bool(int node, float from, float to, bool forward)> &visit) const;
+    // The speed limit a train running at a place (`forward`: the node's
+    // way) has from the posts behind it (Open Rails' InitializeSignals,
+    // which scans back from a train's rear): the first speed post facing
+    // the train found walking back, within `reach`; a limit for its kind
+    // (m/s), or none (-1) for a resume post or no post. Warning posts are
+    // left out (Open Rails counts them too: they are no limit).
+    float speedBehind(int node, float distance, bool forward, bool passenger, double reach = 50000.0) const;
     // Open Rails' fixed route of a signal with a NORMAL head
     // (SignalObject.setSignalDefaultNextSignal): the track sections from it
     // to the next NORMAL signal facing its way, or to a track end, each with

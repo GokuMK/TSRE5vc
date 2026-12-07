@@ -713,9 +713,14 @@ void FinishPart(const SimulationInput &input, const TrainPlan &plan, const Route
 // A route part's speed limits: the speed posts facing it that apply to its
 // kind of train (a limit from its post to the next limit or resume post),
 // and zones (route distances from, to) at `zoneSpeed`; the lowest where
-// they overlap.
+// they overlap. `startSpeed`: the limit in force where the part starts,
+// from a post behind it (PartSpeedBehind), -1 none.
 std::vector<SpeedLimit> SpeedLimits(const Projection &way, const TrackNetwork &network, bool passenger,
                                     const std::vector<std::pair<double, double>> &zones, float zoneSpeed,
-                                    double partLength);
+                                    double partLength, float startSpeed = -1.0f);
+// The speed limit in force where a route part starts, from the posts
+// behind it (TrackNetwork::speedBehind; Open Rails' rule for a train put
+// on the track): m/s, -1 none.
+float PartSpeedBehind(const TrackNetwork &network, const RouteTrack &part, bool passenger);
 
 }

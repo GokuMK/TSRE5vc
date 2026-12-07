@@ -791,6 +791,69 @@ int TrackNetwork::nextSignalWhere(int node, float distance, bool forward, const 
     return -1;
 }
 
+void TrackNetwork::walk(int node, float distance, bool forward, double reach,
+                       const std::function<bool(int, float, float, bool)> &visit) const {
+    double travelled = 0.0;
+    float from = distance;
+    for (int hops = 0; hops < 256 && travelled <= reach; ++hops) {
+        if (node <= 0 || size_t(node) >= nodes.size() || nodes[size_t(node)].length < 0.0f)
+            return;
+        const float length = nodes[size_t(node)].length;
+        if (visit(node, from, forward ? length : 0.0f, forward))
+            return;
+        travelled += forward ? length - std::max(0.0f, from) : std::min(length, from);
+        // Through the junction at the node's end (as nextSignalWhere).
+        const int end = forward ? 1 : 0;
+        const int junction = nodes[size_t(node)].end[end];
+        if (junction < 0)
+            return;
+        const int in = nodes[size_t(node)].pin[end];
+        const TrackSection &j = all[size_t(junction)];
+        const int out = in == 0 ? j.mainPin : 0;
+        const int track = out >= 0 && out <= 2 ? j.link[out] : -1;
+        if (track < 0)
+            return;
+        const TrackSection &next = all[size_t(track)];
+        node = next.node;
+        forward = next.link[0] == junction && track == nodes[size_t(node)].first;
+        from = forward ? -1.0f : nodes[size_t(node)].length + 1.0f;
+    }
+}
+
+float TrackNetwork::speedBehind(int node, float distance, bool forward, bool passenger, double reach) const {
+    float found = -1.0f;
+    // Walking back: against the train's way; a post faces the train when
+    // it faces against the walk.
+    walk(node, distance, !forward, reach, [&](int n, float from, float to, bool walking) {
+        const std::vector<OnNode> &on = postsOnNode[size_t(n)];
+        const auto take = [&](const OnNode &o) {
+            const SpeedPost &post = posts[size_t(o.index)];
+            if (post.forward == walking || !(passenger ? post.passenger : post.freight))
+                return false;
+            if (post.kind == SpeedPost::Resume) {
+                found = -1.0f;
+                return true;
+            }
+            if (post.kind == SpeedPost::Limit && post.speed > 0.0f) {
+                found = post.speed;
+                return true;
+            }
+            return false;
+        };
+        if (walking) {
+            for (const OnNode &o : on)
+                if (o.distance > from + Same && o.distance <= to + Same && take(o))
+                    return true;
+        } else {
+            for (auto o = on.rbegin(); o != on.rend(); ++o)
+                if (o->distance < from - Same && o->distance >= to - Same && take(*o))
+                    return true;
+        }
+        return false;
+    });
+    return found;
+}
+
 size_t TrackNetwork::memory() const {
     size_t bytes = nodes.capacity() * sizeof(Node) + all.capacity() * sizeof(TrackSection)
             + junctions.capacity() * sizeof(int) + signalHeads.capacity() * sizeof(SignalHead)
