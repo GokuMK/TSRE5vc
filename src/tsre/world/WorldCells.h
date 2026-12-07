@@ -45,9 +45,14 @@ void frame(Route &route, const float *playerT, const float *playerW);
 // maps): the secondary views, and the main view those beyond its distance
 // (TSRE_CELL_MAIN). Before Tile::pushRenderItems: frame() marks the objects
 // those cells draw (WorldObj::cellFar).
-// The camera's place and the point it looks at (metres in its tile): far
-// cells wholly behind it are left out.
+// The camera's place and the point it looks at (metres in its tile): the
+// main view's far cells outside its view are left out (setMainView).
 void push(RenderQueue &queue, const float *playerT, const float *playerW, const float *target);
+// The main view's vertical field of view (radians) and aspect, before the
+// gather: push() leaves out the far cells outside a cone holding its
+// frustum (the main view's alone; the secondary views' cells are pushed
+// all round). Not given: those wholly behind the camera only.
+void setMainView(float verticalFov, float aspect);
 // The alpha a view cuts cells' blended parts at: the secondary views 0.9,
 // the main view TSRE_CELL_BLENDED's (above 1: none, their objects draw them).
 float blendedCut(bool secondaryView);

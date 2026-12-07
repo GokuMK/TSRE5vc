@@ -14,7 +14,9 @@ clear, build the prototype"): the main view draws cells beyond 1,024 m
 (`TSRE_CELL_MAIN`), 1.35 ms less a frame route wide; levels at a distance
 left (below "Stage two prototype"). Objects to 5 km measured 2026-12-07:
 2.8 ms less with the main view's cells; a leak in the layers' build found
-and fixed. The design and the user's answers follow.
+and fixed. Measured on the Deck 2026-12-07, and the cells' per-frame work
+made to follow what changes, not the cells held (below "On the Deck"). The
+design and the user's answers follow.
 
 Related: [task 40](40-cpu-frame-cost.md) (the processor's frame at
 Prudnik; its part 4 noted static batches per cell), [task 52](52-ride-stutter.md)
@@ -641,6 +643,77 @@ resident memory counts the cells' meshes too:
   decision was 0.5 s at 3 km). Stats runs run three times slower (a log
   line per cell), so their times until all cells are drawn are left out.
 
+### On the Deck, and the cells' per-frame work (2026-12-07)
+
+The user's machine (Steam Deck on Windows, QRhi Vulkan) with the user's
+profile, its frame cap lifted (shadows; the cube 256 px, 2 faces a frame,
+300 m; the water's reflection; procedural track `Superelevation`), 842 x
+755, live frame logs and `TSRE_GPU_PASS_TIMES`; runs alternated (A B B A)
+unless one each. The kit is on that machine (`C:\dev\tools\tsre-capture\perf`:
+`perf-ab.ps1`, `framestats.py`, `camstats.py`, `passtimes.py`,
+`viewpasses.py`, the specs).
+
+- **Cells off against main (e2e700ec)**: the GPU the same in four scenes
+  (bbb's start view 12.5 and 12.4 ms, the bbb and CMK ET22 rides 17.1 and
+  17.1, 19.3 and 19.2, Prudnik's freight station 38.1 and 38.2): the
+  `TSRE_CELL` code is all under its define. The CPU within the runs'
+  spread (the rides about 0.3 ms more; not looked into).
+- **The secondary views' cells** (`TSRE_CELLS=1` against off): the freight
+  station 48.0 to 40.4 ms of CPU (the cube 8.6 to 5.7, the reflection 8.6
+  to 4.5; their draws 2,434 to 1,195 and 3,558 to 1,455), its image the
+  same. The rides barely change: their cubes hold few static objects (bbb
+  44 world draws; CMK 220 to 148 and 8 cells; with `Superelevation` the
+  procedural track stays objects). The cube's GPU rose (the station 3.8 to
+  4.6 ms, the CMK ride 2.28 to 2.47) while the passes it shares the frame
+  with fell: whole 256 m cells reach past its 300 m.
+- **The Deck's GPU follows its CPU**: in CPU-bound scenes every timed pass
+  shortened 15 to 20 % when the CPU did less, the cube's and the
+  reflection's too where their work did not change. A pass's own cost is
+  its change beyond the untouched passes'.
+- **The main view's cells beyond 1,024 m** (3 km, against the secondary
+  views' alone): the freight station 40.5 to 34.5 ms of CPU and 35.7 to
+  29.3 of GPU (the view's pass by the untouched passes' ratio: the cells'
+  GPU work about neutral); by night (23:30) 39.6 to 33.2 and 34.8 to 29.0,
+  the far lights and lit windows the same; the cities (Opole Gł., Gliwice,
+  Katowice, Sosnowiec Gł., 5 m up, two headings each) 30.9 to 26.3 ms of
+  CPU and 25.8 to 23.2 of GPU on average, up to 10 ms less CPU on a heading
+  into a city. Images: the horizon band only.
+- **The leak's fix** (29e6ee12) on the Deck: private memory after four city
+  jumps 8.2 against 11.5 GB with the main view's cells before it; with it
+  5.3 against 6.0 (0.3 to 0.75 GB more, not growing with the jumps).
+- **128 m cells**: the cube 4.67 to 4.05 ms of GPU and the reflection 3.25
+  to 2.88 at the station (the overreach), the rest the same; the main
+  view's draws 20 to 226 more (3 and 5 km); memory the same. But the cells'
+  own main-thread time (`cells_ms`) tripled: at 5 km 0.27-0.48 to
+  0.94-1.51 ms. Not the draws: `frame()` went over every cell held several
+  times a frame, and `push()` submitted every far cell in front of the
+  camera for the renderer to cull.
+
+Changed (the user's go, 2026-12-07): the per-frame work follows what
+changes, not the cells held.
+
+- `push()` walks a list made when the cells' use is decided, and leaves out
+  the main view's far cells outside a cone round the camera's direction as
+  wide as its frustum's corners and a degree (`setMainView`: the widget's
+  field of view and aspect, before the gather; not given, those behind the
+  camera as before). The secondary views' cells are pushed all round.
+- `frame()`: each cell's use (the main view's, the secondary views') and
+  `push()`'s list are decided again after an 8 m move or a change (a cell
+  made ready, freed, near or not, its night layers in; dusk and dawn), not
+  every frame; the cells waiting for their layers, their night layers or an
+  edit to settle are kept in lists; far cells are freed with the look for
+  cells to bake (every 15 frames or 32 m); the cells pending only with the
+  stats.
+
+At 5 km (one run each, the old build's pair just before): `cells_ms` at
+128 m 0.94-1.51 to 0.17-0.38 ms, at 256 m 0.27-0.48 to 0.07-0.16; the main
+view's draws as before (within 8, either way), the images the same but for
+specks in the moving clouds. 128 against 256 m now: the CPU 0.2 to 1.6 ms
+more in single runs (the 1.6 with the view's GPU pass 1.4 ms higher in that
+run, equal in the old pair: the runs' spread), the GPU the same but the
+cube's and the reflection's, 0.3 to 0.7 ms less each with 128. Suite
+`world-cells` passes.
+
 ### Left
 
 - **Levels at a distance**: a far cell's objects at the level each draws
@@ -664,8 +737,9 @@ resident memory counts the cells' meshes too:
 - Layers from full size whatever the texture quality setting; a
   non-square texture's levels a level off along its shorter side; without
   shape mipmaps our levels where the GPU makes them.
-- Night: not captured yet; the Deck's GPU and memory (157 MB of meshes at
-  3 km); the OpenGL renderer draws no cells.
+- 128 m cells as the default (the cube's and the reflection's GPU), now
+  that their per-frame cost is gone: pairs repeated at the places above.
+- The OpenGL renderer draws no cells.
 
 ## The idea (the user, 2026-12-04)
 

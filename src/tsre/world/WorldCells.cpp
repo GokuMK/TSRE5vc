@@ -49,6 +49,7 @@
 #include <map>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace WorldCells {
@@ -801,6 +802,9 @@ struct Cell {
     // within the secondary views' reach (pushed for them).
     bool mainFar = false;
     bool inViews = true;
+    // Its items' sphere: centre in its own space (x, z from its square's
+    // centre), radius; for push()'s look at the main view.
+    float sphere[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 };
 
 struct Totals {
@@ -852,7 +856,29 @@ struct State {
     // WorldObj::modifications when the cells' objects were last looked at
     // for edits (every object only after one).
     quint64 modificationsSeen = ~quint64(0);
+    // The cells a frame works on, not every cell held (thousands with the
+    // main view's at 128 m): baked ones waiting for their layers, ready
+    // ones waiting for their night layers, ones with an object left out
+    // while it was edited (keys).
+    std::vector<qint64> toDraw, nightPending, edited;
+    // The cells push() submits (ready, with items, not near the camera, the
+    // main view's or within the secondary views' reach), with each cell's
+    // use, decided again after a move of DecideMove or when a cell, the
+    // night or the near radius changed.
+    std::vector<Cell *> pushList;
+    bool decide = true;
+    bool decidedNight = false;
+    int decideTileX = 0, decideTileZ = 0;
+    float decideX = 0.0f, decideZ = 0.0f;
+    // The main view's vertical field of view (radians) and aspect
+    // (setMainView); 0 not known: far cells behind the camera left out only.
+    float viewFov = 0.0f, viewAspect = 1.0f;
 };
+
+// The camera's move after which push()'s cells and each cell's use are
+// decided again: their limits (the main view's distance, the secondary
+// views' reach with a cell's margin) move by as much, unseen at 1 km.
+constexpr float DecideMove = 8.0f;
 
 State &state() {
     static State s;
@@ -978,6 +1004,8 @@ void startBake(Tile &tile, int i, int j, const std::vector<WorldObj *> &objects,
     }
     cell.state = Cell::Baking;
     State &s = state();
+    if (cell.editedUntil > 0)
+        s.edited.push_back(input->key);
     const int generation = s.generation;
     pool().start([input, generation]() {
         auto out = std::make_unique<Output>();
@@ -1078,6 +1106,8 @@ void makeDrawable(State &s, Cell &cell, bool nearCamera) {
             radius += half * half;
         }
         radius = std::sqrt(radius);
+        std::copy(center, center + 3, cell.sphere);
+        cell.sphere[3] = radius;
         MeshData data;
         data.format = MeshData::FloatLayout;
         data.layout = RenderItem::CELL;
@@ -1109,6 +1139,18 @@ void makeDrawable(State &s, Cell &cell, bool nearCamera) {
     for (size_t o = 0; o < cell.objects.size() && o < out.bakedObjects.size(); ++o)
         if (out.bakedObjects[o])
             cell.objects[o]->cellBaked = !nearCamera;
+    if (!out.nightLayers.empty())
+        s.nightPending.push_back(keyOf(cell.tileX, cell.tileZ, cell.i, cell.j));
+    s.decide = true;
+}
+
+// Each key once (a cell baked again while still listed), in their order
+// (bakes finish nearest first: the near cells' layers first within the
+// budget).
+void uniqueKeys(std::vector<qint64> &keys) {
+    std::unordered_set<qint64> seen;
+    keys.erase(std::remove_if(keys.begin(), keys.end(), [&seen](qint64 key) { return !seen.insert(key).second; }),
+               keys.end());
 }
 
 } // namespace
@@ -1158,7 +1200,9 @@ void frame(Route &route, const float *playerT, const float *playerW) {
     const float movedX = float(cameraTileX - s.scanTileX) * 2048.0f + playerW[0] - s.scanX;
     const float movedZ = float(cameraTileZ - s.scanTileZ) * 2048.0f + playerW[2] - s.scanZ;
     std::vector<std::tuple<float, Tile *, int, int>> wanted;
+    bool scanned = false;
     if (s.rescan || ++s.framesSinceScan >= 15 || movedX * movedX + movedZ * movedZ > 32.0f * 32.0f) {
+        scanned = true;
         s.rescan = false;
         s.framesSinceScan = 0;
         s.scanTileX = cameraTileX;
@@ -1251,16 +1295,27 @@ void frame(Route &route, const float *playerT, const float *playerW) {
                                  .arg(out->nightLayers.size()).arg(out->notLast);
         cell.output = std::move(out);
         cell.state = Cell::Baked;
+        if (s.drawable)
+            s.toDraw.push_back(found->first);
     }
     // Drawn: a baked cell's layers put in their pages (at most 64 a frame,
     // 1.4 MB), then its mesh and items.
     if (s.drawable) {
         const int perPage = pageLayers.load();
         int budget = 64;
-        for (auto &entry : s.cells) {
-            Cell &cell = entry.second;
-            if (cell.state != Cell::Baked || !cell.output || !layers().ready(cell.output->layers))
+        uniqueKeys(s.toDraw);
+        std::vector<qint64> waiting;
+        for (qint64 key : s.toDraw) {
+            auto found = s.cells.find(key);
+            if (found == s.cells.end())
                 continue;
+            Cell &cell = found->second;
+            if (cell.state != Cell::Baked || !cell.output)
+                continue;
+            if (!layers().ready(cell.output->layers)) {
+                waiting.push_back(key);
+                continue;
+            }
             bool all = true;
             for (int layer : cell.output->layers) {
                 if (layers().inPage(layer))
@@ -1285,14 +1340,22 @@ void frame(Route &route, const float *playerT, const float *playerW) {
             }
             if (all)
                 makeDrawable(s, cell, distanceTo(cell.tileX, cell.tileZ, cell.i, cell.j) < switches().nearRadius);
+            else
+                waiting.push_back(key);
         }
+        s.toDraw.swap(waiting);
         // Night layers put in their pages as they are built (by night), the
         // same budget; a cell's items given their night pages once all its
         // night layers are in (until then its texels are not its own).
-        if (NightTextures::frame().wanted) {
+        if (NightTextures::frame().wanted && !s.nightPending.empty()) {
             const int nightPerPage = nightPageLayers.load();
-            for (auto &entry : s.cells) {
-                Cell &cell = entry.second;
+            uniqueKeys(s.nightPending);
+            std::vector<qint64> still;
+            for (qint64 key : s.nightPending) {
+                auto found = s.cells.find(key);
+                if (found == s.cells.end())
+                    continue;
+                Cell &cell = found->second;
                 if (cell.state != Cell::Ready || !cell.output || cell.nightShown || cell.output->nightLayers.empty())
                     continue;
                 bool all = true;
@@ -1317,15 +1380,19 @@ void frame(Route &route, const float *playerT, const float *playerW) {
                     RhiTextures::uploadLayer(s.nightPages[page], layer % nightPerPage, failed ? s.black : levels);
                     budget--;
                 }
-                if (!all)
+                if (!all) {
+                    still.push_back(key);
                     continue;
+                }
                 cell.nightShown = true;
+                s.decide = true;
                 for (size_t k = 0; k < cell.items.size() && k < cell.itemNightPages.size(); ++k) {
                     const int page = cell.itemNightPages[k];
                     cell.items[k]->material.nightTextureObject
                             = page >= 0 && size_t(page) < s.nightPages.size() ? s.nightPages[size_t(page)] : 0;
                 }
             }
+            s.nightPending.swap(still);
         }
     }
     // Changed cells baked again: an object of one moved, edited or gone
@@ -1336,13 +1403,22 @@ void frame(Route &route, const float *playerT, const float *playerW) {
     const qint64 now = WorldObj::clock();
     const bool edited = WorldObj::modifications != s.modificationsSeen;
     s.modificationsSeen = WorldObj::modifications;
-    for (auto &entry : s.cells) {
-        Cell &cell = entry.second;
-        bool changed = cell.editedUntil > 0 && now >= cell.editedUntil;
-        for (size_t o = 0; edited && !changed && o < cell.objects.size(); ++o)
-            changed = !cell.objects[o]->loaded || cell.objects[o]->changedAt > cell.bakedAt;
-        if (changed)
-            s.changed.push_back(entry.first);
+    if (edited) {
+        for (auto &entry : s.cells) {
+            Cell &cell = entry.second;
+            bool changed = cell.editedUntil > 0 && now >= cell.editedUntil;
+            for (size_t o = 0; !changed && o < cell.objects.size(); ++o)
+                changed = !cell.objects[o]->loaded || cell.objects[o]->changedAt > cell.bakedAt;
+            if (changed)
+                s.changed.push_back(entry.first);
+        }
+    } else {
+        // Without an edit, only the cells waiting for one to settle.
+        for (qint64 key : s.edited) {
+            auto found = s.cells.find(key);
+            if (found != s.cells.end() && found->second.editedUntil > 0 && now >= found->second.editedUntil)
+                s.changed.push_back(key);
+        }
     }
     for (qint64 key : s.changed) {
         auto found = s.cells.find(key);
@@ -1351,8 +1427,31 @@ void frame(Route &route, const float *playerT, const float *playerW) {
         freeCell(found->second);
         s.cells.erase(found);
         s.rescan = true;
+        s.decide = true;
     }
     s.changed.clear();
+    // Still waiting: those not baked again since (startBake lists them anew).
+    s.edited.erase(std::remove_if(s.edited.begin(), s.edited.end(),
+                                  [&s](qint64 key) {
+                                      auto found = s.cells.find(key);
+                                      return found == s.cells.end() || found->second.editedUntil == 0;
+                                  }),
+                   s.edited.end());
+    uniqueKeys(s.edited);
+    // Far cells freed, with the look for cells to bake (their margin, two
+    // cells, is wider than the moves between looks).
+    if (scanned)
+        for (auto it = s.cells.begin(); it != s.cells.end();) {
+            Cell &cell = it->second;
+            if (cell.state != Cell::Baking && distanceTo(cell.tileX, cell.tileZ, cell.i, cell.j) > freeBeyond) {
+                freeCell(cell);
+                it = s.cells.erase(it);
+                s.rescan = true;
+                s.decide = true;
+            } else {
+                ++it;
+            }
+        }
     // The near radius: cells nearer than it not drawn, their objects drawn.
     if (switches().nearRadius > 0.0f)
         for (auto &entry : s.cells) {
@@ -1363,58 +1462,66 @@ void frame(Route &route, const float *playerT, const float *playerW) {
             if (nearCamera == cell.nearNow)
                 continue;
             cell.nearNow = nearCamera;
+            s.decide = true;
             for (size_t o = 0; o < cell.objects.size() && o < cell.output->bakedObjects.size(); ++o)
                 if (cell.output->bakedObjects[o])
                     cell.objects[o]->cellBaked = !nearCamera;
         }
+    // Each cell's use and push()'s cells, decided again after a move of
+    // DecideMove or a change (a cell made ready, freed, near or not, its
+    // night layers in; dusk or dawn), not every frame.
     // The main view's (TSRE_CELL_MAIN): the ready cells whose square lies
     // beyond its distance, drawn there in place of their objects, which
     // the gather then leaves out (Tile::pushRenderItems: their lights
     // alone, or their partly transparent blended parts alone when their
     // objects draw them). Decided before the gather, as the cells are
     // pushed after it.
-    if (switches().mainDistance > 0.0f) {
+    const bool nightWanted = s.drawable && NightTextures::frame().wanted;
+    const float decideMovedX = float(cameraTileX - s.decideTileX) * 2048.0f + playerW[0] - s.decideX;
+    const float decideMovedZ = float(cameraTileZ - s.decideTileZ) * 2048.0f + playerW[2] - s.decideZ;
+    if (s.decide || nightWanted != s.decidedNight
+            || decideMovedX * decideMovedX + decideMovedZ * decideMovedZ > DecideMove * DecideMove) {
+        s.decide = false;
+        s.decidedNight = nightWanted;
+        s.decideTileX = cameraTileX;
+        s.decideTileZ = cameraTileZ;
+        s.decideX = playerW[0];
+        s.decideZ = playerW[2];
+        s.pushList.clear();
+        const bool mainOn = switches().mainDistance > 0.0f;
         const bool blendedByObjects = switches().mainBlendedCut > 1.0f;
-        const bool nightWanted = s.drawable && NightTextures::frame().wanted;
         // Not a cell wholly past the object distance (baked ahead of the
         // camera only).
         const float mainFarthest = objectDistance();
         const float viewsReach = std::max(Game::environmentMapObjectDistance, WaterDistance) + float(size);
         for (auto &entry : s.cells) {
             Cell &cell = entry.second;
-            const float distance = distanceTo(cell.tileX, cell.tileZ, cell.i, cell.j);
-            cell.inViews = distance <= viewsReach;
-            // By night only with its night layers in (its objects show
-            // their night textures meanwhile).
-            const bool far = cell.state == Cell::Ready && cell.output && !cell.items.empty() && !cell.nearNow
-                    && distance >= switches().mainDistance && distance < mainFarthest
-                    && (!nightWanted || cell.nightShown || cell.output->nightLayers.empty());
-            if (far == cell.mainFar)
-                continue;
-            cell.mainFar = far;
-            for (size_t o = 0; o < cell.objects.size() && o < cell.output->bakedObjects.size(); ++o) {
-                const unsigned char baked = cell.output->bakedObjects[o];
-                if (baked & Output::Baked)
-                    cell.objects[o]->cellFar = !far ? 0
-                            : (blendedByObjects && (baked & Output::Translucent)) ? WorldObj::CellFarBlended
-                                                                                   : WorldObj::CellFarLights;
+            if (mainOn) {
+                const float distance = distanceTo(cell.tileX, cell.tileZ, cell.i, cell.j);
+                cell.inViews = distance <= viewsReach;
+                // By night only with its night layers in (its objects show
+                // their night textures meanwhile).
+                const bool far = cell.state == Cell::Ready && cell.output && !cell.items.empty() && !cell.nearNow
+                        && distance >= switches().mainDistance && distance < mainFarthest
+                        && (!nightWanted || cell.nightShown || cell.output->nightLayers.empty());
+                if (far != cell.mainFar) {
+                    cell.mainFar = far;
+                    for (size_t o = 0; o < cell.objects.size() && o < cell.output->bakedObjects.size(); ++o) {
+                        const unsigned char baked = cell.output->bakedObjects[o];
+                        if (baked & Output::Baked)
+                            cell.objects[o]->cellFar = !far ? 0
+                                    : (blendedByObjects && (baked & Output::Translucent)) ? WorldObj::CellFarBlended
+                                                                                           : WorldObj::CellFarLights;
+                    }
+                }
             }
-        }
-    }
-    // Far cells freed.
-    for (auto it = s.cells.begin(); it != s.cells.end();) {
-        Cell &cell = it->second;
-        if (cell.state != Cell::Baking && distanceTo(cell.tileX, cell.tileZ, cell.i, cell.j) > freeBeyond) {
-            freeCell(cell);
-            it = s.cells.erase(it);
-            s.rescan = true;
-        } else {
-            ++it;
+            if (cell.state == Cell::Ready && !cell.items.empty() && !cell.nearNow && (cell.mainFar || cell.inViews))
+                s.pushList.push_back(&cell);
         }
     }
     // The time until every cell in reach is drawn (from a start or a jump:
     // the first frame one in reach is not), with the stats.
-    {
+    if (switches().stats) {
         int pending = int(wanted.size());
         for (const auto &entry : s.cells) {
             const Cell &cell = entry.second;
@@ -1498,25 +1605,51 @@ void push(RenderQueue &queue, const float *playerT, const float *playerW, const 
     mainClock.start();
     const int size = switches().size;
     const int cameraTileX = int(playerT[0]), cameraTileZ = int(playerT[1]);
-    // The camera's direction on the ground: the main view's far cells behind
-    // it left out (no other view reaches them).
+    // The main view's far cells (beyond the secondary views' reach, which
+    // look all round) only within its view: a cone round its direction as
+    // wide as its corners holds the view's frustum (setMainView). Not known:
+    // those wholly behind the camera left out (no other view reaches them).
     float forward[2] = {target[0] - playerW[0], target[2] - playerW[2]};
     const float forwardLength = std::sqrt(forward[0] * forward[0] + forward[1] * forward[1]);
     if (forwardLength > 1e-4f) {
         forward[0] /= forwardLength;
         forward[1] /= forwardLength;
     }
+    float look[3] = {target[0] - playerW[0], target[1] - playerW[1], target[2] - playerW[2]};
+    const float lookLength = std::sqrt(look[0] * look[0] + look[1] * look[1] + look[2] * look[2]);
+    // Half the cone's angle: the frustum's corner, and a degree.
+    const float coneHalf = s.viewFov > 0.0f
+            ? std::atan(std::tan(0.5f * s.viewFov) * std::sqrt(1.0f + s.viewAspect * s.viewAspect)) + 0.0175f
+            : 0.0f;
+    // A cell inside the cone when the angle to its centre is at most the
+    // cone's and its sphere's own (asin(r / d)) together: cos compared, so
+    // under 180 degrees together (the cone at most 89).
+    const bool cone = coneHalf > 0.0f && coneHalf < 1.55f && lookLength > 1e-4f;
+    const float cosHalf = std::cos(coneHalf), sinHalf = std::sin(coneHalf);
+    if (cone)
+        for (float &v : look)
+            v /= lookLength;
     const float cellRadius = 0.7072f * float(size);
     queue.setShadowCasting(false);
-    for (auto &entry : s.cells) {
-        Cell &cell = entry.second;
-        if (cell.state != Cell::Ready || cell.items.empty() || cell.nearNow || (!cell.mainFar && !cell.inViews))
-            continue;
+    for (Cell *listed : s.pushList) {
+        Cell &cell = *listed;
         const float x = float(cell.tileX - cameraTileX) * 2048.0f - 1024.0f + (float(cell.i) + 0.5f) * size;
         const float z = float(cell.tileZ - cameraTileZ) * 2048.0f - 1024.0f + (float(cell.j) + 0.5f) * size;
-        if (!cell.inViews && forwardLength > 1e-4f
-                && (x - playerW[0]) * forward[0] + (z - playerW[2]) * forward[1] < -cellRadius)
+        if (!cell.inViews && cone) {
+            const float to[3] = {x + cell.sphere[0] - playerW[0], cell.sphere[1] - playerW[1],
+                                 z + cell.sphere[2] - playerW[2]};
+            const float distance = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+            if (distance > cell.sphere[3]) {
+                const float sinOwn = cell.sphere[3] / distance;
+                const float cosOwn = std::sqrt(1.0f - sinOwn * sinOwn);
+                const float cosTo = (to[0] * look[0] + to[1] * look[1] + to[2] * look[2]) / distance;
+                if (cosTo < cosHalf * cosOwn - sinHalf * sinOwn)
+                    continue;
+            }
+        } else if (!cell.inViews && forwardLength > 1e-4f
+                   && (x - playerW[0]) * forward[0] + (z - playerW[2]) * forward[1] < -cellRadius) {
             continue;
+        }
         // The main view's too beyond its distance (never a shadow map's:
         // QueueRenderer leaves cells out of casters).
         queue.setViewsOnly(!cell.mainFar);
@@ -1534,6 +1667,12 @@ void push(RenderQueue &queue, const float *playerT, const float *playerW, const 
     s.totals.mainMostMs = std::max(s.totals.mainMostMs, s.frameMs + ms);
     if (FrameLog::active())
         FrameLog::add(FrameLog::CellsMs, ms);
+}
+
+void setMainView(float verticalFov, float aspect) {
+    State &s = state();
+    s.viewFov = verticalFov;
+    s.viewAspect = aspect > 0.0f ? aspect : 1.0f;
 }
 
 bool baked(const WorldObj &object) {
@@ -1573,6 +1712,11 @@ void clear() {
     for (auto &entry : s.cells)
         freeCell(entry.second);
     s.cells.clear();
+    s.toDraw.clear();
+    s.nightPending.clear();
+    s.edited.clear();
+    s.pushList.clear();
+    s.decide = true;
     for (std::vector<unsigned int> *list : {&s.pages, &s.nightPages}) {
         for (unsigned int page : *list)
             if (page != 0)
