@@ -56,6 +56,8 @@ void mark(Section section);
 enum Counter {
     TexturesMade, TextureMs, MeshMs, UploadsDeferred,
     WorldTiles, WorldTileMs, TerrainTiles, TerrainTileMs, ShapesAdopted,
+    // The world cells' time on the main thread (renderer task 55).
+    CellsMs,
     CounterCount
 };
 void add(Counter counter, double value);

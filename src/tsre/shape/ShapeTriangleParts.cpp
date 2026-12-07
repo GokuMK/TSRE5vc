@@ -22,3 +22,12 @@ bool ComplexShape::readTriangleParts(const QString &path, const QString &texPath
         return E3dShape::cpuTriangleParts(path, parts);
     return SFileComplex::cpuTriangleParts(path, texPath, parts);
 }
+
+bool ComplexShape::readBakeShape(const QString &path, const QString &texPath, int level, BakeShape &out,
+                                 float levelDistance, int lodBias) {
+    out = BakeShape();
+    const QString extension = QFileInfo(path).suffix().toLower();
+    if (extension == QLatin1String("gltf") || extension == QLatin1String("glb") || extension == QLatin1String("e3d"))
+        return false;
+    return SFileComplex::cpuBakeShape(path, texPath, level, out, levelDistance, lodBias);
+}

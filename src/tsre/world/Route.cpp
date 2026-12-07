@@ -81,6 +81,11 @@
 #include <tsre/humans/StationWalkAreas.h>
 #include <tsre/humans/StationPeople.h>
 #include <tsre/characters/Cast.h>
+#include <tsre/world/WorldTileLoader.h>
+#include <tsre/world/WorldCells.h>
+#include <tsre/renderer/FrameLog.h>
+#include <QElapsedTimer>
+#include <limits>
 
 namespace {
 void snapshotRouteSettings() {
@@ -308,6 +313,7 @@ void Route::setAsCurrentGameRoute(){
 }
 
 void Route::mergeRoute(QString route2Name, float offsetX, float offsetY, float offsetZ){
+    finishAllTileLoading();
     // The experimental ID plane has no route-merge remapping yet. Refuse before
     // touching either TDB or world objects, not midway through terrain copying.
     bool proceduralTerrain = false;
@@ -508,6 +514,155 @@ Route::Route(const Route& orig) {
 
 Route::~Route() {
     VehiclePreload::cancel();
+    stopTileLoading();
+    delete tileLoader;
+}
+
+namespace {
+// Developer switches (task world tile-streaming), read once.
+bool tilesOnWorker() {
+    static const bool on = qEnvironmentVariable("TSRE_TILE_WORKER") != QLatin1String("0");
+    return on;
+}
+double tileMakeBudgetMs() {
+    static const double ms = [] {
+        bool ok = false;
+        const double value = qEnvironmentVariable("TSRE_TILE_MAKE_MS").toDouble(&ok);
+        return ok && value > 0.0 ? value : 2.0;
+    }();
+    return ms;
+}
+}
+
+Tile *Route::gatherTile(int x, int z, bool atOnce) {
+    Tile *found = tile.value(x * 10000 + z, NULL);
+    if (found != NULL)
+        return found;
+    if (atOnce || !tilesOnWorker())
+        return requestTile(x, z, false);
+    // Asked for by advanceTileLoading's ring; made later.
+    return NULL;
+}
+
+void Route::advanceTileLoading(float *playerT, bool atOnce) {
+    if (!tilesOnWorker() || !readsOwnTiles())
+        return;
+    if (tileLoader == NULL)
+        tileLoader = new WorldTileLoader();
+    // The render radius and one tile beyond, nearest ring first.
+    const int cx = (int)playerT[0], cz = (int)playerT[1];
+    const int reach = Game::tileLod + 1;
+    for (int ring = 0; ring <= reach; ++ring) {
+        for (int i = -ring; i <= ring; ++i) {
+            for (int j = -ring; j <= ring; ++j) {
+                if (std::max(std::abs(i), std::abs(j)) != ring)
+                    continue;
+                const int x = cx + i, z = cz + j, key = x * 10000 + z;
+                if (tile.value(key, NULL) != NULL)
+                    continue;
+                bool making = false;
+                for (Tile *t : tilesMaking)
+                    making = making || (t->x == x && t->z == z);
+                if (making)
+                    continue;
+                if (atOnce && ring <= Game::tileLod) {
+                    requestTile(x, z, false);
+                    continue;
+                }
+                tileLoader->request(x, z, Tile::filePath(x, z, false), Tile::filePath(x, z, true), reach - ring);
+            }
+        }
+    }
+    // Read tiles made within the frame's budget.
+    QElapsedTimer clock;
+    clock.start();
+    const qint64 deadline = qint64(tileMakeBudgetMs() * 1e6);
+    while (clock.nsecsElapsed() < deadline) {
+        if (tilesMaking.isEmpty()) {
+            Tile *read = tileLoader->takeRead();
+            if (read == NULL)
+                break;
+            tilesMaking.append(read);
+        }
+        Tile *making = tilesMaking.first();
+        if (!making->adopt(clock, deadline))
+            break;
+        tilesMaking.removeFirst();
+        tileMade(making);
+    }
+    if (FrameLog::active())
+        FrameLog::add(FrameLog::WorldTileMs, clock.nsecsElapsed() / 1e6);
+}
+
+void Route::tileMade(Tile *made) {
+    const int key = made->x * 10000 + made->z;
+    if (tile.value(key, NULL) != NULL) {
+        // Made the old way meanwhile (every such path finishes a loading
+        // tile first: this is not expected).
+        qWarning() << "World tile" << made->x << -made->z << "made twice; the read one is dropped";
+        if (!made->adoptionStarted())
+            Tile::discard(made);
+        return;
+    }
+    tile[key] = made;
+    if (made->loaded == 1)
+        qInfo().noquote() << "World tile" << made->x << -made->z << ":" << made->obiekty.size()
+                          << "objects, read in" << made->readMs << "ms on the worker, made in"
+                          << qRound(made->madeMs) << "ms over" << made->madeSlices << "frames";
+    if (FrameLog::active())
+        FrameLog::add(FrameLog::WorldTiles, 1);
+}
+
+Tile *Route::finishLoadingTile(int x, int z) {
+    for (int i = 0; i < tilesMaking.size(); ++i) {
+        Tile *making = tilesMaking[i];
+        if (making->x != x || making->z != z)
+            continue;
+        tilesMaking.removeAt(i);
+        QElapsedTimer clock;
+        clock.start();
+        making->adopt(clock, std::numeric_limits<qint64>::max());
+        return making;
+    }
+    if (tileLoader == NULL)
+        return NULL;
+    Tile *read = tileLoader->takeNow(x, z);
+    if (read == NULL)
+        return NULL;
+    QElapsedTimer clock;
+    clock.start();
+    read->adopt(clock, std::numeric_limits<qint64>::max());
+    return read;
+}
+
+void Route::finishAllTileLoading() {
+    QElapsedTimer clock;
+    clock.start();
+    while (!tilesMaking.isEmpty()) {
+        Tile *making = tilesMaking.takeFirst();
+        making->adopt(clock, std::numeric_limits<qint64>::max());
+        tileMade(making);
+    }
+    if (tileLoader == NULL)
+        return;
+    tileLoader->clear();
+}
+
+int Route::tilesLoading() const {
+    return tilesMaking.size() + (tileLoader != NULL ? tileLoader->pending() : 0);
+}
+
+void Route::stopTileLoading() {
+    if (tileLoader != NULL)
+        tileLoader->clear();
+    // The world cells baked from its tiles (renderer task 55).
+    WorldCells::clear();
+    // Those not started are freed; one partly made stays (its objects
+    // made: as the route's other tiles, kept).
+    for (Tile *making : tilesMaking)
+        if (!making->adoptionStarted())
+            Tile::discard(making);
+    tilesMaking.clear();
 }
 
 void Route::loadAddons(){
@@ -1082,6 +1237,7 @@ void Route::updateTileData(FileBuffer *data){
 }
 
 void Route::preloadWFiles(bool gui){
+    finishAllTileLoading();
     Tile *tTile;
     
     QString path = Game::root + "/ROUTES/" + Game::route + "/WORLD";
@@ -1178,10 +1334,20 @@ void Route::pushRenderItems(RenderQueue &queue, float * playerT, float* playerW,
     // The hold ends when the camera leaves the tile it arrived on.
     if (autoNewTileHeld && ((int)playerT[0] != heldTileX || (int)playerT[1] != heldTileZ))
         autoNewTileHeld = false;
+    // World tiles read on a worker and made over frames (task world
+    // tile-streaming); at once after a jump (whole view) and for picking.
+    const bool tilesAtOnce = Game::ignoreLoadLimits || renderMode == RenderQueue::RENDER_SELECTION;
+    if (renderMode == RenderQueue::RENDER_DEFAULT)
+        advanceTileLoading(playerT, tilesAtOnce);
+    // The world cells (renderer task 55): baked for the loaded tiles near
+    // the camera, made ready, and the objects marked that the ready ones
+    // draw, before the gather; the ready ones pushed after it.
+    if (renderMode == RenderQueue::RENDER_DEFAULT)
+        WorldCells::frame(*this, playerT, playerW);
     Tile *tTile;
     for (int i = mintile; i <= maxtile; i++) {
         for (int j = maxtile; j >= mintile; j--) {
-            tTile = requestTile((int)playerT[0] + i, (int)playerT[1] + j, false);
+            tTile = gatherTile((int)playerT[0] + i, (int)playerT[1] + j, tilesAtOnce);
             if(tTile == NULL)
                 continue;
             
@@ -1198,6 +1364,10 @@ void Route::pushRenderItems(RenderQueue &queue, float * playerT, float* playerW,
                 queue.popTransform();
             }
         }
+    }
+    // The ready world cells, for the views that draw them.
+    if (renderMode == RenderQueue::RENDER_DEFAULT) {
+        WorldCells::push(queue, playerT, playerW, target);
     }
 
     Game::ignoreLoadLimits = false;
@@ -1838,8 +2008,12 @@ void Route::actNewNewSpeedZone(int x, int z, float* p, bool useHeight){
 Tile * Route::requestTile(int x, int z, bool allowNew){
     Tile *tTile = tile[((x)*10000 + z)];
     if (tTile == NULL){
-        tile[(x)*10000 + z] = new Tile(x, z);
-        tTile = tile[(x)*10000 + z];
+        // One still loading on the worker finished now (task world
+        // tile-streaming), else loaded here.
+        tTile = finishLoadingTile(x, z);
+        if (tTile == NULL)
+            tTile = new Tile(x, z);
+        tile[(x)*10000 + z] = tTile;
     }
 
     if(!allowNew)
@@ -2635,6 +2809,9 @@ void Route::paintHeightMap(Brush* brush, int x, int z, float* p){
 }
 
 void Route::reloadTile(int x, int z) {
+    // One still loading would land on the reloaded one later: finished,
+    // and left as the tile replaced here is.
+    finishLoadingTile(x, z);
     tile[x * 10000 + z] = new Tile(x, z);
     return;
 }
@@ -2648,7 +2825,7 @@ void Route::ensureWorldTile(int x, int z) {
         return;
     }
     if (tile[x * 10000 + z] == NULL)
-        tile[x * 10000 + z] = new Tile(x, z);
+        requestTile(x, z, false);
     if (tile[x * 10000 + z]->loaded == 1)
         return;
     // World files always use the fixed 2048 m MSTS lattice and carry no
@@ -2666,8 +2843,8 @@ int Route::newTile(int x, int z, bool forced) {
     }
     
     if (tile[x*10000 + z] == NULL)
-        tile[x*10000 + z] = new Tile(x, z);
-    
+        requestTile(x, z, false);
+
     if(!forced)
         if (tile[x*10000 + z]->loaded == 1)
             return 1;

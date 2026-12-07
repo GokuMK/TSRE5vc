@@ -432,6 +432,37 @@ unsigned int createArray(int side, const QVector<QByteArray> &layers) {
     return add(Entry{texture, true, false, false});
 }
 
+unsigned int createLayerArray(int side, int layers) {
+    RhiContext *context = RhiContext::instance();
+    if (context == nullptr || context->rhi() == nullptr || side <= 0 || layers <= 0)
+        return 0;
+    QRhi *rhi = context->rhi();
+    if (!rhi->isTextureFormatSupported(QRhiTexture::BC3))
+        return 0;
+    QRhiTexture *texture = rhi->newTextureArray(QRhiTexture::BC3, layers, QSize(side, side), 1,
+                                                QRhiTexture::MipMapped);
+    if (!MemoryLog::created(texture, "world cell layers")) {
+        delete texture;
+        return 0;
+    }
+    return add(Entry{texture, true, false, false});
+}
+
+bool uploadLayer(unsigned int handle, int layer, const QVector<QByteArray> &levels) {
+    if (handle == 0 || handle > store().size() || levels.isEmpty())
+        return false;
+    QRhiTexture *array = store()[handle - 1].texture;
+    if (array == nullptr || layer < 0 || layer >= array->arraySize())
+        return false;
+    QVector<QRhiTextureUploadEntry> entries;
+    for (int mip = 0; mip < levels.size(); ++mip)
+        entries.append(QRhiTextureUploadEntry(layer, mip, QRhiTextureSubresourceUploadDescription(levels[mip])));
+    QRhiTextureUploadDescription upload;
+    upload.setEntries(entries.cbegin(), entries.cend());
+    updates()->uploadTexture(array, upload);
+    return true;
+}
+
 QRhiTexture *texture(unsigned int handle) {
     if (handle == 0 || handle > store().size())
         return nullptr;

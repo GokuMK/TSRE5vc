@@ -85,6 +85,14 @@ enum class Contents { None, Rgba8, Bc1, Bc2, Bc3 };
 Contents readBack(unsigned int handle, QByteArray &data);
 // A mipmapped RGBA8 2D array of side x side RGBA layers.
 unsigned int createArray(int side, const QVector<QByteArray> &layers);
+// World cells' texture layers (renderer task 55): a mipmapped BC3 2D array
+// of `layers` side x side layers, empty until uploadLayer fills them;
+// sampled with its mipmaps, repeated. 0 without a QRhi or BC3.
+unsigned int createLayerArray(int side, int layers);
+// One layer's levels (BC3 blocks, the full size first, every level down to
+// 1 x 1: one block below 4 x 4); false for a released handle or a layer
+// outside it.
+bool uploadLayer(unsigned int handle, int layer, const QVector<QByteArray> &levels);
 // How a texture is sampled: with its mipmaps (an OpenGL texture uploaded
 // without them has none), and clamped at the edges (baked terrain).
 void setSampling(unsigned int handle, bool mipmaps, bool clamp);

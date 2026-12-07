@@ -9,7 +9,13 @@
 // dims where a pixel spans many normals (curves, distance), so rails thinner
 // than a pixel do not twinkle. Included by StandardFog.fs; visibility is
 // what the shadows leave of the sun (no N.L in it).
+#ifdef TSRE_CELL
+// A world cell's (renderer task 55): from the vertex's light kind, set at the
+// start of main.
+float materialSpecular;
+#else
 uniform float materialSpecular;
+#endif
 #ifndef TSRE_CAMERA_POSITION
 #define TSRE_CAMERA_POSITION
 uniform vec3 cameraPosition;

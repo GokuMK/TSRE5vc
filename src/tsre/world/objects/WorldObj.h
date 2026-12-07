@@ -113,6 +113,15 @@ public:
     ComplexShape* shapePointer = NULL;
     unsigned int shapeState = 0;
     bool loaded = false;
+    // Drawn by its world cell in the views that draw cells (renderer task
+    // 55): set by WorldCells while its cell is ready.
+    bool cellBaked = false;
+    // Drawn by its cell in the main view too, its cell beyond the main
+    // view's distance (TSRE_CELL_MAIN): the gather gives out only its
+    // lights (CellFarLights), or also its partly transparent blended parts
+    // when objects draw them (CellFarBlended); set by WorldCells::frame.
+    enum : unsigned char { CellFarNone = 0, CellFarLights = 1, CellFarBlended = 2 };
+    unsigned char cellFar = CellFarNone;
     // The shape's size; -1 until known, and for objects without a shape
     // (platforms, sounds, car spawners...), which never set it.
     float size = -1.0f;
@@ -219,6 +228,9 @@ public:
     virtual void setInternalLodControl(bool val);
     virtual void loadingFixes();
     virtual void setModified(bool val = true);
+    // Edits so far (setModified(true)): whoever watches objects for
+    // edits looks again only when it moved (world cells, renderer task 55).
+    static quint64 modifications;
     // Changed less than a second ago (now from clock()): being edited.
     bool recentlyChanged(qint64 now) const { return changedAt >= 0 && now - changedAt < 1000; }
     // Animated (RenderQueue::setAnimated): the Animate flag (MSTS and glTF
@@ -238,6 +250,12 @@ public:
     virtual void randomTransform(Ref::RandomTransformation * transformation);
     virtual int updateTrackSectionInfo(QHash<unsigned int, unsigned int> shapes, QHash<unsigned int, unsigned int> sections);
     virtual void pushRenderItems(RenderQueue &queue, float lod, float posx, float posz, float* playerW, float* target, float fov, quint32 selectionId);
+    // Its shape's lights and their discs alone, its shape drawn by its
+    // world cell in the main view (cellFar; renderer task 55). Under the
+    // tile's transform, as pushRenderItems.
+    virtual void pushCellLights(RenderQueue &queue, float lod, float posx, float posz, float* playerW) {
+        (void)queue; (void)lod; (void)posx; (void)posz; (void)playerW;
+    }
 protected:
     virtual void loadSnapablePoints();
     virtual bool getSimpleBorder(float* border);

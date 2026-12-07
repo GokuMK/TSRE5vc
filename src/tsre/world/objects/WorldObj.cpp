@@ -54,6 +54,7 @@ bool WorldObj::positiveQuaternionSerialization() {
 #endif
 
 TrackItemObj* WorldObj::pointer3d = NULL;
+quint64 WorldObj::modifications = 0;
 
 void WorldObj::loadingFixes(){
 
@@ -61,8 +62,10 @@ void WorldObj::loadingFixes(){
 
 void WorldObj::setModified(bool val){
     modified = val;
-    if(val)
+    if(val){
         changedAt = clock();
+        modifications++;
+    }
     
     if(Game::serverClient != NULL && val)
         Game::serverClient->updateWorldObjData(this);

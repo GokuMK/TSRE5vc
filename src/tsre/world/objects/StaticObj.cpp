@@ -289,6 +289,24 @@ void StaticObj::pushRenderItems(RenderQueue &queue, float lod, float posx, float
     }
 }
 
+// Its lights and their discs alone, its shape drawn by its world cell in the
+// main view (renderer task 55): as pushRenderItems gives them out.
+void StaticObj::pushCellLights(RenderQueue &queue, float lod, float posx, float posz, float* playerW){
+    if (!loaded || shape < 0 || jestPQ < 2 || shapePointer == NULL || shapePointer->lights().isEmpty())
+        return;
+    Mat4::multiply(queue.transform(), queue.transform(), matrix);
+    queue.setLightReach(tsreLightRange);
+    queue.setLightsOn(ShapeLights::lit(ShapeLights::Schedule(tsreLightSchedule), *shapePointer));
+    const ShapeLod::Drawing drawing = ShapeLod::apply(*shapePointer, shapeState,
+            {lod, position[1] - playerW[1], {-posx, playerW[1] - position[1], -posz}, matrix});
+    queue.setLightsShown(drawing.lights);
+    if (drawing)
+        shapePointer->pushLightsAndDiscs(queue, shapeState);
+    queue.setLightReach(0.0f);
+    queue.setLightsShown(true);
+    queue.setLightsOn(true);
+}
+
 void StaticObj::snapped(int side){
     if(side > -1){
         QVector<float> points;

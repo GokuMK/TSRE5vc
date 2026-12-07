@@ -25,8 +25,9 @@ public:
     // Floats per vertex. PBR: position, normal, texture coordinates, alpha,
     // tangent (xyz, handedness), second texture coordinates, colour (rgba).
     // PBR_SKINNED (task humans 02): PBR, then four joint indices (as floats,
-    // exact) and their four weights.
-    enum VertexAttr {NO_ATTR = 0, V = 3, VT = 6, VNT = 8, VNTA = 9, PBR = 19, PBR_SKINNED = 27};
+    // exact) and their four weights. CELL (renderer task 55): VNTA, then a
+    // world cell's light kind and night layer (cellNight).
+    enum VertexAttr {NO_ATTR = 0, V = 3, VT = 6, VNT = 8, VNTA = 9, CELL = 10, PBR = 19, PBR_SKINNED = 27};
     // How the renderer routes a packet: opaque and alpha-tested packets are
     // batched by texture, blended packets are drawn back to front.
     enum Surface {SURFACE_OPAQUE = 0, SURFACE_ALPHA_TEST = 1, SURFACE_BLENDED = 2,
@@ -118,6 +119,13 @@ public:
         // MSTS specular light materials (task shapes 13): the highlight's
         // power, 25 for -6 (a sheen), 750 for -7 (a glint); 0 none.
         float specularPower = 0.0f;
+        // A world cell (renderer task 55): textureObject is a texture array,
+        // each vertex's alpha its layer and surface, its cellNight its light
+        // kind and night layer; drawn by the cell program.
+        bool cell = false;
+        // A world cell's night layers (a texture array, RhiTextures handle),
+        // once all of the cell's are in it; 0 none.
+        unsigned int nightTextureObject = 0;
     };
 
     // Metallic-roughness material (glTF), drawn by the PBR program variant.

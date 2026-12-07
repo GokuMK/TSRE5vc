@@ -47,6 +47,7 @@
 #include <tsre/renderer/SelectionId.h>
 #include <tsre/world/Trk.h>
 #include <tsre/world/Route.h>
+#include <tsre/world/WorldCells.h>
 #include <settings/SettingsAccess.h>
 #include <cstring>
 
@@ -114,24 +115,25 @@ void Tile::wczytajObiekty() {
     for (auto it = obiekty.begin(); it != obiekty.end(); ++it) {
         //console.log(obj.type);
         WorldObj* obj = (WorldObj*) it->second;
-        if(obj == NULL) 
+        if(obj == NULL)
             continue;
-        //if(obj->typeID != obj->carspawner)
-        //    continue;
-        obj->load(x, z);
-        if(!obj->isSoundItem()){
-            if(obj->UiD < 1000000)
-                if(obj->UiD > maxUiD) maxUiD = obj->UiD;
-        } else {
-            if(obj->UiD < 1000000)
-                if(obj->UiD > maxUiDWS) maxUiDWS = obj->UiD;
-        }
-        
-        obj->loadingFixes();
+        makeObject(obj);
     }
     //qDebug() << "ok";
     loaded = 1;
     //save();
+}
+
+void Tile::makeObject(WorldObj *obj) {
+    obj->load(x, z);
+    if(!obj->isSoundItem()){
+        if(obj->UiD < 1000000)
+            if(obj->UiD > maxUiD) maxUiD = obj->UiD;
+    } else {
+        if(obj->UiD < 1000000)
+            if(obj->UiD > maxUiDWS) maxUiDWS = obj->UiD;
+    }
+    obj->loadingFixes();
 }
 
 void Tile::checkForErrors(){
@@ -143,8 +145,14 @@ void Tile::checkForErrors(){
     
     for (auto it = obiekty.begin(); it != obiekty.end(); ++it) {
         WorldObj* obj = (WorldObj*) it->second;
-        if(obj == NULL) 
+        if(obj == NULL)
             continue;
+        checkObjectForErrors(obj, autoFix, objectsToRemove);
+    }
+}
+
+void Tile::checkObjectForErrors(WorldObj *obj, bool autoFix, const QStringList &objectsToRemove) {
+    {
         ErrorMessage* e = obj->checkForErrors();
         if(e != NULL)
             if(autoFix){
@@ -173,7 +181,6 @@ void Tile::checkForErrors(){
             }
         }
     }
-    
 }
 
 void Tile::selectObjectsByXYRange(QVector<GameObj*>& objects, int minx, int maxx, int minz, int maxz){
@@ -265,19 +272,124 @@ WorldObj *Tile::replaceWorldObj(WorldObj *nowy){
     return NULL;
 }
 
-void Tile::load() {
+QString Tile::filePath(int x, int z, bool sound) {
+    return ContentPath::normalize(Game::root + "/ROUTES/" + Game::route + "/WORLD/w" + getNameXY(x) + ""
+                                  + getNameXY(-z) + (sound ? ".ws" : ".w"));
+}
 
-    QString sh;
-    QString path;
-    path = Game::root + "/ROUTES/" + Game::route + "/WORLD/w" + getNameXY(x) + "" + getNameXY(-z) + ".w";
-    path = ContentPath::normalize(path);
-    
+void Tile::load() {
     QElapsedTimer timer;
     timer.start();
+    if (!readWorld(filePath(x, z, false)))
+        return;
+    const qint64 parsedMs = timer.restart();
+    loaded = 0;
+    wczytajObiekty();
+    checkForErrors();
+    const qint64 objectsMs = timer.restart();
+    loadWS();
+    // On the main thread as the camera reaches the tile: a stutter's share.
+    qInfo().noquote() << "World tile" << x << -z << ":" << obiekty.size() << "objects, read in" << parsedMs
+                      << "ms, made in" << objectsMs << "ms, sounds" << timer.elapsed() << "ms";
+    if (FrameLog::active()) {
+        FrameLog::add(FrameLog::WorldTiles, 1);
+        FrameLog::add(FrameLog::WorldTileMs, double(parsedMs + objectsMs + timer.elapsed()));
+    }
+}
+
+Tile *Tile::read(int x, int z, const QString &worldPath, const QString &soundPath) {
+    QElapsedTimer timer;
+    timer.start();
+    Tile *tile = new Tile();
+    tile->x = x;
+    tile->z = z;
+    if (tile->readWorld(worldPath)) {
+        tile->loaded = 0;
+        tile->readSounds(soundPath, tile->readSoundObjects);
+    }
+    tile->readMs = timer.elapsed();
+    return tile;
+}
+
+bool Tile::adopt(const QElapsedTimer &clock, qint64 deadlineNs) {
+    if (loaded != 0)
+        return true;
+    const qint64 start = clock.nsecsElapsed();
+    madeSlices++;
+    int done = 0;
+    const auto outOfTime = [&]() {
+        return (++done & 15) == 0 && clock.nsecsElapsed() >= deadlineNs;
+    };
+    const auto spent = [&]() {
+        madeMs += (clock.nsecsElapsed() - start) / 1e6;
+    };
+    // The objects, as wczytajObiekty makes them (its order: the list's).
+    if (adoptStage == 0) {
+        if (!adoptStarted) {
+            adoptAt = obiekty.begin();
+            adoptStarted = true;
+        }
+        while (adoptAt != obiekty.end()) {
+            WorldObj *obj = adoptAt->second;
+            ++adoptAt;
+            if (obj != NULL)
+                makeObject(obj);
+            if (outOfTime()) {
+                spent();
+                return false;
+            }
+        }
+        adoptStage = 1;
+        adoptStarted = false;
+    }
+    // Their errors, as checkForErrors checks them.
+    if (adoptStage == 1) {
+        if (!adoptStarted) {
+            adoptAutoFix = Settings::boolean("core.route.validation.autoFix");
+            adoptObjectsToRemove = Settings::stringList("core.editing.objectsToRemove");
+            adoptAt = obiekty.begin();
+            adoptStarted = true;
+        }
+        if (Game::trackDB != NULL) {
+            while (adoptAt != obiekty.end()) {
+                WorldObj *obj = adoptAt->second;
+                ++adoptAt;
+                if (obj != NULL)
+                    checkObjectForErrors(obj, adoptAutoFix, adoptObjectsToRemove);
+                if (outOfTime()) {
+                    spent();
+                    return false;
+                }
+            }
+        }
+        adoptStage = 2;
+        adoptStarted = false;
+    }
+    // The sounds, as loadWS adds them.
+    addSounds(readSoundObjects);
+    adoptStage = 3;
+    loaded = 1;
+    spent();
+    return true;
+}
+
+void Tile::discard(Tile *tile) {
+    if (tile == NULL)
+        return;
+    for (auto &entry : tile->obiekty)
+        delete entry.second;
+    for (WorldObj *obj : tile->readSoundObjects)
+        delete obj;
+    delete tile;
+}
+
+bool Tile::readWorld(const QString &path) {
+    QString sh;
     QFile *file = new QFile(path);
     if (!file->open(QIODevice::ReadOnly)){
         qDebug() << "W file: not exist " << path;
-        return;
+        delete file;
+        return false;
     }
     FileBuffer* data = ReadFile::read(file);
 
@@ -303,25 +415,13 @@ void Tile::load() {
         if (!parsed) {
             delete data;
             delete file;
-            return;
+            return false;
         }
-    }
-    const qint64 parsedMs = timer.restart();
-    loaded = 0;
-    wczytajObiekty();
-    checkForErrors();
-    const qint64 objectsMs = timer.restart();
-    loadWS();
-    // On the main thread as the camera reaches the tile: a stutter's share.
-    qInfo().noquote() << "World tile" << x << -z << ":" << obiekty.size() << "objects, read in" << parsedMs
-                      << "ms, made in" << objectsMs << "ms, sounds" << timer.elapsed() << "ms";
-    if (FrameLog::active()) {
-        FrameLog::add(FrameLog::WorldTiles, 1);
-        FrameLog::add(FrameLog::WorldTileMs, double(parsedMs + objectsMs + timer.elapsed()));
     }
     file->close();
     delete data;
     delete file;
+    return true;
 }
 
 bool Tile::loadBinaryData(FileBuffer* data, bool sound, QString* error) {
@@ -460,16 +560,28 @@ void Tile::loadUtf16Data(FileBuffer *data){
 }
 
 void Tile::loadWS() {
+    std::vector<WorldObj*> sounds;
+    if (!readSounds(filePath(x, z, true), sounds))
+        return;
+    addSounds(sounds);
+    qDebug() <<"WS size: "<< obiekty.size();
+}
 
-    QString sh;
-    QString path;
-    path = Game::root + "/ROUTES/" + Game::route + "/WORLD/w" + getNameXY(x) + "" + getNameXY(-z) + ".ws";
-    path = ContentPath::normalize(path);
-    
+void Tile::addSounds(std::vector<WorldObj*> &objects) {
+    for (WorldObj *object : objects) {
+        obiekty[jestObiektow++] = object;
+        object->load(x, z);
+        if (object->UiD < 1000000 && object->UiD > maxUiDWS)
+            maxUiDWS = object->UiD;
+    }
+    objects.clear();
+}
+
+bool Tile::readSounds(const QString &path, std::vector<WorldObj*> &objects) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)){
         //qDebug() << "ws file not exist    " << path;
-        return;
+        return false;
     }
     FileBuffer* data = ReadFile::read(&file);
     //qDebug() << "Date:" << data->length;
@@ -495,10 +607,7 @@ void Tile::loadWS() {
                             nowy->set(sh, data);
                             ParserX::SkipToken(data);
                         }
-                        nowy->load(x, z);
-                        if(nowy->UiD < 1000000)
-                            if(nowy->UiD > maxUiDWS) maxUiDWS = nowy->UiD;
-                        obiekty[jestObiektow++] = nowy;
+                        objects.push_back(nowy);
                         ParserX::SkipToken(data);
                         continue;
                     }
@@ -512,20 +621,20 @@ void Tile::loadWS() {
             ParserX::SkipToken(data);
         }
     } else {
-        const int firstSound = jestObiektow;
+        // Parsed into a tile of its own, then taken out in order.
+        Tile scratch;
         QString error;
-        const bool parsed = loadBinaryData(data, true, &error);
+        const bool parsed = scratch.loadBinaryData(data, true, &error);
+        soundBinaryLoadState = scratch.soundBinaryLoadState;
         if (!error.isEmpty())
             qWarning() << path << error;
-        if (parsed) for (int i = firstSound; i < jestObiektow; ++i) {
-            WorldObj* object = obiekty[i];
-            object->load(x, z);
-            if (object->UiD < 1000000 && object->UiD > maxUiDWS)
-                maxUiDWS = object->UiD;
-        }
+        if (parsed)
+            for (int i = 0; i < scratch.jestObiektow; ++i)
+                objects.push_back(scratch.obiekty[i]);
+        scratch.obiekty.clear();
     }
     delete data;
-    qDebug() <<"WS size: "<< obiekty.size();
+    return true;
 }
 
 WorldObj* Tile::getObj(int id) {
@@ -632,6 +741,8 @@ void Tile::deleteObject(WorldObj* obj){
         if(obiekty[i] == NULL) continue;
         if(obiekty[i] == obj){
             obiekty[i] = NULL;
+            // Its world cell baked again without it (renderer task 55).
+            WorldCells::changed(x, z, obj->matrix + 12);
             if(i == jestObiektow - 1)
                 jestObiektow--;
             // The next object takes it again; not on a client, whose UiDs
@@ -1022,6 +1133,16 @@ void Tile::pushRenderItems(RenderQueue &queue, float* playerT, float* playerW, f
     const qint64 now = WorldObj::clock();
     quint32 selectionId = 0;
     float lodx, lodz, lod;
+    // TSRE_OBJECT_DISTANCE=<m>: objects gathered only to this distance, the
+    // views' far planes, terrain and water as before (renderer task 55: the
+    // main view's objects beyond 1,024 m, the distant cells' upper bound;
+    // the cube, the reflection and the shadows reach less); read once.
+    static const float objectDistance = [] {
+        bool ok = false;
+        const float metres = qEnvironmentVariable("TSRE_OBJECT_DISTANCE").toFloat(&ok);
+        return ok && metres > 0.0f ? metres : 0.0f;
+    }();
+    const float objectFar = objectDistance > 0.0f ? std::min(objectDistance, Game::objectLod) : Game::objectLod;
 
     const auto push = [&](int i, WorldObj *obj) {
         if (obj->loaded) {
@@ -1044,7 +1165,19 @@ void Tile::pushRenderItems(RenderQueue &queue, float* playerT, float* playerW, f
             lodz = (z - playerT[1])*2048 + obj->position[2] - playerW[2];
             //console.log(this.x);
             lod = (float) sqrt(lodx * lodx + lodz * lodz);
-            if (lod < Game::objectLod || obj->isInternalLodControl()) {
+            if (lod < objectFar || obj->isInternalLodControl()) {
+                // Its shape drawn by its world cell in the main view too
+                // (renderer task 55, TSRE_CELL_MAIN): its lights alone, or
+                // its partly transparent blended parts as well. Picking
+                // draws every object.
+                const bool cellFar = obj->cellFar != WorldObj::CellFarNone
+                        && renderMode != RenderQueue::RENDER_SELECTION;
+                if (cellFar && obj->cellFar == WorldObj::CellFarLights) {
+                    queue.pushTransform();
+                    obj->pushCellLights(queue, lod, lodx, lodz, playerW);
+                    queue.popTransform();
+                    return;
+                }
                 queue.pushTransform();
                 //obiekty[i]->render(gluu, lod, x-playerT[0]*2048, z-playerT[1]*2048);
                 if (renderMode == RenderQueue::RENDER_SELECTION) {
@@ -1061,7 +1194,13 @@ void Tile::pushRenderItems(RenderQueue &queue, float* playerT, float* playerW, f
                 queue.setAnimated(obj->animates());
                 // Its moving parts' last-frame matrices (task renderer 38).
                 queue.setMotionOwner(obj->animates() ? obj : nullptr);
+                // Drawn by its ready world cell in the views that draw
+                // cells (renderer task 55).
+                queue.setCellBaked(obj->cellBaked);
+                queue.setBlendedOnly(cellFar);
                 obj->pushRenderItems(queue, lod, lodx, lodz, playerW, target, fov, selectionId);
+                queue.setBlendedOnly(false);
+                queue.setCellBaked(false);
                 queue.setShadowCasting(true);
                 queue.setShadowDynamic(false);
                 queue.setAnimated(false);
