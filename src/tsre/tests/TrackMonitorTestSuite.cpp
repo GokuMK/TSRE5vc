@@ -8,6 +8,7 @@
 #include <explore/ExplorePanel.h>
 #include <tsre/Game.h>
 #include <tsre/script/ScriptState.h>
+#include <tsre/sim/RouteBook.h>
 #include <tsre/sim/SimulationCore.h>
 #include <tsre/sim/SimulationFrame.h>
 #include <tsre/sim/SimulationInput.h>
@@ -428,6 +429,160 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
         test.check(near(beside * kmh, 60.0, 0.1) && near(past * kmh, 100.0, 0.1),
                    QString("a higher post beside the train applies once its rear has passed it: %1, then %2 km/h")
                            .arg(beside * kmh, 0, 'f', 1).arg(past * kmh, 0, 'f', 1));
+    }
+
+    // ---- The driver's timetable (task explore 09): the route book. ----
+    // Track 10 (3000 m) from end 1 to junction 2, its main output track 11
+    // (3000 m) to end 3, its other output track 12 to end 4. Home signals at
+    // 2400 m on track 10 and 200, 1000 and 2000 m on track 11. Platforms:
+    // Alpha at 2600-2800 on track 10 (a junction between its signals: a
+    // station), Beta at 1500-1650 on track 11 (none: a stop), Delta Post
+    // 1.5 m at 1000 on track 10 (a marker platform); sidings: podg Gamma
+    // 2 m at 2500 on track 11 (a marker, TSRE's own length), Real siding
+    // 20 m at 2700 (no row). Posts: 80 km/h at 500 on track 10, 60 at 1200
+    // on track 11; mileposts 10, 11, 12 at 0, 1000, 2000 on track 11. The
+    // path from 100 m on track 10 to 2900 on track 11; a stop at Alpha,
+    // leaving at 08:00.
+    {
+        QTemporaryDir folder;
+        writeUtf16(folder.path() + "/sigcfg.dat", HomeSignals);
+        const SigCfg signalConfig(folder.path() + "/sigcfg.dat");
+        TestTrack::Layout l;
+        l.end(1, 10);
+        l.track(10, 1, 2, 30, true);
+        l.junction(2, 10, 11, 12);
+        l.track(11, 2, 3, 30, true);
+        l.end(3, 11);
+        l.track(12, 2, 4, 5, true);
+        l.end(4, 12);
+        TestTrack::signalHead(l, 10, 701, 2400.0f, true, "Home");
+        TestTrack::signalHead(l, 11, 702, 200.0f, true, "Home");
+        TestTrack::signalHead(l, 11, 703, 1000.0f, true, "Home");
+        TestTrack::signalHead(l, 11, 704, 2000.0f, true, "Home");
+        TestTrack::platform(l, 10, 710, 2600.0f, 2800.0f, "Alpha");
+        TestTrack::platform(l, 11, 712, 1500.0f, 1650.0f, "Beta");
+        TestTrack::platform(l, 10, 714, 1000.0f, 1001.5f, "Delta Post");
+        const auto siding = [&](int track, int id, float from, float to, const QString &name) {
+            TRitem *a = TRitem::newSidingItem(id, from);
+            TRitem *b = TRitem::newSidingItem(id + 1, to);
+            a->platformTrItemData[1] = unsigned(id + 1);
+            b->platformTrItemData[1] = unsigned(id);
+            a->platformName = b->platformName = name;
+            TestTrack::addItem(l, track, a);
+            TestTrack::addItem(l, track, b);
+        };
+        siding(11, 720, 2500.0f, 2502.0f, "podg Gamma");
+        siding(11, 722, 2700.0f, 2720.0f, "Real siding");
+        TestTrack::speedLimit(l, 10, 730, 500.0f, true, 80.0f);
+        TestTrack::speedLimit(l, 11, 731, 1200.0f, true, 60.0f);
+        post(l, 11, 740, 0.0f, TRitem::MILEPOST, 10.0f);
+        post(l, 11, 741, 1000.0f, TRitem::MILEPOST, 11.0f);
+        post(l, 11, 742, 2000.0f, TRitem::MILEPOST, 12.0f);
+        TDB *db = &l.db;
+        QScopedValueRollback<TDB *> restoreTrack(Game::trackDB, db);
+        const auto geometry = std::make_shared<const Sim::TrackGeometry>(db);
+        const PathTrack::Result path = PathTrack::endAt(db, PathTrack::startAt(db, {10, 100.0f}).nodes, {11, 2900.0f});
+        const Sim::TrainRoute route = Sim::BuildRoute(db, path.nodes, PathTrack::legs(db, path.nodes), 41.0);
+        auto made = std::make_shared<Sim::SimulationInput>();
+        made->startTime = 7 * 3600 + 50 * 60;
+        made->geometry = geometry;
+        made->network = std::make_shared<const Sim::TrackNetwork>(db, *geometry, &signalConfig, false);
+        made->routeSpeedLimit = 30.0f;
+        Sim::TrainPlan plan;
+        plan.vehicles = {Sim::Vehicle{20.0f, false, 4}, Sim::Vehicle{20.0f, false, 1}};
+        plan.length = 40.0f;
+        plan.maxSpeed = 30.0f;
+        plan.passenger = true;
+        Sim::SetRates(plan);
+        plan.startTime = made->startTime;
+        plan.route = route;
+        plan.startFront = route.pathStart;
+        plan.service = "TEST 1";
+        for (const Sim::RouteTrack &part : route.parts) {
+            Sim::Projection way;
+            std::vector<Sim::SpeedLimit> limits;
+            Sim::FinishPart(*made, plan, part, way, limits);
+            plan.projection.push_back(way);
+            plan.limits.push_back(limits);
+        }
+        double alphaFrom = 0.0, alphaTo = 0.0;
+        route.parts[0].find(10, 2600.0f, alphaFrom);
+        route.parts[0].find(10, 2800.0f, alphaTo);
+        Sim::StopPlan stop;
+        stop.part = 0;
+        stop.platformStart = alphaFrom;
+        stop.platformEnd = alphaTo;
+        stop.front = (alphaFrom + alphaTo) / 2.0;
+        stop.platformItem = 710;
+        stop.departure = 8 * 3600;
+        stop.platform = "Alpha";
+        plan.stops.push_back(stop);
+        made->trains.push_back(plan);
+        const Sim::RouteBook book = Sim::MakeRouteBook(*made, 0, *db);
+        QStringList kinds;
+        static const char *names[] = {"start", "station", "stop", "marker", "speed"};
+        for (const Sim::BookRow &row : book.rows)
+            kinds << QString(names[int(row.kind)]) + (row.name.isEmpty() ? QString() : ":" + row.name);
+        test.check(kinds.join(", ") == "start, speed, marker:Delta Post, station:Alpha, speed, stop:Beta, marker:podg Gamma",
+                   "the book's rows in the path's order (the 20 m siding none): " + kinds.join(", "));
+        const auto rowNamed = [&](const QString &name) -> const Sim::BookRow * {
+            for (const Sim::BookRow &row : book.rows)
+                if (row.name == name)
+                    return &row;
+            return nullptr;
+        };
+        const Sim::BookRow *alpha = rowNamed("Alpha"), *beta = rowNamed("Beta"), *gamma = rowNamed("podg Gamma"),
+                           *delta = rowNamed("Delta Post");
+        test.check(beta != nullptr && beta->kmFromPosts && near(beta->km, 11.575, 0.01) && delta != nullptr
+                           && !delta->kmFromPosts && near(delta->km, 0.9, 0.01),
+                   QString("km from the mileposts (Beta %1), else from the start (Delta Post %2 km)")
+                           .arg(beta ? beta->km : -1.0).arg(delta ? delta->km : -1.0));
+        test.check(beta != nullptr && near(beta->speed * 3.6, 60.0, 0.1) && alpha != nullptr && near(alpha->speed * 3.6, 80.0, 0.1),
+                   "the line speed in force at each row");
+        test.check(alpha != nullptr && alpha->stop == 0 && alpha->departure == 8 * 3600 && !alpha->estimated
+                           && beta != nullptr && beta->stop < 0 && beta->estimated && beta->passing > 8 * 3600
+                           && gamma != nullptr && gamma->passing > beta->passing,
+                   QString("the booked departure at Alpha; passing times worked out after it (Beta %1 s, Gamma %2 s after)")
+                           .arg(beta ? beta->passing - 8 * 3600 : -1).arg(gamma ? gamma->passing - 8 * 3600 : -1));
+        test.check(book.number == "TEST 1" && book.origin == "Alpha" && book.destination == "Beta"
+                           && near(book.length, 40.0, 0.01) && near(book.topSpeed, 30.0, 0.01),
+                   "the header: its service, its first and last stations, its length and top speed");
+        // The monitor's book mode on it: rows in the window, the train's
+        // place.
+        const QString uiFolder = QDir::current().filePath(QString("appdata/") + Game::AppDataVersion + "/ui");
+        if (Ui::Runtime::start(uiFolder)) {
+            QTemporaryDir profile;
+            Explore::Panel::setRememberedFile(profile.filePath("explore.json"));
+            NullRender render;
+            Rml::Context *context = Rml::CreateContext("book-test", Rml::Vector2i(1920, 1080), &render);
+            Rml::ElementDocument *document = nullptr;
+            {
+                Explore::Monitor monitor(*context);
+                {
+                    Script::State::Deadline deadline(Ui::Runtime::get()->lua());
+                    document = context->LoadDocument((uiFolder + "/explore-monitor-book.rml").toStdString());
+                }
+                monitor.setDocuments({nullptr, document});
+                monitor.showBook(&book, (alpha != nullptr ? alpha->fromStart : 0.0) + 50.0);
+                monitor.cycle();
+                monitor.frame(true);
+                context->Update();
+                const QString rows = monitor.value("book");
+                test.check(document != nullptr && monitor.mode() == 1 && monitor.shown() && rows.contains("station:")
+                                   && rows.contains("Alpha") && rows.contains("podg Gamma") && elementCount(document, ".bk-row") >= 5,
+                           QString("F4 to the book mode: %1 rows drawn; the train past Alpha (marker at %2 dp)")
+                                   .arg(elementCount(document, ".bk-row")).arg(monitor.value("book_marker")));
+                test.check(elementCount(document, ".bk-row.passed") >= 3 && elementCount(document, ".bk-row.station") == 1,
+                           QString("rows passed greyed: %1").arg(elementCount(document, ".bk-row.passed")));
+                monitor.showBook(nullptr, 0.0);
+            }
+            if (document != nullptr)
+                document->Close();
+            context->Update();
+            Rml::RemoveContext("book-test");
+            Explore::Panel::setRememberedFile(QString());
+            Ui::Runtime::stop();
+        }
     }
 
     // ---- Open Rails' layout. ----

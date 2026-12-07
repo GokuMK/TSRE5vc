@@ -1247,8 +1247,8 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
         <translation>Czcionki interfejsu: PxPlus IBM VGA 8x16 z &lt;a href=&quot;https://int10h.org/oldschool-pc-fonts/&quot;&gt;The Ultimate Oldschool PC Font Pack&lt;/a&gt; © VileR, &lt;a href=&quot;https://creativecommons.org/licenses/by-sa/4.0/&quot;&gt;CC BY-SA 4.0&lt;/a&gt;; Noto, Liberation, DejaVu, DINish, DSEG, Doto i Pixellari na swoich otwartych licencjach czcionek.</translation>
     </message>
     <message id="route.editor.about.window.button.browse">
-        <location filename="../src/routeEditor/AboutWindow.cpp" line="123"/>
-        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="242"/>
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="130"/>
+        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="365"/>
         <source>Close</source>
         <translation>Zamknij</translation>
     </message>
@@ -2934,12 +2934,12 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
         <translation>Teren proceduralny</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.undo">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8621"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8813"/>
         <source>&amp;Undo</source>
         <translation>&amp;Cofnij</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5749"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5941"/>
         <source>OSM Data</source>
         <translation>Dane OSM</translation>
     </message>
@@ -2954,133 +2954,133 @@ Skład o tej nazwie pliku już istnieje. Zastąpić?
         <translation>Brak miejsca, w którym można stanąć przy kamerze: w zasięgu toru wyznaczonym przez trasę, na podłożu, na którym zmieści się człowiek. Podleć bliżej toru.</translation>
     </message>
     <message id="displays.focus.hint">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4613"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4647"/>
         <source>E: look closer</source>
         <translation>E: przyjrzyj się</translation>
     </message>
     <message id="displays.focus.look">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4707"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4741"/>
         <source>Look closer</source>
         <translation>Przyjrzyj się</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.no.directory">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5754"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5946"/>
         <source>Set the OpenStreetMap data directory first, in Settings &gt; Maps and geodata &gt; Geodata. It holds the .osm.pbf files downloaded for your area, for example from Geofabrik.</source>
         <translation>Najpierw ustaw katalog danych OpenStreetMap w Ustawienia &gt; Mapy i geodane &gt; Geodane. Znajdują się w nim pliki .osm.pbf pobrane dla twojego obszaru, na przykład z Geofabrik.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.no.reference">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5760"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5952"/>
         <source>This route has no geographic reference, so OSM data cannot be placed on it.</source>
         <translation>Ta trasa nie ma odniesienia geograficznego, więc nie można na niej umieścić danych OSM.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6257"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6449"/>
         <source>Imagery</source>
         <translation>Zobrazowanie</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.no.reference">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6260"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6452"/>
         <source>This route has no geographic reference, so imagery cannot be placed on it.</source>
         <translation>Ta trasa nie ma odniesienia geograficznego, więc nie można na niej umieścić zobrazowania.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.no.source">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6262"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6454"/>
         <source>No imagery source can be shown: %1</source>
         <translation>Nie można wyświetlić żadnego źródła zobrazowania: %1</translation>
     </message>
     <message id="route.editor.map.measure.distance">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6314"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6506"/>
         <source>Measure Distance</source>
         <translation>Zmierz odległość</translation>
     </message>
     <message id="route.editor.map.shunting.to.here">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6338"/>
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6364"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6530"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6556"/>
         <source>Shunting Path to Here</source>
         <translation>Droga manewrowa tutaj</translation>
     </message>
     <message id="route.editor.map.shunting.end">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6343"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6535"/>
         <source>End Shunting</source>
         <translation>Zakończ manewry</translation>
     </message>
     <message id="route.editor.map.shunting.no.track">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6366"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6558"/>
         <source>No track at the pointer: right-click on a track.</source>
         <translation>Brak toru pod wskaźnikiem: kliknij prawym przyciskiem na torze.</translation>
     </message>
     <message id="route.editor.glwidget.undo.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8550"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8742"/>
         <source>Undo</source>
         <translation>Cofnij</translation>
     </message>
     <message id="route.editor.glwidget.undo.activity.locked">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8552"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8744"/>
         <source>The last change is to the activity: it can be undone when the simulation stops.</source>
         <translation>Ostatnia zmiana dotyczy scenariusza: można ją cofnąć po zatrzymaniu symulacji.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.copy">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8627"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8819"/>
         <source>&amp;Copy</source>
         <translation>&amp;Kopiuj</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.paste">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8633"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8825"/>
         <source>&amp;Paste</source>
         <translation>&amp;Wklej</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.similar.1x1">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8639"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8831"/>
         <source>&amp;Select Similar 1x1</source>
         <translation>&amp;Zaznacz podobne 1×1</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.similar.3x3">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8645"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8837"/>
         <source>&amp;Select Similar 3x3</source>
         <translation>&amp;Zaznacz podobne 3×3</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.tool">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8651"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8843"/>
         <source>&amp;Select Tool</source>
         <translation>Narzędzie &amp;zaznaczania</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.terrain.object">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8657"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8849"/>
         <source>&amp;Set Terrain to Object</source>
         <translation>&amp;Dopasuj teren do obiektu</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.position.terrain">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8663"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8855"/>
         <source>&amp;Set position to Terrain</source>
         <translation>&amp;Dopasuj położenie do terenu</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.rotation.terrain">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8669"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8861"/>
         <source>&amp;Set rotation to Terrain</source>
         <translation>&amp;Dopasuj obrót do terenu</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8675"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8867"/>
         <source>&amp;Pick for placement</source>
         <translation>&amp;Pobierz do umieszczenia</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.rotation.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8681"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8873"/>
         <source>&amp;Pick rotation for placement</source>
         <translation>&amp;Pobierz obrót do umieszczenia</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.elevation.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8687"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8879"/>
         <source>&amp;Pick elevation for placement</source>
         <translation>&amp;Pobierz wysokość do umieszczenia</translation>
     </message>
     <message id="route.editor.context.object">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8699"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8891"/>
         <source>Object: %1</source>
         <translation>Obiekt: %1</translation>
     </message>
     <message id="route.editor.context.no.tool">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8717"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8909"/>
         <source>No Tool</source>
         <translation>Brak narzędzia</translation>
     </message>
@@ -3258,7 +3258,7 @@ Wybierz Nie, aby zamiast tego wypełnić cały kafel wybranym materiałem.</tran
         <translation>&amp;Najbliższy wektor TDB/RDB</translation>
     </message>
     <message id="route.editor.context.edit">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8735"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8927"/>
         <source>Edit</source>
         <translation>Edytuj</translation>
     </message>
@@ -17609,7 +17609,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Na końcu biegu</translation>
     </message>
     <message id="ui.hud.speed">
-        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="323"/>
+        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="446"/>
         <location filename="../src/tsre/ui/UiTexts.cpp" line="20"/>
         <source>Speed</source>
         <translation>Prędkość</translation>
@@ -18240,118 +18240,148 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <source>Dist</source>
         <translation>Odl.</translation>
     </message>
+    <message id="ui.explore.monitor.book.title">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="312"/>
+        <source>Driver&apos;s timetable</source>
+        <translation>Rozkład jazdy</translation>
+    </message>
+    <message id="ui.explore.monitor.book.km">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="314"/>
+        <source>Km</source>
+        <translation>Km</translation>
+    </message>
+    <message id="ui.explore.monitor.book.speed">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="316"/>
+        <source>V</source>
+        <translation>V</translation>
+    </message>
+    <message id="ui.explore.monitor.book.station">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="318"/>
+        <source>Station</source>
+        <translation>Stacja</translation>
+    </message>
+    <message id="ui.explore.monitor.book.time">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="320"/>
+        <source>Time</source>
+        <translation>Godzina</translation>
+    </message>
+    <message id="ui.explore.monitor.book.run">
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="322"/>
+        <source>Run</source>
+        <translation>Czas</translation>
+    </message>
     <message id="ui.explore.mp.servers">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="313"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="326"/>
         <source>Servers</source>
         <translation>Serwery</translation>
     </message>
     <message id="ui.explore.mp.add">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="315"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="328"/>
         <source>+ Add a server</source>
         <translation>+ Dodaj serwer</translation>
     </message>
     <message id="ui.explore.mp.no.servers">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="317"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="330"/>
         <source>No server yet: add one.</source>
         <translation>Brak serwerów: dodaj pierwszy.</translation>
     </message>
     <message id="ui.explore.mp.name">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="319"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="332"/>
         <source>Name</source>
         <translation>Nazwa</translation>
     </message>
     <message id="ui.explore.mp.address">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="321"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="334"/>
         <source>Address</source>
         <translation>Adres</translation>
     </message>
     <message id="ui.explore.mp.address.hint">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="323"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="336"/>
         <source>host:port</source>
         <translation>host:port</translation>
     </message>
     <message id="ui.explore.mp.user">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="325"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="338"/>
         <source>User</source>
         <translation>Użytkownik</translation>
     </message>
     <message id="ui.explore.mp.password">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="327"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="340"/>
         <source>Password</source>
         <translation>Hasło</translation>
     </message>
     <message id="ui.explore.mp.storage.list">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="329"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="342"/>
         <source>Server list</source>
         <translation>Lista serwerów</translation>
     </message>
     <message id="ui.explore.mp.storage.secrets">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="331"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="344"/>
         <source>Secrets file</source>
         <translation>Plik sekretów</translation>
     </message>
     <message id="ui.explore.mp.storage.none">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="333"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="346"/>
         <source>Don&apos;t keep</source>
         <translation>Nie zapisuj</translation>
     </message>
     <message id="ui.explore.mp.secret.key">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="335"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="348"/>
         <source>Secret&apos;s key</source>
         <translation>Klucz sekretu</translation>
     </message>
     <message id="ui.explore.mp.storage.list.note">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="337"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="350"/>
         <source>Kept in this list (servers.json in your profile).</source>
         <translation>Zapisane na tej liście (servers.json w twoim profilu).</translation>
     </message>
     <message id="ui.explore.mp.storage.secrets.note">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="339"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="352"/>
         <source>Read from your secrets file (secrets.json) by its key; TSRE never writes that file.</source>
         <translation>Czytane z twojego pliku sekretów (secrets.json) według klucza; TSRE nigdy nie zapisuje tego pliku.</translation>
     </message>
     <message id="ui.explore.mp.storage.none.note">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="341"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="354"/>
         <source>Typed for this connection only, never written.</source>
         <translation>Wpisane tylko dla tego połączenia, nigdy nie zapisywane.</translation>
     </message>
     <message id="ui.explore.mp.character">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="343"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="356"/>
         <source>Character</source>
         <translation>Postać</translation>
     </message>
     <message id="ui.explore.mp.remove">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="345"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="358"/>
         <source>Remove</source>
         <translation>Usuń</translation>
     </message>
     <message id="ui.explore.mp.connect">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="347"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="360"/>
         <source>Connect</source>
         <translation>Połącz</translation>
     </message>
     <message id="ui.explore.mp.disconnect">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="349"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="362"/>
         <source>Disconnect</source>
         <translation>Rozłącz</translation>
     </message>
     <message id="ui.explore.mp.driven.by">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="351"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="364"/>
         <source>Driven by</source>
         <translation>Prowadzi</translation>
     </message>
     <message id="ui.explore.mp.join">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="353"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="366"/>
         <source>Join</source>
         <translation>Dołącz</translation>
     </message>
     <message id="ui.explore.mp.leave">
-        <location filename="../src/tsre/ui/UiTexts.cpp" line="355"/>
+        <location filename="../src/tsre/ui/UiTexts.cpp" line="368"/>
         <source>Leave</source>
         <translation>Opuść</translation>
     </message>
     <message id="ui.loco.shunt.field">
-        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="708"/>
+        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="831"/>
         <location filename="../src/tsre/ui/UiTexts.cpp" line="175"/>
         <source>Shunt field</source>
         <translation>Bocznikowanie</translation>
@@ -18382,7 +18412,7 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Prąd silników</translation>
     </message>
     <message id="ui.loco.speed.control">
-        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="707"/>
+        <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="830"/>
         <location filename="../src/tsre/ui/UiTexts.cpp" line="188"/>
         <source>Speed control</source>
         <translation>Tempomat</translation>
@@ -19069,27 +19099,27 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>Znaczniki:</translation>
     </message>
     <message id="displays.block.no.document">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="164"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="170"/>
         <source>no Document</source>
         <translation>brak Document</translation>
     </message>
     <message id="displays.block.no.place">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="166"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="172"/>
         <source>neither an Image nor a Position and a Size</source>
         <translation>ani Image, ani Position i Size</translation>
     </message>
     <message id="displays.block.no.name">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="155"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="161"/>
         <source>no Name</source>
         <translation>brak Name</translation>
     </message>
     <message id="displays.block.no.position">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="158"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="164"/>
         <source>no Position</source>
         <translation>brak Position</translation>
     </message>
     <message id="displays.block.no.square">
-        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="161"/>
+        <location filename="../src/tsre/shape/ShapeDisplays.cpp" line="167"/>
         <source>no Position and Size</source>
         <translation>brak Position i Size</translation>
     </message>
@@ -19280,12 +19310,12 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>ESD_TSREControlAlias ( %1 ) pominięty: potrzebuje nazwy i części</translation>
     </message>
     <message id="shapecontrols.alias.several">
-        <location filename="../src/tsre/trains/Eng.cpp" line="1544"/>
+        <location filename="../src/tsre/trains/Eng.cpp" line="1552"/>
         <source>%1: ESD_TSREControlAlias ( %2 %3 ): the part serves several controls; name the control too</source>
         <translation>%1: ESD_TSREControlAlias ( %2 %3 ): część obsługuje kilka elementów sterowania; podaj też element</translation>
     </message>
     <message id="shapecontrols.alias.none">
-        <location filename="../src/tsre/trains/Eng.cpp" line="1547"/>
+        <location filename="../src/tsre/trains/Eng.cpp" line="1567"/>
         <source>%1: ESD_TSREControlAlias ( %2 %3 %4 ): no control of the cab uses that part</source>
         <translation>%1: ESD_TSREControlAlias ( %2 %3 %4 ): żaden element sterowania kabiny nie używa tej części</translation>
     </message>
@@ -19300,27 +19330,27 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <translation>&lt;start&gt; wyświetlacza nie ma końca (end): aplikacja pojawia się po %1 s (po ostatnim kroku).</translation>
     </message>
     <message id="displays.power.none">
-        <location filename="../src/tsre/ui/UiRouteDisplays.cpp" line="485"/>
+        <location filename="../src/tsre/ui/UiRouteDisplays.cpp" line="548"/>
         <source>A cab display&apos;s Power names %1, which its vehicle does not publish: the display counts as on.</source>
         <translation>Power wyświetlacza w kabinie wskazuje %1, czego pojazd nie publikuje: wyświetlacz uznany za włączony.</translation>
     </message>
     <message id="displays.document.load">
-        <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="835"/>
+        <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="886"/>
         <source>The display document %1 did not load (its errors are in the log).</source>
         <translation>Dokument wyświetlacza %1 nie wczytał się (błędy są w dzienniku).</translation>
     </message>
     <message id="displays.picture.missing">
-        <location filename="../src/tsre/ui/UiRenderInterface.cpp" line="108"/>
+        <location filename="../src/tsre/ui/UiRenderInterface.cpp" line="267"/>
         <source>A picture in a UI document was not found or could not be read: %1</source>
         <translation>Nie znaleziono lub nie dało się odczytać obrazu w dokumencie interfejsu: %1</translation>
     </message>
     <message id="displays.document.path">
-        <location filename="../src/tsre/ui/UiRuntime.cpp" line="78"/>
+        <location filename="../src/tsre/ui/UiRuntime.cpp" line="80"/>
         <source>The display document %1: a path refused: %2.</source>
         <translation>Dokument wyświetlacza %1: odrzucona ścieżka: %2.</translation>
     </message>
     <message id="displays.document.message">
-        <location filename="../src/tsre/ui/UiRuntime.cpp" line="154"/>
+        <location filename="../src/tsre/ui/UiRuntime.cpp" line="156"/>
         <source>The display document %1: %2</source>
         <translation>Dokument wyświetlacza %1: %2</translation>
     </message>

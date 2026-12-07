@@ -368,6 +368,15 @@ struct TrainPlan {
     // Route distance of the front at the start, on the first part.
     double startFront = 0.0;
     std::vector<StopPlan> stops;
+    // An Open Rails timetable's passing times (`P` cells, task explore 09):
+    // the station row's key (lower case) and when; no stop, for the
+    // driver's timetable alone (not in the digest: the run does not use
+    // them).
+    struct Pass {
+        QString station;
+        int time = -1;
+    };
+    std::vector<Pass> passes;
     std::vector<WaitPlan> waits;
     // Each route part's way through the track network.
     std::vector<Projection> projection;

@@ -2283,8 +2283,14 @@ void TimetableTrains(SimulationInput &input, Activity *set, TDB *tdb) {
                 used[size_t(k)] = true;
                 const OrTimetable::Stop &booked = train.stops[k];
                 if (booked.timing.arrival < 0 && booked.timing.departure < 0 && !booked.timing.request
-                        && !booked.timing.early)
+                        && !booked.timing.early) {
+                    // A passing time (task explore 09): the driver's
+                    // timetable's.
+                    if (booked.timing.passing >= 0)
+                        plan.passes.push_back({timetable->stations[booked.station].key,
+                                               when(booked.timing.passing)});
                     continue;
+                }
                 StopPlan stop;
                 if (!stopAt(tdb, plan, *pass, stop)) {
                     input.warnings << QString("%1: the stop at %2 is beyond its route").arg(name, pass->name);

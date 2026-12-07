@@ -1770,3 +1770,241 @@ body.loading
 
 .form-note.status-line.online { color: #d0e8d0; }
 .form-note.status-line.offline { color: #e0a080; }
+
+/* The driver's timetable (task explore 09), the Polish layout: columns at
+   the first column's icons (0), km (22), the line speed (84), the station
+   (122), the times (304), the running time (380); rows top to bottom, the
+   train's place a line across. Beside the loco controls, as the ORTS
+   mode; dragged by its title. */
+#book
+{
+    position: absolute;
+    right: 462dp;
+    top: 16dp;
+    width: 412dp;
+    padding: 4dp 10dp 10dp 10dp;
+    font-size: 14dp;
+}
+
+#book-handle
+{
+    font-size: 15dp;
+    line-height: 24dp;
+    text-align: center;
+}
+
+#book-head
+{
+    line-height: 18dp;
+}
+
+#book-number
+{
+    color: #ffffff;
+    font-weight: bold;
+}
+
+#book-relation, #book-train
+{
+    font-size: 13dp;
+}
+
+#book-columns
+{
+    position: relative;
+    height: 18dp;
+    font-size: 12dp;
+    line-height: 18dp;
+    color: #c8c8c8;
+}
+
+#book-columns span { position: absolute; top: 0dp; }
+.bk-col-km { left: 22dp; width: 58dp; text-align: right; }
+.bk-col-speed { left: 84dp; width: 34dp; text-align: center; }
+.bk-col-name { left: 126dp; }
+.bk-col-time { left: 304dp; width: 72dp; text-align: center; }
+.bk-col-run { left: 380dp; width: 32dp; text-align: center; }
+
+#book-view
+{
+    position: relative;
+    width: 412dp;
+    height: 420dp;
+    overflow: hidden;
+    border-top: 1dp #c4a48066;
+}
+
+.bk-line
+{
+    position: absolute;
+    top: 0dp;
+    width: 1dp;
+    height: 420dp;
+    background-color: #c4a48033;
+}
+
+.bk-line-1 { left: 20dp; }
+.bk-line-2 { left: 82dp; }
+.bk-line-3 { left: 120dp; }
+.bk-line-4 { left: 302dp; }
+.bk-line-5 { left: 378dp; }
+
+#book-rows
+{
+    position: absolute;
+    left: 0dp;
+    width: 412dp;
+}
+
+.bk-row
+{
+    position: absolute;
+    left: 0dp;
+    width: 412dp;
+    border-bottom: 1dp #ffffff14;
+    color: #ffffff;
+}
+
+.bk-row span
+{
+    position: absolute;
+    white-space: nowrap;
+}
+
+.bk-km { left: 22dp; width: 58dp; top: 3dp; text-align: right; font-size: 13dp; }
+.bk-speed { left: 84dp; width: 34dp; top: 3dp; text-align: center; font-weight: bold; }
+.bk-name { left: 126dp; width: 174dp; top: 3dp; overflow: hidden; }
+.bk-arrive { left: 304dp; width: 72dp; top: 0dp; text-align: center; font-size: 13dp; }
+.bk-depart { left: 304dp; width: 72dp; bottom: 0dp; text-align: center; font-size: 13dp; }
+.bk-pass { left: 304dp; width: 72dp; top: 3dp; text-align: center; font-size: 13dp; }
+.bk-run { left: 380dp; width: 32dp; top: 3dp; text-align: center; font-size: 12dp; color: #c8c8c8; }
+.bk-row .bk-half { position: relative; font-size: 9dp; vertical-align: super; }
+
+.bk-row.station .bk-name { font-weight: bold; font-size: 14dp; }
+.bk-row.stop .bk-name { font-size: 14dp; }
+.bk-row.marker .bk-name { font-size: 13dp; color: #e0e0e0; }
+.bk-row.speed { border-bottom-width: 0dp; }
+.bk-row.speed .bk-km, .bk-row.speed .bk-speed { top: 1dp; }
+.bk-row.km-start .bk-km { color: #9a9a9a; }
+.bk-row.estimated .bk-pass, .bk-row.estimated .bk-arrive, .bk-row.estimated .bk-depart { color: #a0a0a0; }
+.bk-row.object { border-bottom-width: 0dp; font-size: 12dp; color: #c8c8c8; }
+.bk-row.object .bk-km { top: 1dp; font-size: 12dp; color: #c8c8c8; }
+.bk-row.object .bk-speed { top: 1dp; font-size: 12dp; }
+.bk-row.object .bk-name { top: 1dp; font-size: 12dp; color: #9a9a9a; }
+.bk-row.passed, .bk-row.passed .bk-run, .bk-row.passed .bk-km { color: #6c6c6c; }
+
+/* The first column's icons: a signal's lamp (two halves), a switch's
+   arrow, the authority's end, a train ahead, a reversal. */
+.bk-icon
+{
+    position: absolute;
+    left: 4dp;
+    top: 3dp;
+    width: 12dp;
+    height: 12dp;
+}
+
+.bk-icon div { display: none; position: absolute; }
+
+.bk-icon.lamp .top, .bk-icon.lamp .bottom
+{
+    display: block;
+    left: 0dp;
+    width: 12dp;
+    height: 6dp;
+    background-color: #a0a0a0;
+}
+
+.bk-icon.lamp .top { top: 0dp; border-radius: 6dp 6dp 0dp 0dp; }
+.bk-icon.lamp .bottom { top: 6dp; border-radius: 0dp 0dp 6dp 6dp; }
+.bk-icon.clear_2 .top, .bk-icon.clear_2 .bottom,
+.bk-icon.clear_1 .top, .bk-icon.clear_1 .bottom,
+.bk-icon.approach_3 .bottom, .bk-icon.approach_2 .bottom { background-color: #00e000; }
+.bk-icon.approach_3 .top, .bk-icon.approach_2 .top,
+.bk-icon.approach_1 .top, .bk-icon.approach_1 .bottom,
+.bk-icon.restricted .bottom, .bk-icon.stop_and_proceed .bottom { background-color: #ffff00; }
+.bk-icon.restricted .top, .bk-icon.stop_and_proceed .top,
+.bk-icon.stop .top, .bk-icon.stop .bottom, .bk-icon.permission .bottom { background-color: #ff0000; }
+.bk-icon.permission .top { background-color: #ffffff; }
+
+.bk-icon.switch-left .top, .bk-icon.switch-right .top
+{
+    display: block;
+    top: 5dp;
+    width: 8dp;
+    height: 2dp;
+    background-color: #f06000;
+}
+
+.bk-icon.switch-left .top { left: 4dp; }
+.bk-icon.switch-right .top { left: 0dp; }
+
+.bk-icon.switch-left .bottom, .bk-icon.switch-right .bottom
+{
+    display: block;
+    top: 2dp;
+    width: 0dp;
+    height: 0dp;
+    border-top: 4dp transparent;
+    border-bottom: 4dp transparent;
+}
+
+.bk-icon.switch-left .bottom { left: 0dp; border-right: 5dp #f06000; }
+.bk-icon.switch-right .bottom { left: 7dp; border-left: 5dp #f06000; }
+
+.bk-icon.end-authority .top
+{
+    display: block;
+    left: 0dp;
+    top: 5dp;
+    width: 12dp;
+    height: 3dp;
+    background-color: #ff0000;
+}
+
+.bk-icon.train-ahead .top
+{
+    display: block;
+    left: 2dp;
+    top: 0dp;
+    width: 8dp;
+    height: 12dp;
+    border-radius: 2dp;
+    background-color: #ffc000;
+}
+
+.bk-icon.reversal .top
+{
+    display: block;
+    left: 1dp;
+    top: 1dp;
+    width: 6dp;
+    height: 6dp;
+    border: 2dp #ffffff;
+    border-bottom-width: 0dp;
+    border-radius: 5dp 5dp 0dp 0dp;
+}
+
+.bk-icon.reversal.on .top { border-color: #90ee90; }
+
+/* The train's place: a line across, a mark at the left. */
+#book-marker
+{
+    position: absolute;
+    left: 0dp;
+    width: 412dp;
+    height: 2dp;
+    background-color: #c4a480;
+}
+
+.bk-marker-train
+{
+    position: absolute;
+    left: 0dp;
+    top: -3dp;
+    width: 0dp;
+    height: 0dp;
+    border-top: 4dp transparent;
+    border-bottom: 4dp transparent;
+    border-left: 7dp #c4a480;
+}
