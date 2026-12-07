@@ -1,7 +1,8 @@
 # Explore task 09 - Track monitor: the driver's timetable mode
 
-Status 2026-12-07: review and design, nothing built. It waits for the
-user's answers to the questions at the end, then an explicit go. Part of
+Status 2026-12-07: review and design, nothing built. The user answered
+the questions the same day (below); the design follows the answers. It
+waits for an explicit go. Part of
 the [explore set](00-task-roadmap.md); the second mode of the track
 monitor ([07](07-track-monitor.md)).
 
@@ -29,6 +30,27 @@ odgałęźny". Short sidings. names mileposts (does our format support
 anything like that), markers?
 Values for other columns we know well.
 First step is review, learn, design and propose."
+
+## The user's answers (2026-12-07)
+1. **Named points:** "Why do you even want do get kind from the name? If
+   we want to assume using platforms/sidings as markers, go with simple
+   route like length less than 2m? Cant be less than default tsre
+   placement length." No names are read for kinds. A platform or siding
+   item pair at most 2 m long is a marker; TSRE's editor places a new pair
+   1 m either side of the click (`TDB::newPlatformObject`), exactly 2 m,
+   so the rule takes 2 m with a small tolerance (2.1 m).
+2. **Passing times:** "If not given I would calculate some
+   approximation."
+3. **The first column:** "What we have now in orts mode is enough."
+4. **Displays:** "Display may be part of this task, but I would like to
+   see visualized result in f4 before applying to displays. No point of
+   2x wasted work." The F4 mode first, shown to the user; the displays
+   after.
+5. **Km from the start:** as recommended (from the path's start, greyed).
+6. **Tracks and facilities:** blank.
+7. **Layouts:** "Polish only as default now. Run could auto pick layout
+   by location, but unless we have no other whats the point?" Polish
+   only; no choice to make yet.
 
 ## Review
 
@@ -116,9 +138,8 @@ The other options asked about:
 ### The mode
 - **F4** steps Off, ORTS, Timetable, Off (`Monitor::modes()` gains
   `book`). The document is `explore-monitor-book.rml`, the Polish layout
-  (WRJ). Another country's layout is another document reading the same
-  data model; which one a run takes (the route's country or the user's
-  choice) is later, not in this task.
+  (WRJ), the only one (answer 7). Another country's layout would be
+  another document reading the same data model.
 - **Shift+F4** is the monitor's Static only flag (task 07: "a flag every
   mode reads"). Here it hides the first column and its rows: Static only
   is the paper timetable alone.
@@ -127,11 +148,12 @@ The other options asked about:
   greyed. A marker line shows where the train is between two rows.
 
 ### The columns (the Polish layout)
-1. **Objects** (optional, Shift+F4): rows of their own for what the ORTS
-   mode shows, compact. Signals with their lamp (aspects, up to the first
-   at STOP), platforms, diverging switches, the authority's end; from the
-   track ahead, within its reach, merged by km into the timetable's rows.
-2. **Nr linii**: the line number from the last line marker passed.
+1. **Objects** (optional, Shift+F4; answer 3: what the ORTS mode has):
+   rows of their own, compact, for the track ahead's items within its
+   reach (signals with their lamp up to the first at STOP, speed posts,
+   the station, the reversal, diverging switches, the authority's end),
+   merged by km into the timetable's rows, gone once passed.
+2. **Nr linii**: blank (no line data without names; later).
 3. **Km**: the milepost reading at the row's place (`MilepostReading`,
    three decimals as the WRJ writes them); without mileposts there, the
    distance from the path's start, greyed.
@@ -144,8 +166,8 @@ The other options asked about:
    where the train stops for passengers (as `maszyna_table.lua`).
 6. **Godzina**: arrival and departure (seconds after midnight; the
    layout writes the half-minute mark), or the passing time where the
-   train runs through (question 2); the running time between timed rows.
-7. **Tory, facilities**: blank (no data; later, question 6).
+   train runs through (answer 2); the running time between timed rows.
+7. **Tory, facilities**: blank (answer 6).
 8. **Header**: the train's number and name, its relation (origin and
    destination), its locos (`train.cars`, engines), mass, length and
    top speed; braking % blank.
@@ -157,49 +179,53 @@ objects is known when the run starts.
 
 - **`Sim::RouteBook`** (new, `src/tsre/sim/RouteBook.h/.cpp`), made once
   per train from the input, the network and the TDB's names
-  (`MakeRouteBook(in, train, tdb, rules)`), on the main thread when first
+  (`MakeRouteBook(in, train, tdb)`), on the main thread when first
   wanted, kept per train until its route changes. Its rows, along the
   whole path (every part, in order), each with:
   - `part`, `at` (route distance) and `km` (reading or distance from the
     start) with `kmFromPosts`;
-  - `kind`: station, stop, junction post, post (other named posts), line
-    (a line number marker), speed (a speed change alone);
-  - `name`, `line` (the line number in force), `speed` (the line speed
-    from here, m/s);
+  - `kind`: station, stop, marker (a named point), speed (a speed change
+    alone);
+  - `name`, `speed` (the line speed from here, m/s);
   - `stop` (an index in the plan's stops, -1 a point it runs through),
     `arrival`, `departure`, `passing` (seconds, -1 none).
-- **Where the rows come from:**
-  - platform items on the path's way (any part's `find` of the item's
-    place), grouped by station name: stations and stops, and posts kept
-    as platforms (PRUDNIK's);
-  - named siding items on the path's way: posts and line markers by the
-    rules below; other sidings (real sidings, bridges, viaducts) are not
-    rows;
-  - speed changes from the parts' limits.
-- **Point rules** (appdata, per country; Polish first,
-  `appdata/0.7/ui/book/points-pl.json` or beside the layout): a name's
-  pattern gives its kind and what to strip:
-  - `^(podg|post odg)\b`, `Posterunek$`, `^Post_Odg_`: junction post;
-  - `^Linia nr (\d+)`: a line marker, its number;
-  - `\bpo$`, `^po\b`: a stop (MaSzyna's rule for its names too);
-  - a platform station with junctions within it (its platforms' tracks
-    meet junctions between its outer signals): a station; without, a
-    stop.
+- **Where the rows come from (answer 1: no names read for kinds):**
+  - **markers**: a platform or siding item pair on the path's way at
+    most 2 m long (2.1 m with the tolerance; TSRE places 2 m by default,
+    CMK's are 1.4 to 1.5 m): a named point, shown by its name as written
+    (`podg Miedniewice`);
+  - **platforms** longer than that on the path's way (any part's `find`
+    of the item's place), grouped by station name: stations and stops
+    (PRUDNIK's posts kept as long platforms show as stations);
+  - **speed changes** from the parts' limits;
+  - other sidings (real sidings, bridges, the CMK line markers of 50 to
+    100 m) are not rows. The line number column stays blank.
+- **Station or stop** (bold or plain), without names: a station when the
+  path passes a junction between the stop signal before its first
+  platform item and the one after its last; else a stop. Markers plain.
 - **Live**: each frame the monitor adds the train's place, the rows
   passed, the delay (`RouteDisplays::progress`) and, in the first column,
   the track ahead's objects.
-- **Passing times** (question 2): Open Rails' `P` times when the
-  timetable has them (carried into the plan), else worked out once by a
-  run of the train alone, as explore's walking runs find a train's
-  arrival (`ExploreWalk`'s `walkArrival`), on a worker (`QThreadPool`).
+- **Passing times** (answer 2): Open Rails' `P` times when the timetable
+  has them (carried into the plan); else an approximation, worked out
+  with the book (no simulation run):
+  - each stretch's running time from its line speed (the lower of the
+    limit and the train's top speed), with the train's own acceleration
+    and braking (`TrainPlan::acceleration`, `deceleration`) into and out
+    of each stop and speed change;
+  - between two timed stops, those estimates scaled to the booked
+    departure and arrival, so the passing times fit the timetable;
+  - beyond the last timed stop, or for a run without times (exploring),
+    from the last known time on, unscaled;
+  - the running times between rows (MaSzyna's `jtime`) from the same.
 
-### Displays get it too
+### Displays get it too (after the F4 mode is seen, answer 4)
 - **`train.book`** for a train's displays (`Input ( Train )`, `Car`,
   `Eng`): the header and the rows, as the monitor's. The timetable book,
-  the Aksel and the Ente fill their km, line speed and line number
-  columns from it, and can list the posts and passed stations the train
+  the Aksel and the Ente fill their km and line speed columns from
+  it (the line number stays blank), and can list the posts and passed stations the train
   runs through, as MaSzyna's do.
-- **`train.stops`** gains `km`, `speed` and `line` for documents that
+- **`train.stops`** gains `km` and `speed` for documents that
   keep to the stops.
 - The displays guide's section 6 (English and Polish) gains the table.
 
@@ -207,64 +233,46 @@ objects is known when the run starts.
 For the guide later (the format settles first):
 1. **Stations and stops**: platform items, as now. The station name is
    the timetable's.
-2. **A post that Open Rails' timetables must time** (a junction post with
-   times in the WRJ): a platform item named `<Name> Posterunek` or
-   `podg <Name>`, as PRUDNIK does. Open Rails allows no other way to put a
-   timetable row there. Passengers 0, so TSRE's people stay off it.
-3. **A post without times, and other named points**: a short siding
-   (1 to 2 m) on each running track at the post's place (its home signal
-   or its junction), named `podg <Name>` (junction post) or `post odg
-   <Name>`, as CMK and PRUDNIK do.
-4. **Line numbers**: a siding named `Linia nr <N> <from> - <to>` where
-   the line begins (CMK's habit).
-5. **Mileposts**: speed post items of the milepost kind with the line's
+2. **A named point** (a junction post, a block post, anything the
+   driver's timetable lists): a marker, a siding or platform item pair
+   at most 2 m long (TSRE's default placement) on each running track at
+   the point's place (its home signal or its junction), named as the
+   timetable shall show it (`podg Miedniewice`).
+3. **A point Open Rails' timetables must time**: a marker platform
+   (Open Rails puts timetable rows only at platform stations), its
+   station name the timetable's row; 2 m long it is still a marker here.
+4. **Mileposts**: speed post items of the milepost kind with the line's
    km, as dense as the line has them (CMK's every 100 m gives exact km;
    without them TSRE counts from the train's start).
-6. TSRE's editor could later place such a marker siding from a menu
-   (name and kind chosen), so nobody types the prefixes.
+5. Existing content: PRUDNIK's `post odg  Zabiniec` (20 m) and its posts
+   kept as long platforms do not count as markers; they would be
+   shortened to 2 m.
 
 ### What changes in the code
-- `src/tsre/sim/RouteBook.h/.cpp` (new): rows, point rules, passing
-  times.
+- `src/tsre/sim/RouteBook.h/.cpp` (new): rows, markers, the station
+  rule, approximate passing times.
 - `SimulationInput`/`OrTimetable`: Open Rails' passing times into the
   plan (a stop of the passing kind or a list beside the stops).
 - `Explore::Monitor`: the `book` mode, its rows in the data model
   `monitor` (static once, live each frame); `explore-monitor-book.rml`
-  with its `.rcss`; the point rules' file.
+  with its `.rcss`.
 - The displays' data model: `train.book`; `train.stops[i].km`, `.speed`,
-  `.line`; `maszyna_table.lua` filling its columns.
+  `maszyna_table.lua` filling its columns.
 - `track-monitor` suite: the book on hand-made track (rows from
-  platforms, marker sidings, line markers, speed changes; km from
-  mileposts and from the start; passing times); content: PRUDNIK (posts
-  as platforms and sidings), CMK (line markers, dense mileposts).
+  platforms, 2 m markers (siding and platform), a 20 m siding that is
+  not one, speed changes; km from mileposts and from the start; stations
+  and stops by junctions; approximate passing times fitted between
+  booked ones); content: CMK (its 1.5 m markers, dense mileposts),
+  PRUDNIK (few mileposts).
 
-## Steps (once answered and the go given)
-1. The route book: rows, rules, km, speeds, the suite's part.
-2. Passing times: Open Rails' `P` times, the run of the train alone.
+## Steps (once the go is given)
+1. The route book: rows, markers, km, speeds, the station rule, the
+   suite's part.
+2. Passing times: Open Rails' `P` times into the plan, the approximation.
 3. The mode: its data model, the document, Shift+F4, the live column.
-4. Displays: `train.book`, `train.stops` additions, `maszyna_table.lua`.
-5. Checks, captures beside a real WRJ page (the user's, or MaSzyna's
-   book on the same route) on Xvfb.
+4. Captures on Xvfb (CMK and PRUDNIK), shown to the user.
+5. After the user has seen it: the displays (`train.book`, the stops'
+   additions, `maszyna_table.lua`), then the checks.
 
 ## Questions
-1. **Named points:** read both habits, platforms and short sidings, and
-   tell their kind by the names through a Polish rules file in appdata
-   (recommended)? Or ask designers for one habit only?
-2. **Passing times** at points the train runs through: Open Rails' `P`
-   times where given, else worked out by a run of the train alone when
-   the run starts (recommended); or only where the timetable gives them
-   (else blank)?
-3. **The first column's rows**: the track ahead's objects within its
-   reach (signals to the first at STOP, platforms, diverging switches,
-   the authority's end), merged by km, gone once passed (recommended)? Or
-   also level crossings, tunnels and bridges (needs more data)?
-4. **Displays in this task**: `train.book` and the stops' km, speed and
-   line, and the MaSzyna family's blank columns filled (recommended)? Or
-   the monitor mode first and the displays as the next task?
-5. **Km from the start** where a route has no mileposts: from the train's
-   path start, greyed (recommended)? Or from the first station?
-6. **Tracks and facilities**: blank (recommended for now)? Tracks could be
-   guessed from parallel track in the network later.
-7. **The layout's choice per country**: Polish only now, the choice
-   (route's country or user setting) when a second layout comes
-   (recommended)?
+All answered (2026-12-07, above).
