@@ -1831,6 +1831,9 @@ body.loading
     width: 412dp;
     height: 420dp;
     overflow: hidden;
+    /* The rows are positioned boxes: RmlUi clips only an overflow it
+       counts, and it counts none of theirs. */
+    clip: always;
     border-top: 1dp #c4a48066;
 }
 
