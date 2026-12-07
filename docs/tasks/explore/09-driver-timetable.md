@@ -153,7 +153,11 @@ The other options asked about:
    reach (signals with their lamp up to the first at STOP, speed posts,
    the station, the reversal, diverging switches, the authority's end),
    merged by km into the timetable's rows, gone once passed.
-2. **Nr linii**: blank (no line data without names; later).
+2. **Nr linii**: blank. A line number belongs to the mileposts (a km is
+   a km of its line; the user, 2026-12-07: "line numbers are part of
+   mileposts, without extending them, no way to put those numbers in"),
+   and a milepost item holds only its value. The column waits for a
+   milepost format extension (later, not in this task).
 3. **Km**: the milepost reading at the row's place (`MilepostReading`,
    three decimals as the WRJ writes them); without mileposts there, the
    distance from the path's start, greyed.
@@ -199,7 +203,8 @@ objects is known when the run starts.
     (PRUDNIK's posts kept as long platforms show as stations);
   - **speed changes** from the parts' limits;
   - other sidings (real sidings, bridges, the CMK line markers of 50 to
-    100 m) are not rows. The line number column stays blank.
+    100 m) are not rows. The line number column stays blank (it belongs
+    to the mileposts, column 2 below).
 - **Station or stop** (bold or plain), without names: a station when the
   path passes a junction between the stop signal before its first
   platform item and the one after its last; else a stop. Markers plain.
