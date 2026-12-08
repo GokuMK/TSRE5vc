@@ -22,6 +22,7 @@
 class RenderQueue;
 
 class Tile;
+class WorldTileLoader;
 class Brush;
 class Coords;
 class Trk;
@@ -104,6 +105,22 @@ public:
     WorldObj* getObj(int x, int z, int id);
     WorldObj* findNearestObj(int x, int z, float *pos);
     virtual Tile * requestTile(int x, int z, bool allowNew = true);
+    // World tiles read on a worker and made over frames (task world
+    // tile-streaming; TSRE_TILE_WORKER=0: read and made where first needed,
+    // as before). Main thread.
+    // The gather's tile: one in `tile`, else NULL while it is read and made
+    // (asked for here); atOnce reads and makes it now (a jump, the selection
+    // pass), as requestTile does.
+    virtual Tile *gatherTile(int x, int z, bool atOnce);
+    // Asks for the tiles of the render radius and one beyond, nearest first,
+    // and makes read ones for at most the frame's budget (TSRE_TILE_MAKE_MS,
+    // 2 ms). atOnce: those in the render radius now.
+    void advanceTileLoading(float *playerT, bool atOnce);
+    // Tiles asked for and not yet in `tile`.
+    int tilesLoading() const;
+    // No more reading (the route is left): drops what waits, waits for the
+    // worker.
+    void stopTileLoading();
     void activitySelected(Activity* selected);
     virtual void save();
     //void saveTrk();
@@ -209,6 +226,9 @@ signals:
     void sendMsg(QString val);
 
 protected:
+    // Whether its tiles are read from its own files (the worker may read
+    // them); a client's come from the server.
+    virtual bool readsOwnTiles() const { return true; }
     QString trkName;
     QString trkFileName;
     QString routeDir;
@@ -225,6 +245,16 @@ protected:
     int heldTileX = 0;
     int heldTileZ = 0;
     int loadingProgress = 0;
+    WorldTileLoader *tileLoader = NULL;
+    // Read tiles whose objects are being made, the first first.
+    QList<Tile*> tilesMaking;
+    // A tile still loading finished now (read here or waited for, made),
+    // not put in `tile`; NULL when it is not loading.
+    Tile *finishLoadingTile(int x, int z);
+    // Every tile still loading finished now and put in `tile` (bulk edits).
+    void finishAllTileLoading();
+    // A made tile put in `tile`, logged.
+    void tileMade(Tile *made);
 };
 
 #endif	/* ROUTE_H */

@@ -25,6 +25,8 @@ public:
     // A tile the server has not got cannot be placed on (allowNew: the
     // user is told; tiles cannot be made from a client yet).
     Tile * requestTile(int x, int z, bool allowNew = true);
+    // The gather's tile: the server's, as requestTile (never the worker's).
+    Tile *gatherTile(int x, int z, bool atOnce) override { return requestTile(x, z, false); }
     // The server answered that it has no such tile (task server 01, B3).
     void markTileMissing(int x, int z);
     bool tileMissing(int x, int z) const;
@@ -36,7 +38,9 @@ public:
     void save();
     void load();
     void getUnsavedInfo(QVector<QString> &items);
-    
+protected:
+    bool readsOwnTiles() const override { return false; }
+
 signals:
     void initDone();
     

@@ -1,0 +1,33 @@
+{
+ "notes": "Riding a freight train's cab through Zabrze (renderer task 52's ride; tasks world tile-streaming and renderer 55 measure on it): OR_PSK's PRUDNIK timetable PSK_2026 run to 15:05:20, train 248 (1505_Tow_Swie-Nysa, a BR232 freight, its own driver) ridden from its cab for 1200 simulated seconds at 4 times its pace (300 s of paints; more tiles crossed a minute), painted in real time (runPaints), a frame log line each paint. Run with scripts/null-measure.sh (QRhi's null backend, TSRE_FRAME_LOG); read frames.csv with scripts/frame-log-stats.py. Route PRUDNIK (--game-root ~/ORTS/OR_PSK_NEW --route PRUDNIK).",
+ "output": "build/renderer-ride-zabrze-fast",
+ "activity": "PSK_2026.timetable_or",
+ "aiTrains": "all",
+ "simulateTo": "15:05:20",
+ "width": 1920,
+ "height": 1080,
+ "pickGrid": [
+  0,
+  0
+ ],
+ "probes": false,
+ "timingFrames": 1,
+ "saveImages": false,
+ "shadows": true,
+ "settle": {
+  "minFrames": 10,
+  "stableFrames": 2,
+  "maxFrames": 200,
+  "maxSeconds": 300
+ },
+ "views": [
+  {
+   "name": "cab-ride-fast",
+   "train": 248,
+   "trainView": "cab",
+   "runFor": 1200,
+   "runPaints": true,
+   "runSpeed": 4
+  }
+ ]
+}

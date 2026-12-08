@@ -207,7 +207,13 @@ void QueueRenderer::queuedTextures(std::vector<int> &ids) const{
     ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
 }
 
+bool QueueRenderer::drawsBlended(const RenderItem *packet){
+    return packet->drawSurface() == RenderItem::SURFACE_BLENDED;
+}
+
 bool QueueRenderer::visible(const DrawInstance &instance, const Frustum &frustum) const{
+    if(!drawnInView(instance))
+        return false;
     float center[3];
     float radius = 0.0f;
     if(!instanceBounds(instance, center, radius))
@@ -223,6 +229,8 @@ bool QueueRenderer::visible(const DrawInstance &instance, const Frustum &frustum
 }
 
 bool QueueRenderer::withinViewLimits(const DrawInstance &instance) const{
+    if(!drawnInView(instance))
+        return false;
     float center[3];
     float radius = 0.0f;
     if(!viewLimitsEnabled || !instanceBounds(instance, center, radius))
@@ -327,6 +335,11 @@ void QueueRenderer::queueInstance(RenderItem *packet, const float *matrix,
     instance.lightsShown = currentLightsShown;
     instance.lightsOn = currentLightsOn;
     instance.viewerInside = currentViewerInside;
+    instance.cellBaked = currentCellBaked;
+    instance.viewsOnly = currentViewsOnly;
+    instance.blendedOnly = currentBlendedOnly;
+    if(currentViewsOnly)
+        instance.castsShadow = false;
     if((pass == PASS_BLENDED || pass == PASS_TRANSMISSION) && order == SUBMIT_GROUPED){
         // Distance from the camera to the packet origin, for back-to-front order.
         float origin[3];
@@ -847,7 +860,8 @@ void QueueRenderer::planShadowCasters(float range, const float *viewProjection, 
     // Depth does not depend on draw order, so repeated packets draw instanced.
     shadowCasters.clear();
     const auto consider = [&](const DrawInstance &instance, bool terrain){
-        if((!enclosure && !instance.castsShadow) || !hasMesh(instance.packet))
+        if((!enclosure && !instance.castsShadow) || instance.viewsOnly || !hasMesh(instance.packet)
+                || instance.packet->material.cell)
             return;
         // A cached map's static casters, or the moving ones on top (task 37).
         if((casters == CASTERS_STATIC && instance.dynamicShadow)

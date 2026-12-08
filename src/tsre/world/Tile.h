@@ -12,11 +12,14 @@
 #define	TILE_H
 
 #include <QString>
+#include <QStringList>
 #include <unordered_map>
+#include <vector>
 #include <tsre/world/objects/WorldObj.h>
 #include <tsre/world/Ref.h>
 
 class RenderQueue;
+class QElapsedTimer;
 
 class GroupObj;
 
@@ -57,6 +60,27 @@ public:
     static bool saveEmpty(int x, int z);
     static QString getNameXY(int e);
     void load();
+    // A tile's W file, or its WS file (sound): the route's, as load() reads
+    // them. Main thread (the route's names).
+    static QString filePath(int x, int z, bool sound);
+    // Read on a worker (task world tile-streaming): the W and WS files'
+    // objects parsed, not made (loaded 0; -2 without a W file or when it
+    // did not parse). Any thread: it touches nothing shared.
+    static Tile *read(int x, int z, const QString &worldPath, const QString &soundPath);
+    // A read tile's objects made on the main thread, in the order load()
+    // makes them, until the clock passes deadlineNs (checked every few
+    // objects); true once all are (loaded 1; a tile without a W file at
+    // once, loaded -2).
+    bool adopt(const QElapsedTimer &clock, qint64 deadlineNs);
+    // Frees a read tile that was never adopted (its objects not made).
+    static void discard(Tile *tile);
+    // Whether adopt has made any of its objects yet.
+    bool adoptionStarted() const { return adoptStage > 0 || adoptStarted; }
+    // Its read (on the worker) and its making (on the main thread, over
+    // madeSlices frames), ms.
+    qint64 readMs = 0;
+    double madeMs = 0.0;
+    int madeSlices = 0;
     void loadUtf16Data(FileBuffer *data);
     // Reads binary object state without loading shapes, sounds or GL resources.
     bool loadBinaryData(FileBuffer* data, bool sound = false, QString* error = nullptr);
@@ -105,6 +129,25 @@ private:
     BinaryLoadState worldBinaryLoadState = BinaryLoadState::Complete;
     BinaryLoadState soundBinaryLoadState = BinaryLoadState::Complete;
     QString* viewDbSphereRaw = NULL;
+    // A read tile's sound objects, made after the world's (adopt).
+    std::vector<WorldObj*> readSoundObjects;
+    // adopt's progress: 0 the objects, 1 their errors, 2 the sounds, 3 done.
+    int adoptStage = 0;
+    bool adoptStarted = false;
+    std::unordered_map<int, WorldObj*>::iterator adoptAt;
+    bool adoptAutoFix = false;
+    QStringList adoptObjectsToRemove;
+    // The W file parsed into obiekty: false without one, or when it did not
+    // parse.
+    bool readWorld(const QString &path);
+    // The WS file's objects parsed, in order: false without one.
+    bool readSounds(const QString &path, std::vector<WorldObj*> &objects);
+    // Sound objects put in and made, in order.
+    void addSounds(std::vector<WorldObj*> &objects);
+    // An object made as wczytajObiekty makes each.
+    void makeObject(WorldObj *obj);
+    // An object's errors as checkForErrors checks each.
+    void checkObjectForErrors(WorldObj *obj, bool autoFix, const QStringList &objectsToRemove);
     void wczytajObiekty();
     bool saveWS();
 };

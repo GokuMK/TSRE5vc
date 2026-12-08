@@ -108,6 +108,12 @@ class Texture {
     static std::atomic<int> mipmapSource;
     static float lodBias;
     static void readMipmapSettings();
+    // A loaded shape texture's RGBA levels as the GPU takes them by those
+    // settings (level 0 then the file's mipmaps, ours or improved ones;
+    // without shape mipmaps the file's, completed with ours), on any thread:
+    // copies of its smaller levels (world cells, renderer task 55). Loaded
+    // with its pixels on the CPU and its mipmaps staged.
+    bool shapeRgbaLevels(QVector<QByteArray> &levels);
 
     void setEditable();
     // Decode retained ACE/DDS blocks without uploading or reading back a GL texture.

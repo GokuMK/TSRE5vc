@@ -1418,12 +1418,23 @@ int TsreTests::runRendererCaptureSuite(const QString &casesFile, const QString &
         if (spec.runFor > 0.0 && Sim::SimulationController::instance()->exists()) {
             Sim::SimulationController *simulation = Sim::SimulationController::instance();
             Activity *activity = widget.currentRoute() != nullptr ? widget.currentRoute()->getCurrentActivity() : nullptr;
-            // A live run is seen and heard from the view's train view (its
-            // cab place too), not only its capture after it.
-            if (spec.runLive && !spec.map && spec.train >= 0 && spec.trainVehicle < 0 && !spec.trainView.isEmpty()) {
+            // A live run, or one painted as it runs, is seen and heard from
+            // the view's train view (its cab place too), not only its capture
+            // after it.
+            if ((spec.runLive || spec.runPaints) && !spec.map && spec.train >= 0 && spec.trainVehicle < 0 && !spec.trainView.isEmpty()) {
                 const RouteEditorGLWidget::RideView live = spec.trainView == "front" ? RouteEditorGLWidget::RideView::Front
                         : spec.trainView == "back" ? RouteEditorGLWidget::RideView::Back : RouteEditorGLWidget::RideView::Cab;
-                if (!widget.rideTrain(spec.train, live, spec.cabPlace))
+                // Placed on the track once the view has drawn it: the view
+                // taken to it first and painted until it can ride it.
+                bool riding = widget.rideTrain(spec.train, live, spec.cabPlace);
+                for (int attempt = 0; !riding && attempt < 30; ++attempt) {
+                    if (attempt == 0)
+                        widget.viewTrain(spec.train);
+                    widget.diagnosticTick();
+                    widget.grabFramebuffer();
+                    riding = widget.rideTrain(spec.train, live, spec.cabPlace);
+                }
+                if (!riding)
                     qWarning() << CaptureLog << "train" << spec.train << "is not on the track";
             }
             const double until = simulation->frame()->time + spec.runFor;
@@ -1657,6 +1668,9 @@ int TsreTests::runRendererCaptureSuite(const QString &casesFile, const QString &
             lastShapeProgress = shapeProgress;
             // Map layers built on a worker (OSM data) draw the same until they are ready.
             if (widget.mapLayersBusy())
+                stableCount = 0;
+            // Nor while world tiles are read and made (task world tile-streaming).
+            if (Game::currentRoute != nullptr && Game::currentRoute->tilesLoading() > 0)
                 stableCount = 0;
             // Nor while a station's walk area builds (task humans 04).
             if (Game::viewWalkAreas && Humans::StationWalkAreas::instance().busy())

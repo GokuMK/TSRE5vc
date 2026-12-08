@@ -244,6 +244,10 @@ public:
     virtual void setLightStrength(unsigned int stateId, int light, float strength);
     // Its lights alone, without its parts: a car's, seen from its cab.
     virtual void pushLights(RenderQueue &queue, unsigned int stateId);
+    // Its lights and their discs, without its parts: an object whose world
+    // cell draws its shape (renderer task 55). Its lights alone where the
+    // shape has no discs.
+    virtual void pushLightsAndDiscs(RenderQueue &queue, unsigned int stateId) { pushLights(queue, stateId); }
     // Its emitters (task shapes 15): its .sd's ESD_TSREEmitter blocks (S
     // shapes); none until loaded. The .sd's problems, for the messages.
     virtual const QVector<ShapeEmitters::Emitter> &emitters() const;
@@ -314,6 +318,46 @@ public:
         bool vegetation = false;
     };
     static bool readTriangleParts(const QString &path, const QString &texPath, std::vector<TrianglePart> &parts);
+
+    // A shape file's distance level for baking into world cells (task
+    // renderer 55): its triangles by texture and surface, placed at rest in
+    // the shape's space as drawn (an S file's mirrored in x, wound as its
+    // packets are), 8 floats a vertex (position, normal, texture
+    // coordinates), 3 vertices a triangle; the texture's file as the shape
+    // asks for it (TexLib's fallbacks apply), empty for none; the surface as
+    // its packets draw it (opaque, alpha-tested at 0.51, else blended) and
+    // whether it is vegetation (the light materials -9 and -10). What a bake
+    // cannot hold: displays, emitters, clock hands. level -1: the last. Any
+    // thread, without a drawn shape; S files only for now (false for
+    // others, or when the file cannot be read).
+    struct BakePart {
+        std::vector<float> vertices;
+        QString texture;
+        TrianglePart::Surface surface = TrianglePart::Surface::Opaque;
+        bool vegetation = false;
+        // The MSTS light material as its packets take it
+        // (MstsMaterials::lightMaterial: -8 and -11 lit unless self-lit).
+        int light = -5;
+        // Its night texture (task 35: the shape's night bit and the file in
+        // a NIGHT folder, NightTextures::find); empty none.
+        QString night;
+    };
+    struct BakeShape {
+        std::vector<BakePart> parts;
+        // Its levels (the first LOD control's), the one read.
+        int levels = 0, level = 0;
+        bool displays = false, emitters = false, clock = false;
+        qint64 bytes() const {
+            qint64 sum = 0;
+            for (const BakePart &part : parts)
+                sum += qint64(part.vertices.size()) * 4;
+            return sum;
+        }
+    };
+    // levelDistance above 0 (level -1): the level its object draws at that
+    // distance (ShapeLod::levelAtDistance, with the LOD bias given).
+    static bool readBakeShape(const QString &path, const QString &texPath, int level, BakeShape &out,
+                              float levelDistance = 0.0f, int lodBias = 0);
 
     // Author messages about a shape (its .sd's mistakes: ShapeDisplays::
     // report), told once a load: true the first time `topic` asks for the

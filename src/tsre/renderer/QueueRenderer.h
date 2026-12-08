@@ -91,6 +91,14 @@ public:
         // The camera inside its car (RenderQueue::setViewerInside): its
         // lights' ambient fills light.
         bool viewerInside = false;
+        // World cells (renderer task 55): drawn by its cell in the views
+        // that draw cells (RenderQueue::setCellBaked), or only in those
+        // (setViewsOnly).
+        bool cellBaked = false;
+        bool viewsOnly = false;
+        // Only its partly transparent blended packets in the main view
+        // (RenderQueue::setBlendedOnly).
+        bool blendedOnly = false;
         // Its bounding sphere in submission space, centre and radius (below
         // 0: none), from its packet's bounds at submission: each view culls
         // by it.
@@ -186,6 +194,18 @@ protected:
     // Whether an instance is within the view's limits (setViewLimits), its
     // frustum aside; and its bounds.
     bool withinViewLimits(const DrawInstance &instance) const;
+    // World cells (renderer task 55): the secondary views (the cube, the
+    // water's reflection, the views) draw cells in place of the objects
+    // they hold; the others draw the objects and no cells, but the main
+    // view's far cells (not views-only; no caster list takes cells) and of
+    // their objects the blended parts left to them.
+    bool drawnInView(const DrawInstance &instance) const {
+        if(secondaryView)
+            return !instance.cellBaked;
+        return !instance.viewsOnly && (!instance.blendedOnly || drawsBlended(instance.packet));
+    }
+    // Whether a packet draws as a blended part (RenderItem::drawSurface).
+    static bool drawsBlended(const RenderItem *packet);
     bool withinLimits(const RenderItem *packet, const float *center, float radius) const;
     void queueInstance(RenderItem *packet, const float *matrix, quint32 selectionId,
                        SubmitOrder order, bool owned);

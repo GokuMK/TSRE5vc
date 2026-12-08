@@ -628,14 +628,18 @@ void Drawn::push(RenderQueue &queue, const ComplexShape &shape, unsigned int sta
             queue.submit(group.lights, selectionId);
     if (!state.discs || what == What::Lights)
         return;
-    // The lit lights' discs. Lamps cast no shadows.
+    // The lit lights' discs. Lamps cast no shadows. Drawn in every view: a
+    // world cell (renderer task 55) bakes the shape, not its lamps.
     const bool casting = queue.shadowCastingEnabled();
+    const bool cellBaked = queue.cellBaked();
     queue.setShadowCasting(false);
+    queue.setCellBaked(false);
     for (const Group &group : state.groups)
         for (size_t k = 0; k < group.discs.size(); ++k)
             if (state.strength[group.members[k]] > 0.0f && (group.part < 0 || shape.partShown(stateId, group.part)))
                 queue.submit(group.discs[k], selectionId);
     queue.setShadowCasting(casting);
+    queue.setCellBaked(cellBaked);
 }
 
 Schedule scheduleFrom(const QString &name) {

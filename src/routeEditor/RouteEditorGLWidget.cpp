@@ -38,6 +38,7 @@
 #include <tsre/trains/Eng.h>
 #include <tsre/trains/EngLights.h>
 #include <tsre/world/Tile.h>
+#include <tsre/world/WorldCells.h>
 #include <tsre/Game.h>
 #include <settings/SettingsAccess.h>
 #include <tsre/ogl/GLH.h>
@@ -595,8 +596,11 @@ void RouteEditorGLWidget::leaveRoute() {
     doneCurrent();
     mapLabelSources.clear();
     mapLabelsInvalid = true;
-    if (route != NULL)
+    if (route != NULL) {
+        // The worker reads the route's tiles by its name, which changes next.
+        route->stopTileLoading();
         QObject::disconnect(route, nullptr, this, nullptr);
+    }
     RouteSwitch::leave();
 }
 
@@ -1873,6 +1877,9 @@ void RouteEditorGLWidget::paintScene(){
     // The trains give out their smoke and steam as they are gathered (an
     // activity's with the overlays).
     const bool exhaustFrame = !selectionPass && beginExhaustFrame();
+    // The world cells' far ones pushed only within the main view (task
+    // renderer 55).
+    WorldCells::setMainView(viewFov(), float(this->width()) / std::max(1, this->height()));
     route->pushRenderItems(queue, camera->pozT, camera->getPos(), camera->getTarget(), camera->getRotX(), 3.14f / 3, gatherMode);
     RenderStats::setCategory(RenderStats::CategoryOverlay);
     renderer->setLayer(RenderQueue::LAYER_OVERLAY);
@@ -1970,7 +1977,9 @@ void RouteEditorGLWidget::paintScene(){
                 view.width = aspect >= 1.0f ? side : std::max(1, qRound(side * aspect));
                 view.height = aspect >= 1.0f ? std::max(1, qRound(side / aspect)) : side;
             }
+            RenderStats::beginPhase(RenderStats::PhaseViews);
             renderer->drawViews(views, environmentLimits());
+            RenderStats::endPhase(RenderStats::PhaseViews);
             Ui::RouteDisplays::instance().viewsDrawn(views);
         }
     }
@@ -2167,9 +2176,13 @@ void RouteEditorGLWidget::paintScene(){
         }
         drawUiScreen();
     }
+    // The cube's faces 48 px (TSRE_CUBE_PREVIEW_FACE: other sizes, to compare
+    // captures of it; read once).
+    static const int previewFace = qEnvironmentVariableIntValue("TSRE_CUBE_PREVIEW_FACE") > 0
+            ? qEnvironmentVariableIntValue("TSRE_CUBE_PREVIEW_FACE") : 48;
     if (!selectionPass && Game::environmentMapPreview && environmentMap != NULL
             && environmentMap->complete())
-        environmentMap->drawPreview(8, 8, qRound(48 * Game::PixelRatio));
+        environmentMap->drawPreview(8, 8, qRound(previewFace * Game::PixelRatio));
     RenderStats::endPhase(RenderStats::PhaseUi);
 
     // Handle Selection
