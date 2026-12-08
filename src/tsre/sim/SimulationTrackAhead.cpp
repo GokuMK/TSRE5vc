@@ -121,7 +121,8 @@ bool TrackAhead::operator==(const TrackAhead &o) const {
     auto same = [](const AheadItem &a, const AheadItem &b) {
         return a.kind == b.kind && a.distance == b.distance && a.speed == b.speed && a.aspect == b.aspect
                 && a.speedKind == b.speedKind && a.authority == b.authority && a.value == b.value && a.text == b.text
-                && a.length == b.length && a.enabled == b.enabled && a.right == b.right && a.item == b.item;
+                && a.length == b.length && a.enabled == b.enabled && a.right == b.right && a.exact == b.exact
+                && a.item == b.item;
     };
     for (size_t k = 0; k < items.size(); ++k)
         if (!same(items[k], o.items[k]))
@@ -274,17 +275,29 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
             items.push_back(item);
         }
     }
-    // Mileposts, one of a value within MilepostSameReach (Open Rails).
+    // Mileposts, one of a value within MilepostSameReach (Open Rails); each
+    // exact where its value is (Projection::milepostMarks), the one kept of
+    // a pair also where the other was.
     {
+        const std::vector<std::pair<double, float>> &marks = way.milepostMarks;
+        const auto exactAt = [&](double at) {
+            const auto mark = std::lower_bound(marks.begin(), marks.end(), at - 0.01,
+                                               [](const std::pair<double, float> &m, double a) { return m.first < a; });
+            return mark != marks.end() && mark->first <= at + 0.01;
+        };
         double lastAt = -1e9;
         float lastValue = -1e9f;
+        size_t last = items.size();
         for (auto it = firstFrom(way.mileposts, front, itemAt); it != way.mileposts.end() && it->at <= reach; ++it) {
             const ProjectedItem &on = *it;
             if (on.at <= front)
                 continue;
             const Milepost &post = network.mileposts()[size_t(on.index)];
-            if (on.at - lastAt < MilepostSameReach && post.value == lastValue)
+            if (on.at - lastAt < MilepostSameReach && post.value == lastValue) {
+                if (last < items.size() && exactAt(on.at))
+                    items[last].exact = true;
                 continue;
+            }
             lastAt = on.at;
             lastValue = post.value;
             AheadItem item;
@@ -292,7 +305,9 @@ bool SimulationCore::trackAhead(int train, TrackAhead &out) const {
             item.distance = on.at - front;
             item.value = post.value;
             item.text = MilepostText(post.value);
+            item.exact = exactAt(on.at);
             item.item = post.item;
+            last = items.size();
             items.push_back(item);
         }
     }

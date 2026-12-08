@@ -179,7 +179,7 @@ struct ModelRow : ModelFields {
 struct ModelAheadItem {
     Rml::String kind, distanceText, speedText, speedKind, aspect, side, text, authority;
     double distance = 0.0, speed = -1.0, length = 0.0;
-    bool enabled = false;
+    bool enabled = false, exact = true;
 };
 
 struct ModelAhead {
@@ -349,6 +349,7 @@ ModelAhead modelAhead(const Sim::TrackAhead *ahead) {
         row.authority = item.kind == Sim::AheadItem::Authority ? Sim::AuthorityEndName(item.authority) : "";
         row.length = item.length;
         row.enabled = item.enabled;
+        row.exact = item.exact;
         out.items.push_back(std::move(row));
     }
     return out;
@@ -982,6 +983,7 @@ void DisplayDocument::draw(Renderer &renderer, const QDateTime &now, const Data 
             item.RegisterMember("authority", &ModelAheadItem::authority);
             item.RegisterMember("length", &ModelAheadItem::length);
             item.RegisterMember("enabled", &ModelAheadItem::enabled);
+            item.RegisterMember("exact", &ModelAheadItem::exact);
         }
         constructor.RegisterArray<std::vector<ModelAheadItem>>();
         if (auto ahead = constructor.RegisterStruct<ModelAhead>()) {
