@@ -1184,12 +1184,13 @@ body.loading
    are in dp already): the milepost column at 0, the track at 42 to 66 (its
    rails at 48 and 58), the speed column at 70, the lamps at 95, the
    distances at 117; the train's front at 200. Its pictures are elements,
-   Open Rails' colours where they mean something. Beside the loco controls
-   at first (Open Rails' top right), dragged by its title. */
+   Open Rails' colours where they mean something. At the view's top left
+   at first (the loco controls hold the top right; the user, 2026-12-09),
+   dragged by its title. */
 #monitor
 {
     position: absolute;
-    right: 462dp;
+    left: 16dp;
     top: 16dp;
     width: 225dp;
     padding: 4dp 10dp 10dp 10dp;
@@ -1774,12 +1775,12 @@ body.loading
 /* The driver's timetable (task explore 09), the Polish layout: columns at
    the first column's icons (0), km (22), the line speed (84), the station
    (122), the times (304), the running time (380); rows top to bottom, the
-   train's place a line across. Beside the loco controls, as the ORTS
-   mode; dragged by its title. */
+   train's place a line across. At the view's top left at first, as the
+   ORTS mode; dragged by its title. */
 #book
 {
     position: absolute;
-    right: 462dp;
+    left: 16dp;
     top: 16dp;
     width: 412dp;
     padding: 4dp 10dp 10dp 10dp;

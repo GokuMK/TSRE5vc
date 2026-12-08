@@ -462,7 +462,9 @@ Later modes add their own documents, such as an ETCS planning area.
   scales with `core.interface.hud.scale`. The exact numbers come from
   captures beside OR's window.
 - **Place.** Top right at first, as OR's. It can be dragged by its title,
-  as the HUD's panel can, and stays inside the view.
+  as the HUD's panel can, and stays inside the view. Changed 2026-12-09
+  (the user): both modes open at the view's top left, the loco controls
+  holding the top right.
 
 ### The panel style (the user: "Ok, do one style")
 Today TSRE has two panel looks ("What TSRE has already"): the explore
