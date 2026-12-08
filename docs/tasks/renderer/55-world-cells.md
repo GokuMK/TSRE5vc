@@ -1,11 +1,15 @@
 # Task 55 - World cells: the static world baked into 256 m cells
 
-Status: steps 0 to 4 built and measured on `feature/world-cells` (worktree
+Status: merged into main bd16861c 2026-12-08 (the user's go: "enable
+feature by default both for secondary and main render and merge with
+main"), on by default: 128 m cells, the main view's beyond 1,024 m
+(`TSRE_CELLS=0`, `TSRE_CELL_MAIN=0`, `TSRE_CELL_SIZE=256` to go back; below
+"On by default"); branch and worktree kept. History: steps 0 to 4 built and measured on `feature/world-cells` (worktree
 `../TSRE5vc-world-cells`), 2026-12-04, the user's go ("start with 0 and then
 1 ... Then do 2-5"); step 1 on its own branch `feature/worker-tiles` (task
 [world tile-streaming](../world/tile-streaming.md), item 1), merged into this
-one. Off by default (`TSRE_CELLS=1`). Results under "Built and measured";
-not merged into main. Night textures and the light kind in the vertex
+one. Off by default then (`TSRE_CELLS=1`). Results under "Built and
+measured". Night textures and the light kind in the vertex
 built 2026-12-05 (283b6461, the user's choice "A", "10th float"); stage
 two's upper bound measured (both below "Left, and found"). Baked objects
 gathered all round again (2026-12-05, the user: "go back to 300"). Stage
@@ -769,6 +773,13 @@ render".
   (13,812 of 13,812).
 - The suite `world-cells` passes with the defaults (1,974 cells of 128 m,
   the main view's on).
+- The merge (bd16861c, no conflicts) checked under Xvfb with QRhi Vulkan
+  (lavapipe, cells drawn): ctest 11 of 11; 49 of the app suites on PRUDNIK
+  pass (world, tiles, renderer, shapes, textures, simulation, server,
+  route-switch; flex skips without its baseline). `shape-animation` (1 of
+  1,694: keyed parts at rest at frame 0) and `simulation-route` (3) fail
+  the same on main's own build (the explore worktree's, 153337f8);
+  `display-render` wants its cases file (not run).
 
 ## The idea (the user, 2026-12-04)
 

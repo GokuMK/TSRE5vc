@@ -2,7 +2,9 @@
 
 Status: item 1 (world tiles on a worker, a ring ahead) built on
 `feature/worker-tiles` (2026-12-04, as step 1 of renderer task 55, the
-user's go: "1 is a task on its own"); items 2 to 4 (terrain) open.
+user's go: "1 is a task on its own"), merged into main with task 55
+(bd16861c, 2026-12-08; `TSRE_TILE_WORKER=0` off); items 2 to 4 (terrain)
+open.
 
 World tiles (`Route::requestTile`, `new Tile(x, z)`) and terrain tiles
 (`TerrainLibQt::getTerrainByXY`) load on the main thread in the frame whose
