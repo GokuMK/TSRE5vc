@@ -147,6 +147,9 @@ namespace Meshes {
     // and data textures (GPU), and the data of meshes not drawn yet (CPU).
     struct RhiMemory {
         qint64 gpu = 0, pending = 0;
+        // The live VNTA and PBR meshes' data (shapes, task renderer 56), and
+        // what the same corners take as plain triangle lists.
+        qint64 shapes = 0, shapeLists = 0;
     };
     RhiMemory rhiMemory();
     // Where a mesh's QRhi data lies (TSRE_SELECT_DEBUG, task renderer 42):

@@ -95,7 +95,24 @@ struct Entry {
     // Uploads of whole data to the QRhi buffers so far.
     int rhiUploads = 0;
     QByteArray retained;
+    // A VNTA or PBR mesh's data as created (the memory log, task renderer
+    // 56): its vertices and indices, and the same corners as a plain
+    // triangle list would take.
+    qint64 shapeBytes = 0, shapeListBytes = 0;
 };
+
+// A VNTA or PBR mesh's bytes and their size as a triangle list.
+void shapeFootprint(const MeshData &data, qint64 &bytes, qint64 &list) {
+    bytes = list = 0;
+    const bool shape = data.layout == RenderItem::VNTA || data.layout == RenderItem::PBR
+            || data.layout == RenderItem::PBR_SKINNED;
+    if (data.format != MeshData::FloatLayout || !shape || data.sharedIndices.valid())
+        return;
+    bytes = qint64(data.vertices.size()) * qint64(sizeof(float)) + data.indices.size();
+    const qint64 corners = data.indices.isEmpty() ? qint64(data.vertices.size()) / int(data.layout)
+            : data.indices.size() / (data.indexType == RenderItem::INDEX_U32 ? 4 : 2);
+    list = corners * int(data.layout) * qint64(sizeof(float));
+}
 
 struct Store {
     QMutex mutex;
@@ -294,6 +311,7 @@ MeshHandle Meshes::create(MeshData data) {
     }
     Entry &entry = s.entries[index];
     entry.generation += 1;
+    shapeFootprint(data, entry.shapeBytes, entry.shapeListBytes);
     entry.pending = std::make_unique<MeshData>(std::move(data));
     return MeshHandle{index, entry.generation};
 }
@@ -304,6 +322,7 @@ void Meshes::update(MeshHandle &handle, MeshData data) {
         QMutexLocker lock(&s.mutex);
         if (live(s, handle)) {
             Entry &entry = s.entries[handle.index];
+            shapeFootprint(data, entry.shapeBytes, entry.shapeListBytes);
             entry.pending = std::make_unique<MeshData>(std::move(data));
             entry.ranges.clear();
             return;
@@ -347,6 +366,7 @@ void Meshes::release(MeshHandle &handle) {
         entry.generation += 1;
         entry.pending.reset();
         entry.ranges.clear();
+        entry.shapeBytes = entry.shapeListBytes = 0;
         if (entry.vertexBuffer != 0)
             s.deadBuffers.push_back(entry.vertexBuffer);
         if (entry.indexBuffer != 0)
@@ -736,6 +756,10 @@ Meshes::RhiMemory Meshes::rhiMemory() {
     RhiMemory memory;
     memory.gpu = bytes.immutable + bytes.other;
     memory.pending = bytes.pending;
+    for (const Entry &entry : s.entries) {
+        memory.shapes += entry.shapeBytes;
+        memory.shapeLists += entry.shapeListBytes;
+    }
     return memory;
 }
 
