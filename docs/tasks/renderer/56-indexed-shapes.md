@@ -1,11 +1,16 @@
 # Task 56 - Indexed shape meshes
 
-Status: built and checked on `feature/indexed-shapes` (worktree
-`../TSRE5vc-indexed-shapes`), 2026-12-09, the user's go ("make this indexed
-S/gltf shape rendering a separate task done first. New feature branch from
-main. When done, we will test it on Deck"): the same images everywhere, the
-shapes' vertex memory 1.45 to 2.5 times smaller (below "Measured on this
-box"). Not merged. Measured on the Deck 2026-12-09 (below "On the Deck"):
+Status: merged into main 6a4de5df 2026-12-09 (the user: "merge 56 with
+main"); branch `feature/indexed-shapes` and worktree `../TSRE5vc-indexed-shapes`
+kept. Built 2026-12-09, the user's go ("make this indexed S/gltf shape
+rendering a separate task done first. New feature branch from main. When
+done, we will test it on Deck"): the same images everywhere, the shapes'
+vertex memory 1.45 to 2.5 times smaller (below "Measured on this box").
+Before the merge: ctest 11/11, every app suite as on main (the same 27
+needing content or arguments), `shape-complex-corpus(-gl)` on EUROPE1,
+USA1 and USA2's 727 shapes (its legacy GPU size check expected a corner's
+36 bytes; made for indexed meshes, b410a332). Measured on the Deck
+2026-12-09 (below "On the Deck"):
 with MSTS content no frame-time gain, 100 to 150 MB less process memory, 24
 to 108 MB less mesh data; in the TREES glTF spruce forest 6 to 7 ms less GPU
 a frame (17 %, the environment cube's pass almost halved; at 1920 x 1080 6.5
