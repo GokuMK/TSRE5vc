@@ -793,6 +793,8 @@ track viewer's next mode.
   checks with the fix switched off (the network's and its activities').
 
 ## After: the place and the milepost labels (2026-12-09)
+Merged into main 6b8957eb (the user's go, 2026-12-09), not pushed.
+
 The user, 2026-12-09: "I would like that the track monitors open by
 default in top left corner not right, where drive already spawns by
 default", then, after a CMK capture showed the ORTS mode's milepost
