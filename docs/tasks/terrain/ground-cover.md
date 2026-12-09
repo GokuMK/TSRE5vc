@@ -218,10 +218,12 @@ on the hill (its thin ring is all edge cells) 3.2 GB, 8-30 MB a mesh, about
   CPU rejects before the GPU and picks each clump's level. Thinning by
   cell (a keep share's first places) cut D's instances by a third; the
   rest is the shader's to reject.
-- TSRE expands every glTF primitive into a plain triangle list
-  (`GltfShape`: vertices = indices), so each triangle runs the vertex
-  shader three times: about 2.4 times the work of the indexed grass
-  ribbons, for A as for C and D. Indexed meshes would help all three.
+- TSRE expands every glTF primitive (and every MSTS shape part,
+  `SFileComplexGL`) into a plain triangle list, so each triangle runs the
+  vertex shader three times. For the cover's own shapes this costs little:
+  the short grass has 576 vertices for 288 triangles (1.5 times), the
+  stones 960 for 320 (1.0: each triangle its own vertices). Trees are 2.7
+  to 3.4 times, the Khronos samples 3 to 5 (renderer-wide, not cover's).
 - C's memory, with TSRE's PBR vertices (19 floats) expanded: 8-30 MB a
   baked 8 m cell, GBs where painting leaves many edge cells (the hill's
   ring). It would need a compact, indexed vertex format (estimate: 5 to 6
