@@ -344,7 +344,7 @@ stones; for bushes in cover, the impostor's frame would be picked in the
 vertex shader per instance (the frames' directions and atlas cells as
 values, the quad built from them).
 
-### On the Deck (to do)
+### On the Deck (2026-12-09)
 
 First [renderer task 56](../renderer/56-indexed-shapes.md) (MSTS and glTF
 shapes drawn from their indices), the user's word (2026-12-09): measured on
@@ -377,6 +377,58 @@ results zip, notes on the look, the commit built). Not in it: a ride at a
 train's speed (PROCEDURAL has no activity); the cells' making on the
 Deck's processor shows in each place's first stats lines.
 
+Measured (the user's machine: Steam Deck on Windows, QRhi Vulkan; this
+branch at 744c9f75). The lite kit with the Deck's own PROCEDURAL, which is
+older than this box's: 9 of its 310 files differ (the track database,
+`sigcfg.dat`, tile `-11dbfba0`'s heights, paint and texture, the scree
+tile's world file, two `.sd`); the hash check was set aside at the user's
+word, so the variants compare with each other, not one to one with this
+box. 1280 x 720, the user's profile with clouds off, the clock stopped and
+the frame cap lifted (`-Set core.system.fpsLimit=0
+core.rendering.timeOfDay.running=false core.rendering.clouds=0`: with the
+clock or the clouds running no view settles, the harness waiting for
+identical frames, and a run took 14 minutes; with them, 2.5 to 3.5). The
+kit's ten runs alternated, each variant's two within a few percent. The
+results on that machine: `C:\dev\ground-cover-kit\results-20261209-1915.zip`.
+
+The main view's GPU pass in the 15 s live windows (ms, the mean of a
+variant's two runs):
+
+| Place | off | A | B | C | D |
+|---|---|---|---|---|---|
+| meadow edge | 5.2 | 12.1 | 59.4 | 46.7 | 93.2 |
+| meadow from above | 6.3 | 6.6 | 39.5 | 41.8 | 66.9 |
+| scree foot | 5.4 | 11.4 | 57.5 | 54.2 | 87.5 |
+| scree near | 5.1 | 8.7 | 50.4 | 44.3 | 109.0 |
+| scree from above | 5.7 | 5.7 | 50.8 | 8.9 | 81.9 |
+
+| | A | B | C | D |
+|---|---|---|---|---|
+| Instances a frame | 11,400-12,600 clumps submitted | 44,600-55,600 | 28,000-38,600 places | 83,000-149,000 places |
+| CPU of a timed frame (off 4.8-6.8 ms) | 11.6-13.8 ms (push 5-6) | 5.6-9.5 | 5.7-7.2 | 5.3-9.4 |
+| The near sun map, scree near (off 0.03 ms) | 0.02 | 2.6 | 1.6 | 10 |
+| QRhi at a run's end (off 571-587 MB) | 594 MB | 674-682 (the pool) | 1,015-1,047 (process +800 MB) | 584-608 |
+
+- On the Deck the instances reaching the GPU decide its cost. An instance
+  costs about the same in every variant: A about 0.6 us, B and D 0.9 to 1.0,
+  C 1.5 a place. B, C and D send 3 to 13 times A's.
+- A, the only one with an acceptable GPU cost (+0 to +7 ms), rejects each
+  clump on the CPU, picks its level and leaves the frustum to the queue's
+  per-instance culling; its cost is the main thread's 5 to 6 ms a frame.
+  B, C and D leave out only cells wholly behind the camera (a half plane)
+  and reject in the shader; B draws a cell spanning two levels at both, the
+  finer level for all its clumps.
+- D's and C's clumps cast heavily into the sun's near map (D 10 ms at
+  scree near); C holds about 0.8 GB more.
+- So the way on: A's rejection, per-clump level and frustum without A's
+  per-clump queue work (B's records written each frame with only the kept
+  clumps, on a worker; or culling on the GPU into compact lists).
+
+Run unchanged, the kit's script needed from outside on that machine
+`QT_ENABLE_HIGHDPI_SCALING=0` (at the screen's 250 % the 1280 x 720 views
+render 3200 x 1800), Qt's folders on `PATH` and its plugin paths (the build
+folder holds no DLLs), and the `-Set` values above.
+
 ## Steps
 
 - [x] 1. Test scene and base (layers, placement, stats).
@@ -384,4 +436,5 @@ Deck's processor shows in each place's first stats lines.
 - [x] 3. Heights on the GPU and the shader's per-clump work; variant D.
 - [x] 4. Variant C.
 - [x] 5. Stones (tree-gen generator, branch `scree-stones`), the Scree material.
-- [ ] 6. Results and choice: CPU and memory settled here; GPU on the Deck.
+- [ ] 6. Results and choice: CPU and memory settled here; GPU on the Deck
+  measured (2026-12-09, above: A's rejection decides it).
