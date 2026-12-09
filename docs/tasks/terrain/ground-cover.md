@@ -268,7 +268,17 @@ choosing; on this box only their CPU costs and memory are settled:
 | Memory | cells' clumps | + 84 MB pool | 0.5-3.2 GB of meshes | none |
 | Painting shows | cell rebuild (3-4 ms) | cell rebuild | mesh rebuild (8 ms) | at once |
 
+The user (2026-12-09) on C: its 8 ms on the main thread for each new mesh
+may rule it out with a fast train. The merging itself needs no main thread
+(it could go to workers, as world cells bake there); what stays is a mesh
+for each new edge cell to hold and upload (8-30 MB each as built).
+
 ### On the Deck (to do)
+
+First [renderer task 56](../renderer/56-indexed-shapes.md) (MSTS and glTF
+shapes drawn from their indices; branch `feature/indexed-shapes`), the
+user's word (2026-12-09): measured on the Deck before this, to know how
+much of the GPU the shapes leave for the cover.
 
 The scene: the PROCEDURAL route with cover on its `terrain` (UiD 2) and
 `city5` (UiD 4): run `--test --test-suite ground-cover-fixture` with
