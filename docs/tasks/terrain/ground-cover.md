@@ -230,10 +230,54 @@ on the hill (its thin ring is all edge cells) 3.2 GB, 8-30 MB a mesh, about
 - The material map on the GPU (D) shows painting at once; A and C rebuild
   cells (A 3-4 ms a 32 m cell with its height lookups, C 8 ms a mesh).
 
-Where this points: rejecting on the CPU (A's placement) while drawing
-without A's per-clump queue work, B (records per cell, instanced), keeps
-A's GPU cost and D's CPU cost; GPU culling into compacted lists (a compute
-pass with indirect draws, Qt 6.12) would do the same on the GPU.
+Where this pointed: rejecting on the CPU (A's placement) while drawing
+without A's per-clump queue work, B (records per cell, instanced), should
+keep A's GPU cost and D's CPU cost; GPU culling into compacted lists (a
+compute pass with indirect draws, Qt 6.12) would do the same on the GPU.
+
+### Variant B, built and measured (2026-12-09)
+
+`TSRE_COVER_MODE=b`: A's placement (and its 3-4 ms a cell on this box);
+each made cell's matrices by layer, shape and rank in its slot of a pool
+texture (RGBA32F 2048 x 2560, 84 MB; four texels a clump); each frame one
+draw per tile, shape and level over runs of the cells in reach (a cell's
+first clumps by the share its nearest point keeps), the vertex shader
+(`TSRE_COVER_RECORDS`) finding its run by binary search and rejecting by
+the band and the thinning only. CPU: gather 1.7-5.7 ms (off 1.7-2.8; the
+higher views still making cells), 36-60 draws, push 0.15-0.2 ms. GPU on
+lavapipe: 2,330-3,320 ms (A 380-818) for 74,000-94,000 instances (A's
+30,000-35,000 clumps): a cell spanning two levels is drawn at both, the
+finer level's mesh for all its clumps. One level a cell
+(`TSRE_COVER_CELL_LOD=1`, no band test): 42,000-58,000 instances,
+1,790-2,600 ms, still 3-5 times A for 1.5 times the clumps.
+
+What lavapipe cannot say: it runs the vertex shader on the CPU, where B's
+binary search, four texel fetches and matrix make every vertex several
+times dearer than A's plain per-instance attributes; on a GPU those are
+cheap next to the alpha-tested grass's fragments, which are the same in
+every variant. The variants' GPU costs must be measured on the Deck before
+choosing; on this box only their CPU costs and memory are settled:
+
+| | A | B | C | D |
+|---|---|---|---|---|
+| Main thread a frame | +6-16 ms | +0-3 ms | +0-1 ms (+8 ms a bake) | +0-1 ms |
+| Draws (cover) | queue-instanced | 36-60 | 120-320 | 85-230 |
+| Instances to the GPU | 30-35k (exact) | 42-94k | 54-76k places | 138-259k places |
+| Memory | cells' clumps | + 84 MB pool | 0.5-3.2 GB of meshes | none |
+| Painting shows | cell rebuild (3-4 ms) | cell rebuild | mesh rebuild (8 ms) | at once |
+
+### On the Deck (to do)
+
+The scene: the PROCEDURAL route with cover on its `terrain` (UiD 2) and
+`city5` (UiD 4): run `--test --test-suite ground-cover-fixture` with
+`TSRE_COVER_FIXTURE_MATERIALS=2,4` on a copy (it writes
+terrainmaterials.dat), and unpack the shapes (tree-gen's meadow clumps and
+stones, `~/ground-cover/ground-cover-shapes.zip` here) into its SHAPES and
+TEXTURES. Then for each of off, a, b, c, d: `TSRE_COVER_MODE=<mode>
+TSRE_GPU_PASS_TIMES=1 TSRE_COVER_STATS=1 TSRE5vc --test --test-suite
+renderer-capture --test-cases tests/renderer/ground-cover-procedural-gpu.json
+--test-label <mode>` (the log's `rhi-pass-times` view pass and the cover's
+stats line).
 
 ## Steps
 
@@ -242,4 +286,4 @@ pass with indirect draws, Qt 6.12) would do the same on the GPU.
 - [x] 3. Heights on the GPU and the shader's per-clump work; variant D.
 - [x] 4. Variant C.
 - [x] 5. Stones (tree-gen generator, branch `scree-stones`), the Scree material.
-- [ ] 6. Results and choice.
+- [ ] 6. Results and choice: CPU and memory settled here; GPU on the Deck.

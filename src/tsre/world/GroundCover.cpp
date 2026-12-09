@@ -1517,6 +1517,10 @@ void uploadCell(State &s, Cell &cell) {
 // Variant B's draws: per tile, layer, shape and level, the runs of the cells
 // in reach (each its first clumps by the share its nearest point keeps).
 void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float *playerW, const float *target) {
+    // TSRE_COVER_CELL_LOD=1: a cell drawn at one level only, its nearest
+    // point's (no band test in the shader; coarser levels): to measure what
+    // the shader's band rejection costs.
+    static const bool cellLevel = qEnvironmentVariableIntValue("TSRE_COVER_CELL_LOD") == 1;
     s.draws.clear();
     s.frameCount++;
     for (const LayerUse &use : s.layers)
@@ -1581,6 +1585,8 @@ void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float
                         const float cellFar = std::sqrt(fxDist * fxDist + fzDist * fzDist);
                         if (cellFar < near || cellNear >= far)
                             continue;
+                        if (cellLevel && (cellNear < near && level > 0))
+                            continue;
                         const float centreX = left + 0.5f * CellSize - x, centreZ = top + 0.5f * CellSize - z;
                         if (facing && centreX * fx + centreZ * fz < -float(CellSize))
                             continue;
@@ -1623,7 +1629,10 @@ void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float
                         };
                         set(0, x, playerW[1], z, float(CellSize));
                         set(1, float(count), 0.0f, float(PoolWidth), 0.0f);
-                        set(4, near, far, layer.fullDistance, layer.endDistance);
+                        if (cellLevel)
+                            set(4, 0.0f, layer.endDistance, layer.fullDistance, layer.endDistance);
+                        else
+                            set(4, near, far, layer.fullDistance, layer.endDistance);
                         high += levels->height * layer.scaleMax;
                         const float centre[3] = {0.5f * (minX + maxX), 0.5f * (low + high), 0.5f * (minZ + maxZ)};
                         const float radius = 0.5f * std::sqrt((maxX - minX) * (maxX - minX) + (high - low) * (high - low)
