@@ -7,7 +7,7 @@ test it on Deck"). Not merged. Measured on the Deck 2026-12-09 (below "On
 the Deck"): with MSTS content no frame-time gain, 100 to 150 MB less
 process memory, 24 to 108 MB less mesh data; in the TREES glTF spruce
 forest 6 to 7 ms less GPU a frame (17 %, the environment cube's pass
-almost halved).
+almost halved; at 1920 x 1080 6.5 to 7.7 ms, 9 %).
 
 Why: the ground cover research ([terrain ground-cover](../terrain/ground-cover.md))
 asked how much of the GPU the shapes already take. TSRE read every shape's
@@ -133,3 +133,20 @@ Medians, ms:
   times fewer vertex bytes indexed), the MSTS scenes' 1.2 to 2 times. For
   the ground cover: glTF vegetation drawn indexed costs the GPU a sixth
   less here.
+
+The same at 1920 x 1080 (the user, 2026-12-09; `perf-trees-1080.json`,
+four runs alternated), ms:
+
+| View | GPU, main → branch | The view's pass | The environment cube's | CPU |
+| --- | --- | --- | --- | --- |
+| Inside the forest | 83.3 → 75.6 | 62.4 → 58.8 | 10.4 → 5.9 | 6.3-6.6 → 6.6-6.7 |
+| The performance view | 69.9 → 63.4 | 51.0 → 48.3 | 8.9 → 5.0 | 5.6-5.7 → 5.8-5.9 |
+
+- The saving in ms the same or a little more (7.0 → 7.7 and 5.8 → 6.5); as
+  a share of the frame half (17 → 9 %): the frame's added time is the
+  pixels'.
+- The cube's the same (its faces 256 px whatever the window).
+- The view's own grew (2.8 → 3.6 and 1.9 → 2.7 ms): glTF levels go by the
+  screen's coverage, so more spruces draw their 54,040-triangle level at
+  1080 lines (the draws 454 → 493 and 282 → 309; the levels not counted),
+  more vertex work to save.
