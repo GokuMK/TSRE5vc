@@ -62,11 +62,6 @@ void frame(Route &route, const float *playerT, const float *playerW);
 // The cover pushed for the main view and its shadows (RENDER_DEFAULT only).
 // The camera's place and the point it looks at (metres in its tile).
 void push(RenderQueue &queue, const float *playerT, const float *playerW, const float *target);
-// The main view's vertical field of view (radians) and aspect, before the
-// gather. With TSRE_COVER_FRUSTUM=1 variant B leaves out the cells outside
-// a cone holding the main view's frustum (research, the Deck's numbers
-// 2026-12-09); otherwise only those wholly behind the camera.
-void setMainView(float verticalFov, float aspect);
 // Everything freed (the route left).
 void clear();
 

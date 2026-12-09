@@ -440,17 +440,17 @@ one at 640 x 360. The main view's GPU pass, ms (meadow edge, scree near):
 | | Pass | B's instances |
 |---|---|---|
 | B | 58.2-58.5, 49.4-49.6 | 55,327, 50,788 |
-| B, cells within the view (`TSRE_COVER_FRUSTUM=1`) | 58.2, 48.5 (the first runs 80.7 and 68.2, outliers) | 53,284, 48,484 |
+| B, cells within the view (a switch since removed) | 58.2, 48.5 (the first runs 80.7 and 68.2, outliers) | 53,284, 48,484 |
 | B, one level a cell (`TSRE_COVER_CELL_LOD=1`) | 49.8-50.2, 41.5-42.8 | 36,835, 31,921 |
 | B at 640 x 360 | 48.7, 42.3 | the same |
 | A (its clumps submitted) | 12.9, 8.7 | 11,453, 12,615 |
 | A at 640 x 360 | 7.4, 5.4 | the same |
 
-- **Not the frustum**: `TSRE_COVER_FRUSTUM=1` (built for this, off by
-  default; `GroundCover::setMainView`, the widget's field of view and aspect,
-  a cone holding the frustum as world cells' far ones) leaves out 4 % of
-  the instances and none of the time: within the cover's 70 to 120 m a 32 m
-  cell in front nearly always meets the view.
+- **Not the frustum**: a switch built for this (B's cells within a cone
+  holding the main view's frustum, its field of view and aspect from the
+  widget, as world cells' far ones; 2ef06f79, removed again as it gave
+  nothing) left out 4 % of the instances and none of the time: within the
+  cover's 70 to 120 m a 32 m cell in front nearly always meets the view.
 - **Per instance, not per pixel**: a quarter of the pixels takes about 15 %
   off B's pass (58 → 49, 50 → 42), about 1 us an instance either way.
 - **The shader's rejections**: B's stats now count what its vertex shader
@@ -469,6 +469,65 @@ own level, the band and thinning tested before (CPU on a worker, or a
 compute pass into compact lists). Estimated, not measured: near A's GPU
 cost (A about 0.6 us a clump, B 1 us an instance kept or not), without A's
 5 to 6 ms of queue work.
+
+### What A's GPU time is made of (2026-12-09)
+
+The user, on A's 6 to 10 ms: too much for grass; it should be detailed
+clumps near the player, two-dimensional shapes or cruciforms further. The
+same machine and settings, the kit's meadow edge and scree near at 1280 x
+720 (`gc-ab.ps1`), the cover's share as A less off in the frame log's GPU
+time per frame (the main view's pass alone in brackets where it differs).
+
+- **What it includes**: the main view only. The sun's maps are cached in
+  these still views (every sun pass 0.01-0.03 ms with or without cover),
+  so the clumps' shadows show only when they redraw (a moving camera or
+  train, the sun moving): not measured, PROCEDURAL has no activity. The
+  cube and reflections leave cover out. The CPU: A's push 5-6 ms and its
+  queue work about 6-7 ms a frame in all.
+- **The clumps' levels** (`TSRE_SHAPE_LEVEL` forces one for every shape;
+  the off runs with the same, the clumps the same 11,453 and 12,615): at
+  their own levels 8.7 and 5.2 ms (9.0, 5.3); all at level 2 (58-80
+  triangles) 6.8 and 4.2; all at level 0 (234-464) 9.1 and 6.6. Four times
+  fewer triangles save a fifth: about 1 ms a million triangles. The
+  shapes' levels: grass 288/144/72 and 234/122/66 triangles, the flowers
+  394-464/116-160/58-80, the stones 320/80/20; levels at coverage 0.03,
+  0.01, 0.002 (for a 30-40 cm clump about 12 and 35 m).
+- **Pixels against clumps**: off and A at 640 x 360 and 1280 x 720 in one
+  batch: the cover 4.9 and 3.7 ms at 640 x 360, 8.6-8.7 and 5.3-5.4 at
+  1280 x 720. Taken as a part growing with the pixels and a part that does
+  not: at 1280 x 720 the meadow edge 5.0 ms of pixels and 3.6 of clumps,
+  scree near 2.2 and 3.2 (about 0.3 us a clump, their triangles in it).
+  The pixels are the blades' own (thin triangles shade in 2 x 2 blocks); at
+  1920 x 1080 they would be about 2.25 times.
+- **Not the alpha test**: the glTF mask materials drawn opaque (a switch
+  for the run, not committed) cost the same (17.6 against 17.5-17.6 ms,
+  14.2 against 13.9-14.0; 11.3 against 11.2 and 8.8 at 640 x 360). The
+  clumps' blades are geometry; the mask trims only their tips and the tall
+  grass's seed heads, which showed as solid cards.
+- **The near band against the far**: a second game root
+  (`C:\dev\ground-cover-kit\root-near`, junctions to the MSTS folders: take
+  them out before deleting it) with each layer's end at its full distance
+  and a metre (grass 12-13 m, flowers 10-11, stones 25-26; the clumps
+  within their full distance the same). The off runs the same on both
+  roots (8.9, 8.6 ms). The meadow edge: the whole cover 8.6 ms (11,453
+  clumps), the near band 6.0 (4,157), so the far band 2.6 (about 7,300);
+  scree near 5.4 (12,615), 2.7 (4,485), 2.7 (about 8,100). A's push 1.5-2.2
+  ms with the near band alone. Captures from above (`gc-top.json`, 45 and
+  160 m up, `cap/PROCEDURAL/gc_topK`, `gc_topNear` in the scratchpad there):
+  the near band a disc of about 13 m round the point below the camera; the
+  meadow camera stands on a patch line (z = 0, patches 128 m), x = 512 eight
+  metres ahead of it, so the disc crosses that line; the scree camera faces
+  south, the stones within 25 m on the city5 ring.
+
+So for the user's plan (detailed clumps near, cards or cruciforms
+further): the far band is what cards can save, here 2.6-2.7 ms at most
+(less their own cost); the near detailed band costs as much or more (6.0 ms
+at the meadow edge), mostly its pixels. Its levers: the clumps' shading per
+pixel (the full PBR program: normal map, diffuse transmission, the shadow
+cascades), the full-density radius, and the screen's size. A look item
+found on the way: the stones end at 120 m, the grass at 70 m, so from
+scree foot and above stones show where the grass has gone; the layers' end
+distances want to agree, or the stones to fade earlier.
 
 ## Steps
 
