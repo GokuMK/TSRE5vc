@@ -1,0 +1,112 @@
+{
+ "notes": "Ground cover research (docs/tasks/terrain/ground-cover.md): EUROPE1 copy in a scratch game root with tiles -6112 -15064, -6112 -15065, -6111 -15065 made procedural by the ground-cover-fixture suite (Meadow, Scree). Route EUROPE1 (--game-root ~/ground-cover/root --route EUROPE1).",
+ "output": "build/renderer-ground-cover",
+ "width": 1280,
+ "height": 720,
+ "pickGrid": [
+  0,
+  0
+ ],
+ "probes": false,
+ "timingFrames": 20,
+ "diffTolerance": 16,
+ "shadows": true,
+ "settle": {
+  "minFrames": 12,
+  "stableFrames": 3,
+  "maxFrames": 200,
+  "maxSeconds": 900
+ },
+ "views": [
+  {
+   "tile": [
+    -6112,
+    -15064
+   ],
+   "pos": [
+    -697.82,
+    326.19,
+    78.16
+   ],
+   "rot": [
+    -2.6312,
+    -0.12
+   ],
+   "weatherPreset": "clear",
+   "time": 12.5,
+   "name": "track-ground"
+  },
+  {
+   "tile": [
+    -6112,
+    -15064
+   ],
+   "pos": [
+    -702.19,
+    328.29,
+    80.6
+   ],
+   "rot": [
+    -2.6312,
+    -0.04
+   ],
+   "weatherPreset": "clear",
+   "time": 12.5,
+   "name": "cab"
+  },
+  {
+   "tile": [
+    -6112,
+    -15064
+   ],
+   "pos": [
+    -697.82,
+    326.19,
+    78.16
+   ],
+   "rot": [
+    -1.0604,
+    -0.1
+   ],
+   "weatherPreset": "clear",
+   "time": 12.5,
+   "name": "side-left"
+  },
+  {
+   "tile": [
+    -6112,
+    -15064
+   ],
+   "pos": [
+    -708.29,
+    326.19,
+    84.02
+   ],
+   "rot": [
+    -4.202,
+    -0.1
+   ],
+   "weatherPreset": "clear",
+   "time": 12.5,
+   "name": "side-right"
+  },
+  {
+   "tile": [
+    -6112,
+    -15064
+   ],
+   "pos": [
+    -685.61,
+    359.49,
+    71.32
+   ],
+   "rot": [
+    -2.6312,
+    -0.55
+   ],
+   "weatherPreset": "clear",
+   "time": 12.5,
+   "name": "elevated"
+  }
+ ]
+}

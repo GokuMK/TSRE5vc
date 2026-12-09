@@ -76,11 +76,60 @@ main-thread time, worker time, GPU (main view and shadows), CPU and GPU
 memory, time from paint to screen, and the look (repetition, painted
 edges, popping).
 
+## Test scene (2026-12-09)
+
+A copy of EUROPE1 in `~/ground-cover/root` (GLOBAL, TRAINS and SOUND linked
+to the MSTS install). `--test-suite ground-cover-fixture` without
+`TSRE_COVER_FIXTURE_TILES` lists the tiles the track crosses by relief; with
+`TSRE_COVER_FIXTURE_TILES="-6112,-15064;-6112,-15065;-6111,-15065"` it adds
+Meadow (UKGGrass.ace: short and tall grass 3:1 at 4 a square metre, patches
+6 m 40 %, 30 to 80 m; daisies and buttercups 0.4 a square metre, patches
+8 m 90 %, 20 to 60 m) and Scree (UKGScrubRock.ace: eight stones at 3 a
+square metre, 40 to 150 m, square on the ground, 15 degrees of lean, a
+quarter sunk, shadows), makes the tiles procedural and paints Scree on
+ground steeper than about 24 degrees and on rocky patches of the moor
+(9-13 % of each tile), Meadow elsewhere; about 2.7 s a tile. The shapes:
+tree-gen's meadow clumps (`out-groundcover/internal`) and stones
+(`tools/generate_stones.py`, branch `scree-stones`) copied into the route's
+SHAPES and TEXTURES. Views: `tests/renderer/ground-cover-views.json`
+(along the track at 1.7 m and cab height, both sides, 35 m up).
+
+## Built and measured
+
+### Variant A (2026-12-09)
+
+Placement on this box (Release): a 32 m cell of density 4 on flat test
+ground 0.37 ms; on the scene's terrain 3-4 ms (five height lookups a clump
+for its slope, the TDB clearance). 89 to 92 cells resident, 356,000 to
+368,000 clumps, 38,000 to 39,000 submitted a frame (the rest beyond their
+thinning).
+
+Renderer CPU on QRhi's null backend (`scripts/null-measure.sh`, this box's
+processor, medians of the settled frames per view), cover off against A:
+
+| View | gather off / A (ms) | environment cube off / A | scene off / A |
+|---|---|---|---|
+| along the track, 1.7 m | 1.8 / 26.9 | 0.44 / 5.9 | 1.5 / 5.5 |
+| cab height | 1.8 / 19.5 | 0.44 / 5.9 | 1.5 / 5.5 |
+| left side | 2.4 / 10.5 | 0.55 / 2.6 | 1.9 / 3.0 |
+| right side | 2.5 / 9.4 | 0.58 / 3.4 | 2.3 / 2.9 |
+| 35 m up | 2.7 / 9.6 | 0.59 / 2.9 | 2.5 / 2.6 |
+
+The cover's own push is 8.2 ms of it (38,000 clumps: about 0.2 us each for
+the level and the submission), the queue's per-instance work the rest; the
+environment cube draws the clumps too (A goes through the queue as Forest
+does). As expected, far too much for the main thread: the baseline.
+
+Look (lavapipe captures): grass clear of the ballast, patches and flowers
+show; the clumps darker than the meadow's texture (no ground tint in A),
+and the full-density band ends in a hedge-like edge at 30 m at grazing
+views. Neither is tuned yet.
+
 ## Steps
 
-- [ ] 1. Test scene and base (layers, placement, stats).
-- [ ] 2. Variant A and its numbers.
+- [x] 1. Test scene and base (layers, placement, stats).
+- [x] 2. Variant A and its numbers.
 - [ ] 3. Heights on the GPU and the shader's per-clump work; variant D.
 - [ ] 4. Variant C.
-- [ ] 5. Stones (tree-gen generator), the Scree material.
+- [x] 5. Stones (tree-gen generator, branch `scree-stones`), the Scree material.
 - [ ] 6. Results and choice.
