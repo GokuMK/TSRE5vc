@@ -793,7 +793,9 @@ track viewer's next mode.
   checks with the fix switched off (the network's and its activities').
 
 ## After: the place and the milepost labels (2026-12-09)
-Merged into main 6b8957eb (the user's go, 2026-12-09), not pushed.
+Merged into main 6b8957eb (the user's go, 2026-12-09) with the flag
+below; the flag's removal merged into main c6a98996 (the user's go,
+2026-12-09), not pushed.
 
 The user, 2026-12-09: "I would like that the track monitors open by
 default in top left corner not right, where drive already spawns by
@@ -814,9 +816,9 @@ column overflowing ("makes sense, implement").
   (`Version` 5), to loco scripts and to displays. The user: "Designating
   special variable for one broken content"; the route's maker decides
   the numbers, and real lines repeat numbers where they were made longer
-  and skip them where they were made shorter. Merged into main 6b8957eb,
-  removed again before anything was pushed; the wire is `Version` 4 as
-  before.
+  and skip them where they were made shorter. Merged into main 6b8957eb
+  (pushed), removed in c6a98996; the wire is `Version` 4 again, the
+  format before 6b8957eb (builds from 6b8957eb to 3b45d1c9 have 5).
 - **Now:** every milepost is labelled with its number as the content
   has it (Open Rails' rule, the pair within 50 m left out); a milepost
   or speed post label lifted above the track's top is not drawn (Open
