@@ -4,8 +4,10 @@ Status: built on `feature/indexed-shapes` (worktree `../TSRE5vc-indexed-shapes`)
 2026-12-09, the user's go ("make this indexed S/gltf shape rendering a
 separate task done first. New feature branch from main. When done, we will
 test it on Deck"). Not merged. Measured on the Deck 2026-12-09 (below "On
-the Deck"): no frame-time gain; 100 to 150 MB less process memory, 24 to
-108 MB less mesh data.
+the Deck"): with MSTS content no frame-time gain, 100 to 150 MB less
+process memory, 24 to 108 MB less mesh data; in the TREES glTF spruce
+forest 6 to 7 ms less GPU a frame (17 %, the environment cube's pass
+almost halved).
 
 Why: the ground cover research ([terrain ground-cover](../terrain/ground-cover.md))
 asked how much of the GPU the shapes already take. TSRE read every shape's
@@ -102,3 +104,32 @@ per-view line):
   progress.
 - Loading: the meshes' making the same over the city run (676 against
   684 ms in all); the slowest frames are the jumps' loading in both builds.
+
+**The glTF spruce forest** (the user, 2026-12-09: MSTS shapes share few
+vertices, their normals split them; the heavy glTF forest asked for): route
+TREES, 2000 `norway-spruce-v2-edge.glb` (54,040, 22,308 and 1,580 triangles
+a level), noon, clear; task 37's camera inside the forest
+(`96,-118,142.12,8.32,320.64,-626.51,7.15`) and the heavy performance view
+of [vegetation objects](../world/vegetation-objects.md)
+(`96,-118,314.17,8.05,303.92,656.38,7.15`). Each settled, then 15 s live at
+its camera; four runs alternated (scene `trees`, `perf-trees.json`).
+Medians, ms:
+
+| View | GPU, main → branch | The view's pass | The environment cube's | CPU |
+| --- | --- | --- | --- | --- |
+| Inside the forest | 41.5 → 34.5 | 27.5 → 24.7 | 10.0 → 5.8 | 5.8 → 6.0 |
+| The performance view | 33.5 → 27.7 | 20.8 → 18.9 | 8.7 → 4.8 | 5.4 → 5.4 |
+
+- The same draws (454 and 282); the frames GPU-bound and the processor's
+  time the same, so the saving is the GPU's own work, not its clock (the
+  Deck raises its GPU clock when the processor does less). The sun's
+  shadow maps are cached there (task 37) and show nothing either way.
+- The cube draws the forest all round: its pass almost halves; the main
+  view's falls a tenth.
+- Memory: the shape meshes 18 MB indexed against 48 MB as triangle lists;
+  all meshes, uploaded and waiting, 53 → 29 MB; the process about 55 MB
+  less; QRhi's use the same.
+- So the gain follows the content: a spruce's vertices are shared (2.7
+  times fewer vertex bytes indexed), the MSTS scenes' 1.2 to 2 times. For
+  the ground cover: glTF vegetation drawn indexed costs the GPU a sixth
+  less here.
