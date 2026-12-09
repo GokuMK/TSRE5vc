@@ -77,6 +77,7 @@
 #include <tsre/tests/RouteLoadTestSuite.h>
 #include <tsre/tests/WorldTileLoadingTestSuite.h>
 #include <tsre/tests/WorldCellsTestSuite.h>
+#include <tsre/tests/GroundCoverTestSuite.h>
 #include <tsre/tests/SelectionIdTestSuite.h>
 #include <tsre/tests/ShapeMaterialsTestSuite.h>
 #include <tsre/tests/ShapeLightsTestSuite.h>
@@ -4621,6 +4622,8 @@ QStringList TsreTests::listSuites() {
         "route-load",
         "world-tile-loading",
         "world-cells",
+        "ground-cover",
+        "ground-cover-fixture",
         "selection-id",
         "shape-materials",
         "shape-lights",
@@ -4799,6 +4802,10 @@ int TsreTests::run(const TestRunOptions &opts) {
         return runWorldTileLoadingSuite(opts);
     if (suite == "world-cells")
         return runWorldCellsSuite(opts);
+    if (suite == "ground-cover")
+        return runGroundCoverSuite(opts);
+    if (suite == "ground-cover-fixture")
+        return runGroundCoverFixture(opts);
 
     if (suite == "selection-id")
         return runSelectionIdSuite(opts.verbose);

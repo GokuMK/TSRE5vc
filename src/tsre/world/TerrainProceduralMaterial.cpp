@@ -720,6 +720,7 @@ struct TerrainMaterialUndo : UndoSnapshot {
             next->pruneCache();
         }
         t.modified = true; // Disk may have been saved since the snapshot.
+        t.groundCoverChanged();
         t.invalidateAll(TerrainDirtyUvParams);
         t.refreshModified();
         return true;
@@ -1124,8 +1125,61 @@ bool Terrain::setProceduralMaterial(bool enabled, QString &error, quint32 materi
         clearStaticTextureRefs();
     }
     modified = true;
+    groundCoverChanged();
     invalidateAll(TerrainDirtyUvParams);
     refreshModified();
+    return true;
+}
+void Terrain::groundCoverChanged() {
+    static quint64 next = 0;
+    groundCoverRevision = ++next;
+}
+const TerrainMaterialMap *Terrain::coverMaterialMap() const {
+    if (!TerrainMaterialMap::Enabled || !usesProceduralMaterial() || !procedural || !procedural->ready
+            || !tfile->materialUidMapPresent || !tfile->materialUidMapValid || !procedural->map.valid())
+        return nullptr;
+    return &procedural->map;
+}
+quint32 Terrain::coverMaterialUid(int localId) const {
+    if (!tfile || !tfile->materialUidMapPresent) return 0;
+    return tfile->materialUids.value(localId,0);
+}
+bool Terrain::replaceProceduralIds(const QByteArray &ids, const QMap<int,quint32> &uids, QString &error) {
+    if (!coverMaterialMap()) { error="Not a ready procedural tile of route materials"; return false; }
+    if (!Game::writeEnabled || !editable || Game::serverClient) { error="Terrain is not writable/editable in this session"; return false; }
+    const int side=procedural->map.side();
+    if (ids.size()!=side*side) { error="The new map's size differs from the tile's"; return false; }
+    const auto library=TerrainMaterialLibrary::current();
+    for (auto it=uids.cbegin();it!=uids.cend();++it) {
+        if (it.key()<0 || it.key()>255) { error="Local ids are 0 to 255"; return false; }
+        const auto *definition=library->find(it.value());
+        if (!definition) { error=QString("No route material %1").arg(it.value()); return false; }
+        if (tfile->materialUids.value(it.key(),it.value())!=it.value()) { error=QString("Local id %1 names another material").arg(it.key()); return false; }
+        if (!procedural->sources.contains(it.key())) {
+            QImage source;
+            if (!loadSource(proceduralSourceRoot(),definition->texture,source,error,proceduralVariant)) return false;
+            procedural->sources.insert(it.key(),source);
+        }
+        tfile->materialUids.insert(it.key(),it.value());
+        procedural->sourceIds.insert(it.key());
+    }
+    procedural->cancelPending(false);
+    procedural->map.ids=ids;
+    procedural->rememberLibrary(*tfile);
+    procedural->changed=true;
+    procedural->bakeCurrent=false;
+    modified=true;
+    if (procedural->patches.isEmpty()) procedural->patches.resize(gridLayout.patchRecordCount());
+    for (int patch=0; patch<gridLayout.patchRecordCount(); ++patch) {
+        procedural->editedPatches.insert(patch);
+        procedural->gpuDirtyPatches.insert(patch);
+        if (!procedural->patchKeys.isEmpty()) procedural->patchKeys[patch].clear();
+        if (!procedural->recipeKeys.isEmpty()) procedural->recipeKeys[patch].clear();
+        procedural->patches[patch].reset();
+    }
+    procedural->gpuArraysValid=false;
+    procedural->pruneCache();
+    groundCoverChanged();
     return true;
 }
 QVector<int> Terrain::proceduralRequestOrder(const PatchVisibility &visibility) const {
@@ -1857,6 +1911,7 @@ void Terrain::paintProceduralMaterial(Brush *brush, int x, int z, float posx, fl
     }
     const auto changed = apply(false);
     if (changed.isEmpty()) return;
+    groundCoverChanged();
     procedural->cancelPending(false); // Edits replace only their own miniature requests.
     procedural->sourceIds.insert(id);
     procedural->rememberLibrary(*tfile);

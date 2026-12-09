@@ -83,6 +83,7 @@
 #include <tsre/characters/Cast.h>
 #include <tsre/world/WorldTileLoader.h>
 #include <tsre/world/WorldCells.h>
+#include <tsre/world/GroundCover.h>
 #include <tsre/renderer/FrameLog.h>
 #include <QElapsedTimer>
 #include <limits>
@@ -657,6 +658,7 @@ void Route::stopTileLoading() {
         tileLoader->clear();
     // The world cells baked from its tiles (renderer task 55).
     WorldCells::clear();
+    GroundCover::clear();
     // Those not started are freed; one partly made stays (its objects
     // made: as the route's other tiles, kept).
     for (Tile *making : tilesMaking)
@@ -1344,6 +1346,9 @@ void Route::pushRenderItems(RenderQueue &queue, float * playerT, float* playerW,
     // draw, before the gather; the ready ones pushed after it.
     if (renderMode == RenderQueue::RENDER_DEFAULT)
         WorldCells::frame(*this, playerT, playerW);
+    // Ground cover (task terrain ground-cover): its cells made and freed.
+    if (renderMode == RenderQueue::RENDER_DEFAULT)
+        GroundCover::frame(*this, playerT, playerW);
     Tile *tTile;
     for (int i = mintile; i <= maxtile; i++) {
         for (int j = maxtile; j >= mintile; j--) {
@@ -1368,6 +1373,7 @@ void Route::pushRenderItems(RenderQueue &queue, float * playerT, float* playerW,
     // The ready world cells, for the views that draw them.
     if (renderMode == RenderQueue::RENDER_DEFAULT) {
         WorldCells::push(queue, playerT, playerW, target);
+        GroundCover::push(queue, playerT, playerW, target);
     }
 
     Game::ignoreLoadLimits = false;

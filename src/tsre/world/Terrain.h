@@ -34,6 +34,7 @@ class TerrainMeshBackend;
 class TerrainMeshLegacy;
 class TerrainMeshPaged;
 struct TerrainProceduralState;
+class TerrainMaterialMap;
 struct TerrainMaterialUndo;
 struct UndoSnapshot;
 
@@ -140,6 +141,17 @@ public:
     // operation: TerrainMaterialMap::TexturePaint / FillPatch / FloodFill.
     void paintProceduralMaterial(Brush *brush, int x, int z, float posx, float posz,
                                  float radiusMeters, int operation = 0);
+    // Ground cover (task terrain ground-cover): the tile's material map,
+    // null without a ready map of route materials; a local id's route
+    // material UiD (0 none). coverMapRevision() changes with every change of
+    // the map (paint, fill, undo, a new map); heights: surfaceRevision().
+    const TerrainMaterialMap *coverMaterialMap() const;
+    quint32 coverMaterialUid(int localId) const;
+    quint64 coverMapRevision() const { return groundCoverRevision; }
+    // Tools (the ground cover test scene): the whole map of a procedural
+    // tile of route materials replaced; uids names the route material of
+    // each local id the new map uses (new ones join the tile's table).
+    bool replaceProceduralIds(const QByteArray &ids, const QMap<int,quint32> &uids, QString &error);
     void refresh();
     void refreshAll();
     void refreshModified();
@@ -263,6 +275,8 @@ protected:
     QString proceduralSourceRoot() const;
     friend struct TerrainMaterialUndo;
     quint64 proceduralUndoEpoch = 0;
+    quint64 groundCoverRevision = 0;
+    void groundCoverChanged();
     void loadProceduralMaterial(const QString &directory, bool prefetch = true);
     // The procedural material map held, encoded as its file; empty without
     // one (filesForClient).
