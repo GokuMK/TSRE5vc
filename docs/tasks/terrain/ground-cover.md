@@ -358,7 +358,10 @@ do not.
 
 The kit (2026-12-09, the user: "what data should I provide? Can you make a
 zip for me?"): `~/ground-cover/ground-cover-deck-kit-20261209.zip` here (47
-MB), its folder beside it. In it: the PROCEDURAL copy as measured here (its
+MB, too big to send) and `-lite.zip` (1.2 MB, sent: only the cover's files;
+the script copies the Deck's own PROCEDURAL in with `-Procedural` and
+checks its 310 files against this box's, `procedural-base.sha256`), their
+folders beside them. In it: the PROCEDURAL copy as measured here (its
 `terrainmaterials.dat` with cover on `terrain`, UiD 2, and `city5`, UiD 4;
 the meadow clumps and stones in SHAPES and TEXTURES) under its own root,
 which takes GLOBAL, TRAINS and SOUND from the Deck's MSTS folder by
