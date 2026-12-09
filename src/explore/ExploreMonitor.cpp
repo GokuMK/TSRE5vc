@@ -208,7 +208,11 @@ MonitorLayout MonitorLayout::make(const Sim::TrackAhead &ahead, bool staticOnly,
         case Sim::AheadItem::SpeedPost: {
             if (item.distance >= inReach)
                 break;
+            // Pushed up by the labels below it: none above the track (ours;
+            // Open Rails draws it over the texts above).
             const double label = std::min(place, lastLabel - TextSpacing);
+            if (label < start)
+                break;
             out.speeds.push_back({label + TextOffset, 0.0, Sim::AheadSpeedText(item.speed, metric), speedClass(item)});
             if (offset < firstLabel && !firstLabelShown)
                 distanceLabel(label, item.distance);
@@ -222,9 +226,14 @@ MonitorLayout MonitorLayout::make(const Sim::TrackAhead &ahead, bool staticOnly,
                 out.icons.push_back({place, std::max(StationLeast, item.length * factor), QString(), "station"});
             break;
         case Sim::AheadItem::Milepost: {
-            if (item.distance >= inReach)
+            // Only where its value is exact (ours, the user 2026-12-09: a
+            // route's hectometre posts each carrying their km labelled once
+            // a km), none pushed above the track.
+            if (item.distance >= inReach || !item.exact)
                 break;
             const double label = std::min(place, lastLabel - TextSpacing);
+            if (label < start)
+                break;
             out.mileposts.push_back({label + TextOffset, 0.0, item.text, "milepost"});
             lastLabel = label;
             break;

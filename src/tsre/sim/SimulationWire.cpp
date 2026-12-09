@@ -25,8 +25,9 @@ constexpr quint32 MessagesMark = 0x4D535254; // "TRSM"
 // 2: task server 06 (the frame's driven trains a list, their values apart,
 // commands naming their train). 3: task explore 07 (a driven train's track
 // ahead with its values). 4: task server 07 (the frame's characters, a
-// client's Character record).
-constexpr quint8 Version = 4;
+// client's Character record). 5: a milepost ahead's exact flag (the track
+// monitor's labels, 2026-12-09).
+constexpr quint8 Version = 5;
 
 // Little-endian bytes out.
 class Out {
@@ -396,6 +397,7 @@ static void putAheadItems(Out &out, const std::vector<AheadItem> &items) {
         out.f64(item.length);
         out.flag(item.enabled);
         out.flag(item.right);
+        out.flag(item.exact);
         out.i32(item.item);
     }
 }
@@ -418,7 +420,7 @@ static void putAhead(Out &out, const TrackAhead &a) {
 }
 
 static bool getAheadItems(In &r, std::vector<AheadItem> &items) {
-    items.resize(r.count(38));
+    items.resize(r.count(39));
     for (AheadItem &item : items) {
         const quint8 kind = r.u8();
         item.kind = AheadItem::Kind(std::min<quint8>(kind, AheadItem::Authority));
@@ -432,6 +434,7 @@ static bool getAheadItems(In &r, std::vector<AheadItem> &items) {
         item.length = r.f64();
         item.enabled = r.flag();
         item.right = r.flag();
+        item.exact = r.flag();
         item.item = r.i32();
     }
     return r.ok;

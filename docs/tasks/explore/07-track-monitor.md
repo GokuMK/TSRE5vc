@@ -462,7 +462,9 @@ Later modes add their own documents, such as an ETCS planning area.
   scales with `core.interface.hud.scale`. The exact numbers come from
   captures beside OR's window.
 - **Place.** Top right at first, as OR's. It can be dragged by its title,
-  as the HUD's panel can, and stays inside the view.
+  as the HUD's panel can, and stays inside the view. Changed 2026-12-09
+  (the user): both modes open at the view's top left, the loco controls
+  holding the top right.
 
 ### The panel style (the user: "Ok, do one style")
 Today TSRE has two panel looks ("What TSRE has already"): the explore
@@ -789,3 +791,37 @@ track viewer's next mode.
   PRUDNIK `server-simulation` 65, `simulation-session` 11,
   `timetable-route` 3; PRUDNIK `simulation-route` fails the same 3
   checks with the fix switched off (the network's and its activities').
+
+## After: the place and the milepost labels (2026-12-09)
+The user, 2026-12-09: "I would like that the track monitors open by
+default in top left corner not right, where drive already spawns by
+default", then, after a CMK capture showed the ORTS mode's milepost
+column overflowing ("makes sense, implement").
+
+- **Place:** both modes (`#monitor`, `#book`) open at the view's top
+  left (16 dp, 16 dp); the loco controls keep the top right. A place
+  saved by dragging (`ui-places.json`) still wins.
+- **TSRE before:** CMK's hectometre posts each carry their km (as the
+  book's milepost marks found, task 09), about 50 posts in the 5 km
+  shown. Open Rails' rule lifts each label 10 units above the one
+  below it, so they climbed over the Speed, Projected and Limit rows
+  and the column headings.
+- **Now:** `AheadItem::exact`, made in the core: a milepost is exact
+  where `Projection::milepostMarks` has its value (a run of one value:
+  its end next to the lower value; a post alone: itself); of a pair
+  within 50 m the one kept is exact when either was. The ORTS mode
+  labels exact posts only, once a km on CMK; a milepost or speed post
+  label lifted above the track's top is not drawn (Open Rails draws it
+  over the texts above). The flag goes over the wire (`Version` 5), to
+  loco scripts (`trackAhead()` items' `exact`) and to displays
+  (`train.ahead.items[n].exact`, both guides).
+- **Content seen:** CMK has milepost items numbered 0 (17508-17510)
+  about 21 m from its km 62 posts, probably a line's km 0: the monitor
+  shows a "0" there, as Open Rails would. Left as it is.
+- **Checks:** `track-monitor` 63 (+4: rising posts each exact;
+  hectometre posts falling along the path, 15 exact at the run's end
+  through its pair, 14 at its first, the monitor labelling "15 14";
+  crowded labels stop at the track's top, a post not exact unlabelled).
+  `simulation-wire` 17, `displays` 100, `server` 176, `script` 37,
+  `driving` 83, `simulation-core` 106, `simulation-session` 17 pass.
+  Live: CMK, `~/track-monitor/place/`.

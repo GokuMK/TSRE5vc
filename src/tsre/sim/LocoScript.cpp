@@ -856,7 +856,7 @@ int trackAhead(lua_State *L) {
     lua_createtable(L, int(a->items.size()), 0);
     int k = 0;
     for (const AheadItem &item : a->items) {
-        lua_createtable(L, 0, 11);
+        lua_createtable(L, 0, 12);
         text("kind", kinds[std::min<int>(item.kind, 7)]);
         number("distance", item.distance);
         number("speed", item.speed);
@@ -866,6 +866,7 @@ int trackAhead(lua_State *L) {
         number("length", item.length);
         flag("enabled", item.enabled);
         flag("right", item.right);
+        flag("exact", item.exact);
         text("authority", AuthorityEndName(item.authority));
         lua_rawseti(L, -2, ++k);
     }
