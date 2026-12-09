@@ -132,10 +132,12 @@ QString line() {
     const Meshes::RhiMemory meshes = Meshes::rhiMemory();
     // The budget lowered while the GPU runs short, with the setting's.
     const qint64 budget = TexLib::currentBudget(), setting = TexLib::residencyBudget();
-    parts << QString("textures %1 of %2 MB budget%3, meshes %4 MB (%5 MB waiting)")
+    parts << QString("textures %1 of %2 MB budget%3, meshes %4 MB (%5 MB waiting; VNTA and PBR %6 MB, %7 MB as "
+                     "triangle lists)")
                      .arg(megabytes(TexLib::residentTotal()), megabytes(budget),
                           budget < setting ? QString(" (lowered from %1)").arg(megabytes(setting)) : QString(),
-                          megabytes(meshes.gpu), megabytes(meshes.pending));
+                          megabytes(meshes.gpu), megabytes(meshes.pending), megabytes(meshes.shapes),
+                          megabytes(meshes.shapeLists));
     const Process memory = process();
     parts << QString("process %1 MB private, %2 MB working set (peak %3)")
                      .arg(megabytes(memory.privateMB), megabytes(memory.workingSetMB),

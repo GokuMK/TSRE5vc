@@ -24,6 +24,7 @@
 #include <vector>
 #include <QVector>
 #include <tsre/renderer/MeshHandle.h>
+#include <tsre/renderer/RenderItem.h>
 #include <tsre/shape/ComplexShape.h>
 #include <tsre/shape/MstsMaterials.h>
 #include <tsre/shape/ShapeAnimation.h>
@@ -55,6 +56,8 @@ public:
         int prim_state_idx = 0;
         //QOpenGLBuffer VBO;
         //QOpenGLVertexArrayObject VAO;
+        // Its first index in its sub-object's mesh (iloscv indices: the
+        // mesh is indexed, task renderer 56).
         int offset = 0;
         int* idx = nullptr;
         bool enabled = true;
@@ -62,7 +65,7 @@ public:
         // the part is uploaded.
         float boundCenter[3] = {0.0f, 0.0f, 0.0f};
         float boundRadius = -1.0f;
-        // A PBR part's first vertex in its sub-object's PBR mesh, else -1.
+        // A PBR part's first index in its sub-object's PBR mesh, else -1.
         int pbrOffset = -1;
     };
 
@@ -81,11 +84,15 @@ public:
         int iloscc = 0;
         SObjHeader header;
         czes* czesci = nullptr;
-        // Renderer-owned VNTA vertices of all parts, uploaded by initGL().
+        // Renderer-owned VNTA vertices of all parts, uploaded by initGL():
+        // each source vertex once a part's alpha (the parts' indices into
+        // them, of indexType).
         MeshHandle mesh;
+        RenderItem::IndexType indexType = RenderItem::INDEX_U16;
         // Its PBR parts' vertices with tangents (RenderItem::PBR, task
-        // shapes 13), when it has any.
+        // shapes 13), when it has any; indexed the same way.
         MeshHandle pbrMesh;
+        RenderItem::IndexType pbrIndexType = RenderItem::INDEX_U16;
     };
 
     struct dist {

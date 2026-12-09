@@ -301,8 +301,6 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
         test.check(count(ahead, Sim::AheadItem::Milepost) == 2 && mile12 != nullptr && mile12->text == "12"
                            && near(mile12->distance, 500.0 - onNode) && mile13 != nullptr && mile13->text == "13",
                    "mileposts 12 and 13; the second 12, 20 m on, left out (Open Rails)");
-        test.check(mile12 != nullptr && mile12->exact && mile13 != nullptr && mile13->exact,
-                   "posts of values rising one by one: each exact");
         test.check(ahead.hasMilepost && near(ahead.milepost, 11.0 + (onNode - 100.0) / 400.0, 0.01),
                    QString("the milepost reading at the front: %1").arg(ahead.milepost));
         const Sim::AheadItem *station = find(ahead, Sim::AheadItem::Station);
@@ -340,12 +338,12 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
                    "a driven train's displays get its track ahead (train.ahead); another's none");
     }
 
-    // ---- Hectometre posts carrying their km (CMK's). ----
+    // ---- Posts repeating their number (CMK's hectometre posts). ----
     // Track 10, 3000 m from end 1 to end 2; mileposts 15 at 400, 500, 600
-    // and 610 (the other side), 14 at 700 and 800: the values fall along
-    // the path (100 m to 2900 m), so 15 is exact at the run's end next to
-    // 14 (the post at 610, left out as the pair of 600's), 14 at its run's
-    // first (nothing lower after it).
+    // and 610 (the other side), 14 at 700 and 800. Each as the content
+    // numbers it (the user, 2026-12-09: the route's maker decides; real
+    // lines repeat numbers where they were made longer), only the pair's
+    // second left out (Open Rails).
     {
         QTemporaryDir folder;
         writeUtf16(folder.path() + "/sigcfg.dat", HomeSignals);
@@ -395,15 +393,15 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
         QStringList posts;
         for (const Sim::AheadItem &item : ahead.items)
             if (item.kind == Sim::AheadItem::Milepost)
-                posts << QString("%1@%2%3").arg(item.text).arg(item.distance + onNode, 0, 'f', 0).arg(item.exact ? "!" : "");
-        test.check(posts.join(" ") == "15@400 15@500 15@600! 14@700! 14@800",
-                   "hectometre posts: exact where the value is whole (600 for its pair at 610), the others not: "
+                posts << QString("%1@%2").arg(item.text).arg(item.distance + onNode, 0, 'f', 0);
+        test.check(posts.join(" ") == "15@400 15@500 15@600 14@700 14@800",
+                   "posts repeating their number: each as the content has it, the pair's second left out: "
                            + posts.join(" "));
         const Explore::MonitorLayout shown = Explore::MonitorLayout::make(ahead, false, false);
         QStringList labels;
         for (const Explore::MonitorLayout::Mark &m : shown.mileposts)
             labels << m.text;
-        test.check(labels.join(" ") == "15 14", "the monitor labels the exact posts only: " + labels.join(" "));
+        test.check(labels.join(" ") == "15 15 15 14 14", "the monitor labels each: " + labels.join(" "));
     }
 
     // ---- The limit where a train starts (the speed post behind it). ----
@@ -819,22 +817,14 @@ int TsreTests::runTrackMonitorSuite(bool verbose) {
             crowded.speed = 40.0f / 3.6f;
             a.items.push_back(crowded);
         }
-        Sim::AheadItem repeat = item(Sim::AheadItem::Milepost, 120.0);
-        repeat.text = "R";
-        repeat.exact = false;
-        a.items.insert(a.items.begin() + 1, repeat);
         const Layout crowded = Layout::make(a, false, false);
         double highest = 1e9;
-        bool repeated = false;
         for (const std::vector<Layout::Mark> *marks : {&crowded.mileposts, &crowded.speeds})
-            for (const Layout::Mark &m : *marks) {
+            for (const Layout::Mark &m : *marks)
                 highest = std::min(highest, m.y);
-                repeated = repeated || m.text == "R";
-            }
         test.check(!crowded.mileposts.empty() && crowded.mileposts.size() + crowded.speeds.size() < 30
-                           && highest >= 5.0 - 0.01 && !repeated,
-                   QString("crowded labels stop at the track's top (highest %1 units, %2 of 30 drawn); a post not "
-                           "exact unlabelled")
+                           && highest >= 5.0 - 0.01,
+                   QString("crowded labels stop at the track's top (highest %1 units, %2 of 30 drawn)")
                            .arg(highest, 0, 'f', 1)
                            .arg(crowded.mileposts.size() + crowded.speeds.size()));
     }

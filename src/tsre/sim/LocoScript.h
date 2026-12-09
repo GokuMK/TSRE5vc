@@ -63,8 +63,7 @@ class LuaLoco;
 // "switch", "authority"), distance (m), speed (m/s, -1 none), aspect
 // ("clear_2" ... "stop", "permission", "none"), speedKind ("standard",
 // "warning", "zone_start", "zone_end"), text, length, enabled, right,
-// exact (a milepost's value is exact at it), authority}. Made on the first
-// call in a step.
+// authority}. Made on the first call in a step.
 // Don't keep `vehicle` in the state table: it isn't saved.
 class LocoScripts {
 public:

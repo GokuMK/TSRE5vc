@@ -27,10 +27,13 @@ constexpr int MaxEmitters = 64;
 
 struct Surface {
     // Triangle list: three vertices per triangle, `stride` floats each,
-    // position first, texture coordinates at uvOffset.
+    // position first, texture coordinates at uvOffset; with indices, three
+    // indices of the vertices per triangle.
     const float *vertices = nullptr;
     int vertexCount = 0;
     int stride = 3;
+    const quint32 *indices = nullptr;
+    int indexCount = 0;
     int uvOffset = -1;
     // Emitted radiance in linear colour (emissive factor times strength).
     float emissive[3] = {0.0f, 0.0f, 0.0f};

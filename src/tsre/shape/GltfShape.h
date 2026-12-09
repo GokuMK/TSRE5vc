@@ -194,9 +194,16 @@ private:
     };
 
     struct MeshPrimitiveGpu {
-        // Renderer-owned PBR-layout vertices.
+        // Renderer-owned PBR-layout vertices; with indices (task renderer
+        // 56), each source vertex the primitive uses once, drawn by
+        // indexCount indices of indexType.
         MeshHandle mesh;
         int vertCount = 0;
+        bool indexed = false;
+        int indexCount = 0;
+        RenderItem::IndexType indexType = RenderItem::INDEX_U16;
+        // Corners drawn: three a triangle.
+        int drawCount() const { return indexed ? indexCount : vertCount; }
         MaterialRuntime material;
         // Sphere around the primitive's vertices, for view culling.
         float boundCenter[3] = {0.0f, 0.0f, 0.0f};
