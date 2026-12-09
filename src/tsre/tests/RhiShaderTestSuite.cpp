@@ -80,7 +80,14 @@ int TsreTests::runRhiShaderSuite(bool verbose) {
         // Smoke and steam's light pass (task 41).
         {"ExhaustLight", "ExhaustLight", {}},
         // World cells (renderer task 55): a texture array's layer per vertex.
-        {"StandardFog", "StandardFog", {"TSRE_SHADOW_CHEAP", "TSRE_CELL"}}};
+        {"StandardFog", "StandardFog", {"TSRE_SHADOW_CHEAP", "TSRE_CELL"}},
+        // Ground cover (task terrain ground-cover): variants D, C and B, lit
+        // and cast. A program that fails stops all drawing.
+        {"StandardFog", "StandardFog", {"TSRE_PBR", "TSRE_COVER"}}, {"Shadows", "Shadows", {"TSRE_COVER"}},
+        {"StandardFog", "StandardFog", {"TSRE_PBR", "TSRE_COVER", "TSRE_COVER_BAKED"}},
+        {"Shadows", "Shadows", {"TSRE_COVER", "TSRE_COVER_BAKED"}},
+        {"StandardFog", "StandardFog", {"TSRE_PBR", "TSRE_COVER", "TSRE_COVER_RECORDS"}},
+        {"Shadows", "Shadows", {"TSRE_COVER", "TSRE_COVER_RECORDS"}}};
     const QString directory = GLUU::shaderDirectory();
     for (QRhi::Implementation implementation : {QRhi::Vulkan, QRhi::OpenGLES2}) {
         const QString api = implementation == QRhi::Vulkan ? "SPIR-V" : "GLSL 330";

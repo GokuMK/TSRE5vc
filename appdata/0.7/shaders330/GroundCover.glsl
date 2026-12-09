@@ -186,10 +186,10 @@ bool coverPlace(out mat4 model, out mat3 rotation, out vec4 shade) {
         float distance = length(toCamera);
         if (distance < coverValues[4].x || distance >= coverValues[4].y)
             return false;
-        float size = coverSize(c3.x, distance);
-        if (size <= 0.0)
+        float shrink = coverSize(c3.x, distance);
+        if (shrink <= 0.0)
             return false;
-        model = mat4(vec4(c0.xyz * size, 0.0), vec4(c1.xyz * size, 0.0), vec4(c2.xyz * size, 0.0),
+        model = mat4(vec4(c0.xyz * shrink, 0.0), vec4(c1.xyz * shrink, 0.0), vec4(c2.xyz * shrink, 0.0),
                      vec4(position, 1.0));
         rotation = mat3(normalize(c0.xyz), normalize(c1.xyz), normalize(c2.xyz));
         // The clump's up as the ground's (placed on the CPU).
@@ -240,8 +240,8 @@ bool coverPlace(out mat4 model, out mat3 rotation, out vec4 shade) {
     float distance = length(toCamera);
     if (distance < coverValues[4].x || distance >= coverValues[4].y)
         return false;
-    float size = coverSize(rank, distance);
-    if (size <= 0.0)
+    float shrink = coverSize(rank, distance);
+    if (shrink <= 0.0)
         return false;
     // The painted material (variant C: in the mesh), with the layer's
     // patches.
@@ -282,8 +282,8 @@ bool coverPlace(out mat4 model, out mat3 rotation, out vec4 shade) {
         tilt = mat3(cosine) + sine * skew + (1.0 - cosine) * outerProduct(k, k);
     }
     rotation = tilt * turned;
-    mat3 scaled = rotation * (scale * size);
-    float sink = coverValues[3].x * coverValues[1].w * scale * size;
+    mat3 scaled = rotation * (scale * shrink);
+    float sink = coverValues[3].x * coverValues[1].w * scale * shrink;
     shade = vec4(groundNormal, coverFar(distance));
     model = mat4(vec4(scaled[0], 0.0), vec4(scaled[1], 0.0), vec4(scaled[2], 0.0),
                  vec4(local.x - 1024.0, ground - sink, local.y - 1024.0, 1.0));
