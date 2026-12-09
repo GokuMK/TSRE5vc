@@ -330,6 +330,20 @@ Instances, the same views (last stats before each view's capture):
 Twice the clumps a cell near the camera: making a cell (A, B) 8.5 ms here,
 was 4.
 
+### Levels and impostors (the user's question, 2026-12-09)
+
+A layer's `Distance ( full end )` sets how far it reaches and thins; which
+mesh a clump draws comes from the shape's own levels (glTF MSFT_lod, picked
+by ShapeLod for the screen's coverage, the LOD bias and the field of view),
+each level's band cut at the layer's end. Impostors (a `.impostor` beside a
+glTF, the trees' extra last level): A takes them as Forest does (ShapeLod
+picks each clump's frame facing the camera); B, C and D capture each
+level's packets once, so a shape with an impostor would draw one frame for
+every clump, turned with the clump like a card. Not needed for grass and
+stones; for bushes in cover, the impostor's frame would be picked in the
+vertex shader per instance (the frames' directions and atlas cells as
+values, the quad built from them).
+
 ### On the Deck (to do)
 
 First [renderer task 56](../renderer/56-indexed-shapes.md) (MSTS and glTF
@@ -342,16 +356,23 @@ pass almost halved: glTF vegetation drawn indexed costs the GPU about a
 sixth less. The cover's clumps (A, B, D) draw indexed; C's baked meshes
 do not.
 
-The scene: the PROCEDURAL route with cover on its `terrain` (UiD 2) and
-`city5` (UiD 4): run `--test --test-suite ground-cover-fixture` with
-`TSRE_COVER_FIXTURE_MATERIALS=2,4` on a copy (it writes
-terrainmaterials.dat), and unpack the shapes (tree-gen's meadow clumps and
-stones, `~/ground-cover/ground-cover-shapes.zip` here) into its SHAPES and
-TEXTURES. Then for each of off, a, b, c, d: `TSRE_COVER_MODE=<mode>
-TSRE_GPU_PASS_TIMES=1 TSRE_COVER_STATS=1 TSRE5vc --test --test-suite
-renderer-capture --test-cases tests/renderer/ground-cover-procedural-gpu.json
---test-label <mode>` (the log's `rhi-pass-times` view pass and the cover's
-stats line).
+The kit (2026-12-09, the user: "what data should I provide? Can you make a
+zip for me?"): `~/ground-cover/ground-cover-deck-kit-20261209.zip` here (47
+MB), its folder beside it. In it: the PROCEDURAL copy as measured here (its
+`terrainmaterials.dat` with cover on `terrain`, UiD 2, and `city5`, UiD 4;
+the meadow clumps and stones in SHAPES and TEXTURES) under its own root,
+which takes GLOBAL, TRAINS and SOUND from the Deck's MSTS folder by
+junctions; `tests/renderer/ground-cover-deck.json` (PROCEDURAL's five
+views at 1280 x 720, each settled and timed over 30 frames, then 15 s live
+on screen with the frame log); `run-ground-cover.ps1` (ten runs alternated,
+off, a, b, c, d and back, `TSRE_COVER_MODE`, `TSRE_COVER_STATS=1`,
+`TSRE_GPU_PASS_TIMES=1`, `TSRE_MEMORY_LOG=10`, `TSRE_FRAME_LOG`,
+`--set core.system.fpsLimit=0`; the logs, frame logs and each variant's
+first images zipped; `-Look <mode>` opens the scene to look around; written
+without PowerShell here, not run); and its README (what to send back: the
+results zip, notes on the look, the commit built). Not in it: a ride at a
+train's speed (PROCEDURAL has no activity); the cells' making on the
+Deck's processor shows in each place's first stats lines.
 
 ## Steps
 

@@ -1,0 +1,213 @@
+{
+ "notes": "Ground cover on the Deck (docs/tasks/terrain/ground-cover.md, \"On the Deck\"): PROCEDURAL's five views of ground-cover-procedural.json at the Deck's size, each twice: settled and timed (30 frames, each waiting for the GPU: TSRE_GPU_PASS_TIMES=1's rhi-pass-times), then 15 s live on screen at the same camera (runLive: the view's own timer, each paint a TSRE_FRAME_LOG line; the live run happens at the camera the view before placed). Run once a variant, TSRE_COVER_MODE=off, a, b, c, d, with TSRE_COVER_STATS=1 and TSRE_MEMORY_LOG=10, --game-root <the kit's root> --route PROCEDURAL --set core.system.fpsLimit=0 (the kit's run-ground-cover.ps1).",
+ "output": "build/renderer-ground-cover-deck",
+ "width": 1280,
+ "height": 720,
+ "pickGrid": [
+  0,
+  0
+ ],
+ "probes": false,
+ "timingFrames": 30,
+ "diffTolerance": 16,
+ "shadows": true,
+ "onScreen": true,
+ "settle": {
+  "minFrames": 10,
+  "stableFrames": 3,
+  "maxFrames": 300,
+  "maxSeconds": 300
+ },
+ "views": [
+  {
+   "tile": [
+    -5354,
+    -14849
+   ],
+   "pos": [
+    520,
+    24.4,
+    0
+   ],
+   "rot": [
+    -1.5708,
+    -0.1
+   ],
+   "name": "meadow-edge",
+   "weatherPreset": "clear",
+   "time": 12.5
+  },
+  {
+   "tile": [
+    -5354,
+    -14849
+   ],
+   "pos": [
+    520,
+    24.4,
+    0
+   ],
+   "rot": [
+    -1.5708,
+    -0.1
+   ],
+   "name": "meadow-edge-live",
+   "weatherPreset": "clear",
+   "time": 12.5,
+   "runLive": true,
+   "runFor": 15
+  },
+  {
+   "tile": [
+    -5354,
+    -14849
+   ],
+   "pos": [
+    560,
+    56,
+    0
+   ],
+   "rot": [
+    -1.5708,
+    -0.5
+   ],
+   "name": "meadow-high",
+   "weatherPreset": "clear",
+   "time": 12.5
+  },
+  {
+   "tile": [
+    -5354,
+    -14849
+   ],
+   "pos": [
+    560,
+    56,
+    0
+   ],
+   "rot": [
+    -1.5708,
+    -0.5
+   ],
+   "name": "meadow-high-live",
+   "weatherPreset": "clear",
+   "time": 12.5,
+   "runLive": true,
+   "runFor": 15
+  },
+  {
+   "tile": [
+    -5354,
+    -14850
+   ],
+   "pos": [
+    163,
+    2.7,
+    -140
+   ],
+   "rot": [
+    0,
+    0.12
+   ],
+   "name": "scree-foot",
+   "weatherPreset": "clear",
+   "time": 12.5
+  },
+  {
+   "tile": [
+    -5354,
+    -14850
+   ],
+   "pos": [
+    163,
+    2.7,
+    -140
+   ],
+   "rot": [
+    0,
+    0.12
+   ],
+   "name": "scree-foot-live",
+   "weatherPreset": "clear",
+   "time": 12.5,
+   "runLive": true,
+   "runFor": 15
+  },
+  {
+   "tile": [
+    -5354,
+    -14850
+   ],
+   "pos": [
+    163,
+    2.7,
+    -100
+   ],
+   "rot": [
+    0,
+    0.25
+   ],
+   "name": "scree-near",
+   "weatherPreset": "clear",
+   "time": 12.5
+  },
+  {
+   "tile": [
+    -5354,
+    -14850
+   ],
+   "pos": [
+    163,
+    2.7,
+    -100
+   ],
+   "rot": [
+    0,
+    0.25
+   ],
+   "name": "scree-near-live",
+   "weatherPreset": "clear",
+   "time": 12.5,
+   "runLive": true,
+   "runFor": 15
+  },
+  {
+   "tile": [
+    -5354,
+    -14850
+   ],
+   "pos": [
+    163,
+    40,
+    -200
+   ],
+   "rot": [
+    0,
+    -0.25
+   ],
+   "name": "scree-high",
+   "weatherPreset": "clear",
+   "time": 12.5
+  },
+  {
+   "tile": [
+    -5354,
+    -14850
+   ],
+   "pos": [
+    163,
+    40,
+    -200
+   ],
+   "rot": [
+    0,
+    -0.25
+   ],
+   "name": "scree-high-live",
+   "weatherPreset": "clear",
+   "time": 12.5,
+   "runLive": true,
+   "runFor": 15
+  }
+ ]
+}
