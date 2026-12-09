@@ -273,6 +273,63 @@ may rule it out with a fast train. The merging itself needs no main thread
 (it could go to workers, as world cells bake there); what stays is a mesh
 for each new edge cell to hold and upload (8-30 MB each as built).
 
+### Indexed shapes merged in (2026-12-09)
+
+`feature/indexed-shapes` ([renderer task 56](../renderer/56-indexed-shapes.md))
+merged into this branch (97967223, the user's go), with main up to ae0a895a:
+the clumps of A, B and D (the glTF packets) now draw indexed; C's baked
+meshes stay triangle lists (`readLevelVertices` expands from the indices).
+PROCEDURAL's five views against the images before the merge: B, C and D
+the same (RMSE 0.00), A within the tolerance (RMSE 0.01-0.02 in the meadow
+views: its cells made within a frame budget, or A's code changed since
+those images).
+
+### Thinning, shrinking and the ground's colour (2026-12-09)
+
+The user, on PROCEDURAL's images: the grass sparse near the camera and very
+dense at the far edge; games thin it with distance and let the terrain's
+texture carry it. Built (395600d1, d16d7b0e), the same in every variant:
+
+- **Thinning as the square of the distance** (`GroundCover::keepShare`,
+  `coverKeep`): past the full distance the kept share is (full / d)^2, so a
+  row of pixels across the ground keeps about as many clumps as near (a
+  row covers ground deepening as d^2), times a straight fall to none at the
+  end distance. It was a straight fall alone: at a grazing view the far
+  clumps piled into a band.
+- **Shrinking, not popping** (`clumpSize`, `coverSize`): a clump is whole
+  until the last quarter of the way to the distance its rank is cut at,
+  then shrinks to nothing there (A on the CPU, B, C, D in the shader).
+- **`GroundTint` built** (B, C, D; A draws plain glTF packets): from the
+  full distance to half way to the end, the clump's base colour goes to the
+  ground's by that share, and its shading normal to the ground's (in the
+  fragment shader, after a back face's flip, so a card's back stays lit).
+  The ground's colour: each material's texture average times its detail
+  texture's twice (as the terrain shader multiplies them), taken when the
+  tile's material arrays are built (`Terrain::coverGroundColor`).
+- The fixture's layers: grass density 4 to 8, full to 12 m (was 30), none
+  at 70 m (80); flowers 10 to 50 m; stones 25 to 120 m; tints 0.9, 0.9, 0.5.
+- `rhi-shaders` now bakes the six cover programs: a first build hid the
+  cell's `size` and every cover program failed (nothing drew); the suite
+  had not compiled them.
+
+Images: `~/ground-cover/images/fade-b.png` and `fade-d.png` (before left,
+after right; meadow edge, meadow high, scree near, scree high). The near
+grass is denser, the far band gone, the grass fading into the ground's
+colour; the near clumps still darker than the ground's texture (no tint to
+the full distance), a tuning matter.
+
+Instances, the same views (last stats before each view's capture):
+
+| Variant | Before | After |
+|---|---|---|
+| A, clumps submitted (push) | 30,000-34,900 (6.2-10.3 ms) | 11,400-12,600 (3.4-4.8 ms) |
+| B, instances | 74,000-97,000 | 44,600-55,600 |
+| C, places | 54,500-81,300 | 28,000-38,200 |
+| D, places | 138,000-259,000 | 83,000-149,000 |
+
+Twice the clumps a cell near the camera: making a cell (A, B) 8.5 ms here,
+was 4.
+
 ### On the Deck (to do)
 
 First [renderer task 56](../renderer/56-indexed-shapes.md) (MSTS and glTF
