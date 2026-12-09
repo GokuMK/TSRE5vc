@@ -166,11 +166,80 @@ up to the share's last place); the vertex shader (`TSRE_COVER_BAKED`) does
 what D's does but the material. Meshes are made within the frame's budget
 and freed after 600 frames unused.
 
+### The PROCEDURAL scene (2026-12-09)
+
+The user's PROCEDURAL test route (painted material patterns), copied into
+`~/ground-cover/root`: its `terrain` material (UiD 2) carries the meadow's
+grass and flowers, `city5` (UiD 4) the scree stones
+(`TSRE_COVER_FIXTURE_MATERIALS=2,4`). Tile -5354 -14849: a striped beet field
+with irregular edges in grass, a rye field, the track; tile -5354 -14850: a
+steep hill ringed at its foot by city5 (the stones on the ring, none on
+the wall: the slope limit). Views `tests/renderer/ground-cover-procedural.json`
+(a lighter `-gpu.json` for pass times).
+
+### Measured on PROCEDURAL (2026-12-09)
+
+Renderer CPU on QRhi's null backend (this box, medians of settled frames):
+
+| View | gather off / A / D / C (ms) | paint off / A / D / C |
+|---|---|---|
+| beet edge, 1.7 m | 2.8 / 8.5 / 3.1 / 2.5 | 2.5 / 11.5 / 2.8 / 2.9 |
+| beet edge, 32 m up | 2.2 / 12.6 / 2.5 / 2.5 | 2.5 / 14.4 / 2.8 / 2.9 |
+| hill, 60 m off | 1.7 / 8.2 / 1.6 / 1.9 | 2.1 / 11.4 / 2.9 / 3.2 |
+| hill, 20 m off | 1.7 / 8.8 / 1.7 / 10.2* | 2.1 / 9.8 / 3.0 / 10.2* |
+| hill, 40 m up | 1.7 / 17.8 / 1.6 / 2.2 | 2.0 / 14.8 / 2.7 / 2.6 |
+
+\* frames baking C's meshes. A submits 30,000-35,000 clumps a frame (its
+push alone 6-9 ms); D and C push in 0.1-0.5 ms and add 100-400 draws
+(more on the hill: eight stone shapes x three levels x keep shares).
+
+GPU on lavapipe (view pass, ms; relative only, a software rasterizer):
+
+| View | off | A | D | C |
+|---|---|---|---|---|
+| beet edge, 1.7 m | 216 | 818 | 4,235 | 4,728 |
+| beet edge, 32 m up | 196 | 524 | 3,779 | 4,057 |
+| hill, 20 m off | 124 | 380 | 4,892 | 1,948 |
+
+D draws 138,000-259,000 places a frame, C 54,000-76,000 (its cells are
+8 m), A 30,000-35,000 clumps. C's meshes: 17 for the beet edge (the four
+grass and four flower meshes of uniform cells and the edges) 515 MB; 200
+on the hill (its thin ring is all edge cells) 3.2 GB, 8-30 MB a mesh, about
+8 ms to make one.
+
+### What the numbers say (2026-12-09)
+
+- A (queue per clump) is the CPU's ceiling, as expected: 6-16 ms more a
+  frame on this box for 30,000-35,000 clumps.
+- D and C take the CPU out (0.1-0.5 ms) but cost the GPU 5-13 times A on
+  lavapipe: their vertex shader runs every vertex of every place it may
+  reject (beyond the band, thinned, another material, the patches, the
+  slope, the clearance) and of every place of a level band's cells; A's
+  CPU rejects before the GPU and picks each clump's level. Thinning by
+  cell (a keep share's first places) cut D's instances by a third; the
+  rest is the shader's to reject.
+- TSRE expands every glTF primitive into a plain triangle list
+  (`GltfShape`: vertices = indices), so each triangle runs the vertex
+  shader three times: about 2.4 times the work of the indexed grass
+  ribbons, for A as for C and D. Indexed meshes would help all three.
+- C's memory, with TSRE's PBR vertices (19 floats) expanded: 8-30 MB a
+  baked 8 m cell, GBs where painting leaves many edge cells (the hill's
+  ring). It would need a compact, indexed vertex format (estimate: 5 to 6
+  times less) and still pays a mesh per edge cell; its draws are no fewer
+  than D's here (the keep shares multiply both).
+- The material map on the GPU (D) shows painting at once; A and C rebuild
+  cells (A 3-4 ms a 32 m cell with its height lookups, C 8 ms a mesh).
+
+Where this points: rejecting on the CPU (A's placement) while drawing
+without A's per-clump queue work, B (records per cell, instanced), keeps
+A's GPU cost and D's CPU cost; GPU culling into compacted lists (a compute
+pass with indirect draws, Qt 6.12) would do the same on the GPU.
+
 ## Steps
 
 - [x] 1. Test scene and base (layers, placement, stats).
 - [x] 2. Variant A and its numbers.
-- [ ] 3. Heights on the GPU and the shader's per-clump work; variant D.
-- [ ] 4. Variant C.
+- [x] 3. Heights on the GPU and the shader's per-clump work; variant D.
+- [x] 4. Variant C.
 - [x] 5. Stones (tree-gen generator, branch `scree-stones`), the Scree material.
 - [ ] 6. Results and choice.

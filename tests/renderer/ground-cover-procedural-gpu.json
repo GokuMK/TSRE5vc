@@ -1,0 +1,76 @@
+{
+ "notes": "Ground cover research (docs/tasks/terrain/ground-cover.md): a copy of the PROCEDURAL test route (painted material patterns) in ~/ground-cover/root, its 'terrain' material (UiD 2) with the meadow's grass and flowers, its 'city5' (UiD 4) with the scree stones (ground-cover-fixture, TSRE_COVER_FIXTURE_MATERIALS=2,4). Beet field edge on tile -5354 -14849; a hill ringed with city5 on -5354 -14850. --game-root ~/ground-cover/root --route PROCEDURAL. Lighter case for GPU pass times on lavapipe (TSRE_GPU_PASS_TIMES=1): three views, few frames.",
+ "output": "build/renderer-ground-cover-procedural-gpu",
+ "width": 1280,
+ "height": 720,
+ "pickGrid": [
+  0,
+  0
+ ],
+ "probes": false,
+ "timingFrames": 4,
+ "diffTolerance": 16,
+ "shadows": true,
+ "settle": {
+  "minFrames": 6,
+  "stableFrames": 2,
+  "maxFrames": 40,
+  "maxSeconds": 900
+ },
+ "views": [
+  {
+   "tile": [
+    -5354,
+    -14849
+   ],
+   "pos": [
+    520,
+    24.4,
+    0
+   ],
+   "rot": [
+    -1.5708,
+    -0.1
+   ],
+   "name": "meadow-edge",
+   "weatherPreset": "clear",
+   "time": 12.5
+  },
+  {
+   "tile": [
+    -5354,
+    -14849
+   ],
+   "pos": [
+    560,
+    56,
+    0
+   ],
+   "rot": [
+    -1.5708,
+    -0.5
+   ],
+   "name": "meadow-high",
+   "weatherPreset": "clear",
+   "time": 12.5
+  },
+  {
+   "tile": [
+    -5354,
+    -14850
+   ],
+   "pos": [
+    163,
+    2.7,
+    -100
+   ],
+   "rot": [
+    0,
+    0.25
+   ],
+   "name": "scree-near",
+   "weatherPreset": "clear",
+   "time": 12.5
+  }
+ ]
+}

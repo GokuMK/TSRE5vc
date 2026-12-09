@@ -320,6 +320,7 @@ struct ShapeLevels {
     std::vector<float> near, far;
     float height = 0.0f;
     bool ready = false;
+    quint64 frame = ~quint64(0);
 };
 
 // Variant D: a layer's shape's places in the shared pattern.
@@ -652,14 +653,16 @@ ShapeLevels *levelsOf(State &s, int id) {
             entry.second.ready = false;
     }
     ShapeLevels &levels = s.shapeLevels[id];
-    if (levels.ready)
-        return &levels;
-    levels = ShapeLevels();
     const int count = std::max(1, shape->distanceLevelCount());
     auto stateFound = s.shapeStates.find(id);
     if (stateFound == s.shapeStates.end())
         stateFound = s.shapeStates.emplace(id, shape->newState()).first;
     const unsigned int stateId = stateFound->second;
+    // The packets taken again every frame: a shape brings its packets'
+    // textures up to date when it is pushed (a texture loaded later).
+    if (levels.ready && levels.frame == s.frameCount)
+        return &levels;
+    levels.packets.clear();
     for (int level = 0; level < count; ++level) {
         CaptureQueue capture;
         capture.setShadowCasting(false);
@@ -667,6 +670,9 @@ ShapeLevels *levelsOf(State &s, int id) {
         shape->pushRenderItem(capture, 0, stateId);
         levels.packets.push_back(capture.packets);
     }
+    levels.frame = s.frameCount;
+    if (levels.ready)
+        return &levels;
     // The bands: where ShapeLod picks each level, every half metre.
     levels.near.assign(size_t(count), -1.0f);
     levels.far.assign(size_t(count), -1.0f);
@@ -958,6 +964,7 @@ void pushTile(State &s, RenderQueue &queue, Terrain &terrain, TileCover &tile, i
 
 void pushPattern(State &s, RenderQueue &queue, const float *playerT, const float *playerW, const float *target) {
     s.draws.clear();
+    s.frameCount++;
     // Shapes not loaded yet asked for (pushing one starts its load; the
     // queue notes it waits for it).
     for (const LayerUse &use : s.layers)
