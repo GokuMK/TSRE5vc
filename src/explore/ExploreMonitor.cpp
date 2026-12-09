@@ -226,10 +226,10 @@ MonitorLayout MonitorLayout::make(const Sim::TrackAhead &ahead, bool staticOnly,
                 out.icons.push_back({place, std::max(StationLeast, item.length * factor), QString(), "station"});
             break;
         case Sim::AheadItem::Milepost: {
-            // Only where its value is exact (ours, the user 2026-12-09: a
-            // route's hectometre posts each carrying their km labelled once
-            // a km), none pushed above the track.
-            if (item.distance >= inReach || !item.exact)
+            // Its number as the content has it (the user 2026-12-09: the
+            // route's maker decides, and real lines repeat or skip numbers);
+            // none pushed above the track.
+            if (item.distance >= inReach)
                 break;
             const double label = std::min(place, lastLabel - TextSpacing);
             if (label < start)
