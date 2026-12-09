@@ -1,6 +1,7 @@
 # Terrain painting, vegetation scattering and bulk instance submission
 
 Status: draft, not implemented. Written 2026-10-18.
+Superseded 2026-12-09 by the [ground cover research](ground-cover.md).
 
 ## Objective
 

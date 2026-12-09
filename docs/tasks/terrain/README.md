@@ -20,6 +20,10 @@ Planned (2026-10-26): [loading tiles ahead of the camera](../world/tile-streamin
 memory by resolution (256 to 1024 samples, 2048 expected), the paged mesh
 build's time at 1024 samples, and about 21 MB held by each procedural tile.
 
+Research (2026-12-09, `feature/ground-cover`): [ground cover from painted
+terrain materials](ground-cover.md), grass and scree drawn four ways and
+measured; supersedes the scattering draft below.
+
 New draft (2026-10-18): [terrain painting, vegetation scattering and bulk
 instance submission](terrain-vegetation-scattering.md). Optional scatter presets
 on existing materials, deterministic terrain-fitted instance cells and a generic
