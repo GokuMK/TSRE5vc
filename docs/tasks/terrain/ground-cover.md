@@ -333,9 +333,14 @@ was 4.
 ### On the Deck (to do)
 
 First [renderer task 56](../renderer/56-indexed-shapes.md) (MSTS and glTF
-shapes drawn from their indices; branch `feature/indexed-shapes`), the
-user's word (2026-12-09): measured on the Deck before this, to know how
-much of the GPU the shapes leave for the cover.
+shapes drawn from their indices), the user's word (2026-12-09): measured on
+the Deck before this, to know how much of the GPU the shapes leave for the
+cover. Done: merged into main 6a4de5df and into this branch (6989cdce). On
+the Deck the MSTS scenes drew in the same time (their vertices shared
+little), the TREES glTF spruce forest 6 to 7 ms (17 %) less GPU, the cube's
+pass almost halved: glTF vegetation drawn indexed costs the GPU about a
+sixth less. The cover's clumps (A, B, D) draw indexed; C's baked meshes
+do not.
 
 The scene: the PROCEDURAL route with cover on its `terrain` (UiD 2) and
 `city5` (UiD 4): run `--test --test-suite ground-cover-fixture` with
