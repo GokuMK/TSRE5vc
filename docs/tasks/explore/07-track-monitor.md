@@ -808,22 +808,24 @@ column overflowing ("makes sense, implement").
   shown. Open Rails' rule lifts each label 10 units above the one
   below it, so they climbed over the Speed, Projected and Limit rows
   and the column headings.
-- **Now:** `AheadItem::exact`, made in the core: a milepost is exact
-  where `Projection::milepostMarks` has its value (a run of one value:
-  its end next to the lower value; a post alone: itself); of a pair
-  within 50 m the one kept is exact when either was. The ORTS mode
-  labels exact posts only, once a km on CMK; a milepost or speed post
-  label lifted above the track's top is not drawn (Open Rails draws it
-  over the texts above). The flag goes over the wire (`Version` 5), to
-  loco scripts (`trackAhead()` items' `exact`) and to displays
-  (`train.ahead.items[n].exact`, both guides).
+- **Built first, then removed (the user, 2026-12-09):** an
+  `AheadItem::exact` flag from `Projection::milepostMarks`, so the
+  monitor labelled only the post at each whole km, sent over the wire
+  (`Version` 5), to loco scripts and to displays. The user: "Designating
+  special variable for one broken content"; the route's maker decides
+  the numbers, and real lines repeat numbers where they were made longer
+  and skip them where they were made shorter. Merged into main 6b8957eb,
+  removed again before anything was pushed; the wire is `Version` 4 as
+  before.
+- **Now:** every milepost is labelled with its number as the content
+  has it (Open Rails' rule, the pair within 50 m left out); a milepost
+  or speed post label lifted above the track's top is not drawn (Open
+  Rails draws it over the texts above). On CMK the column fills from
+  the bottom and stops at the track's top.
 - **Content seen:** CMK has milepost items numbered 0 (17508-17510)
   about 21 m from its km 62 posts, probably a line's km 0: the monitor
   shows a "0" there, as Open Rails would. Left as it is.
-- **Checks:** `track-monitor` 63 (+4: rising posts each exact;
-  hectometre posts falling along the path, 15 exact at the run's end
-  through its pair, 14 at its first, the monitor labelling "15 14";
-  crowded labels stop at the track's top, a post not exact unlabelled).
-  `simulation-wire` 17, `displays` 100, `server` 176, `script` 37,
-  `driving` 83, `simulation-core` 106, `simulation-session` 17 pass.
-  Live: CMK, `~/track-monitor/place/`.
+- **Checks:** `track-monitor` 62 (+3: posts repeating their number
+  each reach the monitor as the content numbers them, the pair's second
+  left out; the monitor labels each; crowded labels stop at the track's
+  top). Live: CMK, `~/track-monitor/place/`.

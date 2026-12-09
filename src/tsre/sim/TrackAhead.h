@@ -39,7 +39,7 @@ struct AheadItem {
         // an activity's restricted speed zone's two ends (ZoneStart its
         // speed, ZoneEnd the limit after it).
         SpeedPost,
-        // A milepost: `value`, `text`, `exact`.
+        // A milepost: `value`, `text`.
         Milepost,
         // The next station stop (the one it stands at while there):
         // `distance` to the platform's far end (negative when that is
@@ -66,12 +66,6 @@ struct AheadItem {
     double length = 0.0;
     bool enabled = false;
     bool right = true;
-    // A milepost's value is exact at it (Projection::milepostMarks): false
-    // for a post of a run carrying one value (hectometre posts carrying
-    // their km, as CMK's) away from where the value is whole; the track
-    // monitor labels exact posts only (task explore 07, the user
-    // 2026-12-09).
-    bool exact = true;
     // The TDB item it comes from (a signal's first NORMAL head, a post),
     // -1 none: for logs and comparisons.
     int item = -1;
