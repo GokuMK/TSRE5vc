@@ -56,7 +56,9 @@ const QHash<QString, int> &samplerBindings() {
         {"exhaustParticles", ExhaustParticlesBinding}, {"localLightShadows", LampShadowBinding},
         {"localLightShadowsCoarse", LampShadowCoarseBinding}, {"cabShadowMap", CabShadowBinding},
         {"dynamicShadow0", DynamicShadowBinding}, {"dynamicShadow1", DynamicShadowBinding + 1},
-        {"dynamicShadow2", DynamicShadowBinding + 2}, {"cabPassingMap", PassingShadowBinding}};
+        {"dynamicShadow2", DynamicShadowBinding + 2}, {"cabPassingMap", PassingShadowBinding},
+        {"coverPattern", CoverPatternBinding}, {"coverHeights", CoverHeightsBinding},
+        {"coverMap", CoverMapBinding}, {"coverClearance", CoverClearanceBinding}};
     return bindings;
 }
 

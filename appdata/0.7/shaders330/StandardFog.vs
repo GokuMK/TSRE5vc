@@ -57,6 +57,9 @@ out vec3 vPreviousClip;
 out vec3 vReferenceClip;
 #endif
 #include "Instancing.glsl"
+#ifdef TSRE_COVER
+#include "GroundCover.glsl"
+#endif
 #include "Skinning.glsl"
 uniform float fogDensity;
 // Geometry below this plane (submission space) is clipped where clip
@@ -129,6 +132,8 @@ void main() {
     mat4 modelView = instanceModelView();
     vModelView = modelView;
     vec4 renderVertex = vertex;
+    // The part's matrix: ground cover places the part itself (below).
+    mat4 msMatrix = uMSMatrix;
     vec2 renderUv = aTextureCoord;
 #ifdef TSRE_PBR
     vec3 renderTangent = tangent.xyz;
@@ -141,6 +146,18 @@ void main() {
 #ifdef TSRE_PBR
     renderTangent = mat3(skin) * tangent.xyz;
 #endif
+#endif
+#ifdef TSRE_COVER
+    // Ground cover (GroundCover.glsl): the place's matrix, the part's within.
+    mat4 coverModel;
+    mat3 coverRotation;
+    bool coverShown = coverPlace(coverModel, coverRotation);
+    renderVertex = coverModel * (uMSMatrix * renderVertex);
+    vertexNormal = vec4(coverRotation * (mat3(uMSMatrix) * vertexNormal.xyz), vertexNormal.w);
+#ifdef TSRE_PBR
+    renderTangent = coverRotation * (mat3(uMSMatrix) * renderTangent);
+#endif
+    msMatrix = mat4(1.0);
 #endif
 #ifdef TSRE_TERRAIN
     if (terrainPaged != 0) {
@@ -164,8 +181,8 @@ void main() {
 #endif
     // Look up the shadow maps from a point moved along the normal, further
     // where the surface turns from the sun, so a small depth bias is enough.
-    vec4 shadowVertex = modelView * uMSMatrix * renderVertex;
-    vec3 shadowNormal = mat3(modelView) * mat3(uMSMatrix) * vertexNormal.xyz;
+    vec4 shadowVertex = modelView * msMatrix * renderVertex;
+    vec3 shadowNormal = mat3(modelView) * mat3(msMatrix) * vertexNormal.xyz;
     float shadowNormalLength = length(shadowNormal);
     shadowNormal = shadowNormalLength > 1e-6
             ? shadowNormal/shadowNormalLength*enableNormals : vec3(0.0);
@@ -191,15 +208,20 @@ void main() {
 #endif
 #ifdef TSRE_PBR
     vWorldPosition = shadowVertex.xyz;
-    vWorldNormal = mat3(modelView) * mat3(uMSMatrix) * vertexNormal.xyz;
-    vWorldTangent = vec4(mat3(modelView) * mat3(uMSMatrix) * renderTangent, tangent.w);
+    vWorldNormal = mat3(modelView) * mat3(msMatrix) * vertexNormal.xyz;
+    vWorldTangent = vec4(mat3(modelView) * mat3(msMatrix) * renderTangent, tangent.w);
     vTextureCoord1 = aTextureCoord1;
     vColor = vertexColor;
 #endif
 #ifdef TSRE_WATER
     vWorldPosition = shadowVertex.xyz;
 #endif
-    gl_Position = uPMatrix * modelView * uMSMatrix * renderVertex;
+    gl_Position = uPMatrix * modelView * msMatrix * renderVertex;
+#ifdef TSRE_COVER
+    // A rejected place: out of the view.
+    if (!coverShown)
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#endif
     vLightPosition = shadowVertex.xyz;
 #ifdef TSRE_VELOCITY
     vec4 previousWorld = shadowVertex;
@@ -223,7 +245,7 @@ void main() {
 #else
     gl_ClipDistance[0] = dot(shadowVertex, clipPlane);
 #endif
-    vec4 fogPosition = uFMatrix * modelView * uMSMatrix * renderVertex;
+    vec4 fogPosition = uFMatrix * modelView * msMatrix * renderVertex;
 #ifdef TSRE_TERRAIN
     vTextureCoord = renderUv * (1.0 + terrainTextureRemap.x) + terrainTextureRemap.yz;
     vTerrainMapCoord = renderUv * terrainMaterialMapRemap.x + terrainMaterialMapRemap.yz;
@@ -246,6 +268,11 @@ void main() {
 #else
     vAlpha = alpha;
     vTerrainGap = 0.0;
+#endif
+#ifdef TSRE_COVER_BAKED
+    // Its alpha and second texture coordinates carry its place (above).
+    vAlpha = 1.0;
+    vTextureCoord1 = vec2(0.0);
 #endif
 
 }

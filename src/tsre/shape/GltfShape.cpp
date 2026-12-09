@@ -1538,6 +1538,18 @@ bool GltfShape::readTriangles(const QString &path, const QString &texPath, std::
     return true;
 }
 
+bool GltfShape::readLevelVertices(const QString &path, const QString &texPath,
+                                  std::vector<std::vector<float>> &levels) {
+    GltfShape shape(path, QFileInfo(path).fileName(), texPath);
+    shape.deferTextures = true;
+    shape.cpuTriangles = true;
+    shape.cpuVertices = true;
+    if (!shape.parseAndBuild())
+        return false;
+    levels = std::move(shape.cpuLevelVertices);
+    return !levels.empty();
+}
+
 bool GltfShape::setLoadOptions(const ShapeLoadOptions &options) {
     keepSkinned = options.value(QString::fromLatin1(ShapeLoadOption::SkinnedTriangles)).toBool();
     return true;
@@ -2702,6 +2714,7 @@ bool GltfShape::parseFile() {
     // images are. Triangles only (readTriangles): positions, likewise.
     QHash<qint64, SkinnedSource::Primitive> keptSkinned;
     QHash<qint64, std::vector<float>> keptPositions;
+    QHash<qint64, std::vector<float>> keptVertices;
     auto imageOf = [&](int textureIndex) {
         SkinnedSource::Image image;
         if (textureIndex < 0 || textureIndex >= model.textures.size())
@@ -3184,6 +3197,8 @@ bool GltfShape::parseFile() {
                 std::vector<float> &kept = keptPositions[qint64(mi) << 32 | qint64(mesh->primitives.size())];
                 for (int i = 0; i < outVertCount; ++i)
                     kept.insert(kept.end(), vertices.begin() + size_t(i) * stride, vertices.begin() + size_t(i) * stride + 3);
+                if (cpuVertices)
+                    keptVertices[qint64(mi) << 32 | qint64(mesh->primitives.size())] = vertices;
             }
 
             // Emissive surfaces light their surroundings (task 21). A map
@@ -3342,6 +3357,43 @@ bool GltfShape::parseFile() {
             std::vector<float> &into = cpuParts[found->second].triangles;
             into.insert(into.end(), cpuTriangleData.begin() + long(first), cpuTriangleData.end());
         }
+    }
+
+    // Every level's whole vertices (readLevelVertices), placed by their
+    // nodes: positions by the node's matrix, normals and tangents by its
+    // rotation.
+    cpuLevelVertices.clear();
+    if (cpuVertices) {
+        const int levels = std::max(1, lodLevels);
+        cpuLevelVertices.resize(size_t(levels));
+        for (int level = 0; level < levels; ++level)
+            for (const DrawUnit &unit : drawUnits) {
+                const auto kept = keptVertices.constFind(qint64(unit.meshIndex) << 32 | qint64(unit.primitiveIndex));
+                if (unit.skin >= 0 || unit.frame >= 0 || !unit.drawnAt(level) || kept == keptVertices.constEnd()
+                        || unit.nodeIndex < 0 || unit.nodeIndex >= nodeWorldMatrices.size())
+                    continue;
+                const float *m = nodeWorldMatrices[unit.nodeIndex];
+                const std::vector<float> &v = kept.value();
+                std::vector<float> &into = cpuLevelVertices[size_t(level)];
+                const size_t first = into.size();
+                into.insert(into.end(), v.begin(), v.end());
+                for (size_t at = first; at + RenderItem::PBR <= into.size(); at += RenderItem::PBR) {
+                    float *x = &into[at];
+                    const float p[3] = {x[0], x[1], x[2]}, n[3] = {x[3], x[4], x[5]}, t[3] = {x[9], x[10], x[11]};
+                    for (int r = 0; r < 3; ++r) {
+                        x[r] = m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r];
+                        x[3 + r] = m[r] * n[0] + m[4 + r] * n[1] + m[8 + r] * n[2];
+                        x[9 + r] = m[r] * t[0] + m[4 + r] * t[1] + m[8 + r] * t[2];
+                    }
+                    for (int offset : {3, 9}) {
+                        const float length = std::sqrt(x[offset] * x[offset] + x[offset + 1] * x[offset + 1]
+                                                       + x[offset + 2] * x[offset + 2]);
+                        if (length > 1e-9f)
+                            for (int c = 0; c < 3; ++c)
+                                x[offset + c] /= length;
+                    }
+                }
+            }
     }
 
     // The kept level's skinned primitives (task humans 03).

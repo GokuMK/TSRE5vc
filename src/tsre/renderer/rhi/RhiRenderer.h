@@ -203,6 +203,13 @@ private:
     // World cells (renderer task 55): the cube's lit program reading a
     // texture array's layer.
     int cellProgram = -1;
+    // Ground cover (task terrain ground-cover, variant D): the PBR program
+    // and the shadow program placing instances (TSRE_COVER).
+    int coverProgram = -1;
+    int coverShadowProgram = -1;
+    // Variant C: the cells' baked meshes (TSRE_COVER_BAKED).
+    int coverBakedProgram = -1;
+    int coverBakedShadowProgram = -1;
     int cubeTerrainProgram = -1;
     int cubePbrProgram = -1;
     int cubeWaterProgram = -1;
@@ -240,6 +247,9 @@ private:
         QRhiViewport viewport;
         // Its resource-set key: TargetState::bindings[binding].
         quint32 binding = 0;
+        // A ground cover draw: its instances are places, not rows of the
+        // instance buffer (from the first: gl_InstanceIndex counts them).
+        bool cover = false;
     };
     // Textures a target draws into, with a render target for each
     // combination of clears at the start of a pass (index: colour 1, depth

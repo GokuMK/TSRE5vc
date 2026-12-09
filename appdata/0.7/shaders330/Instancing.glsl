@@ -1,4 +1,12 @@
-#ifdef TSRE_RHI
+#ifdef TSRE_COVER
+// Ground cover (GroundCover.glsl): the instances are places in cells; the
+// tile's model-view is the draw's.
+uniform mat4 coverModelView;
+
+mat4 instanceModelView() {
+    return coverModelView;
+}
+#elif defined(TSRE_RHI)
 // QRhi: every draw is instanced and reads its model-view matrix from
 // per-instance attributes.
 in vec4 instanceColumn0;

@@ -1140,6 +1140,9 @@ const TerrainMaterialMap *Terrain::coverMaterialMap() const {
         return nullptr;
     return &procedural->map;
 }
+unsigned int Terrain::coverMapTexture() const {
+    return coverMaterialMap() != nullptr && procedural->gpuRhi ? procedural->gpuMapTexture : 0;
+}
 quint32 Terrain::coverMaterialUid(int localId) const {
     if (!tfile || !tfile->materialUidMapPresent) return 0;
     return tfile->materialUids.value(localId,0);

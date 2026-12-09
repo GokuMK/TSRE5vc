@@ -20,6 +20,8 @@
 #include <QSet>
 #include <QStringConverter>
 #include <QTemporaryDir>
+#include <QRegularExpression>
+#include <QStringDecoder>
 #include <QTextStream>
 
 #include <algorithm>
@@ -27,6 +29,8 @@
 #include <set>
 
 #include <tsre/Game.h>
+#include <tsre/renderer/RenderItem.h>
+#include <tsre/shape/GltfShape.h>
 #include <tsre/shape/ShapeLib.h>
 #include <tsre/tdb/TDB.h>
 #include <tsre/tdb/TRnode.h>
@@ -338,6 +342,33 @@ void placementChecks() {
                          .arg(timer.nsecsElapsed() / 1e6 / 20.0, 0, 'f', 3);
 }
 
+// GltfShape::readLevelVertices on tree-gen's short grass (variant C's
+// bakes), when TSRE_COVER_TEST_SHAPES names a directory holding it (its
+// internal layout: every level in one file): three levels of 288, 144 and
+// 72 triangles in the PBR layout, the pivot on the ground.
+void levelVertexChecks() {
+    const QString dir = qEnvironmentVariable("TSRE_COVER_TEST_SHAPES");
+    if (dir.isEmpty()) {
+        qInfo().noquote() << Log << "TSRE_COVER_TEST_SHAPES unset: the glTF level reader not checked";
+        return;
+    }
+    std::vector<std::vector<float>> levels;
+    const bool read = GltfShape::readLevelVertices(dir + "/ground-grass-short-a.gltf", dir + "/../TEXTURES", levels);
+    check(read && levels.size() == 3, QString("three levels read: %1").arg(levels.size()));
+    if (!read || levels.size() != 3)
+        return;
+    const int triangles[3] = {288, 144, 72};
+    for (int level = 0; level < 3; ++level) {
+        const size_t floats = levels[size_t(level)].size();
+        check(floats == size_t(triangles[level]) * 3 * RenderItem::PBR,
+              QString("level %1: %2 triangles").arg(level).arg(double(floats) / (3 * RenderItem::PBR)));
+        float low = 1e9f;
+        for (size_t at = 1; at < floats; at += RenderItem::PBR)
+            low = std::min(low, levels[size_t(level)][at]);
+        check(low > -0.01f && low < 0.05f, QString("level %1 stands on the ground: lowest %2 m").arg(level).arg(low));
+    }
+}
+
 } // namespace
 
 int TsreTests::runGroundCoverSuite(const TestRunOptions &opts) {
@@ -346,6 +377,7 @@ int TsreTests::runGroundCoverSuite(const TestRunOptions &opts) {
     checks = 0;
     libraryChecks();
     placementChecks();
+    levelVertexChecks();
     qInfo().noquote() << Log << checks << "checks," << failures << "failures";
     return failures == 0 ? 0 : 1;
 }
@@ -567,7 +599,86 @@ bool paintTile(int tileX, int tileZ, quint32 meadow, quint32 scree) {
     }
     qInfo().noquote() << FixtureLog << QString("tile %1 %2 painted and saved: %3 % scree")
                          .arg(tileX).arg(tileZ).arg(100.0 * screeTexels / (double(side) * side), 0, 'f', 1);
+    // Where the scree is: the 64 m blocks with most of it, for views.
+    struct Block { float share, x, z; };
+    std::vector<Block> blocks;
+    const int texelsPerBlock = side / 32;
+    for (int bj = 0; bj < 32; ++bj)
+        for (int bi = 0; bi < 32; ++bi) {
+            int count = 0;
+            for (int j = bj * texelsPerBlock; j < (bj + 1) * texelsPerBlock; ++j)
+                for (int i = bi * texelsPerBlock; i < (bi + 1) * texelsPerBlock; ++i)
+                    count += ids[j * side + i] == char(2) ? 1 : 0;
+            blocks.push_back({float(count) / float(texelsPerBlock * texelsPerBlock),
+                              -1024.0f + 64.0f * bi + 32.0f, -1024.0f + 64.0f * bj + 32.0f});
+        }
+    std::sort(blocks.begin(), blocks.end(), [](const Block &a, const Block &b) { return a.share > b.share; });
+    for (int k = 0; k < 6; ++k)
+        qInfo().noquote() << FixtureLog << QString("  scree block %1 %2 (render x, z), height %3 m: %4 %")
+                             .arg(blocks[k].x).arg(blocks[k].z)
+                             .arg(Game::terrainLib->getHeight(tileX, tileZ, blocks[k].x, blocks[k].z), 0, 'f', 1)
+                             .arg(100.0f * blocks[k].share, 0, 'f', 0);
     return true;
+}
+
+// The route's procedural tiles near its start: each material's share and
+// the middle of where it lies (render x, z), the tile's heights.
+void proceduralTiles(Route *route) {
+    Q_UNUSED(route);
+    const QString trk = Game::root + "/ROUTES/" + Game::route;
+    int startX = 0, startZ = 0;
+    // Around every tile with a terrain file loaded on demand: scan a window
+    // round the route's start (its .trk).
+    QFile file(trk + "/" + Game::route.toLower() + ".trk");
+    if (file.open(QIODevice::ReadOnly)) {
+        QStringDecoder decode(QStringDecoder::Utf16);
+        const QString text = decode(file.readAll());
+        const int at = text.indexOf("RouteStart");
+        if (at >= 0) {
+            const QStringList words = text.mid(at, 80).split(QRegularExpression("[\\s()]+"), Qt::SkipEmptyParts);
+            if (words.size() >= 3) {
+                startX = words[1].toInt();
+                startZ = -words[2].toInt();
+            }
+        }
+    }
+    qInfo().noquote() << FixtureLog << "route start tile" << startX << startZ;
+    for (int x = startX - 4; x <= startX + 4; ++x)
+        for (int z = startZ - 4; z <= startZ + 4; ++z) {
+            Terrain *terrain = Game::terrainLib->getTerrainByXY(x, z, true);
+            if (terrain == nullptr || !terrain->loaded)
+                continue;
+            const TerrainMaterialMap *map = terrain->coverMaterialMap();
+            if (map == nullptr)
+                continue;
+            const int side = map->side();
+            QMap<quint32, qint64> count;
+            QMap<quint32, double> sumX, sumZ;
+            for (int j = 0; j < side; j += 4)
+                for (int i = 0; i < side; i += 4) {
+                    const quint32 uid = terrain->coverMaterialUid(map->at(i, j));
+                    count[uid]++;
+                    sumX[uid] += (i + 0.5) * 2048.0 / side - 1024.0;
+                    sumZ[uid] += (j + 0.5) * 2048.0 / side - 1024.0;
+                }
+            float low = 1e9f, high = -1e9f;
+            for (float px = -1000.0f; px <= 1000.0f; px += 50.0f)
+                for (float pz = -1000.0f; pz <= 1000.0f; pz += 50.0f) {
+                    const float h = Game::terrainLib->getHeight(x, z, px, pz);
+                    low = std::min(low, h);
+                    high = std::max(high, h);
+                }
+            qInfo().noquote() << FixtureLog << QString("procedural tile %1 %2, heights %3 to %4 m").arg(x).arg(z)
+                                 .arg(low, 0, 'f', 1).arg(high, 0, 'f', 1);
+            const auto library = TerrainMaterialLibrary::current();
+            for (auto it = count.cbegin(); it != count.cend(); ++it) {
+                const auto *definition = library->find(it.key());
+                qInfo().noquote() << FixtureLog << QString("  %1 (%2): %3 %, around %4 %5")
+                                     .arg(definition != nullptr ? definition->displayName : QString("?")).arg(it.key())
+                                     .arg(100.0 * it.value() / ((side / 4) * (side / 4)), 0, 'f', 1)
+                                     .arg(sumX[it.key()] / it.value(), 0, 'f', 0).arg(sumZ[it.key()] / it.value(), 0, 'f', 0);
+            }
+        }
 }
 
 } // namespace
@@ -590,6 +701,23 @@ int TsreTests::runGroundCoverFixture(const TestRunOptions &opts) {
     if (!route->loaded || Game::terrainLib == nullptr) {
         qWarning() << FixtureLog << "the route did not load";
         return 1;
+    }
+    // Cover for materials a route already has: TSRE_COVER_FIXTURE_MATERIALS=
+    // "<meadow UiD>,<scree UiD>"; then its procedural tiles listed.
+    // Heights for views: TSRE_COVER_FIXTURE_HEIGHTS="tileX,tileZ,x,z;...".
+    for (const QString &point : qEnvironmentVariable("TSRE_COVER_FIXTURE_HEIGHTS").split(';', Qt::SkipEmptyParts)) {
+        const QStringList v = point.split(',');
+        if (v.size() != 4)
+            continue;
+        Game::terrainLib->getTerrainByXY(v[0].toInt(), v[1].toInt(), true);
+        qInfo().noquote() << FixtureLog << "height at" << point << Game::terrainLib->getHeight(v[0].toInt(), v[1].toInt(),
+                                                                                               v[2].toFloat(), v[3].toFloat());
+    }
+    const QStringList existing = qEnvironmentVariable("TSRE_COVER_FIXTURE_MATERIALS").split(',', Qt::SkipEmptyParts);
+    if (existing.size() == 2) {
+        coverLayers(existing[0].toUInt(), existing[1].toUInt());
+        proceduralTiles(route);
+        return 0;
     }
     const QString tiles = qEnvironmentVariable("TSRE_COVER_FIXTURE_TILES");
     if (tiles.isEmpty()) {

@@ -11,6 +11,12 @@ uniform mat4 uShadowPMatrix;
 uniform mat4 uMVMatrix;
 uniform mat4 uMSMatrix;
 #include "Instancing.glsl"
+#ifdef TSRE_COVER_BAKED
+in vec2 aTextureCoord1;
+#endif
+#ifdef TSRE_COVER
+#include "GroundCover.glsl"
+#endif
 #include "Skinning.glsl"
 uniform int terrainPaged;
 uniform int terrainVerticesPerPatch;
@@ -60,7 +66,17 @@ void main() {
                         + terrainLocalSample.y * params.uvAndOriginZ.y
                         + params.uvAndOriginZ.z);
     }
+#ifdef TSRE_COVER
+    // Ground cover (GroundCover.glsl): the place's matrix around the part's;
+    // a rejected place out of the map.
+    mat4 coverModel;
+    mat3 coverRotation;
+    bool coverShown = coverPlace(coverModel, coverRotation);
+    gl_Position = coverShown ? uShadowPMatrix * instanceModelView() * coverModel * uMSMatrix * renderVertex
+                             : vec4(2.0, 2.0, 2.0, 1.0);
+#else
     gl_Position = uShadowPMatrix * instanceModelView() * uMSMatrix * renderVertex;
+#endif
     vTextureCoord = renderUv;
     vTerrainGap = terrainPaged != 0 && terrainApplyGaps != 0 ? vertexNormal.w : 0.0;
     vOpaque = terrainPaged != 0 ? 1.0 : 0.0;

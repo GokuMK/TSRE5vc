@@ -12,6 +12,7 @@
 #include "RhiContext.h"
 #include "RhiPassTimes.h"
 #include "RhiProgram.h"
+#include <tsre/renderer/CoverDraw.h>
 #include "RhiRenderSurface.h"
 #include "RhiShaderSource.h"
 #include "RhiTextures.h"
@@ -319,6 +320,16 @@ RhiRenderer::RhiRenderer(RhiContext *context)
     // the cube's one-tap shadows.
     cellProgram = int(definitions.size());
     definitions.push_back({RhiProgram::MAIN, "StandardFog", mainFragment, cheap + QStringList{"TSRE_CELL"}});
+    // Ground cover (task terrain ground-cover, variant D): its places made
+    // in the vertex shader, lit as PBR; cast as the shadow program does.
+    coverProgram = int(definitions.size());
+    definitions.push_back({RhiProgram::PBR, "StandardFog", "StandardFog", {"TSRE_PBR", "TSRE_COVER"}});
+    coverShadowProgram = int(definitions.size());
+    definitions.push_back({RhiProgram::SHADOW, "Shadows", "Shadows", {"TSRE_COVER"}});
+    coverBakedProgram = int(definitions.size());
+    definitions.push_back({RhiProgram::PBR, "StandardFog", "StandardFog", {"TSRE_PBR", "TSRE_COVER", "TSRE_COVER_BAKED"}});
+    coverBakedShadowProgram = int(definitions.size());
+    definitions.push_back({RhiProgram::SHADOW, "Shadows", "Shadows", {"TSRE_COVER", "TSRE_COVER_BAKED"}});
     for (const Definition &definition : definitions) {
         auto program = std::make_unique<RhiProgram>();
         program->kind = definition.kind;
@@ -510,6 +521,14 @@ RhiProgram *RhiRenderer::programFor(const RenderItem *item, int pass, bool movin
     // Skinned meshes (task humans 02): their own programs, no velocity; in
     // an unlit pass as any PBR packet.
     const bool skinned = item->skin.rows != nullptr && item->mesh.layout == RenderItem::PBR_SKINNED;
+    // Ground cover (variant D): the main view and the sun's maps only.
+    if (item->cover != nullptr) {
+        if (baseProgram == PROGRAM_SELECTION || lampShadowDrawing || isUnlitPass(pass))
+            return nullptr;
+        if (item->cover->baked)
+            return variant(baseProgram == PROGRAM_SHADOW ? coverBakedShadowProgram : coverBakedProgram);
+        return variant(baseProgram == PROGRAM_SHADOW ? coverShadowProgram : coverProgram);
+    }
     if (baseProgram == PROGRAM_SELECTION)
         return variant(skinned ? skinnedSelectionProgram : int(RhiProgram::SELECTION));
     if (baseProgram == PROGRAM_SHADOW) {
@@ -860,6 +879,8 @@ bool itemTextureSlot(int binding) {
     switch (binding) {
     case 0: case 1: case 4: case 5: case 6: case 7: case 11: case 12: case 13: case 14:
     case 15: case 16: case 17: case 21: case 33:
+    case RhiShaderSource::CoverPatternBinding: case RhiShaderSource::CoverHeightsBinding:
+    case RhiShaderSource::CoverMapBinding: case RhiShaderSource::CoverClearanceBinding:
         return true;
     default:
         return binding == RhiShaderSource::NightTextureBinding
@@ -3224,6 +3245,16 @@ void RhiRenderer::recordDraw(RenderItem *item, const float *const *matrices, int
                            std::min(item->skin.joints, RenderItem::Skin::MaxJoints) * 3 * 16);
     }
     const ItemMembers members = itemUniforms(program);
+    // Ground cover (variant D): the tile's model-view (the item's), the
+    // draw's values and cells.
+    if (item->cover != nullptr) {
+        program->setMat4("coverModelView", matrices[0]);
+        if (const RhiProgram::Member *values = program->member("coverValues"))
+            program->setAt(values, item->cover->values, int(sizeof(item->cover->values)));
+        if (const RhiProgram::Member *cells = program->member("coverCells"))
+            program->setAt(cells, item->cover->cellData,
+                           std::clamp(item->cover->cells, 0, CoverDraw::MaxCells) * 16);
+    }
 
     // Textures: the packet texture on 0, the detail texture on 1, stand-ins
     // elsewhere.
@@ -3353,6 +3384,16 @@ void RhiRenderer::recordDraw(RenderItem *item, const float *const *matrices, int
         QRhiSampler *slotSampler = sampler(true, false);
         if (slot.binding == RhiShaderSource::MotionMatricesBinding) {
             keyTexture = motionTable != nullptr ? motionTable : dummy2D;
+            keySampler = sampler(false, true, true);
+            return;
+        }
+        // Ground cover (variant D): its data, unfiltered.
+        if (item->cover != nullptr && slot.binding >= RhiShaderSource::CoverPatternBinding
+                && slot.binding <= RhiShaderSource::CoverClearanceBinding) {
+            const unsigned int handles[4] = {item->cover->pattern, item->cover->heights,
+                                             item->cover->materialMap, item->cover->clearance};
+            texture = RhiTextures::texture(handles[slot.binding - RhiShaderSource::CoverPatternBinding]);
+            keyTexture = texture != nullptr ? texture : dummy2D;
             keySampler = sampler(false, true, true);
             return;
         }
@@ -3529,6 +3570,12 @@ void RhiRenderer::recordDraw(RenderItem *item, const float *const *matrices, int
     draw.uniformOffset = appendUniforms(program);
     draw.instanceOffset = appendInstances(matrices, count, motions);
     draw.instances = quint32(count);
+    if (item->cover != nullptr) {
+        if (item->cover->instances <= 0)
+            return;
+        draw.instances = quint32(item->cover->instances);
+        draw.cover = true;
+    }
     draw.vertexBuffer = buffers.vertexBuffer;
     draw.vertexOffset = buffers.vertexOffset;
     if (item->mesh.indexed) {
@@ -4036,7 +4083,7 @@ void RhiRenderer::flushTarget() {
         vertex.vertex = draw.vertexBuffer;
         vertex.vertexOffset = draw.vertexOffset;
         quint32 firstInstance = 0;
-        if (baseInstance)
+        if (baseInstance && !draw.cover)
             firstInstance = draw.instanceOffset / instanceStride();
         else
             vertex.instanceOffset = draw.instanceOffset;

@@ -29,7 +29,14 @@ struct GroundCoverLayer;
 //
 // The research draws it more than one way, chosen by TSRE_COVER_MODE (read
 // once): off; a (default): each clump submitted to the queue every frame,
-// its level picked on the CPU, as Forest draws its trees (the baseline).
+// its level picked on the CPU, as Forest draws its trees (the baseline);
+// d: a pattern of places shared by every cell, drawn instanced per shape,
+// level and tile over the cells in reach, the vertex shader placing and
+// rejecting each place (GroundCover.glsl, RenderItem::cover): no clumps on
+// the CPU; c: the user's hash levels, 8 m cells baked into meshes (each
+// level), a uniformly painted cell sharing one of a layer's four meshes, an
+// edge cell a mesh of its own content, drawn instanced over the cells with
+// the same mesh, the vertex shader placing each clump on the ground. Cover draws in the main view and the sun's shadow maps only.
 // QRhi only: nothing with the OpenGL renderer.
 //
 // Developer switches, read once: TSRE_COVER_MODE; TSRE_COVER_STATS=1 logs
@@ -37,7 +44,7 @@ struct GroundCoverLayer;
 // thread's time a frame for making cells (all at once after a jump).
 namespace GroundCover {
 
-enum class Mode { Off, Queue };
+enum class Mode { Off, Queue, Pattern, Baked };
 Mode mode();
 
 // Cells are squares of a tile, CellSize metres, CellsPerTile a side.
@@ -58,6 +65,12 @@ struct Report {
     int cells = 0;            // resident
     qint64 clumps = 0;        // in resident cells
     qint64 submitted = 0;     // last frame, to the queue
+    int draws = 0;            // last frame (c, d)
+    qint64 places = 0;        // last frame, instances drawn (d)
+    int bakedMeshes = 0;      // held (c)
+    qint64 bakedBytes = 0;    // their vertices (c)
+    int bakes = 0;            // last frame (c)
+    double bakeMs = 0.0;      // last frame (c)
     int made = 0;             // cells made last frame
     double makeMs = 0.0;      // last frame
     double pushMs = 0.0;      // last frame

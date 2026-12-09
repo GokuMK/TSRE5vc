@@ -125,6 +125,47 @@ show; the clumps darker than the meadow's texture (no ground tint in A),
 and the full-density band ends in a hedge-like edge at 30 m at grazing
 views. Neither is tuned yet.
 
+### Variant D, as built (2026-12-09)
+
+`TSRE_COVER_MODE=d`. A layer's places in one 32 m cell on the jittered grid
+(the same rows as A), each with its shape, a rank and a random number, kept
+in one RGBA32F texture, a shape's places in rows of their own sorted by
+rank. Each frame, per tile in reach, per layer, shape, level and keep
+share: one instanced draw of the clump's level mesh over the cells (at most
+128, uniform vectors), instances = places x cells. The vertex shader
+(`GroundCover.glsl`, the PBR program's `TSRE_COVER` variant, and the shadow
+program's) finds its cell and place, turns and mirrors the place by the
+cell's hash, and rejects it by the distance band, the thinning (rank),
+the material (the tile's material map, already on the GPU for the
+terrain: painting shows at once), the patches (value noise on a lattice
+counted in whole tiles), the clearance (a per-tile R8 texture of
+distances to track and road lines, 1 m, filled per 32 m cell from the TDB
+the first time the cell is drawn) and the slope (the tile's heights as an
+RGBA32F texture, interpolated as `Terrain::getHeight`); a kept one stands
+on the ground, turned, sized, aligned and leaning by its own hash. Cover
+is kept out of the cube, reflections and camera views
+(`RenderQueue::setCellBaked`), drawn in the main view and the sun's maps.
+Thinning by cell: a cell draws only the first share of its places it may
+keep at its nearest point (sixteenths), so far cells send fewer instances;
+`TSRE_COVER_THIN=0` draws all and lets the shader thin.
+
+### Variant C, as built (2026-12-09)
+
+`TSRE_COVER_MODE=c`, the user's hash levels for small objects. 8 m cells.
+A cell wholly of the layer's material uses one of four meshes of the layer
+(by its place's hash), turned and mirrored by the vertex shader; a cell
+with some of it (an edge) a mesh of its own content: the places its
+material keeps (bilinear weight against the place's own random number),
+shared by cells of equal content (the hash of which texels carry the
+material). A mesh a level: the clumps' vertices (`GltfShape::
+readLevelVertices`, the glTF's every level on the CPU) one after another
+by rank, each vertex its place in the cell (second texture coordinates)
+and its rank and random number (alpha). Each frame, per mesh, level and
+keep share, one draw instanced over the cells using it (the vertex range
+up to the share's last place); the vertex shader (`TSRE_COVER_BAKED`) does
+what D's does but the material. Meshes are made within the frame's budget
+and freed after 600 frames unused.
+
 ## Steps
 
 - [x] 1. Test scene and base (layers, placement, stats).

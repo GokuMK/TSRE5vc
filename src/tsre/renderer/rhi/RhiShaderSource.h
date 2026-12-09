@@ -63,6 +63,12 @@ constexpr int DynamicShadowBinding = 42;
 // The trains passing through the cab's or car's map's column (task renderer
 // 50, TARGET_SHADOW_PASSING).
 constexpr int PassingShadowBinding = 45;
+// Ground cover (task terrain ground-cover, variant D): the pattern, the
+// tile's heights, material map and clearance, read by the vertex shader.
+constexpr int CoverPatternBinding = 46;
+constexpr int CoverHeightsBinding = 47;
+constexpr int CoverMapBinding = 48;
+constexpr int CoverClearanceBinding = 49;
 // MSTS night textures (task 35), as OpenGL binds them.
 constexpr int NightTextureBinding = NightTextures::TextureUnit;
 

@@ -148,6 +148,9 @@ public:
     const TerrainMaterialMap *coverMaterialMap() const;
     quint32 coverMaterialUid(int localId) const;
     quint64 coverMapRevision() const { return groundCoverRevision; }
+    // The map on the QRhi renderer (an R8 RhiTextures handle), 0 before the
+    // terrain has made it or with the OpenGL renderer.
+    unsigned int coverMapTexture() const;
     // Tools (the ground cover test scene): the whole map of a procedural
     // tile of route materials replaced; uids names the route material of
     // each local id the new map uses (new ones join the tile's table).

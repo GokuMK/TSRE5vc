@@ -17,6 +17,7 @@
 
 class Vector3f;
 class Vector4f;
+struct CoverDraw;
 
 // One drawable packet: a mesh range drawn with one material. Producers own
 // persistent packets and submit them to a RenderQueue each frame.
@@ -339,6 +340,10 @@ public:
         int joints = 0;
     };
     Skin skin;
+    // Ground cover (task terrain ground-cover, variant D): drawn by the
+    // cover program, an instance a place of each of the draw's cells; null
+    // for any other packet. Owned by its producer for the frame.
+    const CoverDraw *cover = nullptr;
     quint32 selectionId = 0;
     // A shared item is owned by its producer even when submitted as a frame
     // item; the queue copies it.
