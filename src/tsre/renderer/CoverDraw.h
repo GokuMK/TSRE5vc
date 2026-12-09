@@ -37,6 +37,9 @@ struct CoverDraw {
     // place in the cell (second texture coordinates) and rank and random
     // number (alpha); the material is in the mesh, the cells the instances.
     bool baked = false;
+    // Variant B: the clumps were placed on the CPU, their matrices in the
+    // pattern texture; cellData holds the draw's runs (TSRE_COVER_RECORDS).
+    bool records = false;
     // The cells: their corner in the tile (x, z), their column and row.
     int cells = 0;
     float cellData[MaxCells][4] = {};

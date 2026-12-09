@@ -210,6 +210,9 @@ private:
     // Variant C: the cells' baked meshes (TSRE_COVER_BAKED).
     int coverBakedProgram = -1;
     int coverBakedShadowProgram = -1;
+    // Variant B: clumps placed on the CPU (TSRE_COVER_RECORDS).
+    int coverRecordsProgram = -1;
+    int coverRecordsShadowProgram = -1;
     int cubeTerrainProgram = -1;
     int cubePbrProgram = -1;
     int cubeWaterProgram = -1;

@@ -29,6 +29,14 @@
 // (alpha: whole 1024ths the rank, the fraction the random number); the
 // instances are the cells; the material was decided when the mesh was made,
 // the patches here.
+//
+// TSRE_COVER_RECORDS (variant B): the clumps were placed on the CPU (only
+// those kept, on the ground, clear of track, on their slope); their
+// matrices (four RGBA32F texels a clump: three columns with the position,
+// then the rank) lie in coverPattern, a cell's in a run. coverCells: the
+// draw's runs (first clump, clumps, instances before it); an instance finds
+// its run, its clump, and is rejected only by the distance band and the
+// thinning.
 uniform vec4 coverValues[10];
 uniform vec4 coverCells[128];
 uniform sampler2D coverPattern;
@@ -115,6 +123,38 @@ float coverPatchNoise(vec2 local, uint seed) {
 bool coverPlace(out mat4 model, out mat3 rotation) {
     model = mat4(1.0);
     rotation = mat3(1.0);
+#ifdef TSRE_COVER_RECORDS
+    {
+        // The run holding this instance (binary search on instances before).
+        int instance = gl_InstanceID;
+        int low = 0, high = int(coverValues[1].x) - 1;
+        while (low < high) {
+            int middle = (low + high + 1) / 2;
+            if (int(coverCells[middle].z) <= instance) low = middle;
+            else high = middle - 1;
+        }
+        int clump = int(coverCells[low].x) + instance - int(coverCells[low].z);
+        int width = int(coverValues[1].z);
+        int texel = clump * 4;
+        vec4 c0 = texelFetch(coverPattern, ivec2(texel % width, texel / width), 0);
+        vec4 c1 = texelFetch(coverPattern, ivec2((texel + 1) % width, (texel + 1) / width), 0);
+        vec4 c2 = texelFetch(coverPattern, ivec2((texel + 2) % width, (texel + 2) / width), 0);
+        vec4 c3 = texelFetch(coverPattern, ivec2((texel + 3) % width, (texel + 3) / width), 0);
+        vec3 position = vec3(c0.w, c1.w, c2.w);
+        vec2 toCamera = position.xz - coverValues[0].xz;
+        float distance = length(toCamera);
+        if (distance < coverValues[4].x || distance >= coverValues[4].y)
+            return false;
+        if (distance > coverValues[4].z) {
+            float keep = 1.0 - (distance - coverValues[4].z) / max(coverValues[4].w - coverValues[4].z, 1e-3);
+            if (c3.x >= keep)
+                return false;
+        }
+        model = mat4(vec4(c0.xyz, 0.0), vec4(c1.xyz, 0.0), vec4(c2.xyz, 0.0), vec4(position, 1.0));
+        rotation = mat3(normalize(c0.xyz), normalize(c1.xyz), normalize(c2.xyz));
+        return true;
+    }
+#endif
 #ifdef TSRE_COVER_BAKED
     vec4 cell = coverCells[gl_InstanceID];
     float coded = alpha * 1024.0;

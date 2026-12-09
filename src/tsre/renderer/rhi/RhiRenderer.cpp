@@ -330,6 +330,10 @@ RhiRenderer::RhiRenderer(RhiContext *context)
     definitions.push_back({RhiProgram::PBR, "StandardFog", "StandardFog", {"TSRE_PBR", "TSRE_COVER", "TSRE_COVER_BAKED"}});
     coverBakedShadowProgram = int(definitions.size());
     definitions.push_back({RhiProgram::SHADOW, "Shadows", "Shadows", {"TSRE_COVER", "TSRE_COVER_BAKED"}});
+    coverRecordsProgram = int(definitions.size());
+    definitions.push_back({RhiProgram::PBR, "StandardFog", "StandardFog", {"TSRE_PBR", "TSRE_COVER", "TSRE_COVER_RECORDS"}});
+    coverRecordsShadowProgram = int(definitions.size());
+    definitions.push_back({RhiProgram::SHADOW, "Shadows", "Shadows", {"TSRE_COVER", "TSRE_COVER_RECORDS"}});
     for (const Definition &definition : definitions) {
         auto program = std::make_unique<RhiProgram>();
         program->kind = definition.kind;
@@ -527,6 +531,8 @@ RhiProgram *RhiRenderer::programFor(const RenderItem *item, int pass, bool movin
             return nullptr;
         if (item->cover->baked)
             return variant(baseProgram == PROGRAM_SHADOW ? coverBakedShadowProgram : coverBakedProgram);
+        if (item->cover->records)
+            return variant(baseProgram == PROGRAM_SHADOW ? coverRecordsShadowProgram : coverRecordsProgram);
         return variant(baseProgram == PROGRAM_SHADOW ? coverShadowProgram : coverProgram);
     }
     if (baseProgram == PROGRAM_SELECTION)

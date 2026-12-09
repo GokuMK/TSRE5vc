@@ -68,6 +68,8 @@ const Switches &switches() {
             out.mode = Mode::Pattern;
         else if (mode == "c" || mode == "baked")
             out.mode = Mode::Baked;
+        else if (mode == "b" || mode == "records")
+            out.mode = Mode::Records;
         else
             qWarning().noquote() << "TSRE_COVER_MODE: unknown mode" << mode << "- a used";
         out.stats = qEnvironmentVariableIntValue("TSRE_COVER_STATS") == 1;
@@ -311,6 +313,11 @@ struct Cell {
     bool waitingShapes = false;
     std::vector<Clump> clumps;
     bool seen = false;
+    // Variant B: its slot in the pool texture, its runs by layer and shape
+    // (first clump, count), its heights' range.
+    int slot = -1;
+    QHash<quint32, QPair<int, int>> runs;
+    float low = 0.0f, high = 0.0f;
 };
 
 // Variant D: a shape's packets at each of its levels, and the horizontal
@@ -384,8 +391,18 @@ struct BakedTile {
     std::vector<quint64> edgeKey;
 };
 
+// Variant B's pool: a slot of PoolRows rows a cell.
+constexpr int PoolWidth = 2048;
+constexpr int PoolRows = 16;
+constexpr int PoolSlots = 160;
+constexpr int SlotClumps = PoolWidth * PoolRows / 4;
+
 struct State {
     QHash<quint64, Cell> cells;
+    // Variant B.
+    unsigned int pool = 0;
+    std::vector<int> freeSlots;
+    qint64 poolClumps = 0;
     // Variant C.
     QHash<quint64, BakedMesh> baked;
     QHash<quint64, BakedTile> bakedTiles;   // by tile and layer
@@ -458,6 +475,9 @@ void readLayers(State &s) {
     s.libraryPath = library->path();
     s.layers.clear();
     s.layersOfMaterial.clear();
+    for (const Cell &cell : s.cells)
+        if (cell.slot >= 0)
+            s.freeSlots.push_back(cell.slot);
     s.cells.clear();
     // Variant C's meshes are keyed by the layers' order.
     for (BakedMesh &mesh : s.baked)
@@ -566,6 +586,10 @@ void logStats(State &s) {
     if (switches().mode == Mode::Pattern)
         qInfo().noquote() << QString("[ground cover] mode d: %1 draws, %2 places, %3 tiles, push %4 ms")
                              .arg(r.draws).arg(r.places).arg(s.tiles.size()).arg(r.pushMs, 0, 'f', 2);
+    else if (switches().mode == Mode::Records)
+        qInfo().noquote() << QString("[ground cover] mode b: %1 cells, %2 clumps, %3 draws, %4 instances, made %5 (%6 ms), push %7 ms")
+                             .arg(r.cells).arg(r.clumps).arg(r.draws).arg(r.places).arg(r.made)
+                             .arg(r.makeMs, 0, 'f', 2).arg(r.pushMs, 0, 'f', 2);
     else if (switches().mode == Mode::Baked)
         qInfo().noquote() << QString("[ground cover] mode c: %1 draws, %2 places, %3 meshes (%4 MB), made %5 (%6 ms), push %7 ms")
                              .arg(r.draws).arg(r.places).arg(r.bakedMeshes).arg(r.bakedBytes / 1048576.0, 0, 'f', 1)
@@ -1430,6 +1454,201 @@ void pushBaked(State &s, RenderQueue &queue, const float *playerT, const float *
     s.report.bakeMs = s.bakeMs;
 }
 
+// Variant B: a made cell's clumps by layer, shape and rank into its slot of
+// the pool texture (four RGBA32F texels a clump: three columns with the
+// position, then the rank).
+void uploadCell(State &s, Cell &cell) {
+    if (s.pool == 0) {
+        s.pool = RhiTextures::createData(PoolWidth, PoolRows * PoolSlots, true,
+                                         QByteArray(qsizetype(PoolWidth) * PoolRows * PoolSlots * 16, 0));
+        s.freeSlots.clear();
+        for (int slot = PoolSlots - 1; slot >= 0; --slot)
+            s.freeSlots.push_back(slot);
+    }
+    if (s.pool == 0)
+        return;
+    if (cell.slot < 0) {
+        if (s.freeSlots.empty()) {
+            qWarning() << "Ground cover: the pool is full";
+            return;
+        }
+        cell.slot = s.freeSlots.back();
+        s.freeSlots.pop_back();
+    }
+    std::sort(cell.clumps.begin(), cell.clumps.end(), [](const Clump &a, const Clump &b) {
+        if (a.layer != b.layer)
+            return a.layer < b.layer;
+        if (a.shape != b.shape)
+            return a.shape < b.shape;
+        return a.rank < b.rank;
+    });
+    if (cell.clumps.size() > size_t(SlotClumps)) {
+        qWarning() << "Ground cover: a cell's" << cell.clumps.size() << "clumps cut to" << SlotClumps;
+        cell.clumps.resize(size_t(SlotClumps));
+    }
+    cell.runs.clear();
+    cell.low = 1e9f;
+    cell.high = -1e9f;
+    const int rows = std::max(1, int((cell.clumps.size() * 4 + PoolWidth - 1) / PoolWidth));
+    QByteArray data(qsizetype(rows) * PoolWidth * 16, 0);
+    float *texels = reinterpret_cast<float *>(data.data());
+    for (size_t k = 0; k < cell.clumps.size(); ++k) {
+        const Clump &c = cell.clumps[k];
+        float *t = texels + k * 16;
+        for (int column = 0; column < 3; ++column) {
+            t[column * 4 + 0] = c.basis[column * 3 + 0];
+            t[column * 4 + 1] = c.basis[column * 3 + 1];
+            t[column * 4 + 2] = c.basis[column * 3 + 2];
+            t[column * 4 + 3] = c.position[column];
+        }
+        t[12] = c.rank;
+        const quint32 key = quint32(c.layer) << 16 | c.shape;
+        auto run = cell.runs.find(key);
+        if (run == cell.runs.end())
+            cell.runs.insert(key, {int(k), 1});
+        else
+            run->second++;
+        cell.low = std::min(cell.low, c.position[1]);
+        cell.high = std::max(cell.high, c.position[1]);
+    }
+    RhiTextures::updateRegion(s.pool, 0, cell.slot * PoolRows, PoolWidth, rows, data);
+}
+
+// Variant B's draws: per tile, layer, shape and level, the runs of the cells
+// in reach (each its first clumps by the share its nearest point keeps).
+void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float *playerW, const float *target) {
+    s.draws.clear();
+    s.frameCount++;
+    for (const LayerUse &use : s.layers)
+        for (int id : use.shapeIds) {
+            ComplexShape *shape = shapeOf(id);
+            if (shape == nullptr || shape->isLoaded() || shape->hasLoadFailed())
+                continue;
+            auto found = s.shapeStates.find(id);
+            if (found == s.shapeStates.end())
+                found = s.shapeStates.emplace(id, shape->newState()).first;
+            shape->pushRenderItem(queue, 0, found->second);
+        }
+    if (s.pool == 0)
+        return;
+    const int cameraTileX = int(playerT[0]), cameraTileZ = int(playerT[1]);
+    float fx = target[0] - playerW[0], fz = target[2] - playerW[2];
+    const float flat = std::sqrt(fx * fx + fz * fz);
+    const bool facing = flat > 1e-4f;
+    if (facing) {
+        fx /= flat;
+        fz /= flat;
+    }
+    PatternStats stats;
+    queue.setCellBaked(true);
+    // The cells by tile.
+    QHash<quint64, std::vector<const Cell *>> byTile;
+    for (const Cell &cell : s.cells)
+        if (cell.slot >= 0 && !cell.clumps.empty())
+            byTile[(quint64(quint32(cell.tileX)) << 32) | quint32(cell.tileZ)].push_back(&cell);
+    for (auto tile = byTile.cbegin(); tile != byTile.cend(); ++tile) {
+        const Cell &first = *tile.value().front();
+        const int dx = first.tileX - cameraTileX, dz = first.tileZ - cameraTileZ;
+        const float x = playerW[0] - float(dx) * TileSize, z = playerW[2] - float(dz) * TileSize;
+        queue.pushTransform();
+        Mat4::translate(queue.transform(), queue.transform(), float(dx) * TileSize, 0.0f, float(dz) * TileSize);
+        for (int layerIndex = 0; layerIndex < s.layers.size(); ++layerIndex) {
+            const LayerUse &use = s.layers[layerIndex];
+            const GroundCoverLayer &layer = use.layer;
+            queue.setShadowCasting(layer.castShadows);
+            for (int shapeIndex = 0; shapeIndex < use.shapeIds.size(); ++shapeIndex) {
+                ShapeLevels *levels = levelsOf(s, use.shapeIds[shapeIndex]);
+                if (levels == nullptr)
+                    continue;
+                const quint32 key = quint32(layerIndex) << 16 | quint32(shapeIndex);
+                for (size_t level = 0; level < levels->packets.size(); ++level) {
+                    const float near = std::max(0.0f, levels->near[level]);
+                    const float far = std::min(layer.endDistance, levels->far[level]);
+                    if (levels->near[level] < 0.0f || near >= far || levels->packets[level].empty())
+                        continue;
+                    struct Run { int first, count; const Cell *cell; };
+                    std::vector<Run> runs;
+                    for (const Cell *cell : tile.value()) {
+                        const auto run = cell->runs.constFind(key);
+                        if (run == cell->runs.constEnd())
+                            continue;
+                        const float left = -HalfTile + float(cell->i * CellSize), top = -HalfTile + float(cell->j * CellSize);
+                        const float ex = std::max({left - x, 0.0f, x - left - CellSize});
+                        const float ez = std::max({top - z, 0.0f, z - top - CellSize});
+                        const float cellNear = std::sqrt(ex * ex + ez * ez);
+                        const float fxDist = std::max(std::abs(left - x), std::abs(left + CellSize - x));
+                        const float fzDist = std::max(std::abs(top - z), std::abs(top + CellSize - z));
+                        const float cellFar = std::sqrt(fxDist * fxDist + fzDist * fzDist);
+                        if (cellFar < near || cellNear >= far)
+                            continue;
+                        const float centreX = left + 0.5f * CellSize - x, centreZ = top + 0.5f * CellSize - z;
+                        if (facing && centreX * fx + centreZ * fz < -float(CellSize))
+                            continue;
+                        const float nearest = std::max(cellNear, near);
+                        float keep = 1.0f;
+                        if (nearest > layer.fullDistance)
+                            keep = 1.0f - (nearest - layer.fullDistance)
+                                    / std::max(1e-3f, layer.endDistance - layer.fullDistance);
+                        const int count = std::min(run->second, int(std::ceil(run->second * std::max(0.0f, keep))));
+                        if (count > 0)
+                            runs.push_back({cell->slot * SlotClumps + run->first, count, cell});
+                    }
+                    for (size_t firstRun = 0; firstRun < runs.size(); firstRun += CoverDraw::MaxCells) {
+                        const size_t count = std::min(runs.size() - firstRun, size_t(CoverDraw::MaxCells));
+                        s.draws.emplace_back();
+                        CoverDraw &draw = s.draws.back();
+                        draw.records = true;
+                        draw.pattern = s.pool;
+                        int instances = 0;
+                        float low = 1e9f, high = -1e9f;
+                        float minX = 1e9f, maxX = -1e9f, minZ = 1e9f, maxZ = -1e9f;
+                        for (size_t k = 0; k < count; ++k) {
+                            const Run &run = runs[firstRun + k];
+                            draw.cellData[k][0] = float(run.first);
+                            draw.cellData[k][1] = float(run.count);
+                            draw.cellData[k][2] = float(instances);
+                            draw.cellData[k][3] = 0.0f;
+                            instances += run.count;
+                            low = std::min(low, run.cell->low);
+                            high = std::max(high, run.cell->high);
+                            minX = std::min(minX, -HalfTile + float(run.cell->i * CellSize));
+                            maxX = std::max(maxX, -HalfTile + float((run.cell->i + 1) * CellSize));
+                            minZ = std::min(minZ, -HalfTile + float(run.cell->j * CellSize));
+                            maxZ = std::max(maxZ, -HalfTile + float((run.cell->j + 1) * CellSize));
+                        }
+                        draw.cells = int(count);
+                        draw.instances = instances;
+                        auto set = [&](int k, float a, float b, float c, float d) {
+                            draw.values[k][0] = a; draw.values[k][1] = b; draw.values[k][2] = c; draw.values[k][3] = d;
+                        };
+                        set(0, x, playerW[1], z, float(CellSize));
+                        set(1, float(count), 0.0f, float(PoolWidth), 0.0f);
+                        set(4, near, far, layer.fullDistance, layer.endDistance);
+                        high += levels->height * layer.scaleMax;
+                        const float centre[3] = {0.5f * (minX + maxX), 0.5f * (low + high), 0.5f * (minZ + maxZ)};
+                        const float radius = 0.5f * std::sqrt((maxX - minX) * (maxX - minX) + (high - low) * (high - low)
+                                                              + (maxZ - minZ) * (maxZ - minZ));
+                        for (RenderItem *packet : levels->packets[level]) {
+                            RenderItem *item = new RenderItem(*packet);
+                            item->shared = false;
+                            item->cover = &draw;
+                            item->setBounds(centre, radius, nullptr);
+                            queue.submitFrameItemGrouped(item);
+                            stats.draws++;
+                        }
+                        stats.places += instances;
+                    }
+                }
+            }
+        }
+        queue.popTransform();
+    }
+    queue.setShadowCasting(true);
+    queue.setCellBaked(false);
+    s.report.draws = stats.draws;
+    s.report.places = stats.places;
+}
+
 } // namespace
 
 Mode mode() {
@@ -1465,6 +1684,7 @@ void frame(Route &route, const float *playerT, const float *playerW) {
     // Variants C and D place nothing on the CPU.
     if (switches().mode == Mode::Pattern || switches().mode == Mode::Baked)
         return;
+    const bool records = switches().mode == Mode::Records;
     const int cameraTileX = int(playerT[0]), cameraTileZ = int(playerT[1]);
     const float cameraX = playerW[0], cameraZ = playerW[2];
     const float reach = s.reach;
@@ -1518,12 +1738,15 @@ void frame(Route &route, const float *playerT, const float *playerW) {
                         wanted.push_back({key, distance, terrain});
                 }
         }
-    // Far ones freed.
+    // Far ones freed (their pool slots too).
     for (auto it = s.cells.begin(); it != s.cells.end();) {
-        if (!it->seen)
+        if (!it->seen) {
+            if (it->slot >= 0)
+                s.freeSlots.push_back(it->slot);
             it = s.cells.erase(it);
-        else
+        } else {
             ++it;
+        }
     }
     // Nearest first, within the frame's budget (all after a jump).
     std::sort(wanted.begin(), wanted.end(), [](const Wanted &a, const Wanted &b) { return a.distance < b.distance; });
@@ -1534,6 +1757,8 @@ void frame(Route &route, const float *playerT, const float *playerW) {
             break;
         Cell &cell = s.cells[w.key];
         makeCell(s, cell, *w.terrain, *w.terrain->coverMaterialMap(), shapesKnown);
+        if (records)
+            uploadCell(s, cell);
         s.report.made++;
         s.report.madeTotal++;
     }
@@ -1549,10 +1774,13 @@ void frame(Route &route, const float *playerT, const float *playerW) {
 void push(RenderQueue &queue, const float *playerT, const float *playerW, const float *target) {
     State &s = state();
     s.report.submitted = 0;
-    if ((switches().mode == Mode::Pattern || switches().mode == Mode::Baked) && s.drawable && !s.layers.isEmpty()) {
+    if ((switches().mode == Mode::Pattern || switches().mode == Mode::Baked || switches().mode == Mode::Records)
+            && s.drawable && !s.layers.isEmpty()) {
         QElapsedTimer clock;
         clock.start();
-        if (switches().mode == Mode::Baked)
+        if (switches().mode == Mode::Records)
+            pushRecords(s, queue, playerT, playerW, target);
+        else if (switches().mode == Mode::Baked)
             pushBaked(s, queue, playerT, playerW, target);
         else
             pushPattern(s, queue, playerT, playerW, target);
@@ -1649,6 +1877,10 @@ void push(RenderQueue &queue, const float *playerT, const float *playerW, const 
 void clear() {
     State &s = state();
     s.cells.clear();
+    if (s.pool != 0)
+        RhiTextures::release(s.pool);
+    s.pool = 0;
+    s.freeSlots.clear();
     for (TileCover &tile : s.tiles) {
         RhiTextures::release(tile.heights);
         RhiTextures::release(tile.clearance);

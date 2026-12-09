@@ -36,7 +36,11 @@ struct GroundCoverLayer;
 // the CPU; c: the user's hash levels, 8 m cells baked into meshes (each
 // level), a uniformly painted cell sharing one of a layer's four meshes, an
 // edge cell a mesh of its own content, drawn instanced over the cells with
-// the same mesh, the vertex shader placing each clump on the ground. Cover draws in the main view and the sun's shadow maps only.
+// the same mesh, the vertex shader placing each clump on the ground; b: A's
+// placement (the clumps kept, on the CPU), each cell's matrices in a pool
+// texture by layer, shape and rank, drawn instanced per tile, shape and
+// level over runs of cells (the vertex shader finds its run and clump and
+// rejects by the band and the thinning only). Cover draws in the main view and the sun's shadow maps only.
 // QRhi only: nothing with the OpenGL renderer.
 //
 // Developer switches, read once: TSRE_COVER_MODE; TSRE_COVER_STATS=1 logs
@@ -44,7 +48,7 @@ struct GroundCoverLayer;
 // thread's time a frame for making cells (all at once after a jump).
 namespace GroundCover {
 
-enum class Mode { Off, Queue, Pattern, Baked };
+enum class Mode { Off, Queue, Pattern, Baked, Records };
 Mode mode();
 
 // Cells are squares of a tile, CellSize metres, CellsPerTile a side.
