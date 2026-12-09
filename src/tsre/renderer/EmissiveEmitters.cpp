@@ -48,16 +48,23 @@ void sampleMap(const QImage &map, float u, float v, float *out) {
 
 QVector<RenderItem::Light> extract(const Surface &surface, int maxEmitters) {
     QVector<RenderItem::Light> lights;
-    if (surface.vertices == nullptr || surface.vertexCount < 3 || maxEmitters < 1
+    const int corners = surface.indices != nullptr ? surface.indexCount : surface.vertexCount;
+    if (surface.vertices == nullptr || corners < 3 || maxEmitters < 1
             || std::max({surface.emissive[0], surface.emissive[1], surface.emissive[2]}) <= 0.0f)
         return lights;
     const bool mapped = surface.map != nullptr && !surface.map->isNull() && surface.uvOffset >= 0;
     std::vector<Triangle> triangles;
     float low[3] = {1e30f, 1e30f, 1e30f}, high[3] = {-1e30f, -1e30f, -1e30f};
-    for (int first = 0; first + 2 < surface.vertexCount; first += 3) {
+    for (int first = 0; first + 2 < corners; first += 3) {
         const float *p[3];
-        for (int k = 0; k < 3; ++k)
-            p[k] = surface.vertices + size_t(first + k) * size_t(surface.stride);
+        bool inside = true;
+        for (int k = 0; k < 3; ++k) {
+            const size_t vertex = surface.indices != nullptr ? size_t(surface.indices[first + k]) : size_t(first + k);
+            inside = inside && vertex < size_t(surface.vertexCount);
+            p[k] = surface.vertices + std::min(vertex, size_t(surface.vertexCount - 1)) * size_t(surface.stride);
+        }
+        if (!inside)
+            continue;
         const float e1[3] = {p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]};
         const float e2[3] = {p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]};
         const float cross[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2],

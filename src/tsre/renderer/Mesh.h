@@ -46,6 +46,38 @@ struct MeshData {
 };
 
 namespace Meshes {
+    // Sets the data's indices (task renderer 56): 16-bit while every index
+    // fits below 65535 (the 16-bit restart value), else 32-bit. Returns the
+    // type, for the packets drawing the mesh.
+    inline RenderItem::IndexType setIndices(MeshData &data, const std::vector<quint32> &indices,
+                                            size_t vertexCount) {
+        if (vertexCount < 65535u) {
+            data.indexType = RenderItem::INDEX_U16;
+            data.indices.resize(qsizetype(indices.size() * 2));
+            quint16 *out = reinterpret_cast<quint16 *>(data.indices.data());
+            for (size_t i = 0; i < indices.size(); ++i)
+                out[i] = quint16(indices[i]);
+        } else {
+            data.indexType = RenderItem::INDEX_U32;
+            data.indices = QByteArray(reinterpret_cast<const char *>(indices.data()),
+                                      qsizetype(indices.size() * 4));
+        }
+        return data.indexType;
+    }
+    inline unsigned int indexBytes(RenderItem::IndexType type) {
+        return type == RenderItem::INDEX_U32 ? 4u : 2u;
+    }
+    // A packet's range of an indexed mesh: count indices from first.
+    inline void setIndexedRange(RenderItem::Mesh &mesh, RenderItem::IndexType type, unsigned int first,
+                                unsigned int count) {
+        mesh.indexed = true;
+        mesh.indexType = type;
+        mesh.indexOffset = first * indexBytes(type);
+        mesh.baseVertex = 0;
+        mesh.first = 0;
+        mesh.count = count;
+    }
+
     // Takes the data; the renderer uploads it before the mesh is first drawn.
     MeshHandle create(MeshData data);
     // Replaces the mesh's data; an invalid handle creates a new mesh.
@@ -115,6 +147,9 @@ namespace Meshes {
     // and data textures (GPU), and the data of meshes not drawn yet (CPU).
     struct RhiMemory {
         qint64 gpu = 0, pending = 0;
+        // The live VNTA and PBR meshes' data (shapes, task renderer 56), and
+        // what the same corners take as plain triangle lists.
+        qint64 shapes = 0, shapeLists = 0;
     };
     RhiMemory rhiMemory();
     // Where a mesh's QRhi data lies (TSRE_SELECT_DEBUG, task renderer 42):

@@ -1316,7 +1316,7 @@ void SFileLegacy::usePbr(RenderItem *item, int primState, const sub &object, con
         return;
     const primst &material = primstate[primState];
     item->mesh.handle = object.pbrMesh;
-    item->mesh.first = part.pbrOffset;
+    Meshes::setIndexedRange(item->mesh, object.pbrIndexType, unsigned(part.pbrOffset), unsigned(part.iloscv));
     item->mesh.layout = RenderItem::PBR;
     MstsMaterials::fill(*item, primFactors.value(primState), dataTexture(material.ormTexture),
                         dataTexture(material.normalTexture), shader[material.arg2].pbr, material.arg6 == 1);
@@ -1457,8 +1457,8 @@ void SFileLegacy::pushPrimitiveHighlight(RenderQueue &queue, unsigned int stateI
             }
             auto *item = new RenderItem();
             item->mesh.handle = object.mesh;
-            item->mesh.first = object.czesci[j].offset;
-            item->mesh.count = object.czesci[j].iloscv;
+            Meshes::setIndexedRange(item->mesh, object.indexType, unsigned(object.czesci[j].offset),
+                                    unsigned(object.czesci[j].iloscv));
             item->mesh.primitive = RenderItem::PRIMITIVE_TRIANGLES;
             item->mesh.layout = RenderItem::VNTA;
             item->msMatrix = queue.frameMatrix(transform);
@@ -1521,8 +1521,9 @@ const QVector<RenderItem *> &SFileLegacy::staticPackets(unsigned int stateId) {
 
                 r->mesh.handle = distancelevel[currentDlevel].subobiekty[i].mesh;
                 //r->mvMatrix = Mat4::clone(queue.transform());
-                r->mesh.first = distancelevel[currentDlevel].subobiekty[i].czesci[j].offset;
-                r->mesh.count = distancelevel[currentDlevel].subobiekty[i].czesci[j].iloscv;
+                Meshes::setIndexedRange(r->mesh, distancelevel[currentDlevel].subobiekty[i].indexType,
+                                        unsigned(distancelevel[currentDlevel].subobiekty[i].czesci[j].offset),
+                                        unsigned(distancelevel[currentDlevel].subobiekty[i].czesci[j].iloscv));
                 r->mesh.primitive = RenderItem::PRIMITIVE_TRIANGLES;
                 r->mesh.layout = RenderItem::VNTA;
                 // PBR materials (task shapes 13).
@@ -1649,8 +1650,9 @@ void SFileLegacy::pushPosed(RenderQueue &queue, quint32 selectionId, unsigned in
             }
 
             r->mesh.handle = distancelevel[currentDlevel].subobiekty[i].mesh;
-            r->mesh.first = distancelevel[currentDlevel].subobiekty[i].czesci[j].offset;
-            r->mesh.count = distancelevel[currentDlevel].subobiekty[i].czesci[j].iloscv;
+            Meshes::setIndexedRange(r->mesh, distancelevel[currentDlevel].subobiekty[i].indexType,
+                                    unsigned(distancelevel[currentDlevel].subobiekty[i].czesci[j].offset),
+                                    unsigned(distancelevel[currentDlevel].subobiekty[i].czesci[j].iloscv));
             r->mesh.primitive = RenderItem::PRIMITIVE_TRIANGLES;
             r->mesh.layout = RenderItem::VNTA;
             // PBR materials (task shapes 13).
@@ -2629,18 +2631,20 @@ bool SFileLegacy::isGLReady() const {
     return glReady;
 }
 
-// Sphere around a part's uploaded positions (9 floats per vertex).
-static void partBounds(SFileLegacy::czes &part, const float *vertices) {
+// Sphere around a part's uploaded positions (9 floats per vertex, the
+// part's indices into them).
+static void partBounds(SFileLegacy::czes &part, const float *vertices, const quint32 *indices) {
     if (part.iloscv <= 0) {
         part.boundRadius = -1.0f;
         return;
     }
-    float low[3] = {vertices[0], vertices[1], vertices[2]};
-    float high[3] = {vertices[0], vertices[1], vertices[2]};
+    const float *first = vertices + size_t(indices[0]) * 9;
+    float low[3] = {first[0], first[1], first[2]};
+    float high[3] = {first[0], first[1], first[2]};
     for (int v = 1; v < part.iloscv; ++v)
         for (int i = 0; i < 3; ++i) {
-            low[i] = std::min(low[i], vertices[v * 9 + i]);
-            high[i] = std::max(high[i], vertices[v * 9 + i]);
+            low[i] = std::min(low[i], vertices[size_t(indices[v]) * 9 + i]);
+            high[i] = std::max(high[i], vertices[size_t(indices[v]) * 9 + i]);
         }
     float radius = 0.0f;
     for (int i = 0; i < 3; ++i)
@@ -2648,7 +2652,7 @@ static void partBounds(SFileLegacy::czes &part, const float *vertices) {
     for (int v = 0; v < part.iloscv; ++v) {
         float distance = 0.0f;
         for (int i = 0; i < 3; ++i) {
-            const float d = vertices[v * 9 + i] - part.boundCenter[i];
+            const float d = vertices[size_t(indices[v]) * 9 + i] - part.boundCenter[i];
             distance += d * d;
         }
         radius = std::max(radius, distance);
@@ -2697,26 +2701,35 @@ void SFileLegacy::buildPbrMesh(sub &object) {
     const int stride = RenderItem::PBR;
     MeshData data;
     data.layout = RenderItem::PBR;
-    data.vertices.assign(size_t(count) * stride, 0.0f);
-    int offset = 0;
+    // Each source vertex once (task renderer 56), the parts' indices into
+    // them; a vertex that cannot be read stays zero, as before.
+    std::vector<quint32> indices;
+    indices.reserve(size_t(count));
+    std::vector<int> unique(vert.size() + 1, -1);
     for (int k = 0; k < object.iloscc; ++k) {
         czes &part = object.czesci[k];
         if (!pbrPrimState(part.prim_state_idx) || part.iloscv <= 0 || part.idx == nullptr)
             continue;
-        part.pbrOffset = offset;
+        part.pbrOffset = int(indices.size());
         for (int i = 0; i < part.iloscv; ++i) {
-            float *vertex = &data.vertices[size_t(offset + i) * stride];
             const int v = part.idx[i];
-            if (!source(v, vertex, vertex + 3, vertex + 6))
-                continue;
-            vertex[8] = 1.0f;
-            std::copy_n(&tangents[size_t(v) * 4], 4, vertex + 9);
-            vertex[13] = vertex[6];
-            vertex[14] = vertex[7];
-            std::fill(vertex + 15, vertex + 19, 1.0f);
+            int &slot = unique[v >= 0 && v < int(vert.size()) ? size_t(v) : vert.size()];
+            if (slot < 0) {
+                slot = int(data.vertices.size() / stride);
+                data.vertices.resize(data.vertices.size() + stride, 0.0f);
+                float *vertex = &data.vertices[size_t(slot) * stride];
+                if (source(v, vertex, vertex + 3, vertex + 6)) {
+                    vertex[8] = 1.0f;
+                    std::copy_n(&tangents[size_t(v) * 4], 4, vertex + 9);
+                    vertex[13] = vertex[6];
+                    vertex[14] = vertex[7];
+                    std::fill(vertex + 15, vertex + 19, 1.0f);
+                }
+            }
+            indices.push_back(quint32(slot));
         }
-        offset += part.iloscv;
     }
+    object.pbrIndexType = Meshes::setIndices(data, indices, data.vertices.size() / stride);
     Meshes::update(object.pbrMesh, std::move(data));
 }
 
@@ -2733,10 +2746,7 @@ bool SFileLegacy::initGL() {
         }
     });
     auto *gluu = GLUU::get();
-    auto *pliks = this;
     int w, n, p, txt;
-    std::unique_ptr<float[]> expanded;
-    size_t expandedCapacity = 0;
     try {
         for (int j = 0; j < iloscd; ++j) {
             for (int ii = 0; ii < distancelevel[j].iloscs; ++ii) {
@@ -2749,26 +2759,19 @@ bool SFileLegacy::initGL() {
                 }
                 if (count > size_t(std::numeric_limits<int>::max()) / (9 * sizeof(float)))
                     return false;
-                /////////////////////////
-                int iloscv = 0;
-                int offset = 0;
-                for (int jj = 0; jj < pliks->distancelevel[j].subobiekty[ii].iloscc; jj++) {
-                    iloscv += pliks->distancelevel[j].subobiekty[ii].czesci[jj].iloscv;
-                }
-
+                // Each source vertex once a part's alpha (task renderer
+                // 56): the parts' vertices by their alpha, the parts drawn
+                // by their indices into them, in their order.
                 MeshData meshData;
                 meshData.layout = RenderItem::VNTA;
-                meshData.vertices.resize(size_t(iloscv) * 9);
+                meshData.vertices.reserve(std::min(count, vert.size() + 16) * 9);
+                std::vector<quint32> indices;
+                indices.reserve(count);
+                std::vector<float> alphas;
+                std::vector<int> unique;
 
-                for (int jj = 0; jj < pliks->distancelevel[j].subobiekty[ii].iloscc; jj++) {
-                    const auto &part = object.czesci[jj];
-                    const size_t required = size_t(part.iloscv) * 9;
-                    if (required > expandedCapacity) {
-                        expanded.reset();
-                        expanded.reset(new float[required]);
-                        expandedCapacity = required;
-                    }
-                    float *wierzcholki = expanded.get();
+                for (int jj = 0; jj < object.iloscc; jj++) {
+                    auto &part = object.czesci[jj];
                     float alphaTest = 0;
                     if (part.iloscv > 0) {
                         const int prim_state = part.prim_state_idx;
@@ -2780,40 +2783,38 @@ bool SFileLegacy::initGL() {
                             shader[material.arg2].alpha == 1)
                             alphaTest = 1.0f;
                     }
+                    size_t kind = 0;
+                    while (kind < alphas.size() && alphas[kind] != alphaTest)
+                        ++kind;
+                    if (kind == alphas.size()) {
+                        alphas.push_back(alphaTest);
+                        unique.resize(alphas.size() * vert.size(), -1);
+                    }
+                    int *placeOf = unique.data() + kind * vert.size();
 
-                    for (int iii = pliks->distancelevel[j].subobiekty[ii].czesci[jj].iloscv - 1; iii >= 0; iii--) {
-                            //pliks->distancelevel[j].subobiekty[ii].czesci[czilosc].wierzcholki[iii] = new SFileLegacy::wie();
-
-                        w = pliks->distancelevel[j].subobiekty[ii].czesci[jj].idx[iii];
+                    part.offset = int(indices.size());
+                    for (int iii = 0; iii < part.iloscv; iii++) {
+                        w = part.idx[iii];
                         if (w < 0 || w >= int(vert.size()))
                             throw FileBuffer::ParseError("Invalid shape vertex or primitive-state index");
-                        n = vert[w].normal;
-                        txt = vert[w].uvpoint;
-                        p = vert[w].point;
-                        if (p < 0 || p >= pliks->tpoints.ipoints || n < 0 || n >= pliks->tpoints.inormals
-                                || txt < 0 || txt >= pliks->tpoints.iuv_points)
-                            throw FileBuffer::ParseError("Invalid shape point/normal/UV index");
-
-                        wierzcholki[iii*9+0] = pliks->tpoints.points[p].x;
-                        wierzcholki[iii*9+1] = pliks->tpoints.points[p].y;
-                        wierzcholki[iii*9+2] = pliks->tpoints.points[p].z;
-                        wierzcholki[iii*9+3] = pliks->tpoints.normals[n].x;
-                        wierzcholki[iii*9+4] = pliks->tpoints.normals[n].y;
-                        wierzcholki[iii*9+5] = pliks->tpoints.normals[n].z;
-                        wierzcholki[iii*9+6] = pliks->tpoints.uv_points[txt].x;
-                        wierzcholki[iii*9+7] = pliks->tpoints.uv_points[txt].y;
-                        wierzcholki[iii*9+8] = alphaTest;
-                            //directxSmierdzi-=2;
-                            //if(directxSmierdzi<-2) directxSmierdzi = 2;
+                        if (placeOf[w] < 0) {
+                            n = vert[w].normal;
+                            txt = vert[w].uvpoint;
+                            p = vert[w].point;
+                            if (p < 0 || p >= tpoints.ipoints || n < 0 || n >= tpoints.inormals
+                                    || txt < 0 || txt >= tpoints.iuv_points)
+                                throw FileBuffer::ParseError("Invalid shape point/normal/UV index");
+                            placeOf[w] = int(meshData.vertices.size() / 9);
+                            meshData.vertices.insert(meshData.vertices.end(), {
+                                tpoints.points[p].x, tpoints.points[p].y, tpoints.points[p].z,
+                                tpoints.normals[n].x, tpoints.normals[n].y, tpoints.normals[n].z,
+                                tpoints.uv_points[txt].x, tpoints.uv_points[txt].y, alphaTest});
+                        }
+                        indices.push_back(quint32(placeOf[w]));
                     }
-                    std::copy_n(wierzcholki, size_t(part.iloscv) * 9,
-                                meshData.vertices.begin() + size_t(offset) * 9);
-                    partBounds(object.czesci[jj], wierzcholki);
-
-                    pliks->distancelevel[j].subobiekty[ii].czesci[jj].offset = offset;
-                    offset += pliks->distancelevel[j].subobiekty[ii].czesci[jj].iloscv;
-
+                    partBounds(part, meshData.vertices.data(), indices.data() + part.offset);
                 }
+                object.indexType = Meshes::setIndices(meshData, indices, meshData.vertices.size() / 9);
                 Meshes::update(object.mesh, std::move(meshData));
                 buildPbrMesh(object);
             }
