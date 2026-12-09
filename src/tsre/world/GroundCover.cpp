@@ -191,6 +191,26 @@ float materialWeight(const Ground &ground, quint32 material, float x, float z) {
     return weight;
 }
 
+float keepShare(const GroundCoverLayer &layer, float distance) {
+    if (distance <= layer.fullDistance)
+        return 1.0f;
+    if (distance >= layer.endDistance)
+        return 0.0f;
+    const float t = (distance - layer.fullDistance) / std::max(1e-3f, layer.endDistance - layer.fullDistance);
+    const float r = layer.fullDistance > 0.0f ? layer.fullDistance / distance : 1.0f;
+    return r * r * (1.0f - t);
+}
+
+float clumpSize(const GroundCoverLayer &layer, float rank, float distance) {
+    const float keep = keepShare(layer, distance);
+    if (rank >= keep)
+        return 0.0f;
+    const float ahead = keepShare(layer, distance * (1.0f + ShrinkSpan));
+    if (rank < ahead)
+        return 1.0f;
+    return std::clamp((keep - rank) / std::max(keep - ahead, 1e-6f), 0.0f, 1.0f);
+}
+
 void place(const Ground &ground, int cellI, int cellJ, const QVector<PlacedLayer> &layers,
            std::vector<Clump> &out) {
     const float x0 = -HalfTile + float(cellI * CellSize);
@@ -856,6 +876,9 @@ void pushTile(State &s, RenderQueue &queue, Terrain &terrain, TileCover &tile, i
         const QVector<int> localIds = ids.value(use.placed.material);
         if (localIds.isEmpty())
             continue;
+        // The ground's colour the clumps take on with distance.
+        float groundColor[3] = {1.0f, 1.0f, 1.0f};
+        const float tint = terrain.coverGroundColor(use.placed.material, groundColor) ? layer.groundTint : 0.0f;
         const float reach = layer.endDistance;
         if (x < -HalfTile - reach || x > HalfTile + reach || z < -HalfTile - reach || z > HalfTile + reach)
             continue;
@@ -911,10 +934,7 @@ void pushTile(State &s, RenderQueue &queue, Terrain &terrain, TileCover &tile, i
                     if (cell.far < near || cell.near >= far)
                         continue;
                     const float nearest = std::max(cell.near, near);
-                    float keep = 1.0f;
-                    if (thinByCell && nearest > layer.fullDistance)
-                        keep = 1.0f - (nearest - layer.fullDistance)
-                                / std::max(1e-3f, layer.endDistance - layer.fullDistance);
+                    const float keep = thinByCell ? keepShare(layer, nearest) : 1.0f;
                     const int bucket = std::clamp(int(std::ceil(keep * 16.0f)), 0, 16);
                     if (bucket > 0)
                         buckets[bucket].push_back(&cell);
@@ -947,6 +967,7 @@ void pushTile(State &s, RenderQueue &queue, Terrain &terrain, TileCover &tile, i
                         set(6, localIds.value(0, -1), localIds.value(1, -1), localIds.value(2, -1), localIds.value(3, -1));
                         set(7, float(tile.tileX), float(tile.tileZ), float(tile.samples), tile.spacing);
                         set(8, layer.clearance, 1.0f, 1.0f, 0.0f);
+                        set(9, groundColor[0], groundColor[1], groundColor[2], tint);
                         float low = 1e9f, high = -1e9f;
                         float minX = 1e9f, maxX = -1e9f, minZ = 1e9f, maxZ = -1e9f;
                         draw.cells = int(count);
@@ -1197,6 +1218,8 @@ void pushBakedTile(State &s, RenderQueue &queue, Terrain &terrain, TileCover &ti
         const QVector<int> localIds = ids.value(use.placed.material);
         if (localIds.isEmpty() || use.shapeIds.isEmpty())
             continue;
+        float groundColor[3] = {1.0f, 1.0f, 1.0f};
+        const float tint = terrain.coverGroundColor(use.placed.material, groundColor) ? layer.groundTint : 0.0f;
         const float reach = layer.endDistance;
         if (x < -HalfTile - reach || x > HalfTile + reach || z < -HalfTile - reach || z > HalfTile + reach)
             continue;
@@ -1298,10 +1321,7 @@ void pushBakedTile(State &s, RenderQueue &queue, Terrain &terrain, TileCover &ti
                     if (cell.far < near || cell.near >= far)
                         continue;
                     const float nearest = std::max(cell.near, near);
-                    float keep = 1.0f;
-                    if (nearest > layer.fullDistance)
-                        keep = 1.0f - (nearest - layer.fullDistance)
-                                / std::max(1e-3f, layer.endDistance - layer.fullDistance);
+                    const float keep = keepShare(layer, nearest);
                     const int bucket = std::clamp(int(std::ceil(keep * 16.0f)), 0, 16);
                     if (bucket > 0)
                         buckets[bucket].push_back(&cell);
@@ -1337,6 +1357,7 @@ void pushBakedTile(State &s, RenderQueue &queue, Terrain &terrain, TileCover &ti
                         set(6, -1.0f, -1.0f, -1.0f, -1.0f);
                         set(7, float(tile.tileX), float(tile.tileZ), float(tile.samples), tile.spacing);
                         set(8, layer.clearance, 1.0f, mesh.uniform ? 1.0f : 0.0f, 0.0f);
+                        set(9, groundColor[0], groundColor[1], groundColor[2], tint);
                         float low = 1e9f, high = -1e9f;
                         float minX = 1e9f, maxX = -1e9f, minZ = 1e9f, maxZ = -1e9f;
                         draw.cells = int(count);
@@ -1556,10 +1577,14 @@ void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float
         const float x = playerW[0] - float(dx) * TileSize, z = playerW[2] - float(dz) * TileSize;
         queue.pushTransform();
         Mat4::translate(queue.transform(), queue.transform(), float(dx) * TileSize, 0.0f, float(dz) * TileSize);
+        const Terrain *terrain = Game::terrainLib->getTerrainByXY(first.tileX, first.tileZ, false);
         for (int layerIndex = 0; layerIndex < s.layers.size(); ++layerIndex) {
             const LayerUse &use = s.layers[layerIndex];
             const GroundCoverLayer &layer = use.layer;
             queue.setShadowCasting(layer.castShadows);
+            float groundColor[3] = {1.0f, 1.0f, 1.0f};
+            const float tint = terrain != nullptr && terrain->coverGroundColor(use.placed.material, groundColor)
+                    ? layer.groundTint : 0.0f;
             for (int shapeIndex = 0; shapeIndex < use.shapeIds.size(); ++shapeIndex) {
                 ShapeLevels *levels = levelsOf(s, use.shapeIds[shapeIndex]);
                 if (levels == nullptr)
@@ -1591,10 +1616,7 @@ void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float
                         if (facing && centreX * fx + centreZ * fz < -float(CellSize))
                             continue;
                         const float nearest = std::max(cellNear, near);
-                        float keep = 1.0f;
-                        if (nearest > layer.fullDistance)
-                            keep = 1.0f - (nearest - layer.fullDistance)
-                                    / std::max(1e-3f, layer.endDistance - layer.fullDistance);
+                        const float keep = keepShare(layer, nearest);
                         const int count = std::min(run->second, int(std::ceil(run->second * std::max(0.0f, keep))));
                         if (count > 0)
                             runs.push_back({cell->slot * SlotClumps + run->first, count, cell});
@@ -1633,6 +1655,7 @@ void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float
                             set(4, 0.0f, layer.endDistance, layer.fullDistance, layer.endDistance);
                         else
                             set(4, near, far, layer.fullDistance, layer.endDistance);
+                        set(9, groundColor[0], groundColor[1], groundColor[2], tint);
                         high += levels->height * layer.scaleMax;
                         const float centre[3] = {0.5f * (minX + maxX), 0.5f * (low + high), 0.5f * (minZ + maxZ)};
                         const float radius = 0.5f * std::sqrt((maxX - minX) * (maxX - minX) + (high - low) * (high - low)
@@ -1846,19 +1869,17 @@ void push(RenderQueue &queue, const float *playerT, const float *playerW, const 
             const float distance = std::sqrt(dx * dx + dz * dz);
             if (distance > use.layer.endDistance)
                 continue;
-            if (distance > use.layer.fullDistance) {
-                const float keep = 1.0f - (distance - use.layer.fullDistance)
-                        / std::max(1e-3f, use.layer.endDistance - use.layer.fullDistance);
-                if (clump.rank >= keep)
-                    continue;
-            }
+            // Thinned, and shrinking before it goes.
+            const float size = clumpSize(use.layer, clump.rank, distance);
+            if (size <= 0.0f)
+                continue;
             const int id = clump.shape < use.shapeIds.size() ? use.shapeIds[clump.shape] : -1;
             ComplexShape *shape = shapeOf(id);
             if (shape == nullptr || !shape->isLoaded())
                 continue;
             for (int c = 0; c < 3; ++c)
                 for (int r = 0; r < 3; ++r)
-                    matrix[c * 4 + r] = clump.basis[c * 3 + r];
+                    matrix[c * 4 + r] = clump.basis[c * 3 + r] * size;
             matrix[12] = clump.position[0];
             matrix[13] = clump.position[1];
             matrix[14] = clump.position[2];

@@ -59,6 +59,10 @@ out vec3 vReferenceClip;
 #include "Instancing.glsl"
 #ifdef TSRE_COVER
 #include "GroundCover.glsl"
+// Far clumps as the ground (GroundCover.glsl's coverFar): its normal (the
+// view's world space, as vWorldNormal) and the share, its colour.
+out vec4 vCoverGround;
+out vec3 vCoverColor;
 #endif
 #include "Skinning.glsl"
 uniform float fogDensity;
@@ -151,7 +155,8 @@ void main() {
     // Ground cover (GroundCover.glsl): the place's matrix, the part's within.
     mat4 coverModel;
     mat3 coverRotation;
-    bool coverShown = coverPlace(coverModel, coverRotation);
+    vec4 coverShade;
+    bool coverShown = coverPlace(coverModel, coverRotation, coverShade);
     renderVertex = coverModel * (uMSMatrix * renderVertex);
     vertexNormal = vec4(coverRotation * (mat3(uMSMatrix) * vertexNormal.xyz), vertexNormal.w);
 #ifdef TSRE_PBR
@@ -209,6 +214,10 @@ void main() {
 #ifdef TSRE_PBR
     vWorldPosition = shadowVertex.xyz;
     vWorldNormal = mat3(modelView) * mat3(msMatrix) * vertexNormal.xyz;
+#ifdef TSRE_COVER
+    vCoverGround = vec4(mat3(modelView) * coverShade.xyz, coverShade.w);
+    vCoverColor = coverValues[9].rgb;
+#endif
     vWorldTangent = vec4(mat3(modelView) * mat3(msMatrix) * renderTangent, tangent.w);
     vTextureCoord1 = aTextureCoord1;
     vColor = vertexColor;

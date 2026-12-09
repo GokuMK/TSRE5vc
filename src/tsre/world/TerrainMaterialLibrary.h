@@ -26,9 +26,14 @@ struct GroundCoverLayer {
     float align = 0.0f, tilt = 0.0f, sink = 0.0f;
     // The ground's slope it grows on (degrees).
     float slopeMin = 0.0f, slopeMax = 90.0f;
-    // Full density to the first distance (m), thinned to none at the second.
+    // Full density to the first distance (m), thinned to none at the second
+    // (GroundCover::keepShare: as the square of the distance, so far
+    // ground shows its texture, not a wall of clumps).
     float fullDistance = 30.0f, endDistance = 80.0f;
-    // How much of the ground texture's colour it takes (0 to 1).
+    // How far its colour and shading go to the ground's with distance (0 to
+    // 1): none to the full distance, this share from half way to the end
+    // distance (QRhi variants B, C, D; the ground's colour is its texture's
+    // average).
     float groundTint = 0.0f;
     // Kept clear of track and road centre lines (m).
     float clearance = 0.0f;

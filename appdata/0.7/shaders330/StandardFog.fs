@@ -100,6 +100,10 @@ uniform float nightEnclosedScale;
 #endif
 uniform mat4 uMVMatrix;
 flat in mat4 vModelView;
+#ifdef TSRE_COVER
+in vec4 vCoverGround;
+in vec3 vCoverColor;
+#endif
 uniform mat4 uMSMatrix;
 #ifdef TSRE_CELL
 // A world cell's (renderer task 55): from the vertex's light kind, set at

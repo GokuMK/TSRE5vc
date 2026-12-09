@@ -23,6 +23,14 @@
 //  6: the material's local ids in this tile (-1 none)
 //  7: the tile's x and z, its height samples a side, their spacing (m)
 //  8: clearance (m), mirrored places (1: yes), turned places (1: yes)
+//  9: the ground's colour (gamma), how far far clumps take it on (0 to 1)
+//
+// Thinning (GroundCover::keepShare and clumpSize the same): the share kept
+// falls as the square of the distance past the full distance, times a
+// straight fall to none at the end; a clump shrinks over the last quarter
+// of the way to where its rank is cut. Far clumps take on the ground's
+// colour and its normal (coverShade's w; the fragment shader, after a
+// back face's flip).
 //
 // TSRE_COVER_BAKED (variant C): the mesh holds a cell's clumps, each vertex
 // its place in the cell (aTextureCoord1) and its rank and random number
@@ -118,11 +126,44 @@ float coverPatchNoise(vec2 local, uint seed) {
     return mix(mix(c[0], c[1], t.x), mix(c[2], c[3], t.x), t.y);
 }
 
+// The share of the layer's clumps kept at a distance.
+float coverKeep(float distance) {
+    float full = coverValues[4].z, end = coverValues[4].w;
+    if (distance <= full)
+        return 1.0;
+    if (distance >= end)
+        return 0.0;
+    float t = (distance - full) / max(end - full, 1e-3);
+    float r = full > 0.0 ? full / distance : 1.0;
+    return r * r * (1.0 - t);
+}
+
+// A clump's size by its rank: 0 thinned out.
+float coverSize(float rank, float distance) {
+    float keep = coverKeep(distance);
+    if (rank >= keep)
+        return 0.0;
+    float ahead = coverKeep(distance * 1.25);
+    if (rank < ahead)
+        return 1.0;
+    return clamp((keep - rank) / max(keep - ahead, 1e-6), 0.0, 1.0);
+}
+
+// How far a clump goes to the ground's colour and shading: none to the full
+// distance, the layer's share from half way to the end.
+float coverFar(float distance) {
+    float full = coverValues[4].z, end = coverValues[4].w;
+    float t = clamp((distance - full) / max(0.5 * (end - full), 1e-3), 0.0, 1.0);
+    return coverValues[9].w * t * t * (3.0 - 2.0 * t);
+}
+
 // This instance's place: false when rejected. model takes the shape's
-// space to the tile's; normals turn with its rotation (unscaled).
-bool coverPlace(out mat4 model, out mat3 rotation) {
+// space to the tile's; normals turn with its rotation (unscaled). shade:
+// the ground's normal under it (the tile's space) and coverFar.
+bool coverPlace(out mat4 model, out mat3 rotation, out vec4 shade) {
     model = mat4(1.0);
     rotation = mat3(1.0);
+    shade = vec4(0.0, 1.0, 0.0, 0.0);
 #ifdef TSRE_COVER_RECORDS
     {
         // The run holding this instance (binary search on instances before).
@@ -145,13 +186,14 @@ bool coverPlace(out mat4 model, out mat3 rotation) {
         float distance = length(toCamera);
         if (distance < coverValues[4].x || distance >= coverValues[4].y)
             return false;
-        if (distance > coverValues[4].z) {
-            float keep = 1.0 - (distance - coverValues[4].z) / max(coverValues[4].w - coverValues[4].z, 1e-3);
-            if (c3.x >= keep)
-                return false;
-        }
-        model = mat4(vec4(c0.xyz, 0.0), vec4(c1.xyz, 0.0), vec4(c2.xyz, 0.0), vec4(position, 1.0));
+        float size = coverSize(c3.x, distance);
+        if (size <= 0.0)
+            return false;
+        model = mat4(vec4(c0.xyz * size, 0.0), vec4(c1.xyz * size, 0.0), vec4(c2.xyz * size, 0.0),
+                     vec4(position, 1.0));
         rotation = mat3(normalize(c0.xyz), normalize(c1.xyz), normalize(c2.xyz));
+        // The clump's up as the ground's (placed on the CPU).
+        shade = vec4(normalize(c1.xyz), coverFar(distance));
         return true;
     }
 #endif
@@ -198,11 +240,9 @@ bool coverPlace(out mat4 model, out mat3 rotation) {
     float distance = length(toCamera);
     if (distance < coverValues[4].x || distance >= coverValues[4].y)
         return false;
-    if (distance > coverValues[4].z) {
-        float keep = 1.0 - (distance - coverValues[4].z) / max(coverValues[4].w - coverValues[4].z, 1e-3);
-        if (rank >= keep)
-            return false;
-    }
+    float size = coverSize(rank, distance);
+    if (size <= 0.0)
+        return false;
     // The painted material (variant C: in the mesh), with the layer's
     // patches.
 #ifdef TSRE_COVER_BAKED
@@ -242,8 +282,9 @@ bool coverPlace(out mat4 model, out mat3 rotation) {
         tilt = mat3(cosine) + sine * skew + (1.0 - cosine) * outerProduct(k, k);
     }
     rotation = tilt * turned;
-    mat3 scaled = rotation * scale;
-    float sink = coverValues[3].x * coverValues[1].w * scale;
+    mat3 scaled = rotation * (scale * size);
+    float sink = coverValues[3].x * coverValues[1].w * scale * size;
+    shade = vec4(groundNormal, coverFar(distance));
     model = mat4(vec4(scaled[0], 0.0), vec4(scaled[1], 0.0), vec4(scaled[2], 0.0),
                  vec4(local.x - 1024.0, ground - sink, local.y - 1024.0, 1.0));
     return true;

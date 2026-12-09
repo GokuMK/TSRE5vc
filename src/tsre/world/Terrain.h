@@ -151,6 +151,11 @@ public:
     // The map on the QRhi renderer (an R8 RhiTextures handle), 0 before the
     // terrain has made it or with the OpenGL renderer.
     unsigned int coverMapTexture() const;
+    // A route material's colour on this tile's ground (gamma, 0 to 1): its
+    // texture's average times its detail texture's twice, as the terrain
+    // shader multiplies them; false before the tile's material arrays are
+    // built (the direct procedural terrain draws them).
+    bool coverGroundColor(quint32 materialUid, float *rgb) const;
     // Tools (the ground cover test scene): the whole map of a procedural
     // tile of route materials replaced; uids names the route material of
     // each local id the new map uses (new ones join the tile's table).

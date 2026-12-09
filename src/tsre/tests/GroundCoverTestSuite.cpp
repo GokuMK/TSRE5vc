@@ -346,6 +346,44 @@ void placementChecks() {
 // bakes), when TSRE_COVER_TEST_SHAPES names a directory holding it (its
 // internal layout: every level in one file): three levels of 288, 144 and
 // 72 triangles in the PBR layout, the pivot on the ground.
+// Thinning with distance: all kept to the full distance, none from the end,
+// falling between; a clump whole well before its cutoff, shrinking to
+// nothing at it, never growing as the camera goes away.
+void thinningChecks() {
+    GroundCoverLayer layer;
+    layer.fullDistance = 12.0f;
+    layer.endDistance = 70.0f;
+    check(GroundCover::keepShare(layer, 5.0f) == 1.0f && GroundCover::keepShare(layer, 12.0f) == 1.0f,
+          "thinning: all kept to the full distance");
+    check(GroundCover::keepShare(layer, 70.0f) == 0.0f && GroundCover::keepShare(layer, 100.0f) == 0.0f,
+          "thinning: none from the end distance");
+    bool falling = true, sizesFall = true, sizeAtCut = true;
+    float last = 1.0f;
+    for (float d = 12.0f; d < 70.0f; d += 0.5f) {
+        const float keep = GroundCover::keepShare(layer, d);
+        falling = falling && keep <= last && keep >= 0.0f;
+        last = keep;
+    }
+    for (float rank : {0.02f, 0.1f, 0.3f, 0.7f, 0.95f}) {
+        float size = 1.0f;
+        for (float d = 1.0f; d < 72.0f; d += 0.25f) {
+            const float now = GroundCover::clumpSize(layer, rank, d);
+            sizesFall = sizesFall && now <= size + 1e-6f;
+            if (GroundCover::keepShare(layer, d) <= rank)
+                sizeAtCut = sizeAtCut && now == 0.0f;
+            size = now;
+        }
+    }
+    check(falling, "thinning: the kept share falls with distance");
+    check(sizesFall, "thinning: a clump only shrinks going away");
+    check(sizeAtCut, "thinning: a clump is gone where its rank is cut");
+    check(GroundCover::clumpSize(layer, 0.5f, 6.0f) == 1.0f && GroundCover::clumpSize(layer, 0.99f, 9.0f) == 1.0f,
+          "thinning: whole near the camera");
+    // At 24 m a quarter is kept times the straight fall.
+    const float at24 = GroundCover::keepShare(layer, 24.0f);
+    check(std::abs(at24 - 0.25f * (1.0f - 12.0f / 58.0f)) < 1e-5f, QString("thinning: 24 m keeps %1").arg(at24));
+}
+
 void levelVertexChecks() {
     const QString dir = qEnvironmentVariable("TSRE_COVER_TEST_SHAPES");
     if (dir.isEmpty()) {
@@ -377,6 +415,7 @@ int TsreTests::runGroundCoverSuite(const TestRunOptions &opts) {
     checks = 0;
     libraryChecks();
     placementChecks();
+    thinningChecks();
     levelVertexChecks();
     qInfo().noquote() << Log << checks << "checks," << failures << "failures";
     return failures == 0 ? 0 : 1;
@@ -477,15 +516,17 @@ void coverLayers(quint32 meadow, quint32 scree) {
         for (const QString &name : shapesPresent({"ground-grass-tall-" + v + ".gltf"}))
             grass.shapes.push_back({name, 1.0f});
     }
-    grass.density = 4.0f;
+    // Dense near the camera, thinned fast (keepShare), the ground's colour
+    // taking over with distance.
+    grass.density = 8.0f;
     grass.patchSize = 6.0f;
     grass.patchAmount = 0.4f;
     grass.scaleMin = 0.85f;
     grass.scaleMax = 1.15f;
     grass.slopeMax = 40.0f;
-    grass.fullDistance = 30.0f;
-    grass.endDistance = 80.0f;
-    grass.groundTint = 0.6f;
+    grass.fullDistance = 12.0f;
+    grass.endDistance = 70.0f;
+    grass.groundTint = 0.9f;
     grass.clearance = 2.5f;
     if (!grass.shapes.isEmpty())
         meadowCover.push_back(grass);
@@ -493,14 +534,15 @@ void coverLayers(quint32 meadow, quint32 scree) {
     for (const QString &v : {"a", "b", "c"})
         for (const QString &name : shapesPresent({"ground-daisy-" + v + ".gltf", "ground-buttercup-" + v + ".gltf"}))
             flowers.shapes.push_back({name, 1.0f});
-    flowers.density = 0.4f;
+    flowers.density = 0.6f;
     flowers.patchSize = 8.0f;
     flowers.patchAmount = 0.9f;
     flowers.scaleMin = 0.85f;
     flowers.scaleMax = 1.15f;
     flowers.slopeMax = 35.0f;
-    flowers.fullDistance = 20.0f;
-    flowers.endDistance = 60.0f;
+    flowers.fullDistance = 10.0f;
+    flowers.endDistance = 50.0f;
+    flowers.groundTint = 0.9f;
     flowers.clearance = 2.5f;
     flowers.seed = 1;
     if (!flowers.shapes.isEmpty())
@@ -521,9 +563,9 @@ void coverLayers(quint32 meadow, quint32 scree) {
     stones.tilt = 15.0f;
     stones.sink = 0.25f;
     stones.slopeMax = 50.0f;
-    stones.fullDistance = 40.0f;
-    stones.endDistance = 150.0f;
-    stones.groundTint = 0.4f;
+    stones.fullDistance = 25.0f;
+    stones.endDistance = 120.0f;
+    stones.groundTint = 0.5f;
     stones.clearance = 2.5f;
     stones.castShadows = true;
     if (!stones.shapes.isEmpty())

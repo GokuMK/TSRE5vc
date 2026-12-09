@@ -237,6 +237,10 @@ vec4 pbrShade() {
     vec4 base = textureEnabled != 0.0 ? texture(uSampler, pbrUv(0), textureLodBias) : shapeColor;
     base.rgb = toLinear(base.rgb);
     base *= pbrBaseColor * vColor;
+#ifdef TSRE_COVER
+    // Far ground cover takes on the ground's colour.
+    base.rgb = mix(base.rgb, toLinear(vCoverColor), vCoverGround.w);
+#endif
     if ((pbrAlphaCutoff >= 0.0 && base.a < pbrAlphaCutoff) || base.a >= pbrAlphaKeepBelow)
         discard;
     float alpha = pbrBlend != 0 ? base.a : 1.0;
@@ -288,6 +292,10 @@ vec4 pbrShade() {
     vec3 n = geometricNormal;
     if ((pbrTextures & 2) != 0)
         n = mappedNormal(n, pbrNormalMap, 2, pbrNormalScale);
+#ifdef TSRE_COVER
+    // ... and its shading: lit as the ground under it (either face).
+    n = normalize(mix(n, normalize(vCoverGround.xyz), vCoverGround.w));
+#endif
     vec3 v = normalize(cameraPosition - vWorldPosition);
     float nDotV = max(dot(n, v), 1e-4);
     // Dielectric reflectance from the index of refraction, tinted and

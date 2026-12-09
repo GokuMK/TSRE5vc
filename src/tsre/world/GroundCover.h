@@ -126,6 +126,19 @@ struct Ground {
 // carry it, as the terrain shader blends them.
 float materialWeight(const Ground &ground, quint32 material, float x, float z);
 
+// Thinning with distance (GroundCover.glsl's coverKeep and coverSize the
+// same): the share of a layer's clumps kept at a distance (m), all to its
+// full distance, then falling as the square of the distance, so a row of a
+// view's pixels across the ground holds about as many clumps as near, and
+// that times a straight fall to none at its end distance. A clump is kept
+// while its rank is below the share.
+float keepShare(const GroundCoverLayer &layer, float distance);
+// A kept clump's size (0 to 1): whole until the last quarter of the way to
+// the distance its rank is left out at (ShrinkSpan of that distance), then
+// shrinking to nothing there, so no clump pops.
+constexpr float ShrinkSpan = 0.25f;
+float clumpSize(const GroundCoverLayer &layer, float rank, float distance);
+
 // A cell's clumps of the given layers, in layer order (a layer's clumps in
 // grid order). Deterministic: the same ground and layers give the same
 // clumps, whatever else is resident.

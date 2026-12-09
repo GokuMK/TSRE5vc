@@ -71,7 +71,8 @@ void main() {
     // a rejected place out of the map.
     mat4 coverModel;
     mat3 coverRotation;
-    bool coverShown = coverPlace(coverModel, coverRotation);
+    vec4 coverShade;
+    bool coverShown = coverPlace(coverModel, coverRotation, coverShade);
     gl_Position = coverShown ? uShadowPMatrix * instanceModelView() * coverModel * uMSMatrix * renderVertex
                              : vec4(2.0, 2.0, 2.0, 1.0);
 #else
