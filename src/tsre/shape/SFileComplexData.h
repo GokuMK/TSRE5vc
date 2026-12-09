@@ -60,18 +60,22 @@ struct SFileComplex::Data {
         int material = 0;
         unsigned int uid = 0;
         std::vector<int> indices;
+        // Its first index in its mesh's buffer and how many (the buffers
+        // are indexed, task renderer 56).
         int offset = 0, count = 0;
-        // A PBR part's first vertex in its mesh's PBR buffer, else -1.
+        // A PBR part's first index in its mesh's PBR buffer, else -1.
         int pbrOffset = -1;
         unsigned int mode = 0x0004;
         // Sphere around the part's vertices, set when it is uploaded.
         float boundCenter[3] = {0.0f, 0.0f, 0.0f};
         float boundRadius = -1.0f;
     };
-    // A mesh's packed VNTA vertices, renderer-owned while this exists.
+    // A mesh's packed VNTA vertices and their indices, renderer-owned
+    // while this exists.
     struct Gpu {
         MeshHandle mesh;
         int bytes = 0;
+        RenderItem::IndexType indexType = RenderItem::INDEX_U16;
         Gpu() = default;
         Gpu(const Gpu &) = delete;
         Gpu &operator=(const Gpu &) = delete;

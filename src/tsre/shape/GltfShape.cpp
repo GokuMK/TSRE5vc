@@ -1959,8 +1959,12 @@ QVector<RenderItem *> &GltfShape::levelPackets(int level, int frame, bool checkT
             RenderItem* r = new RenderItem();
             r->msMatrix = nodeWorldMatrices[unit.nodeIndex];
             r->mesh.handle = prim->mesh;
-            r->mesh.first = 0;
-            r->mesh.count = prim->vertCount;
+            if (prim->indexed) {
+                Meshes::setIndexedRange(r->mesh, prim->indexType, 0, unsigned(prim->indexCount));
+            } else {
+                r->mesh.first = 0;
+                r->mesh.count = prim->vertCount;
+            }
             r->mesh.primitive = RenderItem::PRIMITIVE_TRIANGLES;
             // Skinned primitives carry joints and weights (task humans 02).
             r->mesh.layout = prim->skinned ? RenderItem::PBR_SKINNED : RenderItem::PBR;
@@ -2131,7 +2135,7 @@ void GltfShape::fillShapeHierarchyInfo(ShapeHierarchyInfo* info, unsigned int st
         part.matrixId = unit.nodeIndex;
         part.uid = (unsigned int)u;
         part.enabled = unit.enabled;
-        part.polyCount = prim->vertCount / 3;
+        part.polyCount = prim->drawCount() / 3;
         if (prim->material.hasTexture && prim->material.texId >= 0) {
             auto it = TexLib::mtex.find(prim->material.texId);
             Texture* t = (it == TexLib::mtex.end()) ? nullptr : it->second;
@@ -2701,6 +2705,9 @@ bool GltfShape::parseFile() {
     // mesh and primitive, until the levels say which to keep; where their
     // images are. Triangles only (readTriangles): positions, likewise.
     QHash<qint64, SkinnedSource::Primitive> keptSkinned;
+    // A source vertex's place among its primitive's vertices (-1 none
+    // yet), reset after each primitive.
+    std::vector<int> sourceSlots;
     QHash<qint64, std::vector<float>> keptPositions;
     auto imageOf = [&](int textureIndex) {
         SkinnedSource::Image image;
@@ -2799,13 +2806,37 @@ bool GltfShape::parseFile() {
             }
 
             const int vertexSourceCount = posView.count;
-            const int outVertCount = !indices.isEmpty() ? indices.size() : vertexSourceCount;
-            if (outVertCount <= 0) {
+            const int cornerCount = !indices.isEmpty() ? indices.size() : vertexSourceCount;
+            if (cornerCount <= 0) {
                 continue;
             }
-            if (outVertCount % 3 != 0) {
-                qDebug() << "glTF:" << pathid << "primitive vertex count not divisible by 3 (TRIANGLES):" << outVertCount;
+            if (cornerCount % 3 != 0) {
+                qDebug() << "glTF:" << pathid << "primitive vertex count not divisible by 3 (TRIANGLES):" << cornerCount;
             }
+            // Indexed (task renderer 56): each source vertex the primitive
+            // uses once, in the order first used (primitives may share an
+            // accessor), the indices into them; an index past the
+            // accessor's end one vertex of defaults, as it was read before.
+            std::vector<quint32> drawIndices;
+            std::vector<unsigned int> sourceOf;
+            if (!indices.isEmpty()) {
+                if (sourceSlots.size() < size_t(vertexSourceCount) + 1)
+                    sourceSlots.resize(size_t(vertexSourceCount) + 1, -1);
+                drawIndices.reserve(size_t(indices.size()));
+                for (unsigned int index : indices) {
+                    const size_t key = index < unsigned(vertexSourceCount) ? size_t(index) : size_t(vertexSourceCount);
+                    int &slot = sourceSlots[key];
+                    if (slot < 0) {
+                        slot = int(sourceOf.size());
+                        sourceOf.push_back(index);
+                    }
+                    drawIndices.push_back(quint32(slot));
+                }
+                for (unsigned int index : sourceOf)
+                    sourceSlots[index < unsigned(vertexSourceCount) ? size_t(index) : size_t(vertexSourceCount)] = -1;
+            }
+            const bool indexedDraw = !drawIndices.empty();
+            const int outVertCount = indexedDraw ? int(sourceOf.size()) : vertexSourceCount;
 
             // Material mapping
             MaterialRuntime mat;
@@ -3084,7 +3115,7 @@ bool GltfShape::parseFile() {
             std::vector<float> vertices(size_t(outVertCount) * stride);
             QVector<float> skinMargin(skinsOfMesh.size(), 0.0f);
             for (int outIndex = 0; outIndex < outVertCount; outIndex++) {
-                const unsigned int srcIndex = !indices.isEmpty() ? indices[outIndex] : unsigned(outIndex);
+                const unsigned int srcIndex = indexedDraw ? sourceOf[size_t(outIndex)] : unsigned(outIndex);
                 float *vertex = &vertices[size_t(outIndex) * stride];
                 // Position, normal, texture coordinates, alpha.
                 readVector(posView, srcIndex, 3, vertex);
@@ -3152,6 +3183,18 @@ bool GltfShape::parseFile() {
             MeshPrimitiveGpu* gpuPrim = new MeshPrimitiveGpu();
             gpuPrim->material = mat;
             gpuPrim->vertCount = outVertCount;
+            gpuPrim->indexed = indexedDraw;
+            gpuPrim->indexCount = int(drawIndices.size());
+            // The triangle list for readers wanting one (skinned sources).
+            auto expanded = [&]() {
+                if (!indexedDraw)
+                    return vertices;
+                std::vector<float> list(drawIndices.size() * size_t(stride));
+                for (size_t i = 0; i < drawIndices.size(); ++i)
+                    std::copy_n(vertices.begin() + size_t(drawIndices[i]) * stride, stride,
+                                list.begin() + i * size_t(stride));
+                return list;
+            };
             if (skinned) {
                 gpuPrim->skinned = true;
                 for (int k = 0; k < skinsOfMesh.size(); ++k)
@@ -3182,8 +3225,10 @@ bool GltfShape::parseFile() {
             // Triangles only (readTriangles): the positions, unskinned.
             if (cpuTriangles && !skinned) {
                 std::vector<float> &kept = keptPositions[qint64(mi) << 32 | qint64(mesh->primitives.size())];
-                for (int i = 0; i < outVertCount; ++i)
-                    kept.insert(kept.end(), vertices.begin() + size_t(i) * stride, vertices.begin() + size_t(i) * stride + 3);
+                for (int i = 0; i < cornerCount; ++i) {
+                    const size_t v = indexedDraw ? size_t(drawIndices[size_t(i)]) : size_t(i);
+                    kept.insert(kept.end(), vertices.begin() + v * stride, vertices.begin() + v * stride + 3);
+                }
             }
 
             // Emissive surfaces light their surroundings (task 21). A map
@@ -3195,6 +3240,10 @@ bool GltfShape::parseFile() {
                 surface.vertices = vertices.data();
                 surface.vertexCount = outVertCount;
                 surface.stride = stride;
+                if (indexedDraw) {
+                    surface.indices = drawIndices.data();
+                    surface.indexCount = int(drawIndices.size());
+                }
                 std::copy(srcMat.emissiveFactor, srcMat.emissiveFactor + 3, surface.emissive);
                 bool readable = true;
                 if (srcMat.emissiveTexture.index >= 0) {
@@ -3210,7 +3259,7 @@ bool GltfShape::parseFile() {
 
             if (skinned && keepSkinned) {
                 SkinnedSource::Primitive kept;
-                kept.vertices = vertices;
+                kept.vertices = expanded();
                 if (prim.material >= 0 && prim.material < model.materials.size()) {
                     const GltfMaterial &srcMat = model.materials[prim.material];
                     std::copy(srcMat.baseColorFactor, srcMat.baseColorFactor + 4, kept.baseColor);
@@ -3226,6 +3275,8 @@ bool GltfShape::parseFile() {
 
             MeshData meshData;
             meshData.layout = skinned ? RenderItem::PBR_SKINNED : RenderItem::PBR;
+            if (indexedDraw)
+                gpuPrim->indexType = Meshes::setIndices(meshData, drawIndices, size_t(outVertCount));
             meshData.vertices = std::move(vertices);
             gpuPrim->mesh = Meshes::create(std::move(meshData));
 

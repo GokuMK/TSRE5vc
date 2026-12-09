@@ -78,40 +78,60 @@ bool SFileComplex::initGL() {
                 count += p.indices.size();
             if (count > size_t(std::numeric_limits<int>::max() / 36))
                 return fail("Mesh buffer exceeds GL allocation range");
+            // Each source vertex once a part's alpha (task renderer 56), the
+            // parts' indices into them.
             std::vector<float> packed;
-            packed.reserve(count * 9);
+            packed.reserve(std::min(count, mesh.vertices.size() + 16) * 9);
+            std::vector<quint32> indices;
+            indices.reserve(count);
+            std::vector<float> alphas;
+            std::vector<int> unique;
             for (auto &part : mesh.parts) {
-                part.offset = packed.size() / 9;
+                part.offset = int(indices.size());
                 auto &mat = d->materials[part.material];
+                float alpha = mat.alpha == 1  ? 1
+                              : mat.alphaTest ? -0.51f
+                                              : -GLUU::get()->alphaTest;
+                size_t kind = 0;
+                while (kind < alphas.size() && alphas[kind] != alpha)
+                    ++kind;
+                if (kind == alphas.size()) {
+                    alphas.push_back(alpha);
+                    unique.resize(alphas.size() * mesh.vertices.size(), -1);
+                }
+                int *placeOf = unique.data() + kind * mesh.vertices.size();
                 // Preserve source indices; only the renderer cache reverses winding.
                 for (auto it = part.indices.rbegin(); it != part.indices.rend(); ++it) {
-                    auto &v = mesh.vertices[*it];
-                    auto p = d->points[v.point], n = d->normals[v.normal];
-                    QVector2D uv = v.uv >= 0 ? d->uvs[v.uv] : QVector2D();
-                    float alpha = mat.alpha == 1  ? 1
-                                  : mat.alphaTest ? -0.51f
-                                                  : -GLUU::get()->alphaTest;
-                    packed.insert(packed.end(), {p.x(), p.y(), p.z(), n.x(), n.y(), n.z(), uv.x(),
-                                                 uv.y(), alpha});
+                    int &slot = placeOf[*it];
+                    if (slot < 0) {
+                        auto &v = mesh.vertices[*it];
+                        auto p = d->points[v.point], n = d->normals[v.normal];
+                        QVector2D uv = v.uv >= 0 ? d->uvs[v.uv] : QVector2D();
+                        slot = int(packed.size() / 9);
+                        packed.insert(packed.end(), {p.x(), p.y(), p.z(), n.x(), n.y(), n.z(), uv.x(),
+                                                     uv.y(), alpha});
+                    }
+                    indices.push_back(quint32(slot));
                 }
                 // Bounds sphere of the part's positions, for view culling.
-                const size_t first = size_t(part.offset) * 9, last = packed.size();
+                const size_t first = size_t(part.offset), last = indices.size();
                 part.boundRadius = -1.0f;
                 if (last > first) {
-                    float low[3] = {packed[first], packed[first + 1], packed[first + 2]};
+                    const float *start = &packed[size_t(indices[first]) * 9];
+                    float low[3] = {start[0], start[1], start[2]};
                     float high[3] = {low[0], low[1], low[2]};
-                    for (size_t v = first; v < last; v += 9)
+                    for (size_t i = first; i < last; ++i)
                         for (int c = 0; c < 3; ++c) {
-                            low[c] = std::min(low[c], packed[v + c]);
-                            high[c] = std::max(high[c], packed[v + c]);
+                            low[c] = std::min(low[c], packed[size_t(indices[i]) * 9 + c]);
+                            high[c] = std::max(high[c], packed[size_t(indices[i]) * 9 + c]);
                         }
                     float radius = 0.0f;
                     for (int c = 0; c < 3; ++c)
                         part.boundCenter[c] = 0.5f * (low[c] + high[c]);
-                    for (size_t v = first; v < last; v += 9) {
+                    for (size_t i = first; i < last; ++i) {
                         float distance = 0.0f;
                         for (int c = 0; c < 3; ++c) {
-                            const float delta = packed[v + c] - part.boundCenter[c];
+                            const float delta = packed[size_t(indices[i]) * 9 + c] - part.boundCenter[c];
                             distance += delta * delta;
                         }
                         radius = std::max(radius, distance);
@@ -120,9 +140,10 @@ bool SFileComplex::initGL() {
                 }
             }
             auto gpu = std::make_unique<Data::Gpu>();
-            gpu->bytes = packed.size() * sizeof(float);
             MeshData data;
             data.layout = RenderItem::VNTA;
+            gpu->indexType = Meshes::setIndices(data, indices, packed.size() / 9);
+            gpu->bytes = int(packed.size() * sizeof(float)) + int(data.indices.size());
             data.vertices = std::move(packed);
             gpu->mesh = Meshes::create(std::move(data));
             mesh.gpu = std::move(gpu);
@@ -270,9 +291,8 @@ void SFileComplex::pushRenderItem(RenderQueue &queue, quint32 selection, unsigne
             item->setVertexAttributes(RenderItem::VNTA);
             item->mesh.handle = m.gpu->mesh;
             item->msMatrix = const_cast<float *>(matrices[mat.matrix].constData());
-            item->mesh.first = p.offset;
             const bool pbr = MstsMaterials::pbr(mat.pbr) && m.pbrGpu && p.pbrOffset >= 0;
-            item->mesh.count = p.count;
+            Meshes::setIndexedRange(item->mesh, m.gpu->indexType, unsigned(p.offset), unsigned(p.count));
             item->mesh.primitive = RenderItem::primitiveFromGl(p.mode);
             item->material.wireframe = false;
             MstsMaterials::applyLight(*item, MstsMaterials::lightMaterial(mat.light, d->selfLit));
@@ -299,7 +319,7 @@ void SFileComplex::pushRenderItem(RenderQueue &queue, quint32 selection, unsigne
             if (pbr) {
                 item->setVertexAttributes(RenderItem::PBR);
                 item->mesh.handle = m.pbrGpu->mesh;
-                item->mesh.first = p.pbrOffset;
+                Meshes::setIndexedRange(item->mesh, m.pbrGpu->indexType, unsigned(p.pbrOffset), unsigned(p.count));
                 auto imageId = [&](int image) { return image >= 0 ? d->images[image].id : -1; };
                 MstsMaterials::fill(*item, mat.factors, imageId(mat.ormImage), imageId(mat.normalImage), mat.pbr,
                                     mat.alphaTest);
@@ -358,28 +378,39 @@ void SFileComplex::buildPbrBuffer(size_t lod, size_t index) {
     std::vector<float> tangents;
     MstsMaterials::tangents(int(mesh.vertices.size()), source, triangles, tangents);
     const int stride = RenderItem::PBR;
-    std::vector<float> packed(count * stride, 0.0f);
-    size_t at = 0;
+    // Each source vertex once (task renderer 56), the parts' indices into
+    // them; a vertex that cannot be read stays zero.
+    std::vector<float> packed;
+    std::vector<quint32> indices;
+    indices.reserve(count);
+    std::vector<int> unique(mesh.vertices.size() + 1, -1);
     for (auto &part : mesh.parts) {
         if (!MstsMaterials::pbr(d->materials[part.material].pbr))
             continue;
-        part.pbrOffset = int(at);
+        part.pbrOffset = int(indices.size());
         // Reversed, as the VNTA buffer is.
-        for (auto it = part.indices.rbegin(); it != part.indices.rend(); ++it, ++at) {
-            float *vertex = &packed[at * stride];
-            if (!source(*it, vertex, vertex + 3, vertex + 6))
-                continue;
-            vertex[8] = 1.0f;
-            std::copy_n(&tangents[size_t(*it) * 4], 4, vertex + 9);
-            vertex[13] = vertex[6];
-            vertex[14] = vertex[7];
-            std::fill(vertex + 15, vertex + 19, 1.0f);
+        for (auto it = part.indices.rbegin(); it != part.indices.rend(); ++it) {
+            int &slot = unique[*it >= 0 && *it < int(mesh.vertices.size()) ? size_t(*it) : mesh.vertices.size()];
+            if (slot < 0) {
+                slot = int(packed.size() / stride);
+                packed.resize(packed.size() + stride, 0.0f);
+                float *vertex = &packed[size_t(slot) * stride];
+                if (source(*it, vertex, vertex + 3, vertex + 6)) {
+                    vertex[8] = 1.0f;
+                    std::copy_n(&tangents[size_t(*it) * 4], 4, vertex + 9);
+                    vertex[13] = vertex[6];
+                    vertex[14] = vertex[7];
+                    std::fill(vertex + 15, vertex + 19, 1.0f);
+                }
+            }
+            indices.push_back(quint32(slot));
         }
     }
     auto gpu = std::make_unique<Data::Gpu>();
-    gpu->bytes = int(packed.size() * sizeof(float));
     MeshData data;
     data.layout = RenderItem::PBR;
+    gpu->indexType = Meshes::setIndices(data, indices, packed.size() / stride);
+    gpu->bytes = int(packed.size() * sizeof(float)) + int(data.indices.size());
     data.vertices = std::move(packed);
     gpu->mesh = Meshes::create(std::move(data));
     mesh.pbrGpu = std::move(gpu);
@@ -421,8 +452,7 @@ void SFileComplex::pushPrimitiveHighlight(RenderQueue &queue, unsigned int id, c
             auto *item = new RenderItem();
             item->setVertexAttributes(RenderItem::VNTA);
             item->mesh.handle = m.gpu->mesh;
-            item->mesh.first = p.offset;
-            item->mesh.count = p.count;
+            Meshes::setIndexedRange(item->mesh, m.gpu->indexType, unsigned(p.offset), unsigned(p.count));
             item->mesh.primitive = RenderItem::primitiveFromGl(p.mode);
             item->msMatrix = queue.frameMatrix(matrices[mat.matrix].constData());
             item->material.lit = false;
