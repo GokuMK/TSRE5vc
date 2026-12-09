@@ -62,6 +62,11 @@ void frame(Route &route, const float *playerT, const float *playerW);
 // The cover pushed for the main view and its shadows (RENDER_DEFAULT only).
 // The camera's place and the point it looks at (metres in its tile).
 void push(RenderQueue &queue, const float *playerT, const float *playerW, const float *target);
+// The main view's vertical field of view (radians) and aspect, before the
+// gather. With TSRE_COVER_FRUSTUM=1 variant B leaves out the cells outside
+// a cone holding the main view's frustum (research, the Deck's numbers
+// 2026-12-09); otherwise only those wholly behind the camera.
+void setMainView(float verticalFov, float aspect);
 // Everything freed (the route left).
 void clear();
 
@@ -79,6 +84,11 @@ struct Report {
     double makeMs = 0.0;      // last frame
     double pushMs = 0.0;      // last frame
     quint64 madeTotal = 0;    // cells made so far
+    // Variant B with TSRE_COVER_STATS, last frame: its instances the vertex
+    // shader would keep, and those it rejects by the level's distance band
+    // or by the thinning (each clump's rank against the share kept at its
+    // own distance), counted on the CPU as the shader tests them.
+    qint64 kept = 0, outOfBand = 0, thinned = 0;
 };
 Report report();
 

@@ -607,9 +607,11 @@ void logStats(State &s) {
         qInfo().noquote() << QString("[ground cover] mode d: %1 draws, %2 places, %3 tiles, push %4 ms")
                              .arg(r.draws).arg(r.places).arg(s.tiles.size()).arg(r.pushMs, 0, 'f', 2);
     else if (switches().mode == Mode::Records)
-        qInfo().noquote() << QString("[ground cover] mode b: %1 cells, %2 clumps, %3 draws, %4 instances, made %5 (%6 ms), push %7 ms")
+        qInfo().noquote() << QString("[ground cover] mode b: %1 cells, %2 clumps, %3 draws, %4 instances, made %5 (%6 ms), push %7 ms; "
+                                     "the shader keeps %8, rejects %9 by band and %10 thinned")
                              .arg(r.cells).arg(r.clumps).arg(r.draws).arg(r.places).arg(r.made)
-                             .arg(r.makeMs, 0, 'f', 2).arg(r.pushMs, 0, 'f', 2);
+                             .arg(r.makeMs, 0, 'f', 2).arg(r.pushMs, 0, 'f', 2)
+                             .arg(r.kept).arg(r.outOfBand).arg(r.thinned);
     else if (switches().mode == Mode::Baked)
         qInfo().noquote() << QString("[ground cover] mode c: %1 draws, %2 places, %3 meshes (%4 MB), made %5 (%6 ms), push %7 ms")
                              .arg(r.draws).arg(r.places).arg(r.bakedMeshes).arg(r.bakedBytes / 1048576.0, 0, 'f', 1)
@@ -1535,6 +1537,9 @@ void uploadCell(State &s, Cell &cell) {
     RhiTextures::updateRegion(s.pool, 0, cell.slot * PoolRows, PoolWidth, rows, data);
 }
 
+// The main view's (setMainView): vertical field of view (radians), aspect.
+float mainViewFov = 0.0f, mainViewAspect = 1.0f;
+
 // Variant B's draws: per tile, layer, shape and level, the runs of the cells
 // in reach (each its first clumps by the share its nearest point keeps).
 void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float *playerW, const float *target) {
@@ -1542,6 +1547,25 @@ void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float
     // point's (no band test in the shader; coarser levels): to measure what
     // the shader's band rejection costs.
     static const bool cellLevel = qEnvironmentVariableIntValue("TSRE_COVER_CELL_LOD") == 1;
+    // TSRE_COVER_FRUSTUM=1: a cell drawn only within the main view, a cone
+    // round its direction as wide as its frustum's corners and a degree
+    // holding the cell's box (as world cells' far ones); otherwise every
+    // cell not wholly behind the camera. The Deck's B sent 4 to 5 times A's
+    // clumps (2026-12-09): this measures the frustum's share. The sun's
+    // maps lose the casters outside the view (short shadows of grass and
+    // stones at the view's edges).
+    static const bool frustum = qEnvironmentVariableIntValue("TSRE_COVER_FRUSTUM") == 1;
+    float look[3] = {target[0] - playerW[0], target[1] - playerW[1], target[2] - playerW[2]};
+    const float lookLength = std::sqrt(look[0] * look[0] + look[1] * look[1] + look[2] * look[2]);
+    const float coneHalf = mainViewFov > 0.0f
+            ? std::atan(std::tan(0.5f * mainViewFov) * std::sqrt(1.0f + mainViewAspect * mainViewAspect)) + 0.0175f
+            : 0.0f;
+    const bool cone = frustum && coneHalf > 0.0f && coneHalf < 1.55f && lookLength > 1e-4f;
+    const float cosHalf = std::cos(coneHalf), sinHalf = std::sin(coneHalf);
+    if (cone)
+        for (float &v : look)
+            v /= lookLength;
+    qint64 kept = 0, outOfBand = 0, thinned = 0;
     s.draws.clear();
     s.frameCount++;
     for (const LayerUse &use : s.layers)
@@ -1615,11 +1639,43 @@ void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float
                         const float centreX = left + 0.5f * CellSize - x, centreZ = top + 0.5f * CellSize - z;
                         if (facing && centreX * fx + centreZ * fz < -float(CellSize))
                             continue;
+                        if (cone) {
+                            // The cell's box: its square, its ground's heights
+                            // and the shape's height above them.
+                            const float top = cell->high + levels->height * layer.scaleMax;
+                            const float to[3] = {centreX, 0.5f * (cell->low + top) - playerW[1], centreZ};
+                            const float distance = std::sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+                            const float radius = 0.5f * std::sqrt(2.0f * float(CellSize * CellSize)
+                                                                  + (top - cell->low) * (top - cell->low));
+                            if (distance > radius) {
+                                const float sinOwn = radius / distance;
+                                const float cosOwn = std::sqrt(1.0f - sinOwn * sinOwn);
+                                const float cosTo = (to[0] * look[0] + to[1] * look[1] + to[2] * look[2]) / distance;
+                                if (cosTo < cosHalf * cosOwn - sinHalf * sinOwn)
+                                    continue;
+                            }
+                        }
                         const float nearest = std::max(cellNear, near);
                         const float keep = keepShare(layer, nearest);
                         const int count = std::min(run->second, int(std::ceil(run->second * std::max(0.0f, keep))));
                         if (count > 0)
                             runs.push_back({cell->slot * SlotClumps + run->first, count, cell});
+                        // What the vertex shader will do with each instance
+                        // (GroundCover.glsl, TSRE_COVER_RECORDS): its band,
+                        // then its rank against its own distance's share.
+                        if (switches().stats)
+                            for (int k = 0; k < count; ++k) {
+                                const Clump &clump = cell->clumps[size_t(run->first + k)];
+                                const float distance = std::hypot(clump.position[0] - x, clump.position[2] - z);
+                                const float bandNear = cellLevel ? 0.0f : near;
+                                const float bandFar = cellLevel ? layer.endDistance : far;
+                                if (distance < bandNear || distance >= bandFar)
+                                    outOfBand++;
+                                else if (clump.rank >= keepShare(layer, distance))
+                                    thinned++;
+                                else
+                                    kept++;
+                            }
                     }
                     for (size_t firstRun = 0; firstRun < runs.size(); firstRun += CoverDraw::MaxCells) {
                         const size_t count = std::min(runs.size() - firstRun, size_t(CoverDraw::MaxCells));
@@ -1679,12 +1735,20 @@ void pushRecords(State &s, RenderQueue &queue, const float *playerT, const float
     queue.setCellBaked(false);
     s.report.draws = stats.draws;
     s.report.places = stats.places;
+    s.report.kept = kept;
+    s.report.outOfBand = outOfBand;
+    s.report.thinned = thinned;
 }
 
 } // namespace
 
 Mode mode() {
     return switches().mode;
+}
+
+void setMainView(float verticalFov, float aspect) {
+    mainViewFov = verticalFov;
+    mainViewAspect = aspect > 0.0f ? aspect : 1.0f;
 }
 
 void frame(Route &route, const float *playerT, const float *playerW) {

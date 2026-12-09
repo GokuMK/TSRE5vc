@@ -429,6 +429,47 @@ Run unchanged, the kit's script needed from outside on that machine
 render 3200 x 1800), Qt's folders on `PATH` and its plugin paths (the build
 folder holds no DLLs), and the `-Set` values above.
 
+### Why B sends so much: checks on the Deck (2026-12-09)
+
+The user: "Anything we can check to make those optimisation proposals more
+solid?" On the same machine and settings, the kit's meadow edge and scree
+near (`gc-two-720.json`, `-360.json`, `gc-five-720.json` and `gc-ab.ps1` in
+`C:\dev\tools\tsre-capture\perf` there), two runs a variant at 1280 x 720,
+one at 640 x 360. The main view's GPU pass, ms (meadow edge, scree near):
+
+| | Pass | B's instances |
+|---|---|---|
+| B | 58.2-58.5, 49.4-49.6 | 55,327, 50,788 |
+| B, cells within the view (`TSRE_COVER_FRUSTUM=1`) | 58.2, 48.5 (the first runs 80.7 and 68.2, outliers) | 53,284, 48,484 |
+| B, one level a cell (`TSRE_COVER_CELL_LOD=1`) | 49.8-50.2, 41.5-42.8 | 36,835, 31,921 |
+| B at 640 x 360 | 48.7, 42.3 | the same |
+| A (its clumps submitted) | 12.9, 8.7 | 11,453, 12,615 |
+| A at 640 x 360 | 7.4, 5.4 | the same |
+
+- **Not the frustum**: `TSRE_COVER_FRUSTUM=1` (built for this, off by
+  default; `GroundCover::setMainView`, the widget's field of view and aspect,
+  a cone holding the frustum as world cells' far ones) leaves out 4 % of
+  the instances and none of the time: within the cover's 70 to 120 m a 32 m
+  cell in front nearly always meets the view.
+- **Per instance, not per pixel**: a quarter of the pixels takes about 15 %
+  off B's pass (58 → 49, 50 → 42), about 1 us an instance either way.
+- **The shader's rejections**: B's stats now count what its vertex shader
+  will do with each instance (`TSRE_COVER_STATS`: "the shader keeps N,
+  rejects M by band and T thinned", the shader's band and rank tests on the
+  CPU). At the five places it keeps 19.5 to 24.6 % (10,807 to 12,211), about
+  A's clumps submitted; 48 to 59 % lie outside the level's band (each
+  level's draw carries the cell's whole run) and 19 to 28 % are thinned (a
+  cell sends its nearest point's share). One level a cell moves the waste to
+  the thinning (61 to 69 %; band 0.5 to 1.8 %), the same clumps kept.
+
+So B draws A's clumps and runs the vertex shader for four to five times as
+many: an instance rejected in the shader still runs it for every vertex of
+its mesh. The way on holds: the GPU given only the kept clumps, each at its
+own level, the band and thinning tested before (CPU on a worker, or a
+compute pass into compact lists). Estimated, not measured: near A's GPU
+cost (A about 0.6 us a clump, B 1 us an instance kept or not), without A's
+5 to 6 ms of queue work.
+
 ## Steps
 
 - [x] 1. Test scene and base (layers, placement, stats).
