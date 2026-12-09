@@ -83,14 +83,20 @@ bool write(const QString &p, const QByteArray &b) {
 // overhead and shared textures are excluded. This is not a peak-memory counter.
 // The whole uploaded vertex buffer of a renderer-owned mesh; ok is false
 // when the mesh has nothing uploaded or cannot be read.
-QByteArray meshBufferBytes(MeshHandle handle, bool *ok = nullptr) {
+// A mesh's vertex buffer, or with indices its index buffer (none: empty, read).
+QByteArray meshBufferBytes(MeshHandle handle, bool *ok = nullptr, bool indices = false) {
     QByteArray bytes;
     bool read = false;
     QOpenGLContext *context = QOpenGLContext::currentContext();
     Meshes::Buffers buffers;
     if (context && Meshes::prepare(handle, context->functions(), buffers)) {
         QOpenGLExtraFunctions *e = context->extraFunctions();
-        e->glBindBuffer(GL_COPY_READ_BUFFER, buffers.vertexBuffer);
+        if (indices && buffers.indexBuffer == 0) {
+            if (ok)
+                *ok = true;
+            return bytes;
+        }
+        e->glBindBuffer(GL_COPY_READ_BUFFER, indices ? buffers.indexBuffer : buffers.vertexBuffer);
         GLint size = 0;
         e->glGetBufferParameteriv(GL_COPY_READ_BUFFER, GL_BUFFER_SIZE, &size);
         read = size == 0;
@@ -146,8 +152,10 @@ QJsonObject legacyStorage(SFileLegacy &shape) {
     auto *f = QOpenGLContext::currentContext()->functions();
     GLint previousBuffer = 0;
     f->glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previousBuffer);
-    quint64 gpu = 0, expectedGpu = 0;
-    bool queried = true;
+    // Indexed (task renderer 56): each vertex once a part's alpha, an index
+    // a corner; as triangle lists the corners would take 36 bytes each.
+    quint64 gpu = 0, vertexBytes = 0, indexBytes = 0, expectedIndices = 0, listBytes = 0;
+    bool queried = true, layoutValid = true;
     for (int l = 0; l < shape.iloscd; ++l) {
         auto &level = shape.distancelevel[l];
         cpu += arrayBytes(level.ilosch + 1, sizeof(int));
@@ -158,22 +166,33 @@ QJsonObject legacyStorage(SFileLegacy &shape) {
             // Allocation uses the source primitive count, which includes state
             // changes. Only the number of populated triangle parts survives.
             cpu += arrayBytes(mesh.iloscc + 1, sizeof(SFileLegacy::czes));
+            quint64 corners = 0;
             for (int p = 0; p < mesh.iloscc; ++p)
-                expectedGpu += arrayBytes(mesh.czesci[p].iloscv, 9 * sizeof(GLfloat));
-            bool read = false;
+                corners += quint64(std::max(0, mesh.czesci[p].iloscv));
+            bool read = false, readIndices = false;
             const QByteArray bytes = meshBufferBytes(mesh.mesh, &read);
-            if (!read) {
+            const QByteArray indices = meshBufferBytes(mesh.mesh, &readIndices, true);
+            if (!read || !readIndices) {
                 queried = false;
                 continue;
             }
-            gpu += quint64(bytes.size());
+            const quint64 indexSize = mesh.indexType == RenderItem::INDEX_U32 ? 4 : 2;
+            listBytes += corners * 9 * sizeof(GLfloat);
+            expectedIndices += corners * indexSize;
+            vertexBytes += quint64(bytes.size());
+            indexBytes += quint64(indices.size());
+            layoutValid = layoutValid && quint64(bytes.size()) % (9 * sizeof(GLfloat)) == 0
+                    && quint64(bytes.size()) <= corners * 9 * sizeof(GLfloat) && (corners == 0 || !bytes.isEmpty());
+            gpu += quint64(bytes.size()) + quint64(indices.size());
         }
     }
     f->glBindBuffer(GL_ARRAY_BUFFER, GLuint(previousBuffer));
     return {{"legacy_retained_cpu_estimate_bytes", double(cpu)},
             {"legacy_animation_estimate_bytes", double(animation)},
             {"legacy_gpu_bytes", queried ? QJsonValue(double(gpu)) : QJsonValue()},
-            {"legacy_gpu_size_valid", queried && gpu == expectedGpu}};
+            {"legacy_gpu_vertex_bytes", queried ? QJsonValue(double(vertexBytes)) : QJsonValue()},
+            {"legacy_gpu_list_bytes", double(listBytes)},
+            {"legacy_gpu_size_valid", queried && layoutValid && indexBytes == expectedIndices}};
 }
 // Records submissions instead of drawing them: a second RenderQueue
 // implementation that keeps producers independent of the GL renderer.
