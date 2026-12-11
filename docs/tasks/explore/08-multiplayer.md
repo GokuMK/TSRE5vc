@@ -399,4 +399,5 @@ list but question of the cost to ask every server on the list."
   the run's activity in the route as the run is shown, and none once it
   is gone. Shown live (`~/explore-08/live/run3.sh`, the outside views 2 and
   3 of ana's driven train): main's build an empty track
-  (`out3-before`), the fix the railcar (`out3-after`).
+  (`out3-before`), the fix the railcar (`out3-after`). Merged into main
+  ee869476 (2026-12-11, the user's go after the full check).
