@@ -27,6 +27,7 @@
 #include <tsre/tdb/TDB.h>
 #include <tsre/tdb/TRitem.h>
 #include <tsre/trains/Activity.h>
+#include <tsre/world/Route.h>
 
 #include <RmlUi/Core.h>
 #include <QDebug>
@@ -490,6 +491,17 @@ struct Multiplayer::Data {
         Sim::SimulationController *simulation = Sim::SimulationController::instance();
         hasRun = phase == Phase::In && simulation->exists() && !simulation->controlsRun();
         mHasRun = hasRun;
+        // The server's run's trains drawn (the user's report, 2026-12-11:
+        // none were, their sounds played): the route draws the trains of
+        // the activity chosen in it (Route::currentActivity), as the
+        // editor's client chooses a server's run in its Activity Tools
+        // (showServerRun); none once the run is gone (else its trains
+        // would stand at their starts).
+        if (phase == Phase::In && Game::currentRoute != nullptr) {
+            Activity *shown = hasRun ? simulation->activity() : nullptr;
+            if (Game::currentRoute->getCurrentActivity() != shown)
+                Game::currentRoute->activitySelected(shown);
+        }
         // Its trains once a frame places them (their order: those on the
         // track first).
         const std::shared_ptr<const Sim::SimulationFrame> placed = hasRun ? simulation->frame() : nullptr;

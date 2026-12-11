@@ -385,3 +385,18 @@ list but question of the cost to ask every server on the list."
   later. After the reconnect the new server refused two leftovers of the
   old run (ana's Leave of her train, bea's character's last pose): in the
   logs only. Not tried: the server switching to another route.
+
+### Fixed after the merge (2026-12-11)
+- **The server's trains not drawn** (the user's report: in server-client
+  mode the trains were not visible, all else worked, their sounds
+  played). The route draws the trains of the activity chosen in it
+  (`Route::currentActivity`); the editor's client chooses a server's run
+  in its Activity Tools (`showServerRun`), the capture harness chooses it
+  itself (`RendererParityTestSuite`), and the Multiplayer window never
+  did: the trains ran and were heard, and were not drawn. The live checks
+  missed it: the harness's pictures had trains (it chose the activity), and
+  no explore picture had a train in view. Now the Multiplayer model chooses
+  the run's activity in the route as the run is shown, and none once it
+  is gone. Shown live (`~/explore-08/live/run3.sh`, the outside views 2 and
+  3 of ana's driven train): main's build an empty track
+  (`out3-before`), the fix the railcar (`out3-after`).
