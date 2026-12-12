@@ -184,6 +184,33 @@ staging layer and its pass) and 0.08 ms of the CPU (its pass). Faces drawn
 for the cubes: 2 a frame for 1.5 s after a change (12 cubes in 36 frames),
 nothing in between.
 
+**A spot's map against a cube, one lamp** (2026-12-12, after the merge;
+the user: "how much more expensive memory / gen time is it?"). Task 46's
+lattice pole camera at Zawiercie by night, `BKDSlupbetOUS400380V-33mP`
+(a spot down, 8.12 m, 150 cd, 40 m, cone 40/75) 6.5 m away, as it is and
+with its `.sd` a point with `Scene` (a game root of links,
+`overlay-root.ps1`; `lamps57/zaw-lamp-twin*.json`); High, the user's
+window, alternated runs:
+
+| | Spot map (1024, fine) | Cube (six faces of 512) |
+|---|---|---|
+| Memory | 2 MB (fine), 0.5 MB (coarse) | 3 MB |
+| Drawn again each frame (`TSRE_LAMP_REDRAW_NEAREST` 1, 2) | 0.74 to 0.77 ms GPU, 0.9 ms CPU, 80 draws | 0.38 to 0.47 ms GPU, 2.8 to 3.6 ms CPU, 247 draws |
+| A person standing 10 m off (walked from the camera) | 1 tile: about 0.07 ms GPU, 0.32 to 0.50 ms CPU | 1 face: about 0.06 ms GPU, 0.36 to 0.41 ms CPU |
+
+The cube costs less of the GPU (its upper faces see sky) and three to four
+times the CPU (six passes, the casters culled and recorded for each);
+with a single mover both cost the same (a pass's fixed cost). On flat
+ground under this lamp a texel is 5.9 cm everywhere in the spot's 150
+degree map (a map facing down spreads its texels evenly over the ground),
+3.2 cm in the cube's face down (to about 8 m from the foot), coarser in
+its side faces beyond: as fine as the spot's at about 11 m (54 degrees),
+44 cm at the cone's edge. Images (fixed exposure, Lamps by day: Full
+strength): the shadows where both light the same; the point lights on past
+the spot's cone (the garages' fronts, the tree, the farther roofs), with
+its shadows there; with auto exposure the point's view 0.28 EV darker (more
+of it lit), the ground under the lamp so about 18 % darker.
+
 **Memory** (six layers a cube or a tile, 16-bit): at 512 (High) 3 MB each:
 24 cubes 72 MB and 8 tiles 24 MB, the lamp shadows 284 MB in all against
 188 MB without; at 256 (Low, Medium) 0.75 MB each: Medium's 12 cubes and 8

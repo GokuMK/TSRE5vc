@@ -6079,6 +6079,14 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
         entry->drawn[set] = false;
         maps.owners[size_t(layer)] = keys[k];
     }
+    // TSRE_LAMP_REDRAW_NEAREST (to measure, task 57): 1, the nearest spot's
+    // map drawn again each frame; 2, the nearest world point's cube (with
+    // TSRE_LAMP_CUBE_FACES_PER_FRAME=6 all six faces a frame).
+    static const int redrawNearest = setting("TSRE_LAMP_REDRAW_NEAREST", 0);
+    if (redrawNearest == 1 && !keys.empty()) {
+        auto nearest = lampShadows.find(keys[0]);
+        nearest->stale[0] = nearest->stale[1] = true;
+    }
     // The maps due: not drawn, stale, or drawn while casters near them were
     // loading that have come since.
     int wanted = 0, ready = 0, drawn = 0, casters = 0, stale = 0, carsDrawn = 0;
@@ -6263,6 +6271,8 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
             // Casters that were loading when it was drawn have come.
             const LightGrid::Light &lamp = worldCubes[c].first;
             if (entry.cubeDrawn && entry.cubeIncomplete && lampShapesWaiting(lamp.position, lamp.range) == 0)
+                entry.cubeStale = true;
+            if (redrawNearest == 2 && c == 0 && entry.cubeDrawn && entry.cubeFaces == 0)
                 entry.cubeStale = true;
             if (!entry.cubeDrawn || entry.cubeStale || entry.cubeFaces != 0)
                 due.push_back(c);
