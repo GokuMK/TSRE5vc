@@ -455,6 +455,25 @@ Merged into main 2026-10-28; these after it (the user):
   once the glass is bright enough. Per material (the base texture's line),
   so a building's lit windows keep their strength while its lamps glow
   harder.
+- The materials window's texture slots invite a mix-up (a tester's
+  platform, 2026-12-12: "heavy grain/moire in shadows" after adding normal
+  maps in the Shape Viewer). Its `tex_idxs ( 2 2 4 )` put the normal map in
+  Texture 2, read as the ORM: its red (about 0.5, noisy) as occlusion, so
+  grain only in shade, where the sky's light is all there is; its green as
+  roughness; no normal mapping. With `( 3 2 -1 4 )` the shade under
+  Zawiercie's canopy had half the fine detail and was 15 % lighter, as
+  without a normal map. The window writes what its fields hold (an empty Texture 2
+  is -1, kept on reopening); its rows say only "Texture 1/2/3", and their
+  roles show only once a PBR shader is chosen. To do:
+  1. The rows named by role: Base colour, ORM, Normal map.
+  2. A warning when Texture 2 looks like a normal map (its name, or texels
+     about 128,128,255). It could also warn of DirectX maps (green down;
+     TSRE wants OpenGL): the tester's were, as their red's change down the
+     image matches their green's across it.
+  3. The `shape-materials` suite to cover an empty Texture 2 with a normal
+     map (`( 3 b -1 n )`, and the empty slot kept on reopening); it covers
+     three filled slots only.
+  1 and 2 change UI texts and translations.
 
 ### Occlusion (the user's question, 2026-10-27)
 
