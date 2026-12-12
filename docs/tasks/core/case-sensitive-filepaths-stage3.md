@@ -176,7 +176,7 @@ analysis starts.
 
 All edited sources receive exact-byte backups and staged replacements before
 content mutation. A second full preflight scan detects changes during preparation.
-This adds scan cost; large-installation performance still needs evaluation.
+This adds scan cost; see "Large installation" under Validation for measured times.
 Replacement bytes and rename-source hashes are checked again before each action.
 
 `journal.json` contains immutable actions and original metadata. `events.jsonl`
@@ -283,3 +283,52 @@ files present. Rollback restored every original copied path, byte hash, file
 permission, and millisecond modification time. The original installation was not
 modified. This verifies conversion/preservation; it is not an interactive editor
 rendering test.
+
+### Large installation: trainsim on Linux (2026-12-12)
+
+A Linux copy of a full MSTS/Open Rails installation (`~/ORTS/trainsim`, 250,642
+files, 43 routes, 5.57 million references; btrfs; Ryzen 9 3900X, 31 GB RAM with
+31 GB zram swap) was converted twice.
+
+**First pass, main's build:** 19 minutes of bootstrap, scans and staging, then
+78,970 steps took **2 h 13 min** to apply, then 19 minutes of verification.
+Steps in small folders ran at about 25 per second, but in `GLOBAL/SHAPES`
+(34,052 entries) and `GLOBAL/SHAPES/DB` (17,678) at 2–4 per second. Stack
+samples were all in `exact()`. It listed and sorted every folder on the path
+with `QDir::entryList`, three times per move: 45–68 ms per call in those two
+folders. The result was partial: 184 case mismatches, 640 proposed operations
+and 9 blocked renames were left, with no writer errors.
+
+**`exactPath`:** one or two lookups now replace the listing.
+- Linux: `lstat` of the name, plus `lstat` of the name with its ASCII letters'
+  case swapped. If that twin is absent, the folder is case-sensitive.
+- Windows: `FindFirstFileExW` returns the stored name.
+- Fallback: the unsorted listing still decides for non-ASCII names, wildcards,
+  paths of `MAX_PATH` or more, case-insensitive mounts, folders holding both
+  spellings, and other systems.
+
+On the converted copy's folders, the old and new checks gave the same answer
+for all 722 names (existing, case-swapped and missing). The new check took
+0.006–0.18 ms per call instead of 45–68 ms. The rest of a step is about 20 ms
+(hash, flushed journal, rename), so a first pass would apply in roughly half an
+hour. That figure is estimated, not measured.
+
+**Second pass, with the fix:** 4 minutes to scan, 4 minutes for the preflight
+scan, 5 minutes to stage. Its 29 steps applied within one second, then
+verification took 20 minutes. Case mismatches went from 184 to 135, proposed
+operations from 640 to 625 and blocked renames from 9 to 1, with no writer
+errors.
+
+**Open items:**
+- **Verification memory:** verification peaked at 42 GB (12.7 GB resident,
+  29.6 GB in zram), so a root this size needs more memory than RAM.
+- **Crash after verification:** after the first pass wrote `result.json` and
+  before the Markdown report, the process aborted with glibc's "corrupted
+  double-linked list". The core dump was truncated, so there is no backtrace.
+  The second pass was interrupted at the same stage, still inside `executeImpl`
+  with its memory being released, so whether the crash repeats is unknown.
+- **Parent folder writability:** preflight checks that edited files are
+  writable, but not their parent folders. A copy whose read-only folders came
+  from Windows attributes failed at staging, 50 minutes in, and rolled back.
+- **Standalone tests:** the standalone `tests/contentCase` project does not
+  find `miniz`. Build `tsre_content_case_tests` through the main project.

@@ -27,6 +27,7 @@
 #include <unistd.h>
 #include <cerrno>
 #ifdef Q_OS_LINUX
+#include <sys/stat.h>
 #include <fcntl.h>
 #include <sys/syscall.h>
 #include <linux/fs.h>
@@ -66,19 +67,82 @@ QString fileHash(const QString &path, QString &error) {
     }
     return QString::fromLatin1(h.result().toHex());
 }
-bool exact(const QString &root, const QString &name) {
+bool listedEntry(const QString &dir, const QString &part) {
+    return QDir(dir)
+        .entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
+                   QDir::Unsorted)
+        .contains(part);
+}
+// Whether dir holds an entry spelled exactly part. Listing dir answers that
+// everywhere, but it reads (and used to sort) the whole folder on every call:
+// three calls a move step made each step in GLOBAL/SHAPES (34,000 entries) cost
+// about a third of a second. One or two lookups answer instead; whenever they
+// cannot prove the spelling, the listing decides.
+bool exactEntry(const QString &dir, const QString &part) {
+    if (part.isEmpty() || part == "." || part == "..")
+        return false;
+#ifdef Q_OS_WIN
+    // FindFirstFileEx reports the stored name of the one entry matching part
+    // (also when part is its 8.3 short name, which then differs). Wildcards and
+    // paths that may exceed MAX_PATH are left to the listing.
+    const QString full = QDir::toNativeSeparators(dir + '/' + part);
+    if (part.contains('*') || part.contains('?') || full.size() >= MAX_PATH)
+        return listedEntry(dir, part);
+    const std::wstring path = full.toStdWString();
+    WIN32_FIND_DATAW data;
+    const HANDLE h =
+        FindFirstFileExW(path.c_str(), FindExInfoBasic, &data, FindExSearchNameMatch, nullptr, 0);
+    if (h == INVALID_HANDLE_VALUE) {
+        const DWORD e = GetLastError();
+        return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? false
+                                                                      : listedEntry(dir, part);
+    }
+    FindClose(h);
+    return QString::fromWCharArray(data.cFileName) == part;
+#elif defined(Q_OS_LINUX)
+    // In a case-sensitive folder lstat finds only this spelling. That is proven
+    // when the name with its ASCII letters' case swapped is absent; a
+    // case-insensitive mount (CIFS, casefold) or both spellings present go to
+    // the listing. Non-ASCII names do too: a filesystem may match another
+    // Unicode normalization of them.
+    if (std::any_of(part.cbegin(), part.cend(), [](QChar c) { return c.unicode() >= 0x80; }))
+        return listedEntry(dir, part);
+    struct stat st;
+    if (lstat(QFile::encodeName(dir + '/' + part).constData(), &st) != 0)
+        return errno == ENOENT || errno == ENOTDIR ? false : listedEntry(dir, part);
+    QString swapped = part;
+    for (QChar &c : swapped) {
+        const char16_t u = c.unicode();
+        if (u >= 'a' && u <= 'z')
+            c = QChar(char16_t(u - 'a' + 'A'));
+        else if (u >= 'A' && u <= 'Z')
+            c = QChar(char16_t(u - 'A' + 'a'));
+    }
+    if (swapped == part)
+        return true; // no letters: no other spelling can match
+    if (lstat(QFile::encodeName(dir + '/' + swapped).constData(), &st) != 0 && errno == ENOENT)
+        return true;
+    return listedEntry(dir, part);
+#else
+    return listedEntry(dir, part);
+#endif
+}
+} // namespace
+// True when every component of the relative name exists under root with
+// exactly this spelling, on case-sensitive and case-insensitive filesystems.
+bool exactPath(const QString &root, const QString &name) {
     if (!relative(name))
         return false;
     QString path = root;
     for (const auto &part : name.split('/')) {
-        if (!QDir(path)
-                 .entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)
-                 .contains(part))
+        if (!exactEntry(path, part))
             return false;
         path += '/' + part;
     }
     return true;
 }
+namespace {
+bool exact(const QString &root, const QString &name) { return exactPath(root, name); }
 bool safe(const QString &root, const QString &name, QString &error) {
     if (!relative(name)) {
         error = "Unsafe transaction path: " + name;
