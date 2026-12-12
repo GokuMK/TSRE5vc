@@ -590,6 +590,7 @@ activity starts at 04:00, summer dawn: captures run on to the next day's
     cached while it stands); `Own` the car's frame, holding that car
     alone: a spot one map, a point a cube. A point with `Scene` on a car
     stays unshadowed (a cube redrawn each frame), told in the log.
+    (Since task 57, 2026-12-12: taken as `Own`; no such log line found.)
   - ENG lights' own lamps (ENG cones, MaSzyna lamp cones) keep the
     world's frame. An ENG binding says what switches a light, not what
     shadows it (an interior lamp has to be bound to be switched today).
