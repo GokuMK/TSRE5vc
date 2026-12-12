@@ -1311,6 +1311,15 @@ private:
         // slot's lamp.
         int cubeBase = 0;
         std::vector<quint64> cubeOwners;
+        // The world point lamps' cube tiles (task 57): CubeFaces layers a
+        // tile from cubeTileBase on (after the tiles), each a lamp's whose
+        // cube reaches a moving car or a person: its cube's faces copied in,
+        // the movers drawn over the faces seeing them. Kept from frame to
+        // frame: a face copied again only when it held movers or its cube
+        // was drawn again.
+        int cubeTileBase = 0;
+        std::vector<Attachments> cubeTileTargets;
+        std::vector<quint64> cubeTileOwners;
         QRhiTexture *staging = nullptr;
     };
     static constexpr int LampShadowSets = 2;
@@ -1347,6 +1356,22 @@ private:
         bool cubeStale = false;
         quint64 cubeDrawnFrame = 0;
         quint64 cubeWanted = 0;
+        // A world point lamp's cube (task 57; cube, not car): the faces of
+        // the drawing under way (a bit a face, drawn over frames), and
+        // casters in its reach loading when one was drawn (drawn again once
+        // they have come).
+        int cubeFaces = 0;
+        bool cubeIncomplete = false;
+        // Its cube tile (task 57): the tile (-1 none), the frame it was last
+        // drawn, the faces holding movers there (copied again next time),
+        // the cube's drawing it was copied from (cubeVersion: one more a face
+        // drawn), and the standing cars its cube holds (no boxes for them).
+        int cubeTile = -1;
+        quint64 cubeTileFrame = 0;
+        int cubeTileFaces = 0;
+        quint64 cubeVersion = 0;
+        quint64 cubeTileVersion = 0;
+        std::vector<const void *> cubeCars;
         // The standing cars drawn into its map of each set: their boxes are
         // left out of its light (the map shadows them).
         std::vector<const void *> cars[LampShadowSets];
@@ -1385,7 +1410,8 @@ private:
     // the shadow fading out over the last fifth (LocalLightShadowFar in
     // LocalLights.glsl, the same). Bounds a map's casters and its texels.
     static constexpr float LampShadowFar = 100.0f;
-    bool createLampShadowSet(int set, int layers, int tiles, int size, QRhiTexture::Format format, int cubes = 0);
+    bool createLampShadowSet(int set, int layers, int tiles, int size, QRhiTexture::Format format, int cubes = 0,
+                             int cubeTiles = 0);
     static constexpr int CubeFaces = 6;
     // A car's own point lamp's cube (task 46 C): its frame (submission
     // space to the cube's: the car's axes, the lamp at the origin; near and
@@ -1429,9 +1455,12 @@ private:
     // static consist's: the world's cached maps hold it) keeps a map in the
     // car's frame: drawn once with the car alone, moved with it, drawn
     // again only when the car draws something else (its cab shown, a door
-    // come to rest, a cab control at rest elsewhere). Spots for now (points
-    // to take cubes). The index of the car's first box, -1 for any other
-    // light (Scene: the world's frame; None: no map).
+    // come to rest, a cab control at rest elsewhere); a point a cube. A
+    // point with Scene on such a car is taken as Own (task 57, the user
+    // 2026-12-12: a better fallback than none; the world around it would
+    // need its cube drawn each frame). The index of the car's first box, -1
+    // for any other light (a spot with Scene: the world's frame; None: no
+    // map).
     // TSRE_CAR_LAMP_SHADOWS=0: none, as before.
     QHash<const void *, int> carBoxIndex() const;
     int carLamp(const LightGrid::Light &light, const QHash<const void *, int> &boxes) const;
@@ -1451,6 +1480,9 @@ private:
     // The unit cube the boxes are drawn with (made once).
     RenderItem *lampBox();
     void prepareLampTiles(const std::vector<quint64> &keys, const std::vector<LightGrid::Light> &lamps);
+    // The world point lamps' cube tiles (task 57): cubes, this frame's
+    // world cubes (the nearest first) with their keys; set, the cubes' set.
+    void prepareCubeTiles(const std::vector<std::pair<LightGrid::Light, quint64>> &cubes, int set);
     // The passes' GPU times (TSRE_GPU_PASS_TIMES=1, RhiPassTimes), made on
     // first use; and what the log calls a target.
     std::unique_ptr<RhiPassTimes> passTimes;

@@ -114,13 +114,24 @@ With **Lamp shadows** on (the QRhi renderer), a lamp's light stops at
 what stands in its way. `Shadows` says what that is:
 
 - `Scene` (a spot's default): everything around the lamp. A street lamp,
-  a platform's lamps, a locomotive's headlight.
+  a platform's lamps, a locomotive's headlight. A point light on a world
+  object shadows all round (six maps, a cube), the trains and people
+  passing it too. On a train car a point with `Scene` is taken as `Own`
+  (the world around a moving car would need its six maps drawn again each
+  frame).
 - `Own`: the lamp's own object alone. On a train car its shadow map moves
   with the car: the car's walls, seats and desk shadow the lamp, and its
   light leaves only through the windows and doors. For cab and saloon
   lamps. A point light shadows all round (six maps, a cube), a spot
   within its cone. On a world object it is as `Scene`.
 - `None` (a point's default): nothing; the light passes through walls.
+
+A point's shadows cost more than a spot's: six maps to draw, and with a
+train or people near it, up to six to draw again each frame (a platform of
+12 point lamps with people on it: about 1 ms of the GPU and 1.5 ms of the
+CPU more than the same lamps as spots, on a Steam Deck). Give `Shadows (
+Scene )` to the point lamps whose shadows matter (under a canopy, in a
+hall), and make a lamp that only shines down a spot.
 
 A lamp shining down leaves the ceiling and the upper walls dark, where in
 a real room the light bounced off the floor and walls lights them.
@@ -394,9 +405,10 @@ light as an S shape's `.sd` light, beside the same lamp as a glTF model.
 
 - Shadows need **Lamp shadows** on (the QRhi renderer). A spot's cone up
   to 75 degrees from its axis is shadowed whole, up to 100 m from the
-  lamp. Point lights cast shadows only with `Shadows ( Own )` on a train
-  car (the nearest four); elsewhere give a lamp that should cast them
-  `Type ( Spot )`.
+  lamp. Point lights cast shadows with `Own` or `Scene` on a train car (as
+  `Own`, the nearest four) and on a world object (as `Scene`, the
+  nearest 4, 12 or 24 by the Lamp shadows quality; the trains and people
+  passing them in the nearest 4 or 8).
 - Ambient fills light inside train cars only: on a world object (a
   waiting room) "inside" needs a volume, to come.
 - Lights switched by ENG lights and car spawners only: switching by the

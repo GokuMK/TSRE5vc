@@ -53,6 +53,17 @@ static void debugCount(const QString &key) { if (traceDraws) debugCounts[key]++;
 // Literals: no string made unless tracing (three a draw in flushTarget).
 static void debugCount(const char *key) { if (traceDraws) debugCounts[QString::fromLatin1(key)]++; }
 
+// The world's axes as a car's box (task 57): a world point lamp's cube in
+// RhiRenderer::cubeFrame, the lamp at its origin, the world's axes its own.
+static const RenderQueue::CarBox &worldAxes() {
+    static const RenderQueue::CarBox box = [] {
+        RenderQueue::CarBox axes;
+        Mat4::identity(axes.toWorld);
+        return axes;
+    }();
+    return box;
+}
+
 // The present pass's fragment shader (RhiImage.cpp).
 extern const char *RhiPresentFragment;
 
@@ -4686,8 +4697,11 @@ QHash<const void *, int> RhiRenderer::carBoxIndex() const {
 int RhiRenderer::carLamp(const LightGrid::Light &light, const QHash<const void *, int> &boxes) const {
     static const bool off = qEnvironmentVariableIsSet("TSRE_CAR_LAMP_SHADOWS")
             && qEnvironmentVariableIntValue("TSRE_CAR_LAMP_SHADOWS") == 0;
-    if (off || light.shadows != RenderItem::Light::SHADOWS_OWN || light.ambient || light.signal || light.emissive
-            || light.owner == nullptr || light.source == 0)
+    // Own, or a point with Scene (as Own, task 57).
+    const bool own = light.shadows == RenderItem::Light::SHADOWS_OWN
+            || (!light.spot && light.shadows == RenderItem::Light::SHADOWS_SCENE);
+    if (off || !own || light.ambient || light.signal || light.emissive || light.owner == nullptr
+            || light.source == 0)
         return -1;
     // A car with boxes (not a static consist's, whose lamps keep the world's
     // cached maps, the car in them).
@@ -4895,15 +4909,16 @@ void RhiRenderer::lampShadowMatrix(const LightGrid::Light &light, float *matrix,
 }
 
 bool RhiRenderer::createLampShadowSet(int set, int layers, int tiles, int size, QRhiTexture::Format format,
-                                      int cubes) {
+                                      int cubes, int cubeTiles) {
     releaseLampShadowSet(set);
     LampShadowSet &maps = lampShadowSets[set];
     if (rhi == nullptr || layers < 1 || size < 1)
         return false;
     const QSize pixels(size, size);
-    // The maps' layers, the cubes' (task 46 C), then the tiles.
+    // The maps' layers, the cubes' (task 46 C), the tiles, then the cube
+    // tiles (task 57).
     const int mapped = layers + CubeFaces * cubes;
-    maps.array = rhi->newTextureArray(format, mapped + tiles, pixels, 1,
+    maps.array = rhi->newTextureArray(format, mapped + tiles + CubeFaces * cubeTiles, pixels, 1,
                                       QRhiTexture::RenderTarget | QRhiTexture::UsedAsTransferSource);
     maps.depth = rhi->newTexture(QRhiTexture::D32F, pixels, 1, QRhiTexture::RenderTarget);
     if (!maps.array->create() || !maps.depth->create()) {
@@ -4946,7 +4961,25 @@ bool RhiRenderer::createLampShadowSet(int set, int layers, int tiles, int size, 
         if (tile > 0)
             target.sharedPass = maps.tileTargets[0].passes[0];
     }
-    if (tiles > 0) {
+    // The cube tiles' faces: colour alone, as the tiles.
+    maps.cubeTileBase = mapped + tiles;
+    maps.cubeTileTargets.resize(size_t(CubeFaces * cubeTiles));
+    for (int face = 0; face < CubeFaces * cubeTiles; ++face) {
+        Attachments &target = maps.cubeTileTargets[size_t(face)];
+        target.color = maps.array;
+        target.depth = nullptr;
+        target.colorLayer = maps.cubeTileBase + face;
+        target.ownsColor = target.ownsDepth = false;
+        target.openGlRows = true;
+        target.size = pixels;
+        if (!buildTargets(target)) {
+            releaseLampShadowSet(set);
+            return false;
+        }
+        if (face > 0)
+            target.sharedPass = maps.cubeTileTargets[0].passes[0];
+    }
+    if (tiles > 0 || cubeTiles > 0) {
         maps.staging = rhi->newTextureArray(format, 1, pixels, 1, QRhiTexture::UsedAsTransferSource);
         if (!maps.staging->create()) {
             releaseLampShadowSet(set);
@@ -4954,11 +4987,13 @@ bool RhiRenderer::createLampShadowSet(int set, int layers, int tiles, int size, 
         }
     }
     maps.tileOwners.assign(size_t(tiles), 0);
+    maps.cubeTileOwners.assign(size_t(cubeTiles), 0);
     maps.size = size;
     maps.format = format;
     maps.owners.assign(size_t(layers), 0);
     maps.cubeOwners.assign(size_t(cubes), 0);
-    // The set's maps went with its old array.
+    // The set's maps went with its old array (a cube tile is the cubes'
+    // set's).
     for (LampShadow &entry : lampShadows) {
         entry.layer[set] = -1;
         entry.drawn[set] = false;
@@ -4967,7 +5002,10 @@ bool RhiRenderer::createLampShadowSet(int set, int layers, int tiles, int size, 
         if (entry.cubeSet == set) {
             entry.cubeSet = entry.cubeSlot = -1;
             entry.cubeDrawn = entry.cubeStale = false;
+            entry.cubeFaces = 0;
         }
+        if (cubes > 0)
+            entry.cubeTile = -1;
     }
     return true;
 }
@@ -4984,6 +5022,12 @@ void RhiRenderer::releaseLampShadowSet(int set) {
     maps.tileTargets.clear();
     maps.tileOwners.clear();
     maps.tileBase = 0;
+    const bool cubeTiles = !maps.cubeTileTargets.empty();
+    for (Attachments &target : maps.cubeTileTargets)
+        releaseAttachments(target);
+    maps.cubeTileTargets.clear();
+    maps.cubeTileOwners.clear();
+    maps.cubeTileBase = 0;
     delete maps.staging;
     maps.staging = nullptr;
     delete maps.array;
@@ -4992,9 +5036,12 @@ void RhiRenderer::releaseLampShadowSet(int set) {
     maps.size = 0;
     maps.format = QRhiTexture::UnknownFormat;
     maps.owners.clear();
-    for (LampShadow &entry : lampShadows)
+    for (LampShadow &entry : lampShadows) {
         if (entry.tileSet == set)
             entry.tileSet = entry.tile = -1;
+        if (cubeTiles)
+            entry.cubeTile = -1;
+    }
 }
 
 void RhiRenderer::releaseLampShadows() {
@@ -5304,6 +5351,241 @@ void RhiRenderer::prepareLampTiles(const std::vector<quint64> &keys, const std::
     }
 }
 
+// The world point lamps' cube tiles (task 57): a lamp whose cube reaches a
+// moving car or a person its cube does not hold takes a tile, the nearest
+// lamps first (as many as the set has), and the light reads the tile drawn
+// this frame instead of its cube. The cube's faces copied in, the movers
+// drawn over the faces whose view holds them (cars as boxes, a car in
+// detail with its shapes, people with theirs), each frame. A tile is kept
+// while its lamp reaches movers: a face copied again only when it held
+// movers last frame or holds them now, all six when the tile is new or its
+// cube was drawn since (a station lamp: the face down and the one toward
+// the track, not six). TSRE_LAMP_CUBE_TILES=0: none (movers unshadowed).
+void RhiRenderer::prepareCubeTiles(const std::vector<std::pair<LightGrid::Light, quint64>> &cubes, int set) {
+    LampShadowSet &maps = lampShadowSets[set];
+    const int capacity = maps.array != nullptr ? int(maps.cubeTileOwners.size()) : 0;
+    if (capacity == 0)
+        return;
+    const std::vector<CarBox> &boxes = carBoxes();
+    struct Tiled {
+        LampShadow *entry = nullptr;
+        quint64 key = 0;
+        const LightGrid::Light *lamp = nullptr;
+        float faces[CubeFaces][16];
+        std::vector<int> cars[CubeFaces];
+        std::vector<const DrawInstance *> people[CubeFaces];
+        int mask = 0;
+    };
+    std::vector<Tiled> tiled;
+    if (!boxes.empty() || !movingCasters.empty()) {
+        for (const auto &[light, key] : cubes) {
+            if (int(tiled.size()) >= capacity)
+                break;
+            const auto found = lampShadows.find(key);
+            if (found == lampShadows.end())
+                continue;
+            LampShadow &entry = *found;
+            if (!entry.cube || entry.car || !entry.cubeDrawn || entry.cubeSet != set || entry.cubeSlot < 0
+                    || entry.cubeSlot >= int(maps.cubeOwners.size()) || maps.cubeOwners[size_t(entry.cubeSlot)] != key)
+                continue;
+            Tiled lamp;
+            lamp.entry = &entry;
+            lamp.key = key;
+            lamp.lamp = &light;
+            float frame[16];
+            cubeFrame(worldAxes(), light.position, ownLampNear(light), entry.range, frame);
+            Frustum frustums[CubeFaces];
+            for (int face = 0; face < CubeFaces; ++face) {
+                cubeFaceMatrix(frame, face, lamp.faces[face]);
+                frustums[face] = frustumOf(lamp.faces[face]);
+            }
+            const float *p = light.position;
+            // The faces seeing a sphere in reach (0 beyond it).
+            auto facesOf = [&](const float *sphere) {
+                float d = 0.0f;
+                for (int c = 0; c < 3; ++c)
+                    d += (sphere[c] - p[c]) * (sphere[c] - p[c]);
+                const float reach = entry.range + sphere[3];
+                if (d > reach * reach)
+                    return 0;
+                int mask = 0;
+                for (int face = 0; face < CubeFaces; ++face)
+                    if (!frustums[face].enabled || intersects(frustums[face], sphere, sphere[3]))
+                        mask |= 1 << face;
+                return mask;
+            };
+            for (int i = 0; i < int(boxes.size()); i += 1 + boxes[size_t(i)].inner) {
+                const CarBox &car = boxes[size_t(i)];
+                // Standing and in its cube (drawn since it stopped): the cube
+                // shadows it.
+                if (car.standing && std::find(entry.cubeCars.begin(), entry.cubeCars.end(), car.car)
+                                            != entry.cubeCars.end())
+                    continue;
+                const int mask = facesOf(car.sphere);
+                for (int face = 0; face < CubeFaces; ++face)
+                    if (mask & (1 << face))
+                        lamp.cars[face].push_back(i);
+                lamp.mask |= mask;
+            }
+            for (const DrawInstance *person : movingCasters) {
+                const int mask = facesOf(person->sphere);
+                for (int face = 0; face < CubeFaces; ++face)
+                    if (mask & (1 << face))
+                        lamp.people[face].push_back(person);
+                lamp.mask |= mask;
+            }
+            if (lamp.mask != 0)
+                tiled.push_back(std::move(lamp));
+        }
+    }
+    // A lamp keeps its tile while tiled; the others' go back.
+    QSet<const LampShadow *> keep;
+    for (const Tiled &lamp : tiled)
+        if (lamp.entry->cubeTile >= 0 && lamp.entry->cubeTile < capacity
+                && maps.cubeTileOwners[size_t(lamp.entry->cubeTile)] == lamp.key)
+            keep.insert(lamp.entry);
+    for (int t = 0; t < capacity; ++t) {
+        quint64 &owner = maps.cubeTileOwners[size_t(t)];
+        if (owner == 0)
+            continue;
+        const auto entry = lampShadows.find(owner);
+        if (entry == lampShadows.end() || !keep.contains(&*entry)) {
+            if (entry != lampShadows.end() && entry->cubeTile == t)
+                entry->cubeTile = -1;
+            owner = 0;
+        }
+    }
+    if (tiled.empty())
+        return;
+    // The faces to copy: those holding movers last frame or now; all six
+    // for a new tile or a cube drawn since.
+    std::vector<int> copies(tiled.size(), 0);
+    int facesCopied = 0;
+    for (size_t n = 0; n < tiled.size(); ++n) {
+        LampShadow &entry = *tiled[n].entry;
+        bool fresh = false;
+        if (!keep.contains(&entry)) {
+            const auto free = std::find(maps.cubeTileOwners.begin(), maps.cubeTileOwners.end(), quint64(0));
+            if (free == maps.cubeTileOwners.end())
+                continue;
+            *free = tiled[n].key;
+            entry.cubeTile = int(free - maps.cubeTileOwners.begin());
+            fresh = true;
+        }
+        copies[n] = fresh || entry.cubeTileVersion != entry.cubeVersion ? (1 << CubeFaces) - 1
+                                                                         : tiled[n].mask | entry.cubeTileFaces;
+    }
+    QElapsedTimer clock;
+    clock.start();
+    QRhiResourceUpdateBatch *batch = RhiTextures::updates();
+    if (batch == nullptr)
+        return;
+    for (size_t n = 0; n < tiled.size(); ++n) {
+        const LampShadow &entry = *tiled[n].entry;
+        if (entry.cubeTile < 0)
+            continue;
+        for (int face = 0; face < CubeFaces; ++face) {
+            if (!(copies[n] & (1 << face)))
+                continue;
+            QRhiTextureCopyDescription in;
+            in.setSourceLayer(maps.cubeBase + CubeFaces * entry.cubeSlot + face);
+            in.setPixelSize(QSize(maps.size, maps.size));
+            batch->copyTexture(maps.staging, maps.array, in);
+            QRhiTextureCopyDescription out;
+            out.setDestinationLayer(maps.cubeTileBase + CubeFaces * entry.cubeTile + face);
+            out.setPixelSize(QSize(maps.size, maps.size));
+            batch->copyTexture(maps.array, maps.staging, out);
+            ++facesCopied;
+        }
+    }
+    // The movers over them: a pass a face seeing them, from its lamp (as the
+    // tiles: the colour's maximum, no depth; a box's far side).
+    RenderItem *box = lampBox();
+    bool anyDetail = false;
+    for (const Tiled &lamp : tiled)
+        for (int face = 0; face < CubeFaces && !anyDetail; ++face)
+            for (const int i : lamp.cars[face])
+                anyDetail = anyDetail || boxes[size_t(i)].detail;
+    if (anyDetail)
+        gatherCarCasters(carCasters);
+    const Program program = baseProgram;
+    RhiProgram *programVariant = currentVariant;
+    float *shadowMatrix = gluu->pShadowMatrix;
+    const bool blend = setBlending(false);
+    const bool cw = frontCw;
+    frontCw = false;
+    baseProgram = PROGRAM_SHADOW;
+    lampShadowDrawing = true;
+    lampTileDrawing = true;
+    currentVariant = variant(lampShadowProgram);
+    int facesDrawn = 0, boxCount = 0, realCount = 0, peopleCount = 0;
+    std::vector<const float *> matrices;
+    std::vector<const void *> owners;
+    for (Tiled &lamp : tiled) {
+        LampShadow &entry = *lamp.entry;
+        if (entry.cubeTile < 0)
+            continue;
+        for (int face = 0; face < CubeFaces; ++face) {
+            if (!(lamp.mask & (1 << face)))
+                continue;
+            beginFrameIfNeeded();
+            flushTarget();
+            currentTarget = TargetLampTile;
+            TargetState &state = targets[TargetLampTile];
+            state.attachments = &maps.cubeTileTargets[size_t(CubeFaces * entry.cubeTile + face)];
+            state.clearColor = state.clearDepth = false;
+            setViewport(0, 0, maps.size, maps.size);
+            gluu->pShadowMatrix = lamp.faces[face];
+            applyFrameUniforms();
+            owners.clear();
+            matrices.clear();
+            for (const int i : lamp.cars[face]) {
+                if (boxes[size_t(i)].detail) {
+                    owners.push_back(boxes[size_t(i)].car);
+                    continue;
+                }
+                for (int j = i + 1; j <= i + boxes[size_t(i)].inner && j < int(boxes.size()); ++j)
+                    matrices.push_back(boxes[size_t(j)].toWorld);
+            }
+            if (!owners.empty()) {
+                planCarCasters(carCasters, owners, lamp.lamp->position, entry.range, lamp.faces[face]);
+                recordCasters(RenderStats::FrameStats::PassSlots - 1);
+                realCount += int(shadowCasters.size());
+            }
+            if (box != nullptr && !matrices.empty())
+                recordDraw(box, matrices.data(), int(matrices.size()), 0, RenderStats::FrameStats::PassSlots - 1, 0);
+            boxCount += int(matrices.size());
+            if (!lamp.people[face].empty()) {
+                planGivenCasters(lamp.people[face]);
+                recordCasters(RenderStats::FrameStats::PassSlots - 1);
+                peopleCount += int(lamp.people[face].size());
+            }
+            ++facesDrawn;
+        }
+        entry.cubeTileFaces = lamp.mask;
+        entry.cubeTileFrame = lampShadowFrame;
+        entry.cubeTileVersion = entry.cubeVersion;
+    }
+    flushTarget();
+    lampTileDrawing = false;
+    lampShadowDrawing = false;
+    frontCw = cw;
+    gluu->pShadowMatrix = shadowMatrix;
+    applyFrameUniforms();
+    baseProgram = program;
+    currentVariant = programVariant;
+    setBlending(blend);
+    // TSRE_LAMP_SHADOW_LOG: the cube tiles' counts, once a second.
+    static const bool lampLog = qEnvironmentVariableIsSet("TSRE_LAMP_SHADOW_LOG");
+    static QElapsedTimer logged;
+    if ((traceDraws || lampLog) && (!logged.isValid() || logged.elapsed() > 1000)) {
+        logged.start();
+        qInfo() << "rhi-trace lamp cube tiles:" << tiled.size() << "of" << capacity << "tiled," << facesCopied
+                << "faces copied," << facesDrawn << "drawn," << boxCount << "boxes," << realCount << "car parts,"
+                << peopleCount << "people's parts, in" << clock.nsecsElapsed() / 1e6 << "ms";
+    }
+}
+
 // A lamp's map: cleared to the far plane (1 - depth 0), its static casters
 // drawn from it (a car's own lamp's: that car's parts).
 void RhiRenderer::drawLampShadow(int set, int layer, const LightGrid::Light &light, bool cars, const void *own,
@@ -5439,6 +5721,23 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
     // drawn a frame (TSRE_LAMP_SHADOWS_CUBES overrides).
     constexpr int CarCubesMost = 4;
     static const int cubeBudget = std::max(0, setting("TSRE_LAMP_SHADOWS_CUBES", CarCubesMost));
+    // Point lamps on world objects with Shadows ( Scene ) (or Own: on a
+    // world object as Scene; task 57): a cube each in the world's frame,
+    // the nearest by the quality (Low 4, Medium 12, High 24;
+    // TSRE_LAMP_SHADOWS_WORLD_CUBES overrides), in the cubes' set after the
+    // cars' own, their faces drawn TSRE_LAMP_CUBE_FACES_PER_FRAME (2) a
+    // frame at most.
+    static constexpr int WorldCubePresets[4] = {0, 4, 12, 24};
+    static const int envWorldCubes = setting("TSRE_LAMP_SHADOWS_WORLD_CUBES", -1);
+    const int worldCubeBudget = std::max(0, envWorldCubes >= 0 ? envWorldCubes : WorldCubePresets[quality]);
+    static const int cubeFacesPerFrame = std::max(1, setting("TSRE_LAMP_CUBE_FACES_PER_FRAME", 2));
+    // Their tiles over moving trains and people (task 57): the nearest
+    // lamps reaching them, Low 4, Medium and High 8 (TSRE_LAMP_CUBE_TILES
+    // overrides), six layers each.
+    static constexpr int CubeTilePresets[4] = {0, 4, 8, 8};
+    static const int envCubeTiles = setting("TSRE_LAMP_CUBE_TILES", -1);
+    const int cubeTileBudget = worldCubeBudget <= 0 ? 0
+            : std::clamp(envCubeTiles >= 0 ? envCubeTiles : CubeTilePresets[quality], 0, worldCubeBudget);
     const int sizes[LampShadowSets] = {fineSize, coarseSize};
     const QRhiTexture::Format format = bits == 32 ? QRhiTexture::R32F : QRhiTexture::R16F;
     // Spare layers for lamps changing sets: one coming keeps its old map
@@ -5454,12 +5753,14 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
     for (int set = 0; set < LampShadowSets; ++set) {
         const LampShadowSet &maps = lampShadowSets[set];
         const int layers = counts[set] + SpareLayers + (set == movingSet ? movingBudget + carBudget : 0);
-        const int cubes = set == cubeSet ? cubeBudget : 0;
+        const int cubes = set == cubeSet ? cubeBudget + worldCubeBudget : 0;
+        const int cubeTiles = set == cubeSet ? cubeTileBudget : 0;
         if (counts[set] > 0 && (maps.array == nullptr || maps.size != sizes[set]
                                 || int(maps.targets.size()) != layers + CubeFaces * cubes
                                 || int(maps.cubeOwners.size()) != cubes
-                                || int(maps.tileTargets.size()) != tiles[set] || maps.format != format)
-                && !createLampShadowSet(set, layers, tiles[set], sizes[set], format, cubes))
+                                || int(maps.tileTargets.size()) != tiles[set] || maps.format != format
+                                || int(maps.cubeTileOwners.size()) != cubeTiles)
+                && !createLampShadowSet(set, layers, tiles[set], sizes[set], format, cubes, cubeTiles))
             return;
     }
     ++lampShadowFrame;
@@ -5474,21 +5775,34 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
     // The lamps, moved from last frame's tile into this one's.
     const float shift[2] = {float(lightsTile[0] - viewTile[0]) * 2048.0f, float(lightsTile[1] - viewTile[1]) * 2048.0f};
     std::vector<LightGrid::Light> lamps;
+    // The point lamps on world objects (and static consists) asking for a
+    // shadow (task 57): cubes in the world's frame (below). Fills
+    // (ambient) cast none.
+    std::vector<LightGrid::Light> points;
     const QHash<const void *, int> carIndex = carBoxIndex();
     for (const LightGrid::Light &light : frameLights) {
-        if (!light.spot || light.signal || light.emissive || light.moving || light.range <= 1.0f
-                || light.shadows == RenderItem::Light::SHADOWS_NONE)
+        if (light.signal || light.emissive || light.moving || light.range <= 1.0f
+                || light.shadows == RenderItem::Light::SHADOWS_NONE || (!light.spot && light.ambient))
+            continue;
+        if (!light.spot && worldCubeBudget <= 0)
             continue;
         LightGrid::Light lamp = light;
         lamp.position[0] += shift[0];
         lamp.position[2] += shift[1];
-        // A standing car's own lamp: its map in the car's frame (below).
+        // A standing car's own lamp: its map or cube in the car's frame
+        // (below).
         if (carLamp(lamp, carIndex) >= 0)
+            continue;
+        // A point on a car with boxes is its car's own (above) or, with car
+        // lamp shadows off, none: never a world cube (its car's walls in it
+        // while standing, then through them once moving). A static
+        // consist's (no boxes) keeps a world cube.
+        if (!lamp.spot && lamp.owner != nullptr && carIndex.contains(lamp.owner))
             continue;
         // Its map's reach: its casters, what makes it stale, what it waits
         // for.
         lamp.range = std::min(lamp.range, LampShadowFar);
-        lamps.push_back(lamp);
+        (lamp.spot ? lamps : points).push_back(lamp);
     }
     auto distance2 = [&](const LightGrid::Light &light) {
         float d = 0.0f;
@@ -5614,6 +5928,39 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
         entry.world[2] = double(viewTile[1]) * 2048.0 + lamps[k].position[2];
         entry.range = lamps[k].range;
     }
+    // The world's point lamps (task 57): the nearest worldCubeBudget, one
+    // with its cube drawn ranking nearer (as the maps above), each known by
+    // its place as a spot's map is.
+    std::vector<std::pair<LightGrid::Light, quint64>> worldCubes;
+    if (worldCubeBudget > 0 && !points.empty()) {
+        std::vector<std::pair<float, size_t>> near;
+        near.reserve(points.size());
+        for (size_t i = 0; i < points.size(); ++i) {
+            const auto entry = lampShadows.constFind(lampShadowKey(points[i], viewTile));
+            const bool kept = entry != lampShadows.cend() && entry->cube && !entry->car && entry->cubeDrawn;
+            near.push_back({distance2(points[i]) * (kept ? 0.8f : 1.0f), i});
+        }
+        std::sort(near.begin(), near.end());
+        QSet<quint64> taken;
+        for (const auto &[distance, i] : near) {
+            Q_UNUSED(distance);
+            if (int(taken.size()) >= worldCubeBudget)
+                break;
+            const quint64 key = lampShadowKey(points[i], viewTile);
+            if (taken.contains(key))
+                continue;
+            taken.insert(key);
+            LampShadow &entry = lampShadows[key];
+            entry.cube = true;
+            entry.car = entry.moving = false;
+            entry.usedFrame = entry.cubeWanted = lampShadowFrame;
+            entry.world[0] = double(viewTile[0]) * 2048.0 + points[i].position[0];
+            entry.world[1] = points[i].position[1];
+            entry.world[2] = double(viewTile[1]) * 2048.0 + points[i].position[2];
+            entry.range = points[i].range;
+            worldCubes.push_back({points[i], key});
+        }
+    }
     // A change within a lamp's reach makes its maps stale: the objects the
     // cached maps hold against last time (when the shadow signature
     // changed), each one added, moved or gone marking the lamps it reaches.
@@ -5661,8 +6008,10 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
             // A car's own lamp's map holds its car alone.
             if (entry.car)
                 continue;
+            // A world point lamp's cube (task 57) likewise.
             if (global) {
                 entry.stale[0] = entry.stale[1] = true;
+                entry.cubeStale = entry.cubeStale || entry.cube;
                 continue;
             }
             for (const std::array<double, 4> &sphere : changed) {
@@ -5671,6 +6020,7 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
                 const double reach = double(entry.range) + sphere[3];
                 if (dx * dx + dy * dy + dz * dz <= reach * reach) {
                     entry.stale[0] = entry.stale[1] = true;
+                    entry.cubeStale = entry.cubeStale || entry.cube;
                     break;
                 }
             }
@@ -5828,6 +6178,7 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
                 if (previous != lampShadows.end() && previous->cubeSlot == slot) {
                     previous->cubeSlot = previous->cubeSet = -1;
                     previous->cubeDrawn = previous->cubeStale = false;
+                    previous->cubeFaces = 0;
                 }
                 cubeMaps.cubeOwners[size_t(slot)] = key;
                 entry.cubeSet = cubeSet;
@@ -5865,7 +6216,108 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
             ++cubesDrawn;
         }
     }
+    // The world's point lamps' cubes (task 57): a slot of the cubes' set
+    // each (a free one, else the one longest unwanted; the cars' own took
+    // theirs above), drawn from the static casters in reach as a spot's map
+    // is, in the world's frame, cubeFacesPerFrame faces a frame: a cube
+    // under way first, then one never drawn, then the stale one drawn
+    // longest ago. A stale cube shows until drawn again (faces drawn anew
+    // as they come), a new one only with its six faces in.
+    int worldFacesDrawn = 0;
+    if (!worldCubes.empty() && !cubeMaps.cubeOwners.empty()) {
+        const int slotCount = int(cubeMaps.cubeOwners.size());
+        std::vector<size_t> due;
+        for (size_t c = 0; c < worldCubes.size(); ++c) {
+            const quint64 key = worldCubes[c].second;
+            LampShadow &entry = lampShadows[key];
+            if (entry.cubeSet != cubeSet || entry.cubeSlot < 0 || entry.cubeSlot >= slotCount
+                    || cubeMaps.cubeOwners[size_t(entry.cubeSlot)] != key) {
+                int slot = -1;
+                quint64 oldest = ~0ull;
+                for (int s = 0; s < slotCount && slot < 0; ++s) {
+                    const auto owner = lampShadows.find(cubeMaps.cubeOwners[size_t(s)]);
+                    if (cubeMaps.cubeOwners[size_t(s)] == 0 || owner == lampShadows.end() || owner->cubeSlot != s)
+                        slot = s;
+                }
+                for (int s = 0; s < slotCount && slot < 0; ++s) {
+                    const auto owner = lampShadows.find(cubeMaps.cubeOwners[size_t(s)]);
+                    if (owner->cubeWanted < lampShadowFrame && owner->cubeWanted < oldest) {
+                        oldest = owner->cubeWanted;
+                        slot = s;
+                    }
+                }
+                if (slot < 0)
+                    continue;
+                const auto previous = lampShadows.find(cubeMaps.cubeOwners[size_t(slot)]);
+                if (previous != lampShadows.end() && previous->cubeSlot == slot) {
+                    previous->cubeSlot = previous->cubeSet = -1;
+                    previous->cubeDrawn = previous->cubeStale = false;
+                    previous->cubeFaces = 0;
+                }
+                cubeMaps.cubeOwners[size_t(slot)] = key;
+                entry.cubeSet = cubeSet;
+                entry.cubeSlot = slot;
+                entry.cubeDrawn = entry.cubeStale = entry.cubeIncomplete = false;
+                entry.cubeFaces = 0;
+            }
+            // Casters that were loading when it was drawn have come.
+            const LightGrid::Light &lamp = worldCubes[c].first;
+            if (entry.cubeDrawn && entry.cubeIncomplete && lampShapesWaiting(lamp.position, lamp.range) == 0)
+                entry.cubeStale = true;
+            if (!entry.cubeDrawn || entry.cubeStale || entry.cubeFaces != 0)
+                due.push_back(c);
+        }
+        std::sort(due.begin(), due.end(), [&](size_t a, size_t b) {
+            const LampShadow &ea = *lampShadows.constFind(worldCubes[a].second);
+            const LampShadow &eb = *lampShadows.constFind(worldCubes[b].second);
+            if ((ea.cubeFaces != 0) != (eb.cubeFaces != 0))
+                return ea.cubeFaces != 0;
+            if (ea.cubeDrawn != eb.cubeDrawn)
+                return !ea.cubeDrawn;
+            return ea.cubeDrawnFrame < eb.cubeDrawnFrame;
+        });
+        for (size_t c : due) {
+            if (worldFacesDrawn >= cubeFacesPerFrame)
+                break;
+            const LightGrid::Light &lamp = worldCubes[c].first;
+            LampShadow &entry = lampShadows[worldCubes[c].second];
+            // A drawing begun: a change from now on draws it again.
+            if (entry.cubeFaces == 0) {
+                entry.cubeStale = false;
+                entry.cubeIncomplete = false;
+                entry.cubeCars.clear();
+            }
+            float frame[16];
+            cubeFrame(worldAxes(), lamp.position, ownLampNear(lamp), lamp.range, frame);
+            for (int face = 0; face < CubeFaces && worldFacesDrawn < cubeFacesPerFrame; ++face) {
+                if (entry.cubeFaces & (1 << face))
+                    continue;
+                float matrix[16];
+                cubeFaceMatrix(frame, face, matrix);
+                drawLampShadow(cubeSet, cubeMaps.cubeBase + CubeFaces * entry.cubeSlot + face, lamp, false, nullptr,
+                               matrix);
+                casters += int(shadowCasters.size());
+                // The standing cars it drew (its tile draws no boxes for them).
+                for (const DrawInstance *caster : shadowCasters)
+                    if (caster->lampOwner != nullptr
+                            && std::find(entry.cubeCars.begin(), entry.cubeCars.end(), caster->lampOwner)
+                                       == entry.cubeCars.end())
+                        entry.cubeCars.push_back(caster->lampOwner);
+                entry.cubeIncomplete = entry.cubeIncomplete || plannedShapesWaiting > 0;
+                entry.cubeFaces |= 1 << face;
+                ++entry.cubeVersion;
+                ++worldFacesDrawn;
+            }
+            if (entry.cubeFaces == (1 << CubeFaces) - 1) {
+                entry.cubeFaces = 0;
+                entry.cubeDrawn = true;
+                entry.cubeDrawnFrame = lampShadowFrame;
+                ++cubesDrawn;
+            }
+        }
+    }
     prepareLampTiles(keys, lamps);
+    prepareCubeTiles(worldCubes, cubeSet);
     // Lamps that had a map to show last frame and have none now.
     int lost = 0;
     for (size_t k = 0; k < keys.size(); ++k) {
@@ -5884,15 +6336,18 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
     }
     // TSRE_LAMP_SHADOW_LOG: this line alone, without the draws' trace.
     static const bool lampLog = qEnvironmentVariableIsSet("TSRE_LAMP_SHADOW_LOG");
-    if ((traceDraws || lampLog) && (drawn > 0 || cubesDrawn > 0 || lost > 0 || handedOver > 0 || dropped > 0)) {
+    if ((traceDraws || lampLog)
+            && (drawn > 0 || cubesDrawn > 0 || worldFacesDrawn > 0 || lost > 0 || handedOver > 0 || dropped > 0)) {
         qint64 bytes = 0;
         for (const LampShadowSet &maps : lampShadowSets)
-            bytes += qint64(maps.targets.size() + maps.tileTargets.size() + (maps.staging != nullptr ? 1 : 0))
+            bytes += qint64(maps.targets.size() + maps.tileTargets.size() + maps.cubeTileTargets.size()
+                            + (maps.staging != nullptr ? 1 : 0))
                     * maps.size * maps.size
                     * (maps.format == QRhiTexture::R32F ? 4 : 2)
                     + (maps.depth != nullptr ? qint64(maps.size) * maps.size * 4 : 0);
         qInfo() << "rhi-trace lamp shadows: wanted" << wanted << "ready" << ready << "drawn" << drawn << "("
-                << carsDrawn << "cars'," << cubesDrawn << "cubes of" << cubesWanted << ") in"
+                << carsDrawn << "cars'," << cubesDrawn << "cubes of" << cubesWanted + int(worldCubes.size())
+                << "," << worldFacesDrawn << "world cube faces) in"
                 << clock.nsecsElapsed() / 1e6 << "ms," << casters << "casters; maps" << bytes / 1048576 << "MB;"
                 << changes << "casters changed," << stale << "maps stale," << lost << "lost," << handedOver
                 << "handed over," << dropped << "dropped";
@@ -5940,7 +6395,33 @@ void RhiRenderer::assignLampShadows(std::vector<LightGrid::Light> &lights) const
             light.shadowSet = set;
             continue;
         }
-        if (!light.spot || light.signal || light.emissive || (light.moving && groups.group[i] < 0)
+        // A world point lamp's cube (task 57): its frame where the lamp is,
+        // the world's axes, its near and far as drawn; none while moving
+        // (a train's: unshadowed) or a fill.
+        if (!light.spot) {
+            if (light.signal || light.emissive || light.moving || light.ambient
+                    || light.shadows == RenderItem::Light::SHADOWS_NONE)
+                continue;
+            const quint64 key = lampShadowKey(light, viewTile);
+            const auto entry = lampShadows.constFind(key);
+            if (entry == lampShadows.cend() || !entry->cube || entry->car || !entry->cubeDrawn || entry->cubeSet < 0)
+                continue;
+            const LampShadowSet &maps = lampShadowSets[entry->cubeSet];
+            if (maps.array == nullptr || entry->cubeSlot < 0 || entry->cubeSlot >= int(maps.cubeOwners.size())
+                    || maps.cubeOwners[size_t(entry->cubeSlot)] != key)
+                continue;
+            cubeFrame(worldAxes(), light.position, ownLampNear(light), entry->range, light.shadowMatrix);
+            // Its tile drawn this frame (the movers over its cube), else
+            // its cube.
+            const bool tiled = lampShadowsSerial == frameSerial && entry->cubeTile >= 0
+                    && entry->cubeTile < int(maps.cubeTileOwners.size())
+                    && maps.cubeTileOwners[size_t(entry->cubeTile)] == key && entry->cubeTileFrame == lampShadowFrame;
+            light.shadowLayer = tiled ? maps.cubeTileBase + CubeFaces * entry->cubeTile
+                                      : maps.cubeBase + CubeFaces * entry->cubeSlot;
+            light.shadowSet = entry->cubeSet;
+            continue;
+        }
+        if (light.signal || light.emissive || (light.moving && groups.group[i] < 0)
                 || light.shadows == RenderItem::Light::SHADOWS_NONE)
             continue;
         const int group = light.moving ? groups.group[i] : -1;
