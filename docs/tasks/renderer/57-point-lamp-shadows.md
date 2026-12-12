@@ -66,7 +66,9 @@ result.
    a spot map's. Kept and keyed as a spot map (`lampShadowKey`), drawn
    from the same static casters, redrawn when they change. Its faces count
    as maps against the per-frame limit (a cube drawn over three frames at
-   two maps a frame), the lamp unshadowed until its six are in. Slots: the
+   two maps a frame), the lamp unshadowed until its six are in (as built:
+   a limit of their own, `TSRE_LAMP_CUBE_FACES_PER_FRAME` (2), beside the
+   spots' two maps). Slots: the
    coarse set's cubes, shared with the cars' own lamps' (theirs first);
    how many by the quality, to measure (a start: Low 4, Medium 12, High
    24). Memory: six layers a cube, 0.75 MB at 256 and 3 MB at 512 (16-bit
