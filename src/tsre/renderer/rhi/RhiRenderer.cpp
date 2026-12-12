@@ -5723,11 +5723,12 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
     static const int cubeBudget = std::max(0, setting("TSRE_LAMP_SHADOWS_CUBES", CarCubesMost));
     // Point lamps on world objects with Shadows ( Scene ) (or Own: on a
     // world object as Scene; task 57): a cube each in the world's frame,
-    // the nearest by the quality (Low 4, Medium 12, High 24;
-    // TSRE_LAMP_SHADOWS_WORLD_CUBES overrides), in the cubes' set after the
-    // cars' own, their faces drawn TSRE_LAMP_CUBE_FACES_PER_FRAME (2) a
-    // frame at most.
-    static constexpr int WorldCubePresets[4] = {0, 4, 12, 24};
+    // the nearest by the quality (Low 8, Medium and High 24, a stopgap
+    // until coarser cubes for more lamps: the user, 2026-12-12, "12 is
+    // definitely not enough"; TSRE_LAMP_SHADOWS_WORLD_CUBES overrides), in
+    // the cubes' set after the cars' own, their faces drawn
+    // TSRE_LAMP_CUBE_FACES_PER_FRAME (2) a frame at most.
+    static constexpr int WorldCubePresets[4] = {0, 8, 24, 24};
     static const int envWorldCubes = setting("TSRE_LAMP_SHADOWS_WORLD_CUBES", -1);
     const int worldCubeBudget = std::max(0, envWorldCubes >= 0 ? envWorldCubes : WorldCubePresets[quality]);
     static const int cubeFacesPerFrame = std::max(1, setting("TSRE_LAMP_CUBE_FACES_PER_FRAME", 2));

@@ -124,7 +124,8 @@ no shader change.
 
 - **World cubes (step 1)**: a point lamp on a world object, `Shadows (
   Scene )` or `( Own )`, not a fill (`Ambient`), takes a cube: the nearest
-  `TSRE_LAMP_SHADOWS_WORLD_CUBES` (Low 4, Medium 12, High 24), slots in the
+  `TSRE_LAMP_SHADOWS_WORLD_CUBES` (Low 8, Medium and High 24 since
+  2026-12-12; first Low 4, Medium 12, High 24), slots in the
   coarse set after the cars' own cubes, the world's axes, near
   `ownLampNear` (the lamp's `Radius`, 0.1 to 1 m), far its reach (100 m at
   most). Faces drawn `TSRE_LAMP_CUBE_FACES_PER_FRAME` (2) a frame: a cube
@@ -217,7 +218,8 @@ of it lit), the ground under the lamp so about 18 % darker.
 **Memory** (six layers a cube or a tile, 16-bit): at 512 (High) 3 MB each:
 24 cubes 72 MB and 8 tiles 24 MB, the lamp shadows 284 MB in all against
 188 MB without; at 256 (Low, Medium) 0.75 MB each: Medium's 12 cubes and 8
-tiles 15 MB.
+tiles 15 MB. With the stopgap counts (Low 8, Medium 24): Low 6 MB of cubes
+and 3 MB of tiles, Medium 18 and 6 MB.
 
 ## Steps (one at a time, each on the user's go)
 
@@ -236,8 +238,15 @@ tiles 15 MB.
 - Cubes per quality: how many point lamps a station has within view (to
   measure on the example). The example's 12 all take cubes at Medium and
   High; High's 24 at 512 cost 72 MB whether used or not (the set is made
-  whole). Open (2026-12-12): High at Medium's counts (12 cubes, 8 tiles:
-  60 MB)?
+  whole). The user, 2026-12-12: "12 is definitely not enough ... 24 is
+  'ok' but you can't force users to have high settings"; "let's do 8, 24,
+  24 for now and call it done as stopgap": Low 8, Medium and High 24 (a
+  preset; Medium's 24 at 256 cost 18 MB). Next, as a task of its own: more
+  lamps through coarser cubes (a 128 cube 192 KB, 64 of them 12 MB; a
+  third array or an atlas, so a shader change to measure in the ET22 cab),
+  their limit the drawing's CPU (about 3 ms a cube whatever its size: 64
+  cubes 6 to 9 s at two faces a frame), perhaps with QRhi's multiview (six
+  faces in one pass, to check on the Deck).
 - The tiles' cost (0.08 ms GPU and CPU a face seeing movers): the nearest
   4 each frame and the rest every other (as the spots' beyond 16)?
 - With the default `None` most scenes have no shadowed point lamp: the

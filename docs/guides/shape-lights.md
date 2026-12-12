@@ -407,8 +407,8 @@ light as an S shape's `.sd` light, beside the same lamp as a glTF model.
   to 75 degrees from its axis is shadowed whole, up to 100 m from the
   lamp. Point lights cast shadows with `Own` or `Scene` on a train car (as
   `Own`, the nearest four) and on a world object (as `Scene`, the
-  nearest 4, 12 or 24 by the Lamp shadows quality; the trains and people
-  passing them in the nearest 4 or 8).
+  nearest 8 at Low, 24 at Medium and High Lamp shadows; the trains and
+  people passing them in the nearest 4 or 8).
 - Ambient fills light inside train cars only: on a world object (a
   waiting room) "inside" needs a volume, to come.
 - Lights switched by ENG lights and car spawners only: switching by the
