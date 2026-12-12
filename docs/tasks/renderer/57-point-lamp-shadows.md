@@ -67,7 +67,9 @@ result.
    a spot map's. Kept and keyed as a spot map (`lampShadowKey`), drawn
    from the same static casters, redrawn when they change. Its faces count
    as maps against the per-frame limit (a cube drawn over three frames at
-   two maps a frame), the lamp unshadowed until its six are in. Slots: the
+   two maps a frame), the lamp unshadowed until its six are in (as built:
+   a limit of their own, `TSRE_LAMP_CUBE_FACES_PER_FRAME` (2), beside the
+   spots' two maps). Slots: the
    coarse set's cubes, shared with the cars' own lamps' (theirs first);
    how many by the quality, to measure (a start: Low 4, Medium 12, High
    24). Memory: six layers a cube, 0.75 MB at 256 and 3 MB at 512 (16-bit
@@ -122,7 +124,8 @@ no shader change.
 
 - **World cubes (step 1)**: a point lamp on a world object, `Shadows (
   Scene )` or `( Own )`, not a fill (`Ambient`), takes a cube: the nearest
-  `TSRE_LAMP_SHADOWS_WORLD_CUBES` (Low 4, Medium 12, High 24), slots in the
+  `TSRE_LAMP_SHADOWS_WORLD_CUBES` (Low 8, Medium and High 24 since
+  2026-12-12; first Low 4, Medium 12, High 24), slots in the
   coarse set after the cars' own cubes, the world's axes, near
   `ownLampNear` (the lamp's `Radius`, 0.1 to 1 m), far its reach (100 m at
   most). Faces drawn `TSRE_LAMP_CUBE_FACES_PER_FRAME` (2) a frame: a cube
@@ -185,10 +188,38 @@ staging layer and its pass) and 0.08 ms of the CPU (its pass). Faces drawn
 for the cubes: 2 a frame for 1.5 s after a change (12 cubes in 36 frames),
 nothing in between.
 
+**A spot's map against a cube, one lamp** (2026-12-12, after the merge;
+the user: "how much more expensive memory / gen time is it?"). Task 46's
+lattice pole camera at Zawiercie by night, `BKDSlupbetOUS400380V-33mP`
+(a spot down, 8.12 m, 150 cd, 40 m, cone 40/75) 6.5 m away, as it is and
+with its `.sd` a point with `Scene` (a game root of links,
+`overlay-root.ps1`; `lamps57/zaw-lamp-twin*.json`); High, the user's
+window, alternated runs:
+
+| | Spot map (1024, fine) | Cube (six faces of 512) |
+|---|---|---|
+| Memory | 2 MB (fine), 0.5 MB (coarse) | 3 MB |
+| Drawn again each frame (`TSRE_LAMP_REDRAW_NEAREST` 1, 2) | 0.74 to 0.77 ms GPU, 0.9 ms CPU, 80 draws | 0.38 to 0.47 ms GPU, 2.8 to 3.6 ms CPU, 247 draws |
+| A person standing 10 m off (walked from the camera) | 1 tile: about 0.07 ms GPU, 0.32 to 0.50 ms CPU | 1 face: about 0.06 ms GPU, 0.36 to 0.41 ms CPU |
+
+The cube costs less of the GPU (its upper faces see sky) and three to four
+times the CPU (six passes, the casters culled and recorded for each);
+with a single mover both cost the same (a pass's fixed cost). On flat
+ground under this lamp a texel is 5.9 cm everywhere in the spot's 150
+degree map (a map facing down spreads its texels evenly over the ground),
+3.2 cm in the cube's face down (to about 8 m from the foot), coarser in
+its side faces beyond: as fine as the spot's at about 11 m (54 degrees),
+44 cm at the cone's edge. Images (fixed exposure, Lamps by day: Full
+strength): the shadows where both light the same; the point lights on past
+the spot's cone (the garages' fronts, the tree, the farther roofs), with
+its shadows there; with auto exposure the point's view 0.28 EV darker (more
+of it lit), the ground under the lamp so about 18 % darker.
+
 **Memory** (six layers a cube or a tile, 16-bit): at 512 (High) 3 MB each:
 24 cubes 72 MB and 8 tiles 24 MB, the lamp shadows 284 MB in all against
 188 MB without; at 256 (Low, Medium) 0.75 MB each: Medium's 12 cubes and 8
-tiles 15 MB.
+tiles 15 MB. With the stopgap counts (Low 8, Medium 24): Low 6 MB of cubes
+and 3 MB of tiles, Medium 18 and 6 MB.
 
 ## Steps (one at a time, each on the user's go)
 
@@ -207,8 +238,15 @@ tiles 15 MB.
 - Cubes per quality: how many point lamps a station has within view (to
   measure on the example). The example's 12 all take cubes at Medium and
   High; High's 24 at 512 cost 72 MB whether used or not (the set is made
-  whole). Open (2026-12-12): High at Medium's counts (12 cubes, 8 tiles:
-  60 MB)?
+  whole). The user, 2026-12-12: "12 is definitely not enough ... 24 is
+  'ok' but you can't force users to have high settings"; "let's do 8, 24,
+  24 for now and call it done as stopgap": Low 8, Medium and High 24 (a
+  preset; Medium's 24 at 256 cost 18 MB). Next, as a task of its own: more
+  lamps through coarser cubes (a 128 cube 192 KB, 64 of them 12 MB; a
+  third array or an atlas, so a shader change to measure in the ET22 cab),
+  their limit the drawing's CPU (about 3 ms a cube whatever its size: 64
+  cubes 6 to 9 s at two faces a frame), perhaps with QRhi's multiview (six
+  faces in one pass, to check on the Deck).
 - The tiles' cost (0.08 ms GPU and CPU a face seeing movers): the nearest
   4 each frame and the rest every other (as the spots' beyond 16)?
 - With the default `None` most scenes have no shadowed point lamp: the

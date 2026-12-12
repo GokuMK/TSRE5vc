@@ -5723,11 +5723,12 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
     static const int cubeBudget = std::max(0, setting("TSRE_LAMP_SHADOWS_CUBES", CarCubesMost));
     // Point lamps on world objects with Shadows ( Scene ) (or Own: on a
     // world object as Scene; task 57): a cube each in the world's frame,
-    // the nearest by the quality (Low 4, Medium 12, High 24;
-    // TSRE_LAMP_SHADOWS_WORLD_CUBES overrides), in the cubes' set after the
-    // cars' own, their faces drawn TSRE_LAMP_CUBE_FACES_PER_FRAME (2) a
-    // frame at most.
-    static constexpr int WorldCubePresets[4] = {0, 4, 12, 24};
+    // the nearest by the quality (Low 8, Medium and High 24, a stopgap
+    // until coarser cubes for more lamps: the user, 2026-12-12, "12 is
+    // definitely not enough"; TSRE_LAMP_SHADOWS_WORLD_CUBES overrides), in
+    // the cubes' set after the cars' own, their faces drawn
+    // TSRE_LAMP_CUBE_FACES_PER_FRAME (2) a frame at most.
+    static constexpr int WorldCubePresets[4] = {0, 8, 24, 24};
     static const int envWorldCubes = setting("TSRE_LAMP_SHADOWS_WORLD_CUBES", -1);
     const int worldCubeBudget = std::max(0, envWorldCubes >= 0 ? envWorldCubes : WorldCubePresets[quality]);
     static const int cubeFacesPerFrame = std::max(1, setting("TSRE_LAMP_CUBE_FACES_PER_FRAME", 2));
@@ -6079,6 +6080,14 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
         entry->drawn[set] = false;
         maps.owners[size_t(layer)] = keys[k];
     }
+    // TSRE_LAMP_REDRAW_NEAREST (to measure, task 57): 1, the nearest spot's
+    // map drawn again each frame; 2, the nearest world point's cube (with
+    // TSRE_LAMP_CUBE_FACES_PER_FRAME=6 all six faces a frame).
+    static const int redrawNearest = setting("TSRE_LAMP_REDRAW_NEAREST", 0);
+    if (redrawNearest == 1 && !keys.empty()) {
+        auto nearest = lampShadows.find(keys[0]);
+        nearest->stale[0] = nearest->stale[1] = true;
+    }
     // The maps due: not drawn, stale, or drawn while casters near them were
     // loading that have come since.
     int wanted = 0, ready = 0, drawn = 0, casters = 0, stale = 0, carsDrawn = 0;
@@ -6263,6 +6272,8 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
             // Casters that were loading when it was drawn have come.
             const LightGrid::Light &lamp = worldCubes[c].first;
             if (entry.cubeDrawn && entry.cubeIncomplete && lampShapesWaiting(lamp.position, lamp.range) == 0)
+                entry.cubeStale = true;
+            if (redrawNearest == 2 && c == 0 && entry.cubeDrawn && entry.cubeFaces == 0)
                 entry.cubeStale = true;
             if (!entry.cubeDrawn || entry.cubeStale || entry.cubeFaces != 0)
                 due.push_back(c);
