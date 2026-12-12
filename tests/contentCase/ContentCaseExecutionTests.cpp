@@ -83,8 +83,54 @@ void fixture(const QString &root, const QString &route = "RouteOne") {
     put(base + "/shapes/TREE.s", shape);
     put(base + "/textures/bark.ace", "opaque ACE bytes\0unchanged");
 }
+// exactPath, the spelling check behind every move: lookups where they prove the
+// spelling, the folder's listing elsewhere; the answers must be the listing's.
+void exactPathTests() {
+    QTemporaryDir tmp;
+    check(tmp.isValid(), "exactPath temporary directory");
+    const QString root = tmp.path();
+    const QString polish = QString::fromUtf8("Dir/\xc5\x81\xc3\xb3\x64\xc5\xba.ace"); // Łódź.ace
+    for (const QString &name : {QString("Dir/File.s"), QString("Dir/.hidden"),
+                                QString("Dir/123_4"), polish})
+        put(root + '/' + name, "x");
+    for (const QString &name : {QString("Dir"), QString("Dir/File.s"), QString("Dir/.hidden"),
+                                QString("Dir/123_4"), polish})
+        check(ContentCase::exactPath(root, name), "exact: " + name);
+    for (const QString &name :
+         {QString("dir/File.s"), QString("Dir/file.s"), QString("Dir/FILE.S"), QString("DIR"),
+          QString("Dir/Missing.s"), QString("Dir/File.s/x"), QString("Dir/F*"),
+          QString("Dir/File.?"), QString(), QString("Dir/"), QString("./Dir"),
+          QString("Dir//File.s"), QString("../Dir"), QString("Dir/../Dir/File.s"),
+          QString::fromUtf8("Dir/\xc5\x82\xc3\xb3\x64\xc5\xba.ace"), root + "/Dir"})
+        check(!ContentCase::exactPath(root, name), "not exact: " + name);
+    // A name and its case-swapped twin, where the filesystem keeps both.
+    put(root + "/Pair/Mixed.s", "first");
+    if (!QFileInfo::exists(root + "/Pair/mIXED.S")) {
+        put(root + "/Pair/mIXED.S", "twin");
+        check(ContentCase::exactPath(root, "Pair/Mixed.s") &&
+                  ContentCase::exactPath(root, "Pair/mIXED.S") &&
+                  !ContentCase::exactPath(root, "Pair/MIXED.s"),
+              "case-swapped twins: each spelling exact");
+    }
+#ifndef Q_OS_WIN
+    check(QFile::link(root + "/Dir/Nowhere", root + "/Dir/Broken"), "broken link fixture");
+    check(ContentCase::exactPath(root, "Dir/Broken") && !ContentCase::exactPath(root, "Dir/broken"),
+          "a broken link is an entry");
+#endif
+    // Past MAX_PATH, where Windows uses the listing.
+    QString deep = "Dir";
+    while (deep.size() < 300)
+        deep += "/Deep_Folder_Name";
+    put(root + '/' + deep + "/Leaf.s", "x");
+    check(ContentCase::exactPath(root, deep + "/Leaf.s"), "exact long path");
+    check(!ContentCase::exactPath(root, deep + "/leaf.s") &&
+              !ContentCase::exactPath(root, deep.left(deep.lastIndexOf('/')) +
+                                                "/deep_folder_name/Leaf.s"),
+          "long path with another spelling");
+}
 } // namespace
 void runExecutionTests() {
+    exactPathTests();
     QString error;
     QByteArray output;
     const QByteArray plain = "SIMISA@@@@@@@@@@JINX0w1t______\r\nTr_WorldFile ( comment ( untouched "

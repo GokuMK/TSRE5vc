@@ -20,4 +20,8 @@ bool rollback(const QString &root, const QString &journalPath, QString &error,
               const std::function<void(const QString &)> &progress = {});
 bool verifyReferences(const QJsonObject &before, const QJsonObject &after,
                       const QMap<QString, QString> &paths, QString &error);
+// True when every component of the relative name exists under root with exactly
+// this spelling, also on a case-insensitive filesystem. Execution checks each
+// move's source and destination with it.
+bool exactPath(const QString &root, const QString &name);
 } // namespace ContentCase
