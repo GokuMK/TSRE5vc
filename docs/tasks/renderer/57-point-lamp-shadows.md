@@ -6,7 +6,8 @@ correct the guide"). Users ask for it: stations whose lamps are point
 lights cast no lamp shadows. Steps 1 and 2 built and measured 2026-12-12
 (Results below), the guide corrected; the user, 2026-12-12: "Leave as it
 is for now. Let's commit and then merge with main" (the presets and the
-tiles' frequency as built; the Questions below left open).
+tiles' frequency as built; the Questions below left open). Merged into
+main 80e94dde (2026-12-12).
 
 Related: [task 46](46-local-light-shadows.md) (lamp shadows: the static
 maps B, moving trains A, a car's own lamps C), [task 54](54-people-in-lamp-shadows.md)
