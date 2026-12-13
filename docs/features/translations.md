@@ -1,8 +1,8 @@
 # Translations
 
 TSRE5 uses Qt ID-based translations for application-owned graphical interface
-text. English and Polish catalogues are built into the executable together with
-the matching Qt `qtbase` translations.
+text. English, Polish, and Simplified Chinese catalogues are built into the
+executable together with the matching Qt `qtbase` translations.
 
 The implementation decisions and original acceptance criteria are retained in
 the [translation support task](../tasks/core/TSRE5_translation_support_task.md).
@@ -19,9 +19,11 @@ The **Settings -> Interface -> Appearance** group contains the
 | `system` | Select the first supported language in `QLocale::system().uiLanguages()`; otherwise use English |
 | `en` | Use the embedded English catalogue |
 | `pl` | Use the embedded Polish catalogue |
+| `zh-CN` | Use the embedded Simplified Chinese catalogue |
 
-The default is `system`. A language change requires restarting TSRE5; existing
-widgets are not retranslated while the application is running.
+The default is `system`. Automatic selection recognizes Polish, Simplified
+Chinese (`zh-CN`/`zh-Hans`), and English. A language change requires restarting
+TSRE5; existing widgets are not retranslated while the application is running.
 
 UI language selection does not change TSRE5's numeric locale. Startup continues
 to set the default `QLocale` to English so parsing and serialization use `.` as
@@ -29,10 +31,10 @@ the decimal separator. `QLocale::system()` is used only to detect the preferred
 UI language.
 
 If an entire selected catalogue cannot be loaded, TSRE5 loads the complete
-English catalogue. If an individual Polish translation is unfinished, the
-semantic translation ID remains visible instead of silently displaying English.
-For a formatted unfinished message, the ID-only fallback retains its runtime
-values without producing `QString::arg` missing-argument warnings.
+English catalogue. The current Polish catalogue may still contain unfinished
+entries; those show their semantic translation IDs rather than silently
+displaying English. The Simplified Chinese catalogue is complete for the
+current source catalogue.
 
 ## Translation scope
 
@@ -139,6 +141,7 @@ The editable source catalogues are:
 ```text
 translations/tsre_en.ts
 translations/tsre_pl.ts
+translations/tsre_zh_CN.ts
 ```
 
 Commit these `.ts` files. The build generates `.qm` files; translators do not
@@ -146,8 +149,10 @@ edit them and they are not committed.
 
 `tsre_en.ts` is also the engineering-English catalogue. Every active English
 entry must be finished, and every non-plural translation must equal its source.
-`tsre_pl.ts` is intentionally partial: finished entries display Polish and
-unfinished entries display their IDs at runtime.
+`tsre_pl.ts` currently contains a finished translation for every active
+catalogue entry. `tsre_zh_CN.ts` has the same IDs and sources and a finished
+Simplified Chinese translation for every active entry. The validator rejects
+unfinished Chinese entries and checks placeholder and plural-form consistency.
 
 The files can be edited with Qt Linguist or any XML-capable text editor.
 
@@ -262,14 +267,17 @@ $env:QT_QPA_PLATFORM = "offscreen"
 $env:QT_QPA_FONTDIR = "C:\Windows\Fonts"
 ```
 
-Verification recorded on 2026-09-15: the full build passed, CTest passed 6/6,
-the settings/translation suite passed with both the native Windows and offscreen
-platform plugins, and validation passed for 1,988 IDs.
+Verification recorded on 2026-12-13: the full build passed, the translation
+CTest passed, and catalogue validation passed for 3,986 IDs with no unfinished
+Chinese entries. The earlier 2026-09-15 verification covered 1,988 IDs and the
+native Windows/offscreen settings suite.
 
 ## Current limitations and future work
 
-- Polish application translations are deliberately incomplete.
-- Languages other than English and Polish are not registered.
+- Polish translations cover all current catalogue entries; future source IDs
+  still need a reviewed Polish translation before release.
+- Simplified Chinese covers all current catalogue entries; new source IDs must
+  receive a reviewed Chinese translation before release.
 - Runtime language switching is not implemented; restart is required.
 - Browser-based translation-platform integration such as Weblate is not set up.
 - Unsupported/custom setting metadata has no automatic translation extraction.

@@ -20206,5 +20206,15 @@ Brakujące lokalne pliki wysokościowe (pobierane automatycznie, jeśli źródł
         <source>On; an older TSRE that tells no status.</source>
         <translation>Włączony; starsza wersja TSRE, która nie podaje stanu.</translation>
     </message>
+<message id="settings.core.interface.language.option.zh.cn">
+    <location filename="../src/settings/SettingsRegistration.cpp" line="366"/>
+    <source>Simplified Chinese</source>
+    <translation>Chiński uproszczony</translation>
+</message>
+<message id="activity.timetable.platform.id">
+    <location filename="../src/routeEditor/activity/ActivityTimetableProperties.cpp" line="199"/>
+    <source>Platform ID: %1</source>
+    <translation>Identyfikator peronu: %1</translation>
+</message>
 </context>
 </TS>

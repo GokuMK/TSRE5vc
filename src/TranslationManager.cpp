@@ -53,10 +53,15 @@ QString TranslationManager::resolveLanguage(const QString &preference,
 {
     if (preference == QStringLiteral("pl"))
         return QStringLiteral("pl");
+    if (preference == QStringLiteral("zh-CN"))
+        return QStringLiteral("zh_CN");
     if (preference == QStringLiteral("en"))
         return QStringLiteral("en");
 
     for (const QString &tag : systemUiLanguages) {
+        if (languageTagMatches(tag, QStringLiteral("zh-cn"))
+                || languageTagMatches(tag, QStringLiteral("zh-hans")))
+            return QStringLiteral("zh_CN");
         if (languageTagMatches(tag, QStringLiteral("pl")))
             return QStringLiteral("pl");
         if (languageTagMatches(tag, QStringLiteral("en")))
