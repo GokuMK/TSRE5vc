@@ -29,6 +29,9 @@ public:
     static constexpr int FamiliesText = 20;
     static QString separationText(const TSectionDAT::Separation &separation);
     virtual ~ObjTools();
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     
 public slots:
     void routeLoaded(Route * a);
@@ -91,6 +94,7 @@ private:
     Route* route = NULL;
     QListWidget refList;
     QListWidget lastItems;
+    int maxRecentItems = 0;
     QComboBox refClass;
     QComboBox refTrack;
     QComboBox refRoad;
@@ -147,6 +151,7 @@ private:
     void refreshContinuousProfiles();
     void refreshContinuousRulerNodeShapes();
     QString selectedContinuousRulerNodeShape() const;
+    void updateRecentItemsLimit();
 
 };
 

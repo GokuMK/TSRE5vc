@@ -356,8 +356,11 @@ ObjTools::ObjTools(QString name)
         qtTrId("route.editor.obj.tools.text.stick.target"));
     stickToTDB.setChecked(false);
     //vbox->addWidget(&stickToTDB);
+    maxRecentItems = qMax(0, Settings::integer("core.interface.routeEditor.recentItemLimit"));
     lastItems.setMinimumHeight(64);
     lastItems.setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    lastItems.setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    lastItems.viewport()->installEventFilter(this);
     refList.setMinimumHeight(96);
     refList.setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     refList.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -419,6 +422,21 @@ ObjTools::ObjTools(QString name)
 }
 
 ObjTools::~ObjTools() {
+}
+
+bool ObjTools::eventFilter(QObject *watched, QEvent *event){
+    if(watched == lastItems.viewport() && event->type() == QEvent::Resize)
+        updateRecentItemsLimit();
+    return QWidget::eventFilter(watched, event);
+}
+
+void ObjTools::updateRecentItemsLimit(){
+    int rowHeight = lastItems.sizeHintForRow(0);
+    if(rowHeight <= 0)
+        rowHeight = lastItems.fontMetrics().height() + 2;
+    const int visibleRows = lastItems.viewport()->height() / qMax(1, rowHeight);
+    maxRecentItems = qMax(maxRecentItems, visibleRows);
+    maxRecentItems = qMax(maxRecentItems, lastItems.count());
 }
 
 void ObjTools::refreshObjLists(){
@@ -1132,7 +1150,8 @@ void ObjTools::itemSelected(Ref::RefItem* item){
     lastItemsPtr.push_back(item);
     
     new QListWidgetItem ( text, &lastItems, lastItemsPtr.size() - 1 );
-    if(lastItems.count() > Settings::integer("core.interface.routeEditor.recentItemLimit")){
+    updateRecentItemsLimit();
+    while(lastItems.count() > maxRecentItems){
         int val = 2147483646;
         int itID = -1;
         for(int i = 0; i < lastItems.count(); i++){
