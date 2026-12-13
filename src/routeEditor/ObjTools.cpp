@@ -436,7 +436,6 @@ void ObjTools::updateRecentItemsLimit(){
         rowHeight = lastItems.fontMetrics().height() + 2;
     const int visibleRows = lastItems.viewport()->height() / qMax(1, rowHeight);
     maxRecentItems = qMax(maxRecentItems, visibleRows);
-    maxRecentItems = qMax(maxRecentItems, lastItems.count());
 }
 
 void ObjTools::refreshObjLists(){
@@ -1147,10 +1146,10 @@ void ObjTools::itemSelected(Ref::RefItem* item){
     
     if (found.length() == 0){
 
+    updateRecentItemsLimit();
     lastItemsPtr.push_back(item);
     
     new QListWidgetItem ( text, &lastItems, lastItemsPtr.size() - 1 );
-    updateRecentItemsLimit();
     while(lastItems.count() > maxRecentItems){
         int val = 2147483646;
         int itID = -1;
