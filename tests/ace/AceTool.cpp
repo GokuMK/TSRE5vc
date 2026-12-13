@@ -275,6 +275,17 @@ int selfTest() {
     check(parsed.metadata.header[0x84] == char(0x5a) && parsed.metadata.trailing == "opaque-footer",
           "metadata preserved");
     bad = file;
+    bad.replace(8, 4, "@@@@"); // legacy MSTS compressed ACE has no declared inflated size
+    QByteArray legacyPixels;
+    int legacyComponents = 0;
+    check(AceDocument::parse(bad, parsed, error) &&
+              parsed.decode(0, legacyPixels, legacyComponents, error),
+          "legacy compressed ACE without size field");
+    AceReadOptions legacyBounds;
+    legacyBounds.maxBytes = 200;
+    check(!AceDocument::parse(bad, parsed, error, legacyBounds),
+          "legacy compressed ACE honors inflated-size bound");
+    bad = file;
     qToLittleEndian<quint32>(152, bad.data() + 8);
     check(!AceDocument::parse(bad, parsed, error), "zlib output bounded to declared length");
     check(!doc.write(dir.path() + "/missing/destination.ace", false, error),
