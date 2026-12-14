@@ -243,6 +243,9 @@ public:
     
     static int AASamples;
     static bool AARemoveBorder;
+    // Pixels per logical pixel: the application's at start, then the route
+    // editor view's own at each of its paints (they differ under Wayland's
+    // fractional scaling).
     static float PixelRatio;
     
     static int DefaultElevationBox;
