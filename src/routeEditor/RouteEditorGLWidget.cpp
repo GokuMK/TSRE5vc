@@ -1540,6 +1540,13 @@ void RouteEditorGLWidget::paintEmpty() {
 void RouteEditorGLWidget::surfacePaint(){
     painting = true;
     const auto paintEnds = qScopeGuard([this] { painting = false; });
+    // The view's own pixel ratio, as the surface's frame has it. Wayland
+    // with fractional scaling (KDE at 250 %) gives the application the
+    // screen's whole scale, 3, and the window 2.5: viewports, the water's
+    // reflection and the pointer were sized for 3, and the scene came out
+    // enlarged from the bottom left corner, the reflections far below the
+    // banks (CMK, 2026-12-14).
+    Game::PixelRatio = float(devicePixelRatioF());
     Game::currentShapeLib = currentShapeLib;
     if (!canRenderFrame() || (exploring() && worldHidden)) {
         // Explore mode before any route: its UI over black (task explore

@@ -1110,7 +1110,7 @@ void ShapeViewerGLWidget::keyReleaseEvent(QKeyEvent * event) {
 
 void ShapeViewerGLWidget::mousePressEvent(QMouseEvent *event) {
     m_lastPos = event->position();
-    m_lastPos *= Game::PixelRatio;
+    m_lastPos *= devicePixelRatioF();
     mousePressed = true;
     selectionPosition = event->position();
     pressPosition = event->position();
@@ -1144,8 +1144,8 @@ void ShapeViewerGLWidget::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void ShapeViewerGLWidget::mouseMoveEvent(QMouseEvent *event) {
-    mousex = event->position().x()*Game::PixelRatio;
-    mousey = event->position().y()*Game::PixelRatio;
+    mousex = event->position().x()*devicePixelRatioF();
+    mousey = event->position().y()*devicePixelRatioF();
     
     if(mode == "rot" && !crowdActive()){
         if (mousePressed) {

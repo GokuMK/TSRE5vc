@@ -90,6 +90,34 @@ Noted in their tasks:
 
 ## Done
 
+- Fractional scaling on Wayland (user, 2026-12-14, the new PC: CachyOS,
+  KDE Plasma on Wayland, a 4K TV at 250 %, RX 5600 XT with RADV; fine on
+  the Steam Deck and on NVIDIA under Windows; CMK,
+  `core.startup.camera=-5352,14855,13.38,224.82,-756.59,-126.43,0.96`):
+  the water mirrored the banks far below them, with sky where the trees'
+  reflection belonged. Wayland gives the application the screen's whole
+  scale (`devicePixelRatio 3` in the log), which `Game::PixelRatio` took
+  at start. The window draws at KDE's fractional 2.5, so its frame was
+  3200 x 1800 while the view sized everything for 3840 x 2160: the
+  viewport (the scene enlarged 1.2 times from the bottom left corner,
+  the compass cut off, the sky passes right), the water's reflection
+  target and the scale from the screen to it, and the pointer.
+  Windows gives 2.5 in both places. `RouteEditorGLWidget::surfacePaint`
+  now sets `Game::PixelRatio` to the view's own `devicePixelRatioF()` at
+  each paint (the swapchain's ratio as well: 3200 x 1800, window and host
+  both 2.5). The Shape Viewer takes its own ratio for the pointer.
+  - Captures: with the window hidden, Qt gives it the screen's 3, so the
+    bug shows only on screen. To reproduce it without covering the
+    desktop, use a nested KWin:
+    `kwin_wayland --virtual --width 3840 --height 2160 --socket wayland-tsretest`.
+    Then run `WAYLAND_DISPLAY=wayland-tsretest kscreen-doctor output.Virtual-0.scale.2.5`.
+    Run the capture with `"onScreen": true`, `DISPLAY` unset and
+    `WAYLAND_DISPLAY=wayland-tsretest`. The images come out at 3200 x 1800.
+  - At a whole-number ratio (the hidden window's 3), main and the fix give
+    the same images (none differ beyond 2 %).
+  - `QT_ENABLE_HIGHDPI_SCALING=0` does not reach the hidden window there.
+    `QT_SCALE_FACTOR=0.3333334` gives 1:1 pixels.
+
 - Anisotropic filtering (2026-10-29; an NVIDIA user: forcing it in the
   driver changed nothing): QRhi's samplers have no setting for it (Qt
   6.10), so mipmapped textures on surfaces at a slant (roofs, track,
