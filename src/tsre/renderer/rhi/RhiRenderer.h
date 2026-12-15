@@ -1475,6 +1475,8 @@ private:
     // The casters moving without a car this frame (people, task 54): in the
     // tiles of the lamps reaching them and in the moving lamps' maps.
     std::vector<const DrawInstance *> movingCasters;
+    // An ordered instance's copies in view (recordInstances).
+    std::vector<DrawCopy> orderedCopies;
     bool lampTileDrawing = false;
     RenderItem *lampBoxItem = nullptr;
     // The unit cube the boxes are drawn with (made once).

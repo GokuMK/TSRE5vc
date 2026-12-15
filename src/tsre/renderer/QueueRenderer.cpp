@@ -32,12 +32,61 @@ quint32 QueueRenderer::captureMatrix(const float *matrix){
     // An object's packets come one after another under its matrix: they
     // share one copy (59,000 instances, 6,000 objects at Prudnik's freight
     // station).
-    const size_t size = instanceMatrices.size();
-    if(size >= 16 && std::memcmp(instanceMatrices.data() + size - 16, matrix, 16 * sizeof(float)) == 0)
-        return static_cast<quint32>(size / 16 - 1);
-    const quint32 index = static_cast<quint32>(size / 16);
+    if(capturedAny && std::memcmp(instanceMatrix(lastCaptured), matrix, 16 * sizeof(float)) == 0)
+        return lastCaptured;
+    lastCaptured = static_cast<quint32>(instanceMatrices.size() / 16);
+    capturedAny = true;
     instanceMatrices.insert(instanceMatrices.end(), matrix, matrix + 16);
-    return index;
+    return lastCaptured;
+}
+
+bool QueueRenderer::drawsCopies() const{
+    static const bool enabled = qEnvironmentVariable("TSRE_SHAPE_COPIES", "1") != "0";
+    return enabled;
+}
+
+quint32 QueueRenderer::captureCopies(const RenderItem *packet, quint32 matrix){
+    const int count = packet->copies.count();
+    if(count == 0)
+        return 0;
+    CopySet set;
+    set.matrix = static_cast<quint32>(instanceMatrices.size() / 16);
+    set.sphere = static_cast<quint32>(copySpheres.size() / 4);
+    set.count = static_cast<quint32>(count);
+    const float scale = capturedScale(matrix);
+    instanceMatrices.resize(instanceMatrices.size() + size_t(count) * 16);
+    copySpheres.resize(copySpheres.size() + size_t(count) * 4);
+    const float *object = instanceMatrix(matrix);
+    float *full = instanceMatrices.data() + size_t(set.matrix) * 16;
+    float *sphere = copySpheres.data() + size_t(set.sphere) * 4;
+    const float *copyMatrices = packet->copies.matrices.constData();
+    const float *copyBounds = packet->copies.spheres.constData();
+    for(int k = 0; k < count; ++k){
+        Mat4::multiply(full + k * 16, const_cast<float *>(object), const_cast<float *>(copyMatrices + k * 16));
+        placeSphere(copyBounds + k * 4, copyBounds[k * 4 + 3], object, scale, sphere + k * 4);
+    }
+    copySets.push_back(set);
+    return static_cast<quint32>(copySets.size());
+}
+
+const float *QueueRenderer::copyMatrix(const DrawCopy &draw) const{
+    const DrawInstance &instance = *draw.instance;
+    return instanceMatrix(instance.copies == 0 ? instance.matrix
+                                               : copySets[instance.copies - 1].matrix + draw.copy);
+}
+
+const float *QueueRenderer::copySphere(const DrawCopy &draw) const{
+    const DrawInstance &instance = *draw.instance;
+    return instance.copies == 0 ? instance.sphere
+            : copySpheres.data() + size_t(copySets[instance.copies - 1].sphere + draw.copy) * 4;
+}
+
+quint32 QueueRenderer::copyMotion(const DrawCopy &draw) const{
+    const DrawInstance &instance = *draw.instance;
+    if(instance.copies == 0)
+        return instance.motion;
+    const CopySet &set = copySets[instance.copies - 1];
+    return set.motion == 0 ? 0 : set.motion + draw.copy;
 }
 
 const float *QueueRenderer::instanceMatrix(quint32 index) const{
@@ -152,10 +201,13 @@ void QueueRenderer::sphereOf(const RenderItem *packet, const float *m, float sca
         sphere[3] = -1.0f;
         return;
     }
+    placeSphere(bounds.center, bounds.radius, m, scale, sphere);
+}
+
+void QueueRenderer::placeSphere(const float *center, float radius, const float *m, float scale, float *sphere){
     for(int i = 0; i < 3; ++i)
-        sphere[i] = m[i] * bounds.center[0] + m[4 + i] * bounds.center[1]
-                + m[8 + i] * bounds.center[2] + m[12 + i];
-    sphere[3] = bounds.radius * scale;
+        sphere[i] = m[i] * center[0] + m[4 + i] * center[1] + m[8 + i] * center[2] + m[12 + i];
+    sphere[3] = radius * scale;
 }
 
 float QueueRenderer::capturedScale(quint32 index){
@@ -168,27 +220,20 @@ float QueueRenderer::capturedScale(quint32 index){
     return capturedMatrixScale;
 }
 
-bool QueueRenderer::instanceBounds(const DrawInstance &instance, float *center,
-                                     float &radius) const{
-    if(instance.sphere[3] < 0.0f)
-        return false;
-    std::copy(instance.sphere, instance.sphere + 3, center);
-    radius = instance.sphere[3];
-    return true;
-}
-
 void QueueRenderer::visibleBounds(RenderPass pass, const float *viewProjection,
                                     std::vector<float> &spheres) const{
     spheres.clear();
     const Frustum frustum = frustumOf(viewProjection);
+    std::vector<DrawCopy> draws;
     for(const std::vector<DrawInstance> *list : {&passes[pass].ordered, &passes[pass].grouped})
-        for(const DrawInstance &instance : *list){
-            float center[3];
-            float radius = 0.0f;
-            if(!instanceBounds(instance, center, radius) || !intersects(frustum, center, radius))
-                continue;
-            spheres.insert(spheres.end(), {center[0], center[1], center[2], radius});
-        }
+        for(const DrawInstance &instance : *list)
+            takeCopies(instance, draws, [&](const float *sphere){
+                return sphere[3] >= 0.0f && intersects(frustum, sphere, sphere[3]);
+            });
+    for(const DrawCopy &draw : draws){
+        const float *sphere = copySphere(draw);
+        spheres.insert(spheres.end(), sphere, sphere + 4);
+    }
 }
 
 void QueueRenderer::queuedTextures(std::vector<int> &ids) const{
@@ -211,16 +256,12 @@ bool QueueRenderer::drawsBlended(const RenderItem *packet){
     return packet->drawSurface() == RenderItem::SURFACE_BLENDED;
 }
 
-bool QueueRenderer::visible(const DrawInstance &instance, const Frustum &frustum) const{
-    if(!drawnInView(instance))
-        return false;
-    float center[3];
-    float radius = 0.0f;
-    if(!instanceBounds(instance, center, radius))
+bool QueueRenderer::sphereVisible(const RenderItem *packet, const float *sphere, const Frustum &frustum) const{
+    if(sphere[3] < 0.0f)
         return true;
-    bool inside = !frustum.enabled || intersects(frustum, center, radius);
+    bool inside = !frustum.enabled || intersects(frustum, sphere, sphere[3]);
     if(inside && viewLimitsEnabled)
-        inside = withinLimits(instance.packet, center, radius);
+        inside = withinLimits(packet, sphere, sphere[3]);
     if(inside)
         return true;
     if(RenderStats::inFrame())
@@ -231,11 +272,9 @@ bool QueueRenderer::visible(const DrawInstance &instance, const Frustum &frustum
 bool QueueRenderer::withinViewLimits(const DrawInstance &instance) const{
     if(!drawnInView(instance))
         return false;
-    float center[3];
-    float radius = 0.0f;
-    if(!viewLimitsEnabled || !instanceBounds(instance, center, radius))
+    if(!viewLimitsEnabled || instance.sphere[3] < 0.0f)
         return true;
-    return withinLimits(instance.packet, center, radius);
+    return withinLimits(instance.packet, instance.sphere, instance.sphere[3]);
 }
 
 bool QueueRenderer::withinLimits(const RenderItem *packet, const float *center, float radius) const{
@@ -273,6 +312,7 @@ void QueueRenderer::queueInstance(RenderItem *packet, const float *matrix,
         instance.packet = packet;
         instance.matrix = captureMatrix(matrix);
         sphereOf(packet, matrix, capturedScale(instance.matrix), instance.sphere);
+        instance.copies = captureCopies(packet, instance.matrix);
         instance.order = nextOrder++;
         instance.category = RenderStats::category();
         instance.castsShadow = true;
@@ -291,6 +331,7 @@ void QueueRenderer::queueInstance(RenderItem *packet, const float *matrix,
         instance.packet = packet;
         instance.matrix = captureMatrix(matrix);
         sphereOf(packet, matrix, capturedScale(instance.matrix), instance.sphere);
+        instance.copies = captureCopies(packet, instance.matrix);
         instance.order = nextOrder++;
         instance.category = RenderStats::category();
         instance.castsShadow = true;
@@ -312,6 +353,7 @@ void QueueRenderer::queueInstance(RenderItem *packet, const float *matrix,
     instance.packet = packet;
     instance.matrix = captureMatrix(matrix);
     sphereOf(packet, matrix, capturedScale(instance.matrix), instance.sphere);
+    instance.copies = captureCopies(packet, instance.matrix);
     instance.selectionId = selectionId != 0 ? selectionId : packet->selectionId;
     instance.order = nextOrder++;
     instance.category = RenderStats::category();
@@ -329,8 +371,18 @@ void QueueRenderer::queueInstance(RenderItem *packet, const float *matrix,
             && currentLampOwner == nullptr && currentLayer == LAYER_SCENE;
     lampMovingQueued += instance.lampMoving ? 1 : 0;
     instance.animated = animated;
-    if(!owned)
+    if(!owned && instance.copies == 0)
         instance.motion = motionOf(packet, instanceMatrix(instance.matrix));
+    else if(!owned){
+        // One after another, so their indices follow the first's.
+        CopySet &set = copySets[instance.copies - 1];
+        for(quint32 copy = 0; copy < set.count; ++copy){
+            const quint32 motion = motionOf(packet, instanceMatrix(set.matrix + copy));
+            if(copy == 0)
+                set.motion = motion;
+        }
+        instance.motion = set.motion;
+    }
     instance.lightReach = currentLightReach;
     instance.lightsShown = currentLightsShown;
     instance.lightsOn = currentLightsOn;
@@ -581,6 +633,9 @@ void QueueRenderer::clearQueues(){
         delete item;
     ownedItems.clear();
     instanceMatrices.clear();
+    capturedAny = false;
+    copySets.clear();
+    copySpheres.clear();
     scaleValid = false;
     nextOrder = 0;
 }
@@ -608,13 +663,18 @@ void QueueRenderer::planGroups(const std::vector<DrawInstance> &instances, const
         quint32 selection = 0;
         for(size_t k = run; k < i; ++k){
             const DrawInstance &instance = instances[order[k]];
-            if(!visible(instance, cullFrustum))
+            if(!drawnInView(instance))
                 continue;
-            if(plannedInstances.size() == plan.begin)
+            const size_t before = plannedInstances.size();
+            takeCopies(instance, plannedInstances, [&](const float *sphere){
+                return sphereVisible(item, sphere, cullFrustum);
+            });
+            if(plannedInstances.size() == before)
+                continue;
+            if(before == plan.begin)
                 selection = instance.selectionId;
             else if(instance.selectionId != selection)
                 oneSelection = false;
-            plannedInstances.push_back(&instance);
         }
         plan.end = plannedInstances.size();
         plan.visible = static_cast<int>(plan.end - plan.begin);
@@ -625,7 +685,7 @@ void QueueRenderer::planGroups(const std::vector<DrawInstance> &instances, const
             rows += plan.visible;
             if(instanceRowsCopied)
                 for(size_t k = plan.begin; k < plan.end; ++k){
-                    const float *m = instanceMatrix(plannedInstances[k]->matrix);
+                    const float *m = copyMatrix(plannedInstances[k]);
                     instanceUpload.insert(instanceUpload.end(), m, m + 16);
                 }
         }
@@ -654,76 +714,79 @@ void QueueRenderer::gatherLights(std::vector<LightGrid::Light> &lights, float ex
                 // 46): its glowing surfaces' lights too, and no glows.
                 if(!instance.lightsOn)
                     continue;
-                // Model space to submission space.
-                float transform[16];
-                const float *matrix = instanceMatrix(instance.matrix);
-                if(packet->msMatrix != nullptr)
-                    Mat4::multiply(transform, const_cast<float *>(matrix), packet->msMatrix);
-                else
-                    std::copy(matrix, matrix + 16, transform);
-                for(const RenderItem::Light &source : packet->lights){
-                    if(emittersOnly && !source.emissive)
-                        continue;
-                    // An ambient fill: only from inside its car (task
-                    // renderer 46 C).
-                    if(source.ambient && (emittersOnly || !instance.viewerInside))
-                        continue;
-                    if(source.signal && !emittersOnly)
-                        continue;
-                    LightGrid::Light light;
-                    const float *p = source.position;
-                    const float *d = source.direction;
-                    float length = 0.0f;
-                    for(int row = 0; row < 3; ++row){
-                        light.position[row] = transform[row] * p[0] + transform[4 + row] * p[1]
-                                + transform[8 + row] * p[2] + transform[12 + row];
-                        light.direction[row] = transform[row] * d[0] + transform[4 + row] * d[1]
-                                + transform[8 + row] * d[2];
-                        length += light.direction[row] * light.direction[row];
-                    }
-                    // Farther from the camera than its view distance
-                    // (task shapes 16).
-                    if(source.viewDistance > 0.0f){
-                        float squared = 0.0f;
-                        for(int row = 0; row < 3; ++row)
-                            squared += (light.position[row] - viewPosition[row])
-                                    * (light.position[row] - viewPosition[row]);
-                        if(squared > source.viewDistance * source.viewDistance)
+                const int copies = copyCount(instance);
+                for(int copy = 0; copy < copies; ++copy){
+                    // Model space to submission space.
+                    float transform[16];
+                    const float *matrix = copyMatrix({&instance, quint32(copy)});
+                    if(packet->msMatrix != nullptr)
+                        Mat4::multiply(transform, const_cast<float *>(matrix), packet->msMatrix);
+                    else
+                        std::copy(matrix, matrix + 16, transform);
+                    for(const RenderItem::Light &source : packet->lights){
+                        if(emittersOnly && !source.emissive)
                             continue;
+                        // An ambient fill: only from inside its car (task
+                        // renderer 46 C).
+                        if(source.ambient && (emittersOnly || !instance.viewerInside))
+                            continue;
+                        if(source.signal && !emittersOnly)
+                            continue;
+                        LightGrid::Light light;
+                        const float *p = source.position;
+                        const float *d = source.direction;
+                        float length = 0.0f;
+                        for(int row = 0; row < 3; ++row){
+                            light.position[row] = transform[row] * p[0] + transform[4 + row] * p[1]
+                                    + transform[8 + row] * p[2] + transform[12 + row];
+                            light.direction[row] = transform[row] * d[0] + transform[4 + row] * d[1]
+                                    + transform[8 + row] * d[2];
+                            length += light.direction[row] * light.direction[row];
+                        }
+                        // Farther from the camera than its view distance
+                        // (task shapes 16).
+                        if(source.viewDistance > 0.0f){
+                            float squared = 0.0f;
+                            for(int row = 0; row < 3; ++row)
+                                squared += (light.position[row] - viewPosition[row])
+                                        * (light.position[row] - viewPosition[row]);
+                            if(squared > source.viewDistance * source.viewDistance)
+                                continue;
+                        }
+                        length = std::sqrt(length);
+                        for(float &component : light.direction)
+                            component = length > 0.0f ? component / length : 0.0f;
+                        // Scaled shapes scale their emitters.
+                        const float scale = std::sqrt(transform[0] * transform[0] + transform[1] * transform[1]
+                                                      + transform[2] * transform[2]);
+                        const float gain = !source.emissive ? exposure
+                                : (source.signal ? signalGain : emissiveGain) * scale * scale;
+                        for(int c = 0; c < 3; ++c)
+                            light.color[c] = source.color[c] * source.intensity * gain;
+                        light.radius = source.radius * scale;
+                        light.signal = source.signal;
+                        light.emissive = source.emissive;
+                        light.moving = moving;
+                        light.owner = instance.lampOwner;
+                        light.shadows = source.shadows;
+                        light.ambient = source.ambient;
+                        // Which light of its object it is, whatever its place
+                        // now (a car's own lamp's map, task renderer 46 C).
+                        const float identity[7] = {p[0], p[1], p[2], d[0], d[1], d[2], float(source.type)};
+                        light.source = quint64(qHashBits(identity, sizeof(identity), 0x6a09e667U)) | 1u;
+                        const float brightness = std::max({light.color[0], light.color[1], light.color[2]}) * rangeGain;
+                        // Up to the default reach, or the reach its object asks
+                        // for; the asset's own range can only shorten it.
+                        const float reach = LightGrid::rangeFor(brightness, light.radius,
+                                instance.lightReach > 0.0f ? std::min(instance.lightReach, LightGrid::MaxReach)
+                                                           : LightGrid::DefaultReach);
+                        light.range = source.range > 0.0f ? std::min(source.range * scale, reach) : reach;
+                        light.spot = source.type == RenderItem::Light::SPOT;
+                        light.cosInner = std::cos(source.innerCone);
+                        light.cosOuter = std::cos(source.outerCone);
+                        if(light.range > 0.0f || emittersOnly)
+                            lights.push_back(light);
                     }
-                    length = std::sqrt(length);
-                    for(float &component : light.direction)
-                        component = length > 0.0f ? component / length : 0.0f;
-                    // Scaled shapes scale their emitters.
-                    const float scale = std::sqrt(transform[0] * transform[0] + transform[1] * transform[1]
-                                                  + transform[2] * transform[2]);
-                    const float gain = !source.emissive ? exposure
-                            : (source.signal ? signalGain : emissiveGain) * scale * scale;
-                    for(int c = 0; c < 3; ++c)
-                        light.color[c] = source.color[c] * source.intensity * gain;
-                    light.radius = source.radius * scale;
-                    light.signal = source.signal;
-                    light.emissive = source.emissive;
-                    light.moving = moving;
-                    light.owner = instance.lampOwner;
-                    light.shadows = source.shadows;
-                    light.ambient = source.ambient;
-                    // Which light of its object it is, whatever its place
-                    // now (a car's own lamp's map, task renderer 46 C).
-                    const float identity[7] = {p[0], p[1], p[2], d[0], d[1], d[2], float(source.type)};
-                    light.source = quint64(qHashBits(identity, sizeof(identity), 0x6a09e667U)) | 1u;
-                    const float brightness = std::max({light.color[0], light.color[1], light.color[2]}) * rangeGain;
-                    // Up to the default reach, or the reach its object asks
-                    // for; the asset's own range can only shorten it.
-                    const float reach = LightGrid::rangeFor(brightness, light.radius,
-                            instance.lightReach > 0.0f ? std::min(instance.lightReach, LightGrid::MaxReach)
-                                                       : LightGrid::DefaultReach);
-                    light.range = source.range > 0.0f ? std::min(source.range * scale, reach) : reach;
-                    light.spot = source.type == RenderItem::Light::SPOT;
-                    light.cosInner = std::cos(source.innerCone);
-                    light.cosOuter = std::cos(source.outerCone);
-                    if(light.range > 0.0f || emittersOnly)
-                        lights.push_back(light);
                 }
             }
         }
@@ -746,21 +809,22 @@ void QueueRenderer::traceLampCasters(const std::vector<LightGrid::Light> &lights
         return distance2(a->position) < distance2(b->position);
     });
     // The casters with bounds, static and moving.
-    std::vector<const DrawInstance *> statics, moving;
+    std::vector<DrawCopy> statics, moving;
     for(const PassQueue &pass : passes)
         for(const std::vector<DrawInstance> *list : {&pass.ordered, &pass.grouped})
             for(const DrawInstance &instance : *list)
                 if(instance.castsShadow && hasMesh(instance.packet) && instance.sphere[3] >= 0.0f)
-                    (instance.dynamicShadow ? moving : statics).push_back(&instance);
-    auto triangles = [](const DrawInstance *instance){
-        const RenderItem::Mesh &mesh = instance->packet->mesh;
+                    takeCopies(instance, instance.dynamicShadow ? moving : statics, [](const float *){ return true; });
+    auto triangles = [](const DrawCopy &draw){
+        const RenderItem::Mesh &mesh = draw.instance->packet->mesh;
         return mesh.primitive == RenderItem::PRIMITIVE_TRIANGLES ? qint64(mesh.count / 3) : qint64(0);
     };
-    auto reaches = [](const LightGrid::Light &light, const DrawInstance *instance){
+    auto reaches = [this](const LightGrid::Light &light, const DrawCopy &draw){
+        const float *sphere = copySphere(draw);
         float d = 0.0f;
         for(int k = 0; k < 3; ++k)
-            d += (instance->sphere[k] - light.position[k]) * (instance->sphere[k] - light.position[k]);
-        const float r = light.range + instance->sphere[3];
+            d += (sphere[k] - light.position[k]) * (sphere[k] - light.position[k]);
+        const float r = light.range + sphere[3];
         return d <= r * r;
     };
     // Each of the nearest lamps' static casters.
@@ -770,10 +834,10 @@ void QueueRenderer::traceLampCasters(const std::vector<LightGrid::Light> &lights
     for(size_t i = 0; i < traced; ++i){
         int count = 0;
         qint64 sum = 0;
-        for(const DrawInstance *instance : statics)
-            if(reaches(*lamps[i], instance)){
+        for(const DrawCopy &draw : statics)
+            if(reaches(*lamps[i], draw)){
                 ++count;
-                sum += triangles(instance);
+                sum += triangles(draw);
             }
         casters.push_back(count);
         tris.push_back(sum);
@@ -803,12 +867,12 @@ void QueueRenderer::traceLampCasters(const std::vector<LightGrid::Light> &lights
                       << "triangles" << summary(tris) << "|" << totals.join("; ");
     // The lamps reaching each moving caster near the eye (a train's parts).
     std::vector<qint64> reaching;
-    for(const DrawInstance *instance : moving){
-        if(distance2(instance->sphere) > 300.0f * 300.0f)
+    for(const DrawCopy &draw : moving){
+        if(distance2(copySphere(draw)) > 300.0f * 300.0f)
             continue;
         qint64 count = 0;
         for(const LightGrid::Light *lamp : lamps)
-            if(reaches(*lamp, instance))
+            if(reaches(*lamp, draw))
                 ++count;
         reaching.push_back(count);
     }
@@ -874,26 +938,28 @@ void QueueRenderer::planShadowCasters(float range, const float *viewProjection, 
         // Vegetation is never a roof (task 37), nor is what animates.
         if(enclosure && (instance.vegetation || instance.animated))
             return;
-        // Measure the range to the bounds, so long meshes whose origin
-        // is out of range still cast near the camera.
-        float center[3];
-        float radius = 0.0f;
-        const bool bounded = instanceBounds(instance, center, radius);
-        if(!bounded)
-            instanceOrigin(instance, center);
-        const float dx = center[0] - viewPosition[0];
-        const float dz = center[2] - viewPosition[2];
-        const float reach = range + radius;
-        if(dx * dx + dz * dz > reach * reach || !visible(instance, lightFrustum))
+        if(!drawnInView(instance))
             return;
-        // The far enclosure map: terrain and large objects only.
-        if(!terrain && radius < minRadius)
-            return;
-        // A moving caster the nearer map takes alone (task 48); one of
-        // unknown size stays.
-        if(coverMatrix != nullptr && instance.dynamicShadow && bounded && covered(center, radius))
-            return;
-        shadowCasters.push_back(&instance);
+        takeCopies(instance, shadowCasters, [&](const float *sphere){
+            // Measure the range to the bounds, so long meshes whose origin
+            // is out of range still cast near the camera.
+            float center[3] = {sphere[0], sphere[1], sphere[2]};
+            const bool bounded = sphere[3] >= 0.0f;
+            const float radius = bounded ? sphere[3] : 0.0f;
+            if(!bounded)
+                instanceOrigin(instance, center);
+            const float dx = center[0] - viewPosition[0];
+            const float dz = center[2] - viewPosition[2];
+            const float reach = range + radius;
+            if(dx * dx + dz * dz > reach * reach || !sphereVisible(instance.packet, sphere, lightFrustum))
+                return false;
+            // The far enclosure map: terrain and large objects only.
+            if(!terrain && radius < minRadius)
+                return false;
+            // A moving caster the nearer map takes alone (task 48); one of
+            // unknown size stays.
+            return !(coverMatrix != nullptr && instance.dynamicShadow && bounded && covered(center, radius));
+        });
     };
     for(int pass = 0; pass < PASS_COUNT; ++pass){
         // The enclosure maps: opaque, alpha-tested and blended surfaces, as
@@ -948,18 +1014,10 @@ void QueueRenderer::planLampCasters(const float *centre, float range, const floa
     const Frustum lightFrustum = frustumOf(viewProjection);
     plannedShapesWaiting = lampShapesWaiting(centre, range);
     shadowCasters.clear();
-    const auto reaches = [&](const DrawInstance &instance){
-        float d = 0.0f;
-        for(int k = 0; k < 3; ++k)
-            d += (instance.sphere[k] - centre[k]) * (instance.sphere[k] - centre[k]);
-        const float reach = range + instance.sphere[3];
-        return d <= reach * reach && visible(instance, lightFrustum);
-    };
     const auto consider = [&](const DrawInstance &instance){
         if(!instance.castsShadow || !instance.lampStatic || !hasMesh(instance.packet) || instance.sphere[3] < 0.0f)
             return;
-        if(reaches(instance))
-            shadowCasters.push_back(&instance);
+        takeReached(instance, centre, range, lightFrustum);
     };
     for(const PassQueue &pass : passes)
         for(const std::vector<DrawInstance> *list : {&pass.ordered, &pass.grouped})
@@ -969,9 +1027,21 @@ void QueueRenderer::planLampCasters(const float *centre, float range, const floa
         consider(instance);
     if(moving != nullptr)
         for(const DrawInstance *instance : *moving)
-            if(reaches(*instance))
-                shadowCasters.push_back(instance);
+            takeReached(*instance, centre, range, lightFrustum);
     groupShadowCasters();
+}
+
+void QueueRenderer::takeReached(const DrawInstance &instance, const float *centre, float range,
+                                const Frustum &lightFrustum){
+    if(!drawnInView(instance))
+        return;
+    takeCopies(instance, shadowCasters, [&](const float *sphere){
+        float d = 0.0f;
+        for(int k = 0; k < 3; ++k)
+            d += (sphere[k] - centre[k]) * (sphere[k] - centre[k]);
+        const float reach = range + sphere[3];
+        return d <= reach * reach && sphereVisible(instance.packet, sphere, lightFrustum);
+    });
 }
 
 void QueueRenderer::gatherMovingCasters(std::vector<const DrawInstance *> &casters) const{
@@ -992,7 +1062,9 @@ void QueueRenderer::gatherMovingCasters(std::vector<const DrawInstance *> &caste
 
 void QueueRenderer::planGivenCasters(const std::vector<const DrawInstance *> &casters){
     plannedShapesWaiting = 0;
-    shadowCasters.assign(casters.begin(), casters.end());
+    shadowCasters.clear();
+    for(const DrawInstance *instance : casters)
+        takeCopies(*instance, shadowCasters, [](const float *){ return true; });
     groupShadowCasters();
 }
 
@@ -1021,13 +1093,7 @@ void QueueRenderer::planCarCasters(const std::vector<const DrawInstance *> &cast
     for(const DrawInstance *instance : casters){
         if(std::find(cars.begin(), cars.end(), instance->lampOwner) == cars.end())
             continue;
-        float d = 0.0f;
-        for(int k = 0; k < 3; ++k)
-            d += (instance->sphere[k] - centre[k]) * (instance->sphere[k] - centre[k]);
-        const float reach = range + instance->sphere[3];
-        if(d > reach * reach || !visible(*instance, lightFrustum))
-            continue;
-        shadowCasters.push_back(instance);
+        takeReached(*instance, centre, range, lightFrustum);
     }
     groupShadowCasters();
 }
@@ -1042,13 +1108,7 @@ void QueueRenderer::planOwnCasters(const void *car, const float *centre, float r
                 if(instance.lampOwner != car || !instance.castsShadow || !hasMesh(instance.packet)
                         || instance.sphere[3] < 0.0f)
                     continue;
-                float d = 0.0f;
-                for(int k = 0; k < 3; ++k)
-                    d += (instance.sphere[k] - centre[k]) * (instance.sphere[k] - centre[k]);
-                const float reach = range + instance.sphere[3];
-                if(d > reach * reach || !visible(instance, lightFrustum))
-                    continue;
-                shadowCasters.push_back(&instance);
+                takeReached(instance, centre, range, lightFrustum);
             }
     groupShadowCasters();
 }
@@ -1064,18 +1124,17 @@ void QueueRenderer::planTrainCasters(const std::vector<const void *> &cars, bool
         const bool ours = std::find(cars.begin(), cars.end(), instance.lampOwner) != cars.end();
         // Another train's: only while it moves (standing, the static maps
         // hold it).
-        if(ours != own || (!own && !instance.dynamicShadow))
+        if(ours != own || (!own && !instance.dynamicShadow) || !drawnInView(instance))
             return;
-        float center[3];
-        float radius = 0.0f;
-        if(!instanceBounds(instance, center, radius))
-            instanceOrigin(instance, center);
-        const float dx = center[0] - viewPosition[0];
-        const float dz = center[2] - viewPosition[2];
-        const float reach = range + radius;
-        if(dx * dx + dz * dz > reach * reach || !visible(instance, lightFrustum))
-            return;
-        shadowCasters.push_back(&instance);
+        takeCopies(instance, shadowCasters, [&](const float *sphere){
+            float center[3] = {sphere[0], sphere[1], sphere[2]};
+            if(sphere[3] < 0.0f)
+                instanceOrigin(instance, center);
+            const float dx = center[0] - viewPosition[0];
+            const float dz = center[2] - viewPosition[2];
+            const float reach = range + std::max(sphere[3], 0.0f);
+            return dx * dx + dz * dz <= reach * reach && sphereVisible(instance.packet, sphere, lightFrustum);
+        });
     };
     for(const PassQueue &pass : passes)
         for(const std::vector<DrawInstance> *list : {&pass.ordered, &pass.grouped})
@@ -1086,8 +1145,8 @@ void QueueRenderer::planTrainCasters(const std::vector<const void *> &cars, bool
 
 void QueueRenderer::groupShadowCasters(){
     std::stable_sort(shadowCasters.begin(), shadowCasters.end(),
-                     [](const DrawInstance *a, const DrawInstance *b){
-        return std::less<const RenderItem *>()(a->packet, b->packet);
+                     [](const DrawCopy &a, const DrawCopy &b){
+        return std::less<const RenderItem *>()(a.instance->packet, b.instance->packet);
     });
     groupPlans.clear();
     instanceUpload.clear();
@@ -1095,7 +1154,8 @@ void QueueRenderer::groupShadowCasters(){
     for(size_t i = 0; i < shadowCasters.size(); ){
         GroupPlan plan;
         plan.begin = i;
-        while(i < shadowCasters.size() && shadowCasters[i]->packet == shadowCasters[plan.begin]->packet)
+        const RenderItem *packet = shadowCasters[i].instance->packet;
+        while(i < shadowCasters.size() && shadowCasters[i].instance->packet == packet)
             ++i;
         plan.end = i;
         plan.visible = static_cast<int>(plan.end - plan.begin);
@@ -1104,7 +1164,7 @@ void QueueRenderer::groupShadowCasters(){
             rows += plan.visible;
             if(instanceRowsCopied)
                 for(size_t k = plan.begin; k < plan.end; ++k){
-                    const float *m = instanceMatrix(shadowCasters[k]->matrix);
+                    const float *m = copyMatrix(shadowCasters[k]);
                     instanceUpload.insert(instanceUpload.end(), m, m + 16);
                 }
         }
@@ -1120,6 +1180,6 @@ void QueueRenderer::groupShadowCasters(){
     static const bool opaqueFirst = qEnvironmentVariable("TSRE_SHADOW_OPAQUE_FIRST") != "0";
     if(opaqueFirst)
         std::stable_partition(groupPlans.begin(), groupPlans.end(), [this](const GroupPlan &plan){
-            return shadowCasters[plan.begin]->packet->drawSurface() == RenderItem::SURFACE_OPAQUE;
+            return shadowCasters[plan.begin].instance->packet->drawSurface() == RenderItem::SURFACE_OPAQUE;
         });
 }

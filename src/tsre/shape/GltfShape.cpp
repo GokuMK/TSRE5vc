@@ -2012,9 +2012,11 @@ void GltfShape::pushRenderItem(RenderQueue &queue, quint32 selectionId, unsigned
         queue.setShadowCasting(false);
     {
         // A shape with a skeleton (task humans 02): the state's posed copies.
-        const QVector<RenderItem *> &shared = levelPackets(level, frame, selectionId == 0);
+        const bool parts = SelectionIdCodec::isKind(selectionId, SelectionIdCodec::Kind::ShapePart);
+        const QVector<RenderItem *> &shared =
+                levelPackets(level, frame, selectionId == 0, !rig && !parts && queue.drawsCopies());
         const QVector<RenderItem *> &packets = rig ? statePackets(stateId, levelKey(level, frame), shared) : shared;
-        if (SelectionIdCodec::isKind(selectionId, SelectionIdCodec::Kind::ShapePart)) {
+        if (parts) {
             // Picking primitives (task shapes 13): each packet is one.
             for (int k = 0; k < packets.size(); ++k)
                 queue.submit(packets[k], SelectionIdCodec::forShapePart(selectionId, k));
@@ -2027,7 +2029,7 @@ void GltfShape::pushRenderItem(RenderQueue &queue, quint32 selectionId, unsigned
     if (shadowStandIn) {
         queue.setShadowCasting(true);
         queue.setShadowOnly(true);
-        const QVector<RenderItem *> &shared = levelPackets(shadow, -1, true);
+        const QVector<RenderItem *> &shared = levelPackets(shadow, -1, true, !rig && queue.drawsCopies());
         const QVector<RenderItem *> &packets = rig ? statePackets(stateId, levelKey(shadow, -1), shared) : shared;
         if (!packets.isEmpty())
             queue.submit(packets);
@@ -2035,9 +2037,9 @@ void GltfShape::pushRenderItem(RenderQueue &queue, quint32 selectionId, unsigned
     }
 }
 
-QVector<RenderItem *> &GltfShape::levelPackets(int level, int frame, bool checkTextures) {
+QVector<RenderItem *> &GltfShape::levelPackets(int level, int frame, bool checkTextures, bool copies) {
     const bool impostorView = frame >= 0;
-    const unsigned int key = levelKey(level, frame);
+    const unsigned int key = levelKey(level, frame) | (copies ? CopiesKey : 0u);
     if (checkTextures) {
         // Only a built set whose textures changed: a level not built yet
         // must not drop the sets of the others (levels alternate between
@@ -2057,6 +2059,10 @@ QVector<RenderItem *> &GltfShape::levelPackets(int level, int frame, bool checkT
         QVector<int> &units = renderItemUnits[key];
         units.clear();
         ++renderItemsBuilt[key];
+        // With copies, the packet of each primitive drawn so far, unmirrored
+        // and mirrored apart.
+        QHash<quint64, RenderItem *> drawn;
+        QVector<RenderItem *> repeated;
 
         for (int u = 0; u < drawUnits.size(); u++) {
             const DrawUnit& unit = drawUnits[u];
@@ -2073,7 +2079,28 @@ QVector<RenderItem *> &GltfShape::levelPackets(int level, int frame, bool checkT
             if (prim == nullptr) continue;
             if (!prim->mesh.valid()) continue;
 
+            // Another node of a primitive already drawn: its copy. Blended
+            // and transmissive parts sort back to front on their own, and a
+            // copy needs its bounds.
+            const bool mirrored = turnsInsideOut(nodeWorldMatrices[unit.nodeIndex]);
+            const quint64 drawnKey = (quint64(unit.meshIndex) << 32) | (quint64(unit.primitiveIndex) << 1)
+                    | (mirrored ? 1u : 0u);
+            const bool mayRepeat = copies && !prim->skinned && prim->boundRadius >= 0.0f
+                    && prim->material.surface != RenderItem::SURFACE_BLENDED
+                    && prim->material.pbr.transmission <= 0.0f;
+            if (RenderItem *first = mayRepeat ? drawn.value(drawnKey) : nullptr) {
+                if (first->copies.count() == 0) {
+                    first->addCopy(first->msMatrix, prim->boundCenter, prim->boundRadius);
+                    first->msMatrix = nullptr;
+                    repeated.push_back(first);
+                }
+                first->addCopy(nodeWorldMatrices[unit.nodeIndex], prim->boundCenter, prim->boundRadius);
+                continue;
+            }
+
             RenderItem* r = new RenderItem();
+            if (mayRepeat)
+                drawn.insert(drawnKey, r);
             r->msMatrix = nodeWorldMatrices[unit.nodeIndex];
             r->mesh.handle = prim->mesh;
             if (prim->indexed) {
@@ -2091,7 +2118,7 @@ QVector<RenderItem *> &GltfShape::levelPackets(int level, int frame, bool checkT
             r->material.surface = prim->material.surface;
             r->material.doubleSided = prim->material.doubleSided;
             // Per node: one mesh can be drawn mirrored and not.
-            r->material.mirrored = turnsInsideOut(r->msMatrix);
+            r->material.mirrored = mirrored;
             // Trees: shapes with an impostor (task renderer 37).
             r->material.vegetation = impostorLevel >= 0;
             r->pbr = prim->material.pbr;
@@ -2113,6 +2140,8 @@ QVector<RenderItem *> &GltfShape::levelPackets(int level, int frame, bool checkT
             items.push_back(r);
             units.push_back(u);
         }
+        for (RenderItem *r : repeated)
+            r->boundCopies();
 
         if (globalInvalidateRequested) {
             for (auto it = renderItems.begin(); it != renderItems.end(); ++it) {

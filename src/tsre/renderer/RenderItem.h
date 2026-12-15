@@ -318,6 +318,19 @@ public:
         bool valid() const { return radius >= 0.0f; }
     };
 
+    // Copies of the packet within its shape (renderer task 58): a matrix
+    // (4x4, column major) and a bounding sphere (centre, radius) each, both
+    // in the space of the submission transform (after the matrix), in place
+    // of msMatrix, which stays null. The packet's bounds enclose them all.
+    // The queue culls each copy on its own and draws the others in one draw.
+    // Only for a queue that draws them (RenderQueue::drawsCopies), and never
+    // blended, transmissive or skinned packets.
+    struct Copies {
+        QVector<float> matrices;
+        QVector<float> spheres;
+        int count() const { return int(spheres.size() / 4); }
+    };
+
     Mesh mesh;
     Material material;
     Pbr pbr;
@@ -329,6 +342,7 @@ public:
     // Model-space transform applied before the submission transform; null
     // means identity.
     float *msMatrix = nullptr;
+    Copies copies;
     // A skinned mesh's joint matrices for the state drawing it (task humans
     // 02): three rows of four floats a joint (joint global times inverse
     // bind, shape space), owned by the shape's state; null for unskinned
@@ -372,6 +386,10 @@ public:
     // space by transform (normally msMatrix; null is identity). A negative
     // radius clears them.
     void setBounds(const float *center, float radius, const float *transform = nullptr);
+    // Adds a copy (Copies) at a matrix, of a known sphere in mesh space; then
+    // boundCopies() once, the bounds around them all.
+    void addCopy(const float *matrix, const float *center, float radius);
+    void boundCopies();
 
     // Conversions from the GL constants some loaders still use.
     static Primitive primitiveFromGl(unsigned int mode);

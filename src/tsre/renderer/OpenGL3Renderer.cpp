@@ -805,9 +805,16 @@ bool OpenGL3Renderer::uploadInstances(){
 void OpenGL3Renderer::drawOrdered(GLUU *gluu, Shader *base,
                                   const std::vector<DrawInstance> &instances, int pass){
     ProgramCaches caches;
+    std::vector<DrawCopy> draws;
     for(const DrawInstance &instance : instances){
         RenderItem *item = instance.packet;
-        if(!hasMesh(item) || !visible(instance, cullFrustum))
+        if(!hasMesh(item) || !drawnInView(instance))
+            continue;
+        draws.clear();
+        takeCopies(instance, draws, [&](const float *sphere){
+            return sphereVisible(item, sphere, cullFrustum);
+        });
+        if(draws.empty())
             continue;
         usePacketProgram(gluu, base, item, pass, caches);
         applyItemState(gluu, f, item, instance.selectionId, caches.detail);
@@ -819,15 +826,17 @@ void OpenGL3Renderer::drawOrdered(GLUU *gluu, Shader *base,
         applyTerrainState(gluu, item, caches.terrain);
         applyProceduralTerrainState(gluu,f,item,caches.procedural);
         setModelMatrix(gluu, item->msMatrix);
-        setMatrixUniform(gluu, gluu->currentShader->mvMatrixUniform, instanceMatrix(instance.matrix));
         // Set for every item, as the transparency.
         gluu->currentShader->setUniformValue(gluu->currentShader->blendedTexels, int(TEXELS_ALL));
         PacketRasterState raster(f, item, false, false);
         MeshBinding mesh(*this, item);
         if(!mesh.bound)
             continue;
-        drawItem(f, item, instance.selectionId,
-                 static_cast<RenderStats::Category>(instance.category), pass);
+        for(const DrawCopy &draw : draws){
+            setMatrixUniform(gluu, gluu->currentShader->mvMatrixUniform, copyMatrix(draw));
+            drawItem(f, item, instance.selectionId,
+                     static_cast<RenderStats::Category>(instance.category), pass);
+        }
     }
 }
 
@@ -844,7 +853,7 @@ void OpenGL3Renderer::drawGrouped(GLUU *gluu, Shader *base,
     quint64 currentTexture = 0;
     bool textureGroupOpen = false;
     for(const GroupPlan &plan : groupPlans){
-        const DrawInstance &first = *plannedInstances[plan.begin];
+        const DrawInstance &first = *plannedInstances[plan.begin].instance;
         RenderItem *item = first.packet;
         const quint64 texture = textureKey(item);
         if(!textureGroupOpen || texture != currentTexture){
@@ -883,13 +892,13 @@ void OpenGL3Renderer::drawGrouped(GLUU *gluu, Shader *base,
             continue;
         }
         for(size_t k = plan.begin; k < plan.end; ++k){
-            const DrawInstance &instance = *plannedInstances[k];
+            const DrawInstance &instance = *plannedInstances[k].instance;
             if(instance.selectionId != currentSelection){
                 gluu->setSelectionId(instance.selectionId);
                 currentSelection = instance.selectionId;
             }
             setMatrixUniform(gluu, gluu->currentShader->mvMatrixUniform,
-                             instanceMatrix(instance.matrix));
+                             copyMatrix(plannedInstances[k]));
             drawItem(f, item, instance.selectionId,
                      static_cast<RenderStats::Category>(instance.category), pass);
         }
@@ -1019,7 +1028,7 @@ void OpenGL3Renderer::renderShadowCasters(float range, int statsSlot,
         shader = wanted;
     };
     for(const GroupPlan &plan : groupPlans){
-        RenderItem *item = shadowCasters[plan.begin]->packet;
+        RenderItem *item = shadowCasters[plan.begin].instance->packet;
         Shader *skinned = isSkinned(item) ? gluu->skinnedVariant(casterProgram) : nullptr;
         useCasterProgram(skinned != nullptr ? skinned : casterProgram);
         applySkinState(gluu, f, item);
@@ -1038,7 +1047,7 @@ void OpenGL3Renderer::renderShadowCasters(float range, int statsSlot,
             const int count = instanced ? plan.visible : 1;
             if(!instanced)
                 setMatrixUniform(gluu, gluu->currentShader->mvMatrixUniform,
-                                 instanceMatrix(shadowCasters[k]->matrix));
+                                 copyMatrix(shadowCasters[k]));
             RenderStats::countPassDraw(statsSlot);
             if(item->mesh.indexed){
                 e->glDrawElementsInstancedBaseVertex(

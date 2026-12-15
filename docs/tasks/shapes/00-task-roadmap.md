@@ -44,6 +44,8 @@ This folder contains ordered tasks for generalizing TSRE "complex shapes" (curre
 
 - [ ] [23-gltf-mesh-quantization.md](23-gltf-mesh-quantization.md) — quantized glTF geometry (`KHR_mesh_quantization`: assets-gen's decode leaves, BYTE normals, mesh reuse), then packed GPU vertices and `EXT_meshopt_compression`, for the Y coaches; on `feature/gltf-quantization`, steps 1, 2, 3 and 5 done and merged into main 2026-12-15 (decoding, the hierarchy, emissive cells in metres; the coaches match their Float32 files within report 71's rounding; meshopt, every mode and filter, decoded at load by meshoptimizer 1.3, the coaches' meshopt files exactly their quantized ones, no load time lost; a `gltf-load` benchmark); the coaches in the Shape Viewer as their Float32 files (0.03 % of pixels at most); packed GPU vertices (step 4) next on the same branch; the coaches' BC7 textures are textures task 05.
 
+- [ ] [24-baked-vehicle-layout.md](24-baked-vehicle-layout.md) — detailed glTF vehicles (assets-gen's Y coaches: two million triangles, ten thousand parts) baked by a tool of ours into a layout TSRE draws cheaply: one grid, material and part indices in the vertices, repeated assemblies instanced, levels of detail per group of parts; design 2026-12-15, its first step renderer task 58; [wishes for the modeling side](24-wishes-for-assets-gen.md)
+
 ## Ground Rules For All Tasks
 
 - Keep MSTS `.s` + `.sd` support working throughout.
