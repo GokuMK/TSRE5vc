@@ -191,7 +191,7 @@ format and changes with the engine.
 
 ## Order Of Work
 
-- [x] 1. Copies within a shape in one draw: [renderer task 58](../renderer/58-copies-within-a-shape.md), on today's files (built 2026-12-15, the Deck open).
+- [x] 1. Copies within a shape in one draw: [renderer task 58](../renderer/58-copies-within-a-shape.md), on today's files (merged 2026-12-15, the Deck open).
 - [ ] 2. The bake's first version on 174A-10: zones and assemblies, level 0
   only, in today's vertex format with a node per moving part. Draw counts and
   images against the master.

@@ -752,6 +752,23 @@ cube's and the reflection's, 0.3 to 0.7 ms less each with 128. Suite
   `~/world-cells/step9`), partly the track decision's cost (above); rides
   not touched (the cells' main thread at most 1.6 to 6.8 ms in a frame,
   none over 16 ms in about 27,000 moving frames, `step7`).
+- **A crash at exit while cells bake** (found 2026-12-15 on tsre-dev in
+  task 58's checks; open, for a session of its own). Two of three
+  `renderer-capture` runs of 19 views on PRUDNIK ended in a segmentation
+  fault after their last image, one of them main's own build (eebf9a25).
+  - The stacks: the main thread is in `exit()`, destroying the statics
+    (`State::~State`), while a pool thread is still in `bake()`
+    (`Shapes::get` in one, `buildLayer` in the other).
+  - The cause, from the code: `state()` is a function's static with its own
+    `QThreadPool`, and nothing waits for that pool at exit; only `clear()`
+    does (a route's end or switch).
+  - Closing the window while cells bake should crash too
+    (`RouteEditorWindow::closeEvent` only calls `qApp->quit()`); not
+    reproduced.
+  - Suggested: on `QCoreApplication::aboutToQuit` drop the queued bakes and
+    wait for the running ones, as `TexLib` and `SimulationController`
+    already connect to it. Textures were also being read (`rgbaLevels`,
+    `keepCoverage`) at exit in both: check that pool as well.
 
 ### On by default (2026-12-08)
 

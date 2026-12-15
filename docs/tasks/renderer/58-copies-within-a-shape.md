@@ -7,10 +7,10 @@ instead of one draw per node: bolts, seats, windows, springs. First step of
 the layout for detailed vehicles
 ([shapes task 24](../shapes/24-baked-vehicle-layout.md)).
 
-Status: built and measured on tsre-dev 2026-12-15 on
-`feature/shape-instancing` (worktree `../TSRE5vc-shape-instancing`), not
-merged; the Steam Deck is open. The user, 2026-12-15: "Reused parts need new
-TSRE work. [...] yes, it's required", then "Then proceed with first task".
+Status: built and measured on tsre-dev and merged 2026-12-15 (from
+`feature/shape-instancing`); the Steam Deck is open. The user, 2026-12-15:
+"Reused parts need new TSRE work. [...] yes, it's required", then "Then
+proceed with first task".
 
 ## Why
 
@@ -117,7 +117,7 @@ between them.
 
 The 19-view run ends in a segmentation fault after its last image, with the
 baseline as well: the program exits while `WorldCells` still bakes on its
-pool. Not from this task.
+pool. Not from this task: noted in [task 55](55-world-cells.md) under "Left".
 
 ## Checks
 
