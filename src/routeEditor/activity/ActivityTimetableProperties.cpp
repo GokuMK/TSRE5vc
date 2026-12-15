@@ -196,7 +196,9 @@ void ActivityTimetableProperties::showTimetable(ActivityServiceDefinition* s, Ac
         if(trit != NULL){
             name = trit->stationName;
         } else {
-            name = "Platform ID: "+QString::number(t->platformStartID[i]);
+            //% "Platform ID: %1"
+            name = qtTrId("activity.timetable.platform.id")
+                    .arg(t->platformStartID[i]);
         }
         newItem = new QTableWidgetItem(name);
         lTimetable.insertRow(lTimetable.rowCount());

@@ -1,8 +1,8 @@
 # TSRE5 Translation Support — Implementation Task
 
-Status: **implemented on 2026-09-15**, with the intentional limitations listed
-below. This task is retained as the decision record and detailed implementation
-specification. The permanent operational guide is
+Status: **implemented on 2026-09-15; Simplified Chinese completed on 2026-12-13**,
+with the intentional limitations listed below. This task is retained as the
+decision record and detailed implementation specification. The permanent operational guide is
 [Translations](../../features/translations.md).
 
 ## Implementation Status
@@ -11,10 +11,13 @@ Completed:
 
 - [x] Raised the top-level CMake minimum to 3.22 and added Qt LinguistTools.
 - [x] Added explicit `TSRE5vc` translation source/update/release integration.
-- [x] Added complete English and intentionally partial Polish `.ts` catalogues.
+- [x] Added complete English and Polish `.ts` catalogues.
 - [x] Compiled catalogues with `-nounfinished`, merged `qtbase`, and embedded the
   resulting `.qm` data below `:/i18n`.
 - [x] Added `system`, `en`, and `pl` language selection with restart semantics.
+- [x] Added `zh-CN` selection and system-locale detection for Simplified Chinese.
+- [x] Completed the Simplified Chinese catalogue for all 3,986 active IDs,
+  including railway editor, simulation, geography, settings, and support dialogs.
 - [x] Used `QLocale::system().uiLanguages()` for automatic UI-language detection
   while preserving the forced English default locale for numeric I/O.
 - [x] Added whole-catalogue English fallback and visible per-message missing-ID
@@ -32,9 +35,9 @@ Completed:
 
 Intentional limitations or future work:
 
-- [ ] Complete the Polish application translation; unfinished entries currently
-  display their IDs by design.
-- [ ] Add and register languages beyond English and Polish.
+- [ ] Review terminology and visual fit for the complete Polish application
+  translation as the interface continues to evolve.
+- [ ] Add and register further languages beyond English, Polish, and Simplified Chinese.
 - [ ] Add runtime widget retranslation if restart-only language changes are no
   longer acceptable.
 - [ ] Integrate a browser translation platform such as Weblate if desired.
@@ -53,6 +56,13 @@ Verification recorded on 2026-09-15:
 - catalogue validation: 1,988 IDs, complete English, and consistent Polish
   placeholders;
 - active legacy GUI `tr()` audit: zero unexplained matches.
+
+Simplified Chinese completion verified on 2026-12-13:
+
+- full Qt 6.10.1 MinGW build: passed;
+- translation CTest: passed;
+- catalogue validation: 3,986 IDs, complete English and Simplified Chinese,
+  and consistent Polish/Chinese placeholders.
 
 ## Goal
 

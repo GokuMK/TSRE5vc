@@ -305,6 +305,7 @@ qt_add_translations(
     TS_FILES
         translations/tsre_en.ts
         translations/tsre_pl.ts
+        translations/tsre_zh_CN.ts
     RESOURCE_PREFIX "/i18n"
     LUPDATE_OPTIONS -no-obsolete
     LRELEASE_OPTIONS -nounfinished

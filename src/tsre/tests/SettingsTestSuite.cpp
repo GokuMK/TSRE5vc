@@ -106,15 +106,18 @@ int TsreTests::runSettingsSuite(bool verbose) {
     check(language && language->type == SettingType::Enum
           && language->defaultValue.toString() == "system"
           && language->apply == "applicationRestart"
-          && language->options.size() == 3
+          && language->options.size() == 4
           && language->options[0].value.toString() == "system"
           && language->options[1].value.toString() == "en"
-          && language->options[2].value.toString() == "pl",
+          && language->options[2].value.toString() == "pl"
+          && language->options[3].value.toString() == "zh-CN",
           "translation-language-setting-contract");
     check(QLocale().decimalPoint() == ".",
           "translation-ui-language-keeps-english-numeric-locale");
     check(TranslationManager::resolveLanguage("pl", {"en-US"}) == "pl"
           && TranslationManager::resolveLanguage("en", {"pl-PL"}) == "en"
+          && TranslationManager::resolveLanguage("zh-CN", {"en-US"}) == "zh_CN"
+          && TranslationManager::resolveLanguage("system", {"zh-Hans-CN", "en-US"}) == "zh_CN"
           && TranslationManager::resolveLanguage("system", {"fr-FR", "pl-PL", "en-US"}) == "pl"
           && TranslationManager::resolveLanguage("system", {"de-DE", "en-US", "pl-PL"}) == "en"
           && TranslationManager::resolveLanguage("system", {"de-DE"}) == "en",
@@ -171,6 +174,13 @@ int TsreTests::runSettingsSuite(bool verbose) {
           "translation-polish-plural-selection");
     check(qApp->installTranslator(&englishTranslations),
           "translation-settings-suite-continues-in-english");
+    QTranslator chineseTranslations;
+    check(chineseTranslations.load(":/i18n/tsre_zh_CN.qm")
+          && qApp->installTranslator(&chineseTranslations)
+          && qtTrId("settings.core.interface.language.name") == QString::fromUtf8("界面语言")
+          && qtTrId("activity.timetable.platform.id") == QString::fromUtf8("站台编号：%1"),
+          "translation-simplified-chinese-catalogue-is-embedded");
+    qApp->removeTranslator(&chineseTranslations);
     const auto *proceduralEnabled=manager.registry().definition("core.terrain.procedural.enabled");
     const auto *detail=manager.registry().definition("core.terrain.procedural.detailDistance");
     const auto *patchSize=manager.registry().definition("core.terrain.procedural.patchTextureSize");

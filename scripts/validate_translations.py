@@ -3,7 +3,7 @@
 
 - every message has a lowercase dotted ID, unique, with engineering-English source;
 - English is complete: each translation equals its source (plural forms filled);
-- Polish has the same IDs and sources as English;
+- Polish and Chinese have the same IDs and sources as English;
 - finished translations keep their source's placeholders (%1, %L1, %n).
 
 Exits with status 1 and the first problem found. Also run by ctest ("translations").
@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ENGLISH = ROOT / 'translations' / 'tsre_en.ts'
 POLISH = ROOT / 'translations' / 'tsre_pl.ts'
+CHINESE = ROOT / 'translations' / 'tsre_zh_CN.ts'
 ID = re.compile(r'[a-z0-9]+(?:\.[a-z0-9]+)*')
 
 
@@ -37,7 +38,7 @@ def check_placeholders(message_id, source, translation):
             message_id, ', '.join(placeholders(source)), ', '.join(placeholders(translation))))
 
 
-def validate(english_path=ENGLISH, polish_path=POLISH):
+def validate(english_path=ENGLISH, polish_path=POLISH, chinese_path=CHINESE):
     english = {}
     for message in ET.parse(str(english_path)).getroot().iter('message'):
         message_id = message.get('id') or ''
@@ -62,25 +63,29 @@ def validate(english_path=ENGLISH, polish_path=POLISH):
             check_placeholders(message_id, source, text(translation))
         english[message_id] = source
 
-    polish = set()
-    for message in ET.parse(str(polish_path)).getroot().iter('message'):
-        message_id = message.get('id') or ''
-        if message_id in polish:
-            raise Invalid("Duplicate Polish translation ID: '%s'." % message_id)
-        if message_id not in english:
-            raise Invalid("Polish translation ID is absent from English: '%s'." % message_id)
-        source = text(message.find('source'))
-        if source != english[message_id]:
-            raise Invalid("English and Polish engineering sources differ for '%s'." % message_id)
-        translation = message.find('translation')
-        if translation.get('type') != 'unfinished':
-            forms = translation.findall('numerusform') if message.get('numerus') == 'yes' else [translation]
-            for form in forms:
-                check_placeholders(message_id, source, text(form))
-        polish.add(message_id)
+    for path, language in ((polish_path, 'Polish'), (chinese_path, 'Chinese')):
+        translated = set()
+        for message in ET.parse(str(path)).getroot().iter('message'):
+            message_id = message.get('id') or ''
+            if message_id in translated:
+                raise Invalid("Duplicate %s translation ID: '%s'." % (language, message_id))
+            if message_id not in english:
+                raise Invalid("%s translation ID is absent from English: '%s'." % (language, message_id))
+            source = text(message.find('source'))
+            if source != english[message_id]:
+                raise Invalid("English and %s engineering sources differ for '%s'." % (language, message_id))
+            translation = message.find('translation')
+            if language == 'Chinese' and translation.get('type') == 'unfinished':
+                raise Invalid("Chinese translation is unfinished for '%s'." % message_id)
+            if translation.get('type') != 'unfinished':
+                forms = translation.findall('numerusform') if message.get('numerus') == 'yes' else [translation]
+                for form in forms:
+                    check_placeholders(message_id, source, text(form))
+            translated.add(message_id)
 
-    if len(polish) != len(english):
-        raise Invalid('English and Polish catalogues differ in ID count (%d vs %d).' % (len(english), len(polish)))
+        if len(translated) != len(english):
+            raise Invalid('%s and English catalogues differ in ID count (%d vs %d).' %
+                          (language, len(translated), len(english)))
     return len(english)
 
 
@@ -93,7 +98,7 @@ def main():
     except Invalid as problem:
         print(problem, file=sys.stderr)
         return 1
-    print('Validated %d translation IDs; English is complete and Polish placeholders are consistent.' % count)
+    print('Validated %d translation IDs; English is complete and Polish/Chinese placeholders are consistent.' % count)
     return 0
 
 

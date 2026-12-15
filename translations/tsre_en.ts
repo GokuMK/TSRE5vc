@@ -20211,5 +20211,15 @@ Missing local elevation files (downloaded automatically when supported):
         <source>On; an older TSRE that tells no status.</source>
         <translation>On; an older TSRE that tells no status.</translation>
     </message>
+<message id="settings.core.interface.language.option.zh.cn">
+    <location filename="../src/settings/SettingsRegistration.cpp" line="366"/>
+    <source>Simplified Chinese</source>
+    <translation>Simplified Chinese</translation>
+</message>
+<message id="activity.timetable.platform.id">
+    <location filename="../src/routeEditor/activity/ActivityTimetableProperties.cpp" line="199"/>
+    <source>Platform ID: %1</source>
+    <translation>Platform ID: %1</translation>
+</message>
 </context>
 </TS>
