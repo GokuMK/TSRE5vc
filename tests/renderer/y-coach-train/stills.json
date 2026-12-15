@@ -1,0 +1,40 @@
+{
+ "notes": "Shapes task 24 and renderer task 58: ten Y coaches of assets-gen in a row beside PRUDNIK's start, six still views from the platform, inside and away, for images. Game root from coach-root.sh; date and clock fixed with --set (docs/tasks/renderer/58-copies-within-a-shape.md).",
+ "output": "build/renderer-y-coach-train-stills",
+ "width": 1280,
+ "height": 800,
+ "pickGrid": [
+  0,
+  0
+ ],
+ "probes": false,
+ "timingFrames": 1,
+ "diffTolerance": 16,
+ "shadows": true,
+ "settle": {
+  "minFrames": 12,
+  "stableFrames": 3,
+  "maxFrames": 150,
+  "maxSeconds": 180
+ },
+ "objects": [
+  {"file": "174a-10.glb", "offset": [6, 1.0, 0.0], "yaw": 0},
+  {"file": "111a-20.glb", "offset": [6, 1.0, 26.4], "yaw": 0},
+  {"file": "174a-10.glb", "offset": [6, 1.0, 52.8], "yaw": 0},
+  {"file": "111a-20.glb", "offset": [6, 1.0, 79.19999999999999], "yaw": 0},
+  {"file": "174a-10.glb", "offset": [6, 1.0, 105.6], "yaw": 0},
+  {"file": "111a-20.glb", "offset": [6, 1.0, 132.0], "yaw": 0},
+  {"file": "174a-10.glb", "offset": [6, 1.0, 158.39999999999998], "yaw": 0},
+  {"file": "111a-20.glb", "offset": [6, 1.0, 184.79999999999998], "yaw": 0},
+  {"file": "174a-10.glb", "offset": [6, 1.0, 211.2], "yaw": 0},
+  {"file": "111a-20.glb", "offset": [6, 1.0, 237.6], "yaw": 0}
+ ],
+ "views": [
+  {"name": "platform-a", "offset": [1.6, 0, 60], "aboveGround": 2.6, "rot": [0.0, 0.0]},
+  {"name": "platform-b", "offset": [1.6, 0, 60], "aboveGround": 2.6, "rot": [1.5708, 0.0]},
+  {"name": "platform-c", "offset": [1.6, 0, 60], "aboveGround": 2.6, "rot": [3.1416, 0.0]},
+  {"name": "platform-d", "offset": [1.6, 0, 60], "aboveGround": 2.6, "rot": [4.7124, 0.0]},
+  {"name": "inside", "offset": [6, 0, 55], "aboveGround": 3.4, "rot": [0.0, 0.0]},
+  {"name": "away", "offset": [-44, 0, 118], "aboveGround": 4.0, "rot": [4.7124, -0.02]}
+ ]
+}

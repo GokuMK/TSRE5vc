@@ -7,8 +7,9 @@ instead of one draw per node: bolts, seats, windows, springs. First step of
 the layout for detailed vehicles
 ([shapes task 24](../shapes/24-baked-vehicle-layout.md)).
 
-Status: started 2026-12-15 on `feature/shape-instancing` (worktree
-`../TSRE5vc-shape-instancing`). The user, 2026-12-15: "Reused parts need new
+Status: built and measured on tsre-dev 2026-12-15 on
+`feature/shape-instancing` (worktree `../TSRE5vc-shape-instancing`), not
+merged; the Steam Deck is open. The user, 2026-12-15: "Reused parts need new
 TSRE work. [...] yes, it's required", then "Then proceed with first task".
 
 ## Why
@@ -44,12 +45,79 @@ packet's `msMatrix`, a uniform, so two nodes could not.
 
 ## Plan
 
-- [ ] The queue, both renderers and `GltfShape`.
-- [ ] A test suite: copies against single packets in culling, limits, lights,
+- [x] The queue, both renderers and `GltfShape`.
+- [x] A test suite: copies against single packets in culling, limits, lights,
   motion and shadow casters.
-- [ ] The coaches' images as without it; draws and frame times before and
+- [x] The coaches' images as without it; draws and frame times before and
   after, on this PC.
 - [ ] The Steam Deck, when the user is there.
+
+## Results (2026-12-15, tsre-dev: Ryzen 9 3900X, RX 5600 XT)
+
+Baseline: main eebf9a25, the same build options. assets-gen's
+`quantized-png` files, built before its report 94.
+
+**Draws in one view, Shape Viewer:**
+
+| | Before | After |
+|---|---:|---:|
+| 174A-10 | 9,731 | 3,677 |
+| 111A-20 | 9,971 | 4,178 |
+
+A little above the 3,492 and 4,141 distinct primitives: mirrored copies and
+blended parts stay apart.
+
+**Ten coaches beside PRUDNIK's start**, 1280 x 800, shadows and the
+environment map on, the camera moving 1.5 m a view: medians of 110 views, two
+runs of each build in turn. The route alone draws about 2,900.
+
+| | Draws | CPU (ms) | Whole frame (ms) |
+|---|---:|---:|---:|
+| Along the platform, before | 25,800 | 71.3, 75.1 | 92.9, 96.3 |
+| Along the platform, after | 12,800 | 42.6, 43.8 | 59.3, 61.8 |
+| Through the coaches, before | 23,900 | 68.7, 69.2 | 92.4, 93.7 |
+| Through the coaches, after | 11,900 | 39.7, 40.6 | 59.8, 60.8 |
+
+The whole frame includes the harness's wait for the GPU and its readback, so
+it is longer than a frame on screen; its difference is the gain.
+
+**Content without copies:** Prudnik's freight station
+(`cpu-profile-prudnik.json`, QRhi's null backend), the CPU's paint 16.3 and
+15.9 ms before, 16.1 and 16.0 ms after.
+
+**Images:** with `TSRE_SHAPE_COPIES=0` every view is the baseline's, pixel
+for pixel. With copies, at most 0.05 % of the pixels differ by more than 16
+levels on QRhi and 0.07 % on the native renderer: single pixels along edges,
+as the matrices are now multiplied on the CPU. Looked at enlarged where they
+differ most (a window's seal): one row of pixels rounds the other way.
+
+**Native OpenGL renderer:** draws halve as well. Its counts depend on which
+faces of the reflections the counted frame drew; compare runs of one phase
+(`away` equal).
+
+## Checks
+
+- `--test-suite=shape-copies` (22 checks): the same objects submitted with
+  copies and as single packets give the same draws in views all round, under
+  the view's limits, in the sun's, the enclosure's, the lamps' and the cars'
+  shadow maps, with the same lights and motion; the packets a glTF makes.
+- gltf-lod 51, gltf-quantization 38, gltf-skin 81, e3d-shape 89,
+  car-animation 18, shape-lights and shape-materials as the baseline; ctest
+  11/11.
+- The train: `tests/renderer/y-coach-train/`. `coach-root.sh` makes a game
+  root of links with the coaches; `stills.json` for images, `moving.json` for
+  times (`--test-suite=renderer-capture`, then `renderer-compare`). Start it
+  with `QT_SCALE_FACTOR=0.3333334` on this screen and
+  `--set core.rendering.timeOfDay.running=false`, else no view settles.
+
+Not tested with content: copies on a moving train. glTF rolling stock is not
+on this PC; the suite covers their motion vectors and shadows.
+
+## What is left for the next steps
+
+About 3,700 draws a coach are its distinct parts. Only merging them (the
+bake, shapes task 24) goes further. The triangles are as many as before:
+levels of detail are for those.
 
 ## Later
 

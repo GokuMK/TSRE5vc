@@ -105,12 +105,13 @@ Three kinds:
 
 Blended parts (glass, prints) stay draws of their own, sorted as today.
 
-Estimated for 174A-10 from its materials and assemblies, not measured:
+For 174A-10, estimated from its materials and assemblies but for the first
+two rows' draws:
 
 | | Draws | Vertex and index memory |
 |---|---:|---:|
 | Today | 9,731 | 84 MiB |
-| Copies instanced, nothing merged (task 58) | about 3,500 | 84 MiB |
+| Copies instanced, nothing merged (task 58, measured) | 3,677 | 84 MiB |
 | Merged by zone, assemblies instanced, a node per moving part | about 240 | 25 MiB |
 | With the part index | about 130 | 25 MiB |
 | With an atlas for the textures that do not tile | about 55 | 25 MiB |
@@ -190,7 +191,7 @@ format and changes with the engine.
 
 ## Order Of Work
 
-- [ ] 1. Copies within a shape in one draw: [renderer task 58](../renderer/58-copies-within-a-shape.md), on today's files.
+- [x] 1. Copies within a shape in one draw: [renderer task 58](../renderer/58-copies-within-a-shape.md), on today's files (built 2026-12-15, the Deck open).
 - [ ] 2. The bake's first version on 174A-10: zones and assemblies, level 0
   only, in today's vertex format with a node per moving part. Draw counts and
   images against the master.

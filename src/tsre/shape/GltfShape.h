@@ -367,8 +367,11 @@ private:
     // instead of it (ReplaceLast).
     void loadImpostor();
     // The packets of a level (and an impostor frame, -1 for meshes), built
-    // or rebuilt when missing or their textures changed.
-    QVector<RenderItem *> &levelPackets(int level, int frame, bool checkTextures);
+    // or rebuilt when missing or their textures changed. With copies, a set
+    // of its own: the nodes drawing one primitive in one packet
+    // (RenderItem::Copies, task renderer 58), else a packet a node.
+    QVector<RenderItem *> &levelPackets(int level, int frame, bool checkTextures, bool copies = false);
+    static constexpr unsigned int CopiesKey = 1u << 31;
     static unsigned int levelKey(int level, int frame) { return unsigned(level) | (unsigned(frame + 1) << 8); }
     void syncTextureAddresses();
     unsigned long long getTextureStateHash() const;

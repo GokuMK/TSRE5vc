@@ -80,6 +80,9 @@ public:
     virtual void submit(RenderItem *packet, quint32 selectionId = 0,
                         SubmitOrder order = SUBMIT_GROUPED) = 0;
     virtual void submit(const QVector<RenderItem*> &packets, quint32 selectionId = 0) = 0;
+    // Whether the queue draws packets with copies (RenderItem::Copies); to one
+    // that does not, producers submit a packet for each.
+    virtual bool drawsCopies() const { return false; }
     virtual void submitFrameItem(RenderItem *item) = 0;
     // A frame item drawn in its surface's pass, as submit()'s SUBMIT_GROUPED
     // takes a packet (blended ones in the blended pass, back to front; ordered

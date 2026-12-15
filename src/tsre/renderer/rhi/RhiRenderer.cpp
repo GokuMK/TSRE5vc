@@ -3644,17 +3644,24 @@ void RhiRenderer::recordInstances(const std::vector<DrawInstance> &instances, co
         const size_t count = subset != nullptr ? subset->size() : instances.size();
         for (size_t k = 0; k < count; ++k) {
             const DrawInstance &instance = instances[subset != nullptr ? (*subset)[k] : k];
-            if (!hasMesh(instance.packet) || !visible(instance, cullFrustum))
+            if (!hasMesh(instance.packet) || !drawnInView(instance))
                 continue;
-            const float *matrix = instanceMatrix(instance.matrix);
-            recordDraw(instance.packet, &matrix, 1, instance.selectionId, pass, instance.category, &instance.motion,
-                       instance.vegetation);
+            orderedCopies.clear();
+            takeCopies(instance, orderedCopies, [&](const float *sphere) {
+                return sphereVisible(instance.packet, sphere, cullFrustum);
+            });
+            for (const DrawCopy &draw : orderedCopies) {
+                const float *matrix = copyMatrix(draw);
+                const quint32 motion = copyMotion(draw);
+                recordDraw(instance.packet, &matrix, 1, instance.selectionId, pass, instance.category, &motion,
+                           instance.vegetation);
+            }
         }
         return;
     }
     planGroups(instances, *order);
     for (const GroupPlan &plan : groupPlans) {
-        const DrawInstance &first = *plannedInstances[plan.begin];
+        const DrawInstance &first = *plannedInstances[plan.begin].instance;
         RenderItem *item = first.packet;
         if (RenderStats::inFrame())
             RenderStats::current().groupedPackets++;
@@ -3663,9 +3670,9 @@ void RhiRenderer::recordInstances(const std::vector<DrawInstance> &instances, co
             motions.clear();
             const bool motion = instanceFloats > InstanceFloats;
             for (size_t k = plan.begin; k < plan.end; ++k) {
-                matrices.push_back(instanceMatrix(plannedInstances[k]->matrix));
+                matrices.push_back(copyMatrix(plannedInstances[k]));
                 if (motion)
-                    motions.push_back(plannedInstances[k]->motion);
+                    motions.push_back(copyMotion(plannedInstances[k]));
             }
             // A packet is a route shape's or a train's (in practice): one flag.
             recordDraw(item, matrices.data(), int(matrices.size()), first.selectionId,
@@ -3673,9 +3680,10 @@ void RhiRenderer::recordInstances(const std::vector<DrawInstance> &instances, co
             continue;
         }
         for (size_t k = plan.begin; k < plan.end; ++k) {
-            const DrawInstance &instance = *plannedInstances[k];
-            const float *matrix = instanceMatrix(instance.matrix);
-            recordDraw(item, &matrix, 1, instance.selectionId, pass, instance.category, &instance.motion,
+            const DrawInstance &instance = *plannedInstances[k].instance;
+            const float *matrix = copyMatrix(plannedInstances[k]);
+            const quint32 motion = copyMotion(plannedInstances[k]);
+            recordDraw(item, &matrix, 1, instance.selectionId, pass, instance.category, &motion,
                        instance.vegetation);
         }
     }
@@ -3847,11 +3855,12 @@ void RhiRenderer::markDynamicCells(int map, const float *viewProjection) {
     const float scaleY = std::sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);
     constexpr float Margin = 1.5f;
     int unbounded = 0;
-    for (const DrawInstance *instance : shadowCasters) {
-        float center[3];
-        float radius = 0.0f;
-        if (!instanceBounds(*instance, center, radius)) {
-            const float *w = instanceMatrix(instance->matrix);
+    for (const DrawCopy &caster : shadowCasters) {
+        const float *sphere = copySphere(caster);
+        float center[3] = {sphere[0], sphere[1], sphere[2]};
+        float radius = sphere[3];
+        if (radius < 0.0f) {
+            const float *w = copyMatrix(caster);
             std::copy(w + 12, w + 15, center);
             radius = UnboundedReach;
             ++unbounded;
@@ -3887,12 +3896,12 @@ void RhiRenderer::recordCasters(int statsSlot) {
     SlotBatch batch(*this);
     std::vector<const float *> matrices;
     for (const GroupPlan &plan : groupPlans) {
-        RenderItem *item = shadowCasters[plan.begin]->packet;
+        const DrawInstance &first = *shadowCasters[plan.begin].instance;
         matrices.clear();
         for (size_t k = plan.begin; k < plan.end; ++k)
-            matrices.push_back(instanceMatrix(shadowCasters[k]->matrix));
-        recordDraw(item, matrices.data(), int(matrices.size()), 0, statsSlot,
-                   shadowCasters[plan.begin]->category, nullptr, shadowCasters[plan.begin]->vegetation);
+            matrices.push_back(copyMatrix(shadowCasters[k]));
+        recordDraw(first.packet, matrices.data(), int(matrices.size()), 0, statsSlot, first.category, nullptr,
+                   first.vegetation);
     }
 }
 
@@ -6118,11 +6127,11 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
             }
             casters += int(shadowCasters.size());
             entry->cars[set].clear();
-            for (const DrawInstance *caster : shadowCasters)
-                if (caster->lampOwner != nullptr
-                        && std::find(entry->cars[set].begin(), entry->cars[set].end(), caster->lampOwner)
+            for (const DrawCopy &caster : shadowCasters)
+                if (caster.instance->lampOwner != nullptr
+                        && std::find(entry->cars[set].begin(), entry->cars[set].end(), caster.instance->lampOwner)
                                    == entry->cars[set].end())
-                    entry->cars[set].push_back(caster->lampOwner);
+                    entry->cars[set].push_back(caster.instance->lampOwner);
             entry->drawn[set] = true;
             entry->stale[set] = false;
             entry->incomplete[set] = plannedShapesWaiting > 0;
@@ -6309,11 +6318,11 @@ void RhiRenderer::prepareLampShadows(int quality, int moving) {
                                matrix);
                 casters += int(shadowCasters.size());
                 // The standing cars it drew (its tile draws no boxes for them).
-                for (const DrawInstance *caster : shadowCasters)
-                    if (caster->lampOwner != nullptr
-                            && std::find(entry.cubeCars.begin(), entry.cubeCars.end(), caster->lampOwner)
+                for (const DrawCopy &caster : shadowCasters)
+                    if (caster.instance->lampOwner != nullptr
+                            && std::find(entry.cubeCars.begin(), entry.cubeCars.end(), caster.instance->lampOwner)
                                        == entry.cubeCars.end())
-                        entry.cubeCars.push_back(caster->lampOwner);
+                        entry.cubeCars.push_back(caster.instance->lampOwner);
                 entry.cubeIncomplete = entry.cubeIncomplete || plannedShapesWaiting > 0;
                 entry.cubeFaces |= 1 << face;
                 ++entry.cubeVersion;

@@ -120,6 +120,41 @@ void RenderItem::setBounds(const float *center, float radius, const float *trans
     bounds.radius = radius * std::sqrt(scale);
 }
 
+void RenderItem::addCopy(const float *matrix, const float *center, float radius){
+    setBounds(center, radius, matrix);
+    copies.matrices.append(QVector<float>(matrix, matrix + 16));
+    copies.spheres.append({bounds.center[0], bounds.center[1], bounds.center[2], bounds.radius});
+}
+
+void RenderItem::boundCopies(){
+    const int count = copies.count();
+    if(count == 0)
+        return;
+    const float *spheres = copies.spheres.constData();
+    // Around the middle of their box.
+    float low[3], high[3];
+    for(int i = 0; i < 3; ++i){
+        low[i] = spheres[i] - spheres[3];
+        high[i] = spheres[i] + spheres[3];
+    }
+    for(int k = 1; k < count; ++k)
+        for(int i = 0; i < 3; ++i){
+            low[i] = std::min(low[i], spheres[k * 4 + i] - spheres[k * 4 + 3]);
+            high[i] = std::max(high[i], spheres[k * 4 + i] + spheres[k * 4 + 3]);
+        }
+    for(int i = 0; i < 3; ++i)
+        bounds.center[i] = 0.5f * (low[i] + high[i]);
+    bounds.radius = 0.0f;
+    for(int k = 0; k < count; ++k){
+        float squared = 0.0f;
+        for(int i = 0; i < 3; ++i)
+            squared += (spheres[k * 4 + i] - bounds.center[i]) * (spheres[k * 4 + i] - bounds.center[i]);
+        bounds.radius = std::max(bounds.radius, std::sqrt(squared) + spheres[k * 4 + 3]);
+    }
+    // Over the rounding: a copy in view must never be refused with them all.
+    bounds.radius *= 1.0001f;
+}
+
 RenderItem::Primitive RenderItem::primitiveFromGl(unsigned int mode){
     switch(mode){
     case GL_TRIANGLE_STRIP: return PRIMITIVE_TRIANGLE_STRIP;

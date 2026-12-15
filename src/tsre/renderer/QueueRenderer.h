@@ -27,6 +27,8 @@ public:
     void submit(RenderItem *packet, quint32 selectionId = 0,
                 SubmitOrder order = SUBMIT_GROUPED) override;
     void submit(const QVector<RenderItem*> &packets, quint32 selectionId = 0) override;
+    // TSRE_SHAPE_COPIES=0: a packet for each copy (renderer task 58).
+    bool drawsCopies() const override;
     void submitFrameItem(RenderItem *item) override;
     void submitFrameItemGrouped(RenderItem *item) override;
     void visibleBounds(RenderPass pass, const float *viewProjection,
@@ -82,6 +84,10 @@ public:
         // Its last frame's full matrix (task 38): motionMatrices()[motion -
         // 1]; 0 none (still, or first seen this frame).
         quint32 motion = 0;
+        // Its packet's copies as this instance places them (renderer task
+        // 58): copySets[copies - 1]; 0 without any. Its sphere then encloses
+        // them all.
+        quint32 copies = 0;
         // Its object's light reach (m), 0 for the default; whether its
         // lights light the scene (RenderQueue::setLightsShown), and whether
         // they are on at all (RenderQueue::setLightsOn).
@@ -103,6 +109,13 @@ public:
         // 0: none), from its packet's bounds at submission: each view culls
         // by it.
         float sphere[4] = {0.0f, 0.0f, 0.0f, -1.0f};
+    };
+
+    // One draw of an instance: the instance itself, or of a packet with
+    // copies (RenderItem::Copies) the copy-th of them.
+    struct DrawCopy {
+        const DrawInstance *instance = nullptr;
+        quint32 copy = 0;
     };
 
     void beginMotionFrame() override;
@@ -174,14 +187,49 @@ protected:
     static bool hasMesh(const RenderItem *item);
     quint32 captureMatrix(const float *matrix);
     const float *instanceMatrix(quint32 index) const;
+    // A packet's copies under a captured matrix, worked out once for every
+    // view: each one's full matrix (instanceMatrices, from matrix on), its
+    // sphere in submission space (copySpheres, four floats each) and its
+    // motion index (consecutive; 0: none moves).
+    struct CopySet {
+        quint32 matrix = 0;
+        quint32 sphere = 0;
+        quint32 motion = 0;
+        quint32 count = 0;
+    };
+    // DrawInstance::copies for a packet under a captured matrix.
+    quint32 captureCopies(const RenderItem *packet, quint32 matrix);
+    int copyCount(const DrawInstance &instance) const {
+        return instance.copies == 0 ? 1 : int(copySets[instance.copies - 1].count);
+    }
+    // What a draw of a copy takes in place of its instance's.
+    const float *copyMatrix(const DrawCopy &draw) const;
+    const float *copySphere(const DrawCopy &draw) const;
+    quint32 copyMotion(const DrawCopy &draw) const;
+    // Appends the instance's copies (or the instance itself) whose sphere
+    // passes a test. The test comes first for the sphere enclosing them all:
+    // one that refuses it must refuse each of them. A sphere with a radius
+    // below 0 is unknown; copies always have one.
+    template <class Test>
+    void takeCopies(const DrawInstance &instance, std::vector<DrawCopy> &draws, const Test &passes) const {
+        if(!passes(static_cast<const float *>(instance.sphere)))
+            return;
+        if(instance.copies == 0){
+            draws.push_back({&instance, 0});
+            return;
+        }
+        const CopySet &set = copySets[instance.copies - 1];
+        for(quint32 copy = 0; copy < set.count; ++copy)
+            if(passes(copySpheres.data() + size_t(set.sphere + copy) * 4))
+                draws.push_back({&instance, copy});
+    }
     RenderPass routePass(const RenderItem *packet, SubmitOrder order) const;
     bool castsShadow(const RenderItem *packet) const;
     void instanceOrigin(const DrawInstance &instance, float *origin) const;
-    // An instance's bounding sphere in submission space; false without bounds.
-    bool instanceBounds(const DrawInstance &instance, float *center, float &radius) const;
     // The sphere of a packet's bounds under this matrix of this scale
     // (matrixScale; DrawInstance::sphere).
     static void sphereOf(const RenderItem *packet, const float *matrix, float scale, float *sphere);
+    static void placeSphere(const float *center, float radius, const float *matrix, float scale, float *sphere);
     // The longest of a matrix's axes.
     static float matrixScale(const float *matrix);
     // matrixScale of a captured matrix, kept for the packets sharing it.
@@ -189,10 +237,12 @@ protected:
     quint32 scaleMatrix = 0;
     bool scaleValid = false;
     float capturedMatrixScale = 1.0f;
-    // Whether an instance's bounds can be inside the frustum; counts culls.
-    bool visible(const DrawInstance &instance, const Frustum &frustum) const;
-    // Whether an instance is within the view's limits (setViewLimits), its
-    // frustum aside; and its bounds.
+    // Whether a packet's sphere in submission space (an instance's or a
+    // copy's, the instance drawn in the view: drawnInView) can be inside the
+    // frustum and the view's limits; counts culls.
+    bool sphereVisible(const RenderItem *packet, const float *sphere, const Frustum &frustum) const;
+    // Whether an instance, or any of its copies, can be within the view's
+    // limits (setViewLimits), its frustum aside; and its bounds.
     bool withinViewLimits(const DrawInstance &instance) const;
     // World cells (renderer task 55): the secondary views (the cube, the
     // water's reflection, the views) draw cells in place of the objects
@@ -304,6 +354,9 @@ protected:
     // reach and view taken too (a map drawn each frame: a train's head lamp).
     void planLampCasters(const float *centre, float range, const float *viewProjection,
                          const std::vector<const DrawInstance *> *moving = nullptr);
+    // An instance's copies a lamp reaches and whose light's view holds them,
+    // into shadowCasters.
+    void takeReached(const DrawInstance &instance, const float *centre, float range, const Frustum &lightFrustum);
     // The casters moving without a car (people; RenderQueue::setLampMoving,
     // task renderer 54), gathered once a frame: their shadow level where
     // they have one, else their view's parts.
@@ -332,8 +385,8 @@ protected:
     void planTrainCasters(const std::vector<const void *> &cars, bool own, float range, const float *viewProjection);
 
     std::vector<GroupPlan> groupPlans;
-    std::vector<const DrawInstance *> plannedInstances;
-    std::vector<const DrawInstance *> shadowCasters;
+    std::vector<DrawCopy> plannedInstances;
+    std::vector<DrawCopy> shadowCasters;
     // shadowCasters in runs of one packet (groupPlans, the instance rows).
     void groupShadowCasters();
     // Static casters the last plan misses: shapes still loading in its reach.
@@ -351,6 +404,11 @@ protected:
     // Zawiercie's platform).
     int lampMovingQueued = 0;
     std::vector<float> instanceMatrices;
+    // captureMatrix's last (the copies' matrices lie between); false: none.
+    quint32 lastCaptured = 0;
+    bool capturedAny = false;
+    std::vector<CopySet> copySets;
+    std::vector<float> copySpheres;
     // orderByTexture's, kept from list to list: the packets by address
     // (open addressing; an entry of another walk's stamp is free), by slot
     // (their first submission) with their instance counts, then their
