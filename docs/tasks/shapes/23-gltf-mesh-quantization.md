@@ -4,9 +4,9 @@ Status: being built on `feature/gltf-quantization` (worktree
 `../TSRE5vc-gltf-quantization`), started 2026-12-15. The user's request the
 same day: implement `KHR_mesh_quantization` for the Y coaches of assets-gen,
 then `EXT_meshopt_compression`; "First step review only", then "start branch
-and the work". Steps 1, 2 and 5 done 2026-12-15; step 4 deferred: whole-object
-shared quantization is being considered ("I would leave renderer support for
-later, when it's decided"); step 3 next.
+and the work". Steps 1, 2, 3 and 5 done 2026-12-15; step 4 deferred:
+whole-object shared quantization is being considered ("I would leave
+renderer support for later, when it's decided").
 
 ## Goal
 The Y coaches (assets-gen `trains/pl-hcp-y`) load in TSRE from their
@@ -128,7 +128,10 @@ display checks wait for glTF rolling stock.
   warm load times, meshopt decoding, staged bytes and peak memory per load
   (Linux: page cache evicted with `posix_fadvise`, peak by
   `/proc/self/clear_refs`); `TSRE_GLTF_LOAD_ROUNDS` rounds, 5 by default.
-- The coaches on screen: see step 3.
+- The coaches in the Shape Viewer: `tests/renderer/gltf-quantization-views.json`,
+  one `shape-viewer-capture` label per variant (`TSRE_Y_COACH_VARIANT` the
+  variant's folder), then `shape-viewer-compare` of quantized-png and
+  meshopt-png against reuse.
 
 ## Results
 
@@ -171,6 +174,20 @@ Emissive cells now follow the node's scale for every mesh, Float32 too: a
 glTF scaled at its nodes (authored in centimetres under a 0.01 scale)
 gets cells of 0.5 m rather than 0.5 of its units, so fewer and stronger
 emitters than on main. No test content has one; the light suites pass.
+
+### Step 3: the coaches in the Shape Viewer (2026-12-15, tsre-dev)
+
+14 views (the whole coach from the side, a quarter and an end; close-ups of
+both end doors, a bogie and the middle; each coach), 1280x800 at a 1:1
+pixel ratio, RADV, hidden window. Against reuse, quantized-png and
+meshopt-png give identical results: 0.00-0.03 % of pixels beyond a channel
+difference of 16, RMSE 0.00-0.60. The differences are single pixels on
+edges (window frames, the racks seen through the glass), and one patch: through
+174A-10's end door window (`174a-10-other-door`) a small light sign shows
+where reuse shows the grey wall behind it, two nearly coplanar layers whose
+order the 0.03 mm rounding swaps: for assets-gen, not the loader (TSRE's
+positions are report 71's decoder's). Bounds, the hierarchy's names and
+parts, and load time and memory: steps 2 and 5.
 
 ### Step 5: meshopt (2026-12-15, tsre-dev)
 
@@ -227,8 +244,8 @@ read, so compare within a texture kind):
 
 ## Open
 
-- Step 3: the coaches on screen (reuse, quantized-png, meshopt-png) in a
-  nested KWin.
+- For assets-gen: the layer behind 174A-10's end door window (step 3),
+  closer to the sign than the rounding.
 - Step 4 waits for the quantization scheme (whole-object shared or per
   mesh).
 - The About window's licence line for meshoptimizer (a new translated
