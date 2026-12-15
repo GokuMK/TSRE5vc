@@ -214,6 +214,10 @@ above are from this PC's analysis of the files.
   levels where they are under a pixel, or lock their panel.
 - `__coach_grid_<index>` nodes (report 94) are decode leaves like
   `__qpos_`: to hide in the hierarchy and picking (task 23).
+- Repeated parts share their meshes already (report 94 snaps their mounts),
+  but each part of an assembly is rounded at its own pivot: the offset
+  between a seat's parts may differ by one grid step (0.374 mm) from seat to
+  seat. The bake takes one copy as the master for all.
 - Report 94's files are not built on this PC; the numbers should be taken
   again on them.
 

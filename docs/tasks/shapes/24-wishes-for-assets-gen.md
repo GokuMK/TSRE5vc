@@ -23,7 +23,8 @@ metadata for TSRE.
 - `TSRE_instance` names the assemblies and covers 98 % of the triangles.
 - Node names are unique.
 - The uniform coach grid (report 94) lets parts be merged without moving a
-  vertex.
+  vertex, and its snapped mounts keep 96.5 % of the repeated parts on shared
+  meshes. Nothing more is needed there.
 - Structured `TSRE_motion` (doors, for example) can be read as it is.
 
 The figures below are from 174A-10 and 111A-20 as built before report 94.
@@ -54,11 +55,16 @@ kinds: `fixed` to the bogie frame, `follow` a named node, `spin` about an
 axis, `telescope` between two named nodes. Until then TSRE will turn the
 wheels and swivel the bogies, and keep the rest of the suspension rigid.
 
-**3. Inside or outside.** One tag per `TSRE_instance`, for example
-`TSRE_space`: `exterior`, `interior`, or `both` for what is seen from both
-sides (doors, windows, gangways). TSRE can then skip the bogies for a
-seated viewer and the interior from afar. The body, lining and floor have
-no `TSRE_instance`; a tag on those nodes completes it.
+**3. Inside or outside.** 174A-10 already has it for the most part: its
+`interior` node holds 965,188 triangles, its bogies 730,256. Two things are
+missing:
+
+- 111A-20 has no `interior` node. The same one there would do.
+- What is seen from both sides (doors, windows, gangways) is not marked. A
+  tag on those nodes, for example `TSRE_space` = `both`, would do.
+
+TSRE can then skip the bogies for a seated viewer and the interior from
+afar.
 
 ## Useful for quality
 
@@ -77,26 +83,19 @@ lets the tool drop the layer at the right level or hold its host still.
 The sign behind the window of 174A-10's end door already has two layers
 that swap under 0.03 mm of rounding.
 
-**6. Copies that stay identical on the grid.** Report 94 needs more mesh
-variants than the mixed packing, because copies round differently. Where
-the design allows it, place repeated assemblies (seats, tables,
-compartments) a whole number of grid steps apart, turned by quarter or
-half turns only. Every copy then has the same codes, and one mesh serves
-all of them.
-
-**7. Under 256 materials per coach.** The material becomes one byte in the
+**6. Under 256 materials per coach.** The material becomes one byte in the
 vertex. 180 and 215 today, so this is only a ceiling to remember.
 
 ## Later, if you like the idea
 
-**8. A far shell per coach.** One closed mesh of about 2,000-5,000
+**7. A far shell per coach.** One closed mesh of about 2,000-5,000
 triangles with its own small textures (colour, roughness, normals), the
 windows dark and opaque, no interior, on the coach's origin. TSRE's
 automatic far level keeps about 28,000 triangles and all the materials, so
 a shell made for the purpose would be lighter and look better beyond about
 50 m. A separate GLB beside the coach is fine.
 
-**9. Textures that do not tile.** Only `seat.dot` and `glazing.frit` repeat
+**8. Textures that do not tile.** Only `seat.dot` and `glazing.frit` repeat
 across a surface. While that stays so, the others can share one atlas.
 
 If only one of these is worth doing, take number 1: the others cost quality

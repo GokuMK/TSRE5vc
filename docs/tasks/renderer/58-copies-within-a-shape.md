@@ -95,6 +95,30 @@ differ most (a window's seal): one row of pixels rounds the other way.
 faces of the reflections the counted frame drew; compare runs of one phase
 (`away` equal).
 
+**MSTS content** (the user, 2026-12-15: "Do you think that there could be a
+resonable risk of regression on standard msts content with those changes?"):
+MSTS shapes never make copies, but their packets go through the same changed
+queue code. Baseline against new build, 1280 x 800, shadows, environment map,
+water reflection, fixed and moving lamp shadows and motion blur on, 144 pick
+points a view:
+
+| Scenes | Views | QRhi | Native OpenGL |
+|---|---:|---|---|
+| TRAINS: standing consists, day, evening, night | 3 | identical | identical |
+| BBB `file2.act`: inside cars, cab end, side | 5 | identical | identical |
+| PRUDNIK timetable: in a car, behind a train, two with motion, Katowice | 6 | within the noise | within the noise |
+| PRUDNIK: 8 places by day and night, forest, freight station | 19 | within the noise | not run |
+
+No pick differs anywhere. The noise is the baseline against itself: at most
+RMSE 0.03 on QRhi. On the native renderer the two views behind a train differ
+more from run to run, with either build: seven runs of each give at most RMSE
+3.10 and 1.01 % of the pixels within the baseline, within the new build and
+between them.
+
+The 19-view run ends in a segmentation fault after its last image, with the
+baseline as well: the program exits while `WorldCells` still bakes on its
+pool. Not from this task.
+
 ## Checks
 
 - `--test-suite=shape-copies` (22 checks): the same objects submitted with
