@@ -248,9 +248,17 @@ read, so compare within a texture kind):
   closer to the sign than the rounding.
 - Step 4 waits for the quantization scheme (whole-object shared or per
   mesh).
-- The About window's licence line for meshoptimizer (a new translated
-  text): at the merge, with the translations.
-- JSON parsing is a third to two fifths of a coach's load (above): a
-  candidate for its own task.
+- The About window's meshoptimizer line (`route.editor.about.window.label.meshoptimizer`)
+  needs its catalogue entries at the merge (lupdate); Polish: "Kompresja
+  geometrii: meshoptimizer © 2016-2026 Arseny Kapoulkine, <a
+  href="meshoptimizer">licencja MIT</a>."
+- JSON parsing is a third to two fifths of a coach's load (above). The
+  user's direction (2026-12-15): two paths, as for S shapes (SFileLegacy
+  and SFileComplex Compact against SFileComplex's full document): TSRE's
+  own read-only loader made to gather the data fast, and the Qt document
+  kept for editing. It can wait: shapes load on worker threads (task 08,
+  4 by default), so the cost shows only where loads are waited for (the
+  first view, 2 s after a camera jump, the consist editor's bulk loads).
+  Its own task when glTF rolling stock is common.
 - `quantized/` and `meshopt/` (BC7) need `TSRE_texture_ktx2`: textures
   task 05; meanwhile drawn untextured.
