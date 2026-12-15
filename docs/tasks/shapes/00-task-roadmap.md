@@ -42,6 +42,8 @@ This folder contains ordered tasks for generalizing TSRE "complex shapes" (curre
 
 - [ ] [22-analog-clocks.md](22-analog-clocks.md) — Open Rails' analog station clocks: a `Static` or `CollideObject` whose shape has `ORTS_HHand_Clock`/`MHand`/`SHand`/`CHand` parts shows the time of day by Open Rails' quarter rule on the hands' five keys (its `clocks.dat` list is dead code); PRUDNIK has 139; the user's go 2026-11-26, built on `feature/analog-clocks` and merged into main the same day.
 
+- [ ] [23-gltf-mesh-quantization.md](23-gltf-mesh-quantization.md) — quantized glTF geometry (`KHR_mesh_quantization`: assets-gen's decode leaves, BYTE normals, mesh reuse), then packed GPU vertices and `EXT_meshopt_compression`, for the Y coaches; on `feature/gltf-quantization`, steps 1-2 done 2026-12-15 (decoding, the hierarchy, emissive cells in metres; the coaches match their Float32 files within report 71's rounding), paused for the user's RAM check; next the coaches on screen, packed vertices, meshopt.
+
 ## Ground Rules For All Tasks
 
 - Keep MSTS `.s` + `.sd` support working throughout.

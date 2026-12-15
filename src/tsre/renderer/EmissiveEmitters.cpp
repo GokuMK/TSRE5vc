@@ -101,7 +101,7 @@ QVector<RenderItem::Light> extract(const Surface &surface, int maxEmitters) {
     if (triangles.empty())
         return lights;
     const float size = std::max({high[0] - low[0], high[1] - low[1], high[2] - low[2]});
-    float cellSize = std::max(MinCell, size / 4.0f);
+    float cellSize = std::max(surface.unit > 0.0f ? MinCell / surface.unit : MinCell, size / 4.0f);
     QHash<quint64, Cell> cells;
     for (int attempt = 0; attempt < 16; ++attempt) {
         cells.clear();

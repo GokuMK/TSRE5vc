@@ -1,0 +1,170 @@
+# Task 23 - Quantized and meshopt-compressed glTF geometry
+
+Status: being built on `feature/gltf-quantization` (worktree
+`../TSRE5vc-gltf-quantization`), started 2026-12-15. The user's request the
+same day: implement `KHR_mesh_quantization` for the Y coaches of assets-gen,
+then `EXT_meshopt_compression`; "First step review only", then "start branch
+and the work".
+
+## Goal
+The Y coaches (assets-gen `trains/pl-hcp-y`) load in TSRE from their
+quantized and meshopt-compressed GLBs and look the same as from the Float32
+ones, with bounds, culling, picking and the part hierarchy intact. Later the
+packed vertex formats stay packed on the GPU, which is where the memory
+saving is.
+
+## Inputs
+- assets-gen reports `reports/trains/pl-hcp-y/71-quantized.md` (the loader
+  contract, the 174A-10 check) and `72-meshopt.md` (the meshopt profile,
+  timings), with `63-ktx2.md` for `TSRE_texture_ktx2` (not this task).
+- Test files, generated on tsre-dev with the coach README's commands
+  (git-ignored): `~/assets-gen/build/trains/pl-hcp-y/packing/` with
+  `reuse/` (PNG, Float32), `packed/` (BC7), `quantized-png/`, `quantized/`,
+  `meshopt-png/` and `meshopt/`, each with 174a-10 and 111a-20 and their SD
+  and DISPLAYS. Local builds differ from the reports' by a few bytes: read
+  offsets from the files, not the reports.
+
+### What the files hold
+- Positions: Float32 metres, or VEC3 UNSIGNED_SHORT normalized with a stride
+  of 8 (two pad bytes). A quantized mesh hangs under an added leaf node
+  `__qpos_<original node index>` whose translation is the mesh's minimum and
+  whose uniform scale is its longest extent. The original node keeps its
+  index, name, transform, extras and children. One mesh may be drawn by
+  several nodes; every placement has its own leaf.
+- Normals: VEC3 BYTE normalized, stride 4, also on Float32-position meshes.
+  UVs stay Float32. Indices are 8-, 16- or 32-bit.
+- Meshopt files: buffer 1 has no data and `EXT_meshopt_compression`
+  `fallback: true`; compressed views in buffer 0 decode into it.
+  `ATTRIBUTES` (strides 4, 8, 12) and `INDICES` (2 and 4 bytes), no filters.
+  The views are shared by many accessors. Images stay in buffer 0.
+- 174A-10: 19,489 nodes (9,627 leaves), 3,484 meshes, 5,542 views.
+  `DOOR_A1` is node 259, its leaf 10113 draws mesh 189 with accessor 355
+  (raw maximum [3584, 65535, 25110], scale 2.375: 2.375 m high).
+- The BC7 variants also require `TSRE_texture_ktx2`; their geometry is the
+  same as the PNG variants'.
+
+## TSRE before (main ba371ca7)
+`src/tsre/shape/GltfShape.cpp`:
+- Float-only positions: `accessorMinMaxVec3`, the primitive's position guard
+  and the generated normals' reader. A quantized primitive was skipped with a
+  debug line; its mesh had no bounds.
+- Normals other than FLOAT were refused and normals generated instead,
+  silently: the Float32 meshes of these files drew with wrong shading.
+  TANGENT likewise (generated instead).
+- `readVector` normalized every integer component, ignoring the accessor's
+  `normalized` flag (right for colours and weights, wrong for the
+  extension's non-normalized positions and texture coordinates).
+- `extensionsRequired` was not read: a file requiring something TSRE cannot
+  read loaded partly.
+- A buffer without a `uri` other than the GLB's first failed the whole load
+  (the meshopt fallback buffer).
+- Already right: one GPU mesh per glTF mesh, shared by its nodes; culling
+  scales a packet's radius by its matrix (`RenderItem::setBounds`); emissive
+  lights scale their gain and radius by the node's scale (`QueueRenderer`).
+- Emissive surfaces are grouped into lights by cells of at least 0.5 m
+  (`EmissiveEmitters::MinCell`) measured in mesh space, which is 0..1 for a
+  quantized mesh: a small lamp lens split into several lights.
+- The hierarchy and picking name the node drawing a primitive: the leaf
+  `__qpos_259`, not `DOOR_A1`.
+- The GPU vertex is 19 floats (76 bytes, `RenderItem::PBR`), with the
+  material's alpha in every vertex and room for a second UV set and a colour
+  either way. Qt 6.12's QRhi has no normalized 16-bit and no signed 8-bit
+  vertex formats.
+
+Not in TSRE for glTF shapes, so not checkable here: part animation (doors,
+bogies: `partCount()` is 0, the files' `TSRE_door` extras unread), displays
+and the rest of the `.sd` (`displays()` is empty). The report's door and
+display checks wait for glTF rolling stock.
+
+## Design
+1. **Decoding** (CPU, into the existing float layout). Positions FLOAT,
+   BYTE, UNSIGNED_BYTE, SHORT or UNSIGNED_SHORT, normalized or not, by the
+   accessor's flag; accessor min and max decoded the same way before they
+   become bounds. Normals and tangents FLOAT or normalized BYTE/SHORT,
+   normalized to unit length after decoding (tangent w to its sign).
+   Texture coordinates by the accessor's flag in a file using the
+   extension; without it as before (integers normalized). Colours and
+   weights as before. `extensionsRequired` checked: a file requiring a
+   geometry compression TSRE does not decode (Draco, meshopt until step 5)
+   is not loaded; any other unread extension is drawn without it, as main
+   drew it, with a `glTF:` warning naming it (the BC7 coaches' required
+   `TSRE_texture_ktx2`: their geometry, untextured).
+2. **Decode leaves.** The leaf stays a node: its matrix decodes the mesh on
+   the GPU for free, follows its parent in any pose, and bounds and culling
+   already handle its scale. Where a node is shown or picked, a leaf
+   (`__qpos_` name, a mesh, no children) is shown as its parent. Emissive
+   cells are measured in metres (the scale of the node drawing the mesh).
+3. **The coaches in the Shape Viewer**: reuse against quantized-png images,
+   bounds, picking names, load time and memory.
+4. **Packed GPU vertices**: a packed `MeshData` format, its attributes in
+   the QRhi pipelines (`UShort4` positions divided in the shader,
+   `UNormByte4` normals with the sign rebuilt) and the native renderer,
+   shader variants by define; residency measured on both GPUs.
+5. **Meshopt**: each compressed view decoded once into its buffer
+   (meshoptimizer's decoder in `thirdparty/`), the views and accessors then
+   read as usual; load time and peak memory measured.
+
+## Checks
+- `--test-suite=gltf-quantization`: synthetic files (normalized and
+  non-normalized positions, BYTE normals on Float32 positions, a mesh drawn
+  by two leaves, index widths, required extensions, texture coordinates,
+  an emissive lens) against Float32 controls. With
+  `TSRE_GLTF_SAMPLE_ASSETS`, Khronos' glTF-Quantized samples (Duck,
+  Avocado, Lantern, AnimatedMorphCube) against their glTF. With
+  `--test-cases=<assets-gen>/build/trains/pl-hcp-y/packing`, each coach's
+  quantized-png file against its reuse file, placement by placement, and
+  its BC7 file's triangles against quantized-png's.
+- The coaches on screen: see step 3.
+
+## Results
+
+### Steps 1 and 2 (2026-12-15, tsre-dev)
+
+`gltf-quantization`: 72 checks pass (32 synthetic, 12 on the Khronos
+samples, 14 per coach and the two BC7 files). Breaking three of the fixes
+(decode leaves in the hierarchy, texture coordinates by the flag, emissive
+cells in metres) fails their three checks. gltf-lod 51, gltf-skin 81,
+gltf-pbr-gl 21 (the last two on main as well), shape-lights 60,
+shape-emitters 15, local-lights 17, walk-areas 22, shape-animation 15,
+shape-materials 30, eng-lights 43, shape-axes 19; ctest 11/11.
+
+The coaches, quantized-png against reuse (files generated on tsre-dev, see
+`Inputs`):
+
+| | 111A-20 | 174A-10 |
+|---|---:|---:|
+| Packets (each paired within 0.1 mm) | 9,971 | 9,731 |
+| GPU meshes (as in reuse) | 4,141 | 3,492 |
+| Hierarchy nodes (no `__qpos_` leaf shown) | 10,047 | 9,862 |
+| Triangles compared | 2,399,920 | 2,077,188 |
+| Triangles moved (repaired diagonals) | 10 | 6 |
+| Largest position difference | 0.0310 mm | 0.0229 mm |
+| Largest normal difference | 0.369° | 0.369° |
+| Texture coordinates | equal | equal |
+| Emitters (same count and places) | 308 | 438 |
+| Load, reuse / quantized-png | 376 / 364 ms | 221 / 282 ms |
+
+The position and normal differences are report 71's rounding (0.030458 mm,
+0.3686°). The moved triangles cover the same area within what rounding
+their corners allows. Emitter strengths differ by up to 0.6 % on lamp
+lenses a few millimetres wide: an emitter carries its surface's area, and
+rounding to 0.03 mm changes that much. The generated tangents of 1,092
+(111A-20) and 131 (174A-10) corners turn by more than 1°: tangents
+generated from near-degenerate texture mappings, informational. Both
+coaches, reuse and quantized, in one run: 5.7 s, peak 1.66 GB.
+
+Emissive cells now follow the node's scale for every mesh, Float32 too: a
+glTF scaled at its nodes (authored in centimetres under a 0.01 scale)
+gets cells of 0.5 m rather than 0.5 of its units, so fewer and stronger
+emitters than on main. No test content has one; the light suites pass.
+
+## Open
+
+- Paused 2026-12-15 at the user's request (RAM check after the bit flip
+  in a generated file) after steps 1 and 2. Next: step 3 on screen in a
+  nested KWin, then step 4.
+- `quantized/` and `meshopt/` (BC7) need `TSRE_texture_ktx2`: textures
+  task 05; meanwhile drawn untextured.
+- Khronos' meshopt samples use filters (octahedral normals and so on),
+  which the coaches' profile does not: decide in step 5 whether to decode
+  them (meshoptimizer has the filters) or refuse such files.
