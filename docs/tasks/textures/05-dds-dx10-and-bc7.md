@@ -1,6 +1,134 @@
 # 05 - DDS with the DX10 header, BC7 and the other block formats
 
-Status: planned (the user, 2026-11-10), not started; for later.
+Status: planned (the user, 2026-11-10). Its first part, BC7 in KTX2 for
+the Y coaches, is handed over to its own session (the user, 2026-12-15:
+"merge, write handoff task"); see "First part" below. The rest of the plan
+waits.
+
+## First part: BC7 in KTX2 for the Y coaches (handoff, 2026-12-15)
+
+Branch `feature/bc7-textures` from main at a3fc5cb9 or later, in a new
+worktree `~/TSRE5vc-bc7-textures` with its own Ninja Release build
+(`~/.claude/CLAUDE.md` gives the build and test commands on this PC). Main
+is the user's checkout: never build or edit it, never push.
+
+### The files
+
+assets-gen's Y coaches (`~/assets-gen`, `trains/pl-hcp-y`) come with
+textures as PNG or as BC7 in KTX2. They were generated on this PC and are
+not in git: `~/assets-gen/build/trains/pl-hcp-y/packing/`, each GLB with
+its `.sd` and `DISPLAYS` folder. Keep each variant in its own asset root:
+the coaches share names.
+
+| BC7 file | Its PNG twin | Geometry |
+|---|---|---|
+| `packed/174a-10.glb`, `111a-20.glb` | `reuse/` | Float32 |
+| `quantized/…` | `quantized-png/…` | `KHR_mesh_quantization` |
+| `meshopt/…` | `meshopt-png/…` | `EXT_meshopt_compression` |
+
+Shapes task 23 (merged a3fc5cb9) reads all three geometries; only the
+textures are missing. Start with `packed/174a-10.glb`, then the quantized
+and meshopt files. assets-gen's report
+`~/assets-gen/reports/trains/pl-hcp-y/63-ktx2.md` is the spec; its offsets
+differ slightly from these local builds, so read them from the files.
+
+### What the files hold
+
+- `TSRE_texture_ktx2`, assets-gen's private extension, in
+  `extensionsUsed` and `extensionsRequired`. Each texture has
+  `extensions.TSRE_texture_ktx2.source`, an index into `images`, and no
+  core `source`; there is no PNG fallback.
+- Each image is `image/ktx2` in a bufferView that covers exactly one KTX2
+  file (its level offsets count from the view's start).
+- 2D base colour maps: `VK_FORMAT_BC7_SRGB_BLOCK` (146), straight alpha,
+  Zstd supercompression, complete mip chains. A level holds
+  `16 * ceil(w/4) * ceil(h/4)` bytes.
+
+### What TSRE does today
+
+The file loads; every material draws untextured, in its white base colour.
+The log says `requires "TSRE_texture_ktx2" which TSRE does not read: drawn
+without it`. The gaps, in order:
+
+1. `GltfShape.cpp`, `parseModelFromRoot`: textures read only the core
+   `source`. Take `TSRE_texture_ktx2.source` when it is there, and add the
+   extension to the `readable` set of the required-extension check, so the
+   warning goes.
+2. `TexLib::decodeFromBytes`: KTX2 from bytes fails ("KTX2 from bytes is
+   not supported yet"). `KtxDocument::parse(const QByteArray &, …)` exists
+   and handles Zstd; external `.ktx2` files already load through `KtxLib`.
+3. `KtxDocument::formatOf`: BC4 to BC7 fail ("BC4 to BC7 are not supported
+   yet"). Add BC7 (145, 146).
+4. `RhiTextures.cpp`: uploads BC1 to BC3 only (`Blocks`). Add `QRhiTexture::BC7`,
+   checked once with `isTextureFormatSupported`. The RX 5600 XT (RADV) and
+   the Steam Deck take BC7 under Vulkan.
+5. The native OpenGL renderer (`Texture.cpp`, `glCompressedTexImage2D` with
+   the S3TC formats): BC7 is `GL_COMPRESSED_RGBA_BPTC_UNORM` (0x8E8C),
+   core in OpenGL 4.2, else `ARB_texture_compression_bptc`. Check how the
+   renderer's context and its DXT path decide, and what happens without
+   it (see "For the user" below).
+
+Keep what the existing paths do:
+- **Colour:** `KtxDocument` reads the sRGB flag but nothing uses it. BC1
+  to BC3 KTX2 files upload as plain UNORM, and PNG base colour textures
+  are not sampled as sRGB either. Upload BC7 the same way, so the BC7
+  coach matches its PNG twin. Report 63 asks for sRGB sampling; that would
+  change every texture's look, so it is the user's call, not this task's.
+- **Texture quality:** `Game::textureQuality` skips the top levels without
+  reading them (textures task 06); BC7 levels follow the same path, so
+  skipped levels are never inflated.
+- **Caching:** embedded images are keyed by the SHA-256 of their bytes
+  (`registerEmbeddedImage`); hash only the bufferView's bytes, as now.
+
+### Checks
+
+- A suite (a new one or `texture-readback`'s) with a KTX2 BC7 file made in
+  the test from known blocks: parse, size, mip count, upload as blocks
+  where supported; a glTF using `TSRE_texture_ktx2` from bytes.
+- The six coach files load with every material textured, no warning in
+  the log. `gltf-quantization --test-cases=<packing>` still passes.
+- The Shape Viewer: each BC7 coach against its PNG twin, with
+  `tests/renderer/gltf-quantization-views.json` (7 views a coach; one
+  `shape-viewer-capture` label per variant, `TSRE_Y_COACH_VARIANT` the
+  variant's folder, then `shape-viewer-compare`, as shapes task 23's
+  "Checks" ran them). Expect BC7's block error over the whole image, not
+  missing or swapped textures. Look at window markings and small
+  lettering.
+- Load time (`--test-suite=gltf-load --test-cases=<files>`, which also
+  reports peak memory) and texture memory (textures task 02's stats),
+  BC7 against PNG, for both coaches.
+- `texture-readback`, `texture-residency`, `content-path` and ctest still
+  pass.
+
+### For the user to decide (ask, do not guess)
+
+- **CPU decode** for GPUs without BC7, the native renderer without BPTC,
+  thumbnails and readback: `bcdec` (plan step 3 below) is third-party code;
+  the user decides before it is added. Without it, a BC7 texture there is
+  missing, logged once.
+- **sRGB sampling** (above).
+- **Releasing embedded images under the texture budget**: report
+  `59-tsre-handoff.md` (embedded reload) describes it. Today embedded
+  images count toward the budget but are never released. That is
+  separate work, not this part.
+- Whether DX10 DDS (plan step 1) comes on the same branch.
+
+### Working beside another session
+
+Shapes task 23's step 4 (packed GPU vertices) runs at the same time, on
+`feature/gltf-quantization` in `~/TSRE5vc-gltf-quantization`. It is paused
+until the user restarts it. Both change `GltfShape.cpp`, but in different
+places: texture lookup here, vertex building there. Whichever branch
+merges second takes main in first. Builds can overlap. Time loads or
+measure memory only when no other build or capture runs: check
+`pgrep -af 'ninja|TSRE5vc'` first. Every TSRE run rewrites `log.txt` in
+its worktree's root, never in another's.
+
+### When done
+
+Write results in this file (a "Results" section, the open items under
+"Open") and update the textures roadmap entry. Ask the user before
+merging, following the merge steps the user's notes describe.
 
 ## Why
 
