@@ -103,6 +103,54 @@ qint64 rawBytes(int w, int h, quint32 s) {
         return qint64(w) * h * 2;
     return -1;
 }
+bool inflateUnknownSize(const QByteArray &file, QByteArray &output, qint64 maxBytes, QString &error) {
+    // Older MSTS ACE files use eight '@' bytes in the compressed SIMISA
+    // envelope instead of the inflated-size DWORD and '@@@@' marker written
+    // by newer tools. Inflate in bounded chunks so those files remain safe to
+    // read without trusting an absent size field.
+    constexpr qsizetype Chunk = 64 * 1024;
+    const qsizetype limit = qsizetype(maxBytes) + 1; // one byte detects overflow
+    output.resize(std::min(Chunk, limit));
+    mz_stream z{};
+    z.next_in = reinterpret_cast<const unsigned char *>(file.constData() + 16);
+    z.avail_in = static_cast<unsigned int>(file.size() - 16);
+    if (mz_inflateInit(&z) != MZ_OK)
+        return fail(error, "ACE inflater initialization failed");
+    int result = MZ_OK;
+    bool tooLarge = false;
+    for (;;) {
+        const qsizetype produced = qsizetype(z.total_out);
+        if (produced >= output.size()) {
+            if (output.size() >= limit) {
+                tooLarge = true;
+                break;
+            }
+            output.resize(std::min(limit, output.size() + Chunk));
+        }
+        z.next_out = reinterpret_cast<unsigned char *>(output.data() + produced);
+        z.avail_out = static_cast<unsigned int>(std::min<qsizetype>(output.size() - produced,
+                                                                    std::numeric_limits<unsigned int>::max()));
+        result = mz_inflate(&z, MZ_NO_FLUSH);
+        if (qsizetype(z.total_out) > maxBytes) {
+            tooLarge = true;
+            break;
+        }
+        if (result == MZ_STREAM_END)
+            break;
+        if (result != MZ_OK || z.avail_in == 0)
+            break;
+    }
+    const bool complete = result == MZ_STREAM_END && z.avail_in == 0 && !tooLarge;
+    const qsizetype written = qsizetype(z.total_out);
+    mz_inflateEnd(&z);
+    if (tooLarge)
+        return fail(error, "Inflated ACE size exceeds reader bounds");
+    if (!complete)
+        return fail(error, "Invalid/truncated zlib ACE stream");
+    output.resize(written);
+    error.clear();
+    return true;
+}
 } // namespace
 
 quint32 AceDocument::surface() const {
@@ -160,24 +208,31 @@ bool AceDocument::parse(const QByteArray &file, AceDocument &out, QString &error
     // Non-owning view is confined to this call; all retained records own their bytes.
     if (file.startsWith("SIMISA@@@@@@@@@@"))
         body = {file.constData() + 16, file.size() - 16};
-    else if (file.startsWith("SIMISA@F") && file.mid(12, 4) == "@@@@") {
-        const quint32 size = u32(file, 8);
-        if (size < 152 || size > o.maxBytes || size > quint32(std::numeric_limits<int>::max()))
-            return fail(error, "Inflated ACE size exceeds reader bounds");
-        inflated.resize(size);
+    else if (file.startsWith("SIMISA@F")) {
+        if (file.mid(8, 8) == "@@@@@@@@") {
+            if (!inflateUnknownSize(file, inflated, o.maxBytes, error))
+                return false;
+        } else {
+            if (file.mid(12, 4) != "@@@@")
+                return fail(error, "Unrecognized compressed ACE envelope");
+            const quint32 size = u32(file, 8);
+            if (size < 152 || size > o.maxBytes || size > quint32(std::numeric_limits<int>::max()))
+                return fail(error, "Inflated ACE size exceeds reader bounds");
+            inflated.resize(size);
+            mz_stream z{};
+            z.next_in = reinterpret_cast<const unsigned char *>(file.constData() + 16);
+            z.avail_in = file.size() - 16;
+            z.next_out = reinterpret_cast<unsigned char *>(inflated.data());
+            z.avail_out = size;
+            if (mz_inflateInit(&z) != MZ_OK)
+                return fail(error, "ACE inflater initialization failed");
+            int result = mz_inflate(&z, MZ_FINISH);
+            bool ok = result == MZ_STREAM_END && z.total_out == size && z.avail_in == 0;
+            mz_inflateEnd(&z);
+            if (!ok)
+                return fail(error, "Invalid/truncated zlib ACE or inflated-length mismatch");
+        }
         body = {inflated.constData(), inflated.size()};
-        mz_stream z{};
-        z.next_in = reinterpret_cast<const unsigned char *>(file.constData() + 16);
-        z.avail_in = file.size() - 16;
-        z.next_out = reinterpret_cast<unsigned char *>(inflated.data());
-        z.avail_out = size;
-        if (mz_inflateInit(&z) != MZ_OK)
-            return fail(error, "ACE inflater initialization failed");
-        int result = mz_inflate(&z, MZ_FINISH);
-        bool ok = result == MZ_STREAM_END && z.total_out == size && z.avail_in == 0;
-        mz_inflateEnd(&z);
-        if (!ok)
-            return fail(error, "Invalid/truncated zlib ACE or inflated-length mismatch");
         doc.compressedEnvelope = true;
     } else
         return fail(error, "Unrecognized ACE SIMISA envelope");
