@@ -93,6 +93,16 @@ AboutWindow::AboutWindow(QWidget* parent) : QWidget(parent) {
         if (licence.open(QIODevice::ReadOnly))
             QMessageBox::information(this, "zstd", QString::fromUtf8(licence.readAll()));
     });
+    QLabel* myLabel12 = new QLabel(
+        //% "Geometry compression: meshoptimizer © 2016-2026 Arseny Kapoulkine, <a href=\"meshoptimizer\">MIT licence</a>."
+        qtTrId("route.editor.about.window.label.meshoptimizer"));
+    myLabel12->setContentsMargins(5,0,0,0);
+    // The licence text ships with the program (resource from thirdparty/meshoptimizer/LICENSE.md).
+    connect(myLabel12, &QLabel::linkActivated, this, [this](const QString &) {
+        QFile licence(":/licences/meshoptimizer/LICENSE.md");
+        if (licence.open(QIODevice::ReadOnly))
+            QMessageBox::information(this, "meshoptimizer", QString::fromUtf8(licence.readAll()));
+    });
     QLabel* myLabel7 = new QLabel(
         //% "Game UI: RmlUi © The RmlUi Team, <a href=\"rmlui\">MIT licence</a>."
         qtTrId("route.editor.about.window.label.rmlui"));
@@ -142,6 +152,7 @@ AboutWindow::AboutWindow(QWidget* parent) : QWidget(parent) {
     mainLayout->addWidget(myLabel8);
     mainLayout->addWidget(myLabel9);
     mainLayout->addWidget(myLabel11);
+    mainLayout->addWidget(myLabel12);
     mainLayout->addWidget(myLabel10);
     mainLayout->addWidget(myLabelFonts);
     mainLayout->addWidget(browse);

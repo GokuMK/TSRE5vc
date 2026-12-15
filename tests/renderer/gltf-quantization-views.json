@@ -1,0 +1,30 @@
+{
+  "notes": "Shapes task 23: the Y coaches of assets-gen in the Shape Viewer, one capture label per packing variant. Set TSRE_Y_COACH_VARIANT to build/trains/pl-hcp-y/packing/<variant> (reuse, quantized-png, meshopt-png) for each label, then shape-viewer-compare the variants against reuse.",
+  "itemRoot": "$TSRE_Y_COACH_VARIANT",
+  "output": "build/gltf-quantization-views",
+  "width": 1280,
+  "height": 800,
+  "diffTolerance": 16,
+  "settle": {
+    "minFrames": 10,
+    "stableFrames": 3,
+    "maxFrames": 200,
+    "maxSeconds": 120
+  },
+  "items": [
+    {"name": "174a-10-side", "type": "shape", "path": "174a-10.glb", "yaw": 90},
+    {"name": "174a-10-quarter", "type": "shape", "path": "174a-10.glb", "yaw": 40, "pitch": 10},
+    {"name": "174a-10-end", "type": "shape", "path": "174a-10.glb", "yaw": 0, "pitch": 5},
+    {"name": "174a-10-door", "type": "shape", "path": "174a-10.glb", "yaw": 60, "focus": [0, 10.8, 2.2]},
+    {"name": "174a-10-other-door", "type": "shape", "path": "174a-10.glb", "yaw": 120, "focus": [0, -10.8, 2.2]},
+    {"name": "174a-10-bogie", "type": "shape", "path": "174a-10.glb", "yaw": 90, "focus": [0, 8.6, 2.0]},
+    {"name": "174a-10-middle", "type": "shape", "path": "174a-10.glb", "yaw": 90, "focus": [0, 0, 2.5]},
+    {"name": "111a-20-side", "type": "shape", "path": "111a-20.glb", "yaw": 90},
+    {"name": "111a-20-quarter", "type": "shape", "path": "111a-20.glb", "yaw": 40, "pitch": 10},
+    {"name": "111a-20-end", "type": "shape", "path": "111a-20.glb", "yaw": 0, "pitch": 5},
+    {"name": "111a-20-door", "type": "shape", "path": "111a-20.glb", "yaw": 60, "focus": [0, 10.8, 2.2]},
+    {"name": "111a-20-other-door", "type": "shape", "path": "111a-20.glb", "yaw": 120, "focus": [0, -10.8, 2.2]},
+    {"name": "111a-20-bogie", "type": "shape", "path": "111a-20.glb", "yaw": 90, "focus": [0, 8.6, 2.0]},
+    {"name": "111a-20-middle", "type": "shape", "path": "111a-20.glb", "yaw": 90, "focus": [0, 0, 2.5]}
+  ]
+}

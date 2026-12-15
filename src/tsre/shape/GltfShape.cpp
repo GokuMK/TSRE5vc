@@ -15,6 +15,7 @@
 #include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -31,6 +32,7 @@
 #include <tsre/math3d/GLMatrix.h>
 #include <tsre/ogl/GLUU.h>
 #include <tsre/renderer/EmissiveEmitters.h>
+#include <meshoptimizer/meshoptimizer.h>
 #include <tsre/renderer/Mesh.h>
 #include <tsre/renderer/RenderItem.h>
 #include <tsre/renderer/Renderer.h>
@@ -272,6 +274,56 @@ static unsigned int readComponentAsUInt(const char* p, int componentType) {
     }
 }
 
+// The component types a position may have: FLOAT, and with
+// KHR_mesh_quantization BYTE, UNSIGNED_BYTE, SHORT and UNSIGNED_SHORT,
+// normalized or not (task shapes 23).
+static bool positionComponentType(int componentType) {
+    return componentType == 5126 || componentType == 5120 || componentType == 5121
+            || componentType == 5122 || componentType == 5123;
+}
+
+// Those of a normal or a tangent: FLOAT, or normalized BYTE or SHORT
+// (KHR_mesh_quantization).
+static bool directionComponentType(int componentType) {
+    return componentType == 5126 || componentType == 5120 || componentType == 5122;
+}
+
+// An accessor's min or max value decoded as its data is: glTF gives integer
+// accessors' bounds in their component type (a quantized position's codes).
+static float decodeBoundValue(float value, int componentType, bool normalized) {
+    if (!normalized)
+        return value;
+    switch (componentType) {
+        case 5121: return value / 255.0f;
+        case 5123: return value / 65535.0f;
+        case 5120: return std::max(value / 127.0f, -1.0f);
+        case 5122: return std::max(value / 32767.0f, -1.0f);
+        default: return value;
+    }
+}
+
+// A direction decoded from integers (a quantized normal or tangent) made a
+// unit vector again; a zero one stays.
+static void normalizeDirection(float *v) {
+    const float length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (length > 1e-12f)
+        for (int c = 0; c < 3; ++c)
+            v[c] /= length;
+}
+
+// A decode leaf (task shapes 23): assets-gen's KHR_mesh_quantization packer
+// moves a quantized mesh onto an added child "__qpos_<its parent's index>",
+// with no children, whose transform decodes the mesh. The parent is the
+// part the file means: a leaf is listed as its parent, never on its own.
+static bool decodeLeaf(const QString &name, int parent, bool hasChildren, bool drawsMesh) {
+    static const QString prefix = QStringLiteral("__qpos_");
+    if (parent < 0 || hasChildren || !drawsMesh || !name.startsWith(prefix))
+        return false;
+    bool ok = false;
+    const int index = QStringView(name).mid(prefix.size()).toInt(&ok);
+    return ok && index == parent;
+}
+
 struct AccessorView {
     const char* data = nullptr;
     int stride = 0;
@@ -281,8 +333,29 @@ struct AccessorView {
     int count = 0;
 };
 
+// Up to `components` values of a vertex; false past the accessor's end.
+// Integers are read by the accessor's normalized flag, or always normalized
+// with forceNormalized: colours and weights, which glTF allows only so, and
+// texture coordinates and directions of files without KHR_mesh_quantization
+// (as TSRE read them before task shapes 23).
+static bool readAttribute(const AccessorView &view, unsigned int index, int components, float *out,
+                          bool forceNormalized) {
+    if (view.count <= 0 || index >= unsigned(view.count))
+        return false;
+    const char *p = view.data + size_t(index) * size_t(view.stride);
+    const int size = componentByteSize(view.componentType);
+    const bool normalized = view.normalized || (forceNormalized && view.componentType != 5126);
+    for (int c = 0; c < components && c < view.componentCount; ++c)
+        out[c] = readComponentAsFloat(p + c * size, view.componentType, normalized);
+    return true;
+}
+
 struct GltfBuffer {
     QByteArray data;
+    qint64 byteLength = 0;
+    // A meshopt fallback buffer (task shapes 23): filled by decoding the
+    // views compressed into it; its own file, if any, is not read.
+    bool fallback = false;
 };
 
 struct GltfBufferView {
@@ -290,6 +363,15 @@ struct GltfBufferView {
     int byteOffset = 0;
     int byteLength = 0;
     int byteStride = 0;
+    // EXT_ or KHR_meshopt_compression (task shapes 23): the compressed
+    // stream this view is decoded from, in buffer meshoptBuffer (-1: none).
+    int meshoptBuffer = -1;
+    qint64 meshoptOffset = 0;
+    qint64 meshoptLength = 0;
+    int meshoptStride = 0;
+    int meshoptCount = 0;
+    QString meshoptMode;
+    QString meshoptFilter;
 };
 
 struct GltfAccessor {
@@ -505,6 +587,7 @@ struct GltfModel {
     QVector<GltfAnimation> animations;
     int defaultScene = 0;
     QStringList extensionsUsed;
+    QStringList extensionsRequired;
 };
 
 static bool makeAccessorView(const GltfModel& model, int accessorIndex, AccessorView& out, QString& outError) {
@@ -870,9 +953,19 @@ static void parseModelFromRoot(const QJsonObject& root, GltfModel& model) {
     model.defaultScene = root.value("scene").toInt(0);
     for (const QJsonValue &name : root.value("extensionsUsed").toArray())
         model.extensionsUsed.push_back(name.toString());
+    for (const QJsonValue &name : root.value("extensionsRequired").toArray())
+        model.extensionsRequired.push_back(name.toString());
 
     const QJsonArray buffers = root.value("buffers").toArray();
     model.buffers.resize(buffers.size());
+    for (int i = 0; i < buffers.size(); i++) {
+        const QJsonObject o = buffers[i].toObject();
+        model.buffers[i].byteLength = o.value("byteLength").toInteger(0);
+        const QJsonObject extensions = o.value("extensions").toObject();
+        for (const char *name : {"EXT_meshopt_compression", "KHR_meshopt_compression"})
+            if (extensions.value(name).toObject().value("fallback").toBool(false))
+                model.buffers[i].fallback = true;
+    }
 
     const QJsonArray bufferViews = root.value("bufferViews").toArray();
     model.bufferViews.resize(bufferViews.size());
@@ -882,6 +975,20 @@ static void parseModelFromRoot(const QJsonObject& root, GltfModel& model) {
         model.bufferViews[i].byteOffset = o.value("byteOffset").toInt(0);
         model.bufferViews[i].byteLength = o.value("byteLength").toInt(0);
         model.bufferViews[i].byteStride = o.value("byteStride").toInt(0);
+        const QJsonObject extensions = o.value("extensions").toObject();
+        QJsonObject meshopt = extensions.value("EXT_meshopt_compression").toObject();
+        if (meshopt.isEmpty())
+            meshopt = extensions.value("KHR_meshopt_compression").toObject();
+        if (!meshopt.isEmpty()) {
+            GltfBufferView &view = model.bufferViews[i];
+            view.meshoptBuffer = meshopt.value("buffer").toInt(-1);
+            view.meshoptOffset = meshopt.value("byteOffset").toInteger(0);
+            view.meshoptLength = meshopt.value("byteLength").toInteger(0);
+            view.meshoptStride = meshopt.value("byteStride").toInt(0);
+            view.meshoptCount = meshopt.value("count").toInt(0);
+            view.meshoptMode = meshopt.value("mode").toString();
+            view.meshoptFilter = meshopt.value("filter").toString("NONE");
+        }
     }
 
     const QJsonArray accessors = root.value("accessors").toArray();
@@ -1174,18 +1281,18 @@ static bool accessorMinMaxVec3(const GltfModel& model, int accessorIndex, float 
         outError = QString("POSITION accessor must be VEC3 with count > 0");
         return false;
     }
-    if (accessor.componentType != 5126) {
-        outError = QString("POSITION accessor must be FLOAT (5126)");
+    if (!positionComponentType(accessor.componentType)) {
+        outError = QString("POSITION accessor must be FLOAT, or BYTE or SHORT, signed or unsigned "
+                           "(KHR_mesh_quantization), not component type %1").arg(accessor.componentType);
         return false;
     }
 
+    // Integer bounds are codes: decoded as the data is (task shapes 23).
     if (accessor.min.size() >= 3 && accessor.max.size() >= 3) {
-        outMin[0] = accessor.min[0];
-        outMin[1] = accessor.min[1];
-        outMin[2] = accessor.min[2];
-        outMax[0] = accessor.max[0];
-        outMax[1] = accessor.max[1];
-        outMax[2] = accessor.max[2];
+        for (int c = 0; c < 3; ++c) {
+            outMin[c] = decodeBoundValue(accessor.min[c], accessor.componentType, accessor.normalized);
+            outMax[c] = decodeBoundValue(accessor.max[c], accessor.componentType, accessor.normalized);
+        }
         return true;
     }
 
@@ -1198,16 +1305,12 @@ static bool accessorMinMaxVec3(const GltfModel& model, int accessorIndex, float 
     outMax[0] = outMax[1] = outMax[2] = -1e30f;
 
     for (int i = 0; i < view.count; i++) {
-        const char* p = view.data + i * view.stride;
-        const float x = readComponentAsFloat(p + 0 * 4, 5126, false);
-        const float y = readComponentAsFloat(p + 1 * 4, 5126, false);
-        const float z = readComponentAsFloat(p + 2 * 4, 5126, false);
-        if (x < outMin[0]) outMin[0] = x;
-        if (y < outMin[1]) outMin[1] = y;
-        if (z < outMin[2]) outMin[2] = z;
-        if (x > outMax[0]) outMax[0] = x;
-        if (y > outMax[1]) outMax[1] = y;
-        if (z > outMax[2]) outMax[2] = z;
+        float p[3] = {0.0f, 0.0f, 0.0f};
+        readAttribute(view, unsigned(i), 3, p, false);
+        for (int c = 0; c < 3; ++c) {
+            outMin[c] = std::min(outMin[c], p[c]);
+            outMax[c] = std::max(outMax[c], p[c]);
+        }
     }
 
     return true;
@@ -1538,6 +1641,19 @@ bool GltfShape::readTriangles(const QString &path, const QString &texPath, std::
     return true;
 }
 
+bool GltfShape::readPrimitives(const QString &path, const QString &texPath, std::vector<CpuPrimitive> &primitives) {
+    primitives.clear();
+    GltfShape shape(path, QFileInfo(path).fileName(), texPath);
+    shape.deferTextures = true;
+    shape.cpuTriangles = true;
+    shape.cpuVertices = true;
+    shape.discoverLevels = false;
+    if (!shape.parseAndBuild())
+        return false;
+    primitives = std::move(shape.cpuPrimitiveData);
+    return true;
+}
+
 bool GltfShape::setLoadOptions(const ShapeLoadOptions &options) {
     keepSkinned = options.value(QString::fromLatin1(ShapeLoadOption::SkinnedTriangles)).toBool();
     return true;
@@ -1586,6 +1702,7 @@ void GltfShape::adopt(ComplexShape &copy) {
     std::swap(bakeSource, o->bakeSource);
     std::swap(nodeNames, o->nodeNames);
     std::swap(nodeParents, o->nodeParents);
+    std::swap(loadStats, o->loadStats);
     std::swap(shapeLights, o->shapeLights);
     std::swap(extension, o->extension);
     std::swap(lodLevels, o->lodLevels);
@@ -2111,14 +2228,34 @@ void GltfShape::fillShapeHierarchyInfo(ShapeHierarchyInfo* info, unsigned int st
     info->matrices.clear();
     info->parts.clear();
 
-    info->hierarchy.reserve(nodeParents.size());
-    for (int p : nodeParents) {
-        info->hierarchy.push_back(p);
+    // Decode leaves (task shapes 23) are not listed: their primitives show
+    // under the node they decode for. rows: each node's row, -1 for a leaf.
+    const int nodeCount = int(nodeNames.size());
+    QVector<char> hasChildren(nodeCount, 0), drawsMesh(nodeCount, 0);
+    for (int p : nodeParents)
+        if (p >= 0 && p < nodeCount)
+            hasChildren[p] = 1;
+    for (const DrawUnit &unit : drawUnits)
+        if (unit.nodeIndex >= 0 && unit.nodeIndex < nodeCount)
+            drawsMesh[unit.nodeIndex] = 1;
+    QVector<int> rows(nodeCount, -1);
+    QVector<int> owner(nodeCount, -1);
+    int listed = 0;
+    for (int i = 0; i < nodeCount; ++i) {
+        const int parent = nodeParents.value(i, -1);
+        const bool leaf = decodeLeaf(nodeNames[i], parent, hasChildren[i], drawsMesh[i]);
+        owner[i] = leaf ? parent : i;
+        if (!leaf)
+            rows[i] = listed++;
     }
-
-    info->matrices.reserve(nodeNames.size());
-    for (const QString& n : nodeNames) {
-        info->matrices.push_back(n);
+    info->hierarchy.reserve(listed);
+    info->matrices.reserve(listed);
+    for (int i = 0; i < nodeCount; ++i) {
+        if (rows[i] < 0)
+            continue;
+        const int parent = nodeParents.value(i, -1);
+        info->hierarchy.push_back(parent >= 0 && parent < nodeCount ? rows[parent] : -1);
+        info->matrices.push_back(nodeNames[i]);
     }
 
     for (int u = 0; u < drawUnits.size(); u++) {
@@ -2131,8 +2268,9 @@ void GltfShape::fillShapeHierarchyInfo(ShapeHierarchyInfo* info, unsigned int st
         MeshPrimitiveGpu* prim = mesh->primitives[unit.primitiveIndex];
         if (prim == nullptr) continue;
 
+        if (unit.nodeIndex >= nodeCount || rows.value(owner[unit.nodeIndex], -1) < 0) continue;
         ShapeHierarchyInfo::ShapePart part;
-        part.matrixId = unit.nodeIndex;
+        part.matrixId = rows[owner[unit.nodeIndex]];
         part.uid = (unsigned int)u;
         part.enabled = unit.enabled;
         part.polyCount = prim->drawCount() / 3;
@@ -2430,7 +2568,76 @@ void GltfShape::appendLevel(GltfShape &level, int index, int lastLevel) {
     }
 }
 
+// Decodes the meshopt-compressed buffer views into their buffers, each view
+// once (task shapes 23); a buffer without data (a fallback) is allocated at
+// its declared size. False, with a warning, when a view's ranges, mode,
+// filter or stream are wrong.
+static bool decodeMeshoptViews(GltfModel &model, const QString &pathid, GltfShape::LoadStats &stats) {
+    QElapsedTimer timer;
+    timer.start();
+    for (int i = 0; i < model.bufferViews.size(); ++i) {
+        const GltfBufferView &view = model.bufferViews[i];
+        if (view.meshoptBuffer < 0)
+            continue;
+        auto fail = [&](const QString &why) {
+            qWarning().noquote() << "glTF:" << pathid << "meshopt buffer view" << i << why << "- not loaded";
+            return false;
+        };
+        if (view.meshoptBuffer >= model.buffers.size() || view.buffer < 0 || view.buffer >= model.buffers.size())
+            return fail("names no buffer");
+        const qint64 stride = view.meshoptStride, count = view.meshoptCount;
+        const QString &mode = view.meshoptMode, &filter = view.meshoptFilter;
+        const bool attributes = mode == "ATTRIBUTES", triangles = mode == "TRIANGLES", indices = mode == "INDICES";
+        if (!attributes && !triangles && !indices)
+            return fail("has mode " + mode);
+        if (attributes ? stride <= 0 || stride > 256 || stride % 4 != 0 : stride != 2 && stride != 4)
+            return fail(QString("has byteStride %1 for %2").arg(stride).arg(mode));
+        if (count <= 0 || (triangles && count % 3 != 0) || count * stride != view.byteLength)
+            return fail(QString("has count %1 x byteStride %2, not its byteLength %3").arg(count).arg(stride)
+                                .arg(view.byteLength));
+        const bool filterFits = filter == "NONE"
+                || (attributes
+                    && ((filter == "OCTAHEDRAL" && (stride == 4 || stride == 8)) || (filter == "QUATERNION" && stride == 8)
+                        || filter == "EXPONENTIAL" || (filter == "COLOR" && (stride == 4 || stride == 8))));
+        if (!filterFits)
+            return fail(QString("has filter %1 for %2 of byteStride %3").arg(filter, mode).arg(stride));
+        GltfBuffer &target = model.buffers[view.buffer];
+        if (target.data.isEmpty()) {
+            if (target.byteLength <= 0)
+                return fail("writes into a buffer without byteLength");
+            target.data = QByteArray(qsizetype(target.byteLength), '\0');
+            stats.decodedBytes += target.byteLength;
+        }
+        if (view.byteOffset < 0 || qint64(view.byteOffset) + view.byteLength > target.data.size())
+            return fail("writes past its buffer");
+        unsigned char *destination = reinterpret_cast<unsigned char *>(target.data.data()) + view.byteOffset;
+        const QByteArray &source = model.buffers[view.meshoptBuffer].data;
+        if (view.meshoptOffset < 0 || view.meshoptLength <= 0 || view.meshoptOffset + view.meshoptLength > source.size())
+            return fail("reads past its compressed buffer");
+        const unsigned char *stream = reinterpret_cast<const unsigned char *>(source.constData()) + view.meshoptOffset;
+        const size_t length = size_t(view.meshoptLength);
+        const int result = attributes ? meshopt_decodeVertexBuffer(destination, size_t(count), size_t(stride), stream, length)
+                : triangles           ? meshopt_decodeIndexBuffer(destination, size_t(count), size_t(stride), stream, length)
+                                      : meshopt_decodeIndexSequence(destination, size_t(count), size_t(stride), stream, length);
+        if (result != 0)
+            return fail(QString("does not decode (meshoptimizer: %1)").arg(result));
+        if (filter == "OCTAHEDRAL")
+            meshopt_decodeFilterOct(destination, size_t(count), size_t(stride));
+        else if (filter == "QUATERNION")
+            meshopt_decodeFilterQuat(destination, size_t(count), size_t(stride));
+        else if (filter == "EXPONENTIAL")
+            meshopt_decodeFilterExp(destination, size_t(count), size_t(stride));
+        else if (filter == "COLOR")
+            meshopt_decodeFilterColor(destination, size_t(count), size_t(stride));
+        ++stats.compressedViews;
+        stats.compressedBytes += view.meshoptLength;
+    }
+    stats.decodeMs = timer.nsecsElapsed() / 1e6;
+    return true;
+}
+
 bool GltfShape::parseFile() {
+    loadStats = LoadStats();
     const QString ext = pathid.section('.', -1, -1).toLower();
     const QString assetDir = QFileInfo(pathid).absolutePath();
 
@@ -2459,11 +2666,39 @@ bool GltfShape::parseFile() {
     GltfModel model;
     parseModelFromRoot(root, model);
 
+    // Required extensions TSRE does not read (task shapes 23). A geometry
+    // compression it cannot decode leaves nothing to draw: not loaded. Any
+    // other is drawn as before, without what it adds (TSRE_texture_ktx2's
+    // BC7 textures: untextured), with a warning.
+    static const QSet<QString> readable = {
+        "KHR_lights_punctual", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission",
+        "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_specular",
+        "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_volume",
+        "KHR_mesh_quantization", "KHR_texture_transform", "MSFT_lod", "EXT_meshopt_compression",
+        "KHR_meshopt_compression"};
+    static const QSet<QString> geometry = {"KHR_draco_mesh_compression"};
+    QStringList unreadable, undecodable;
+    for (const QString &name : model.extensionsRequired)
+        if (geometry.contains(name))
+            undecodable.push_back(name);
+        else if (!readable.contains(name))
+            unreadable.push_back(name);
+    if (!undecodable.isEmpty()) {
+        qWarning() << "glTF:" << pathid << "requires" << undecodable.join(", ")
+                   << "which TSRE does not decode: not loaded";
+        return false;
+    }
+    if (!unreadable.isEmpty())
+        qWarning() << "glTF:" << pathid << "requires" << unreadable.join(", ")
+                   << "which TSRE does not read: drawn without it";
+
     // Load buffers (binary payloads).
     const QJsonArray jsonBuffers = root.value("buffers").toArray();
     for (int i = 0; i < jsonBuffers.size(); i++) {
         const QJsonObject bo = jsonBuffers[i].toObject();
         const QString uri = bo.value("uri").toString();
+        if (i < model.buffers.size() && model.buffers[i].fallback)
+            continue;
 
         if (uri.isEmpty()) {
             if (ext == "glb" && i == 0) {
@@ -2493,6 +2728,12 @@ bool GltfShape::parseFile() {
             return false;
         }
     }
+
+    if (!decodeMeshoptViews(model, pathid, loadStats))
+        return false;
+    loadStats.stagingBytes = jsonBytes.size();
+    for (const GltfBuffer &buffer : model.buffers)
+        loadStats.stagingBytes += buffer.data.size();
 
     // Node names + parents (for viewer hierarchy).
     nodeNames.clear();
@@ -2709,6 +2950,8 @@ bool GltfShape::parseFile() {
     // yet), reset after each primitive.
     std::vector<int> sourceSlots;
     QHash<qint64, std::vector<float>> keptPositions;
+    // readPrimitives: their vertices, a triangle list in mesh space.
+    QHash<qint64, std::vector<float>> keptVertices;
     auto imageOf = [&](int textureIndex) {
         SkinnedSource::Image image;
         if (textureIndex < 0 || textureIndex >= model.textures.size())
@@ -2737,6 +2980,23 @@ bool GltfShape::parseFile() {
 
     GLUU* gluu = GLUU::get();
     const float defaultAlphaTest = gluu != nullptr ? gluu->alphaTest : 0.3f;
+
+    // KHR_mesh_quantization (task shapes 23): integer texture coordinates
+    // and directions by their accessors' normalized flag; in other files as
+    // before, integers normalized. Positions always by the flag.
+    const bool legacyNormalized = !model.extensionsUsed.contains("KHR_mesh_quantization");
+    bool warnedNormals = false, warnedTangents = false;
+    // Metres per unit of each mesh's space: the scale of the first node
+    // drawing it (a quantized mesh's decoding scale), so that its emissive
+    // cells are measured in metres (task shapes 23).
+    QVector<float> meshUnits(model.meshes.size(), 0.0f);
+    for (int ni = 0; ni < model.nodes.size() && ni < nodeWorldMatrices.size(); ++ni) {
+        const int m = model.nodes[ni].mesh;
+        if (m < 0 || m >= meshUnits.size() || meshUnits[m] > 0.0f || !lods.drawn[ni] || nodeWorldMatrices[ni] == nullptr)
+            continue;
+        const float *w = nodeWorldMatrices[ni];
+        meshUnits[m] = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+    }
 
     meshes.reserve(model.meshes.size());
     for (int mi = 0; mi < model.meshes.size(); mi++) {
@@ -2786,13 +3046,20 @@ bool GltfShape::parseFile() {
                 qDebug() << "glTF:" << pathid << "POSITION view error:" << viewErr;
                 continue;
             }
-            if (posView.componentType != 5126 || posView.componentCount != 3) {
-                qDebug() << "glTF:" << pathid << "POSITION must be VEC3 float";
+            if (!positionComponentType(posView.componentType) || posView.componentCount != 3) {
+                qDebug() << "glTF:" << pathid << "POSITION must be VEC3 of FLOAT, or of BYTE or SHORT"
+                         << "(KHR_mesh_quantization), not component type" << posView.componentType;
                 continue;
             }
 
             AccessorView normView;
-            const bool hasNormals = prim.normal >= 0 && makeAccessorView(model, prim.normal, normView, viewErr) && normView.componentType == 5126 && normView.componentCount == 3;
+            const bool hasNormals = prim.normal >= 0 && makeAccessorView(model, prim.normal, normView, viewErr)
+                    && directionComponentType(normView.componentType) && normView.componentCount == 3;
+            if (prim.normal >= 0 && !hasNormals && !warnedNormals) {
+                warnedNormals = true;
+                qWarning() << "glTF:" << pathid << "mesh" << mi << "NORMAL not readable (component type"
+                           << model.accessors.value(prim.normal).componentType << "): normals generated";
+            }
             AccessorView uvView;
             const bool hasUV = prim.texcoord0 >= 0 && makeAccessorView(model, prim.texcoord0, uvView, viewErr) && uvView.componentCount == 2;
 
@@ -2954,14 +3221,8 @@ bool GltfShape::parseFile() {
                 generatedNormals.fill(0.0f, vertexSourceCount * 3);
 
                 auto readPos = [&](unsigned int idx, float outPos[3]) {
-                    if ((int)idx < 0 || (int)idx >= vertexSourceCount) {
+                    if (!readAttribute(posView, idx, 3, outPos, false))
                         outPos[0] = outPos[1] = outPos[2] = 0.0f;
-                        return;
-                    }
-                    const char* p = posView.data + int(idx) * posView.stride;
-                    outPos[0] = readComponentAsFloat(p + 0 * 4, 5126, false);
-                    outPos[1] = readComponentAsFloat(p + 1 * 4, 5126, false);
-                    outPos[2] = readComponentAsFloat(p + 2 * 4, 5126, false);
                 };
 
                 auto addNorm = [&](unsigned int idx, float nx, float ny, float nz) {
@@ -3021,27 +3282,34 @@ bool GltfShape::parseFile() {
                     && uv1View.componentCount == 2;
             AccessorView tangentView;
             const bool hasTangents = prim.tangent >= 0 && makeAccessorView(model, prim.tangent, tangentView, viewErr)
-                    && tangentView.componentType == 5126 && tangentView.componentCount == 4;
+                    && directionComponentType(tangentView.componentType) && tangentView.componentCount == 4;
+            if (prim.tangent >= 0 && !hasTangents && !warnedTangents) {
+                warnedTangents = true;
+                qWarning() << "glTF:" << pathid << "mesh" << mi << "TANGENT not readable (component type"
+                           << model.accessors.value(prim.tangent).componentType << "): tangents generated";
+            }
             AccessorView colorView;
             const bool hasColors = prim.color0 >= 0 && makeAccessorView(model, prim.color0, colorView, viewErr)
                     && (colorView.componentCount == 3 || colorView.componentCount == 4);
 
-            // Reads up to components values of a vertex; integer data is normalized.
+            // Colours and weights: integers normalized. Positions by the
+            // accessor's flag, texture coordinates by it in quantized files.
             auto readVector = [](const AccessorView &view, unsigned int index, int components, float *out) {
-                if ((int)index < 0 || (int)index >= view.count)
-                    return false;
-                const char *p = view.data + int(index) * view.stride;
-                const int size = componentByteSize(view.componentType);
-                const bool normalized = view.normalized || view.componentType != 5126;
-                for (int c = 0; c < components && c < view.componentCount; ++c)
-                    out[c] = readComponentAsFloat(p + c * size, view.componentType, normalized);
-                return true;
+                return readAttribute(view, index, components, out, true);
+            };
+            auto readPosition = [](const AccessorView &view, unsigned int index, float *out) {
+                return readAttribute(view, index, 3, out, false);
+            };
+            auto readCoordinates = [legacyNormalized](const AccessorView &view, unsigned int index, float *out) {
+                return readAttribute(view, index, 2, out, legacyNormalized);
             };
             auto sourceNormal = [&](unsigned int index, float *out) {
                 out[0] = 0.0f; out[1] = 1.0f; out[2] = 0.0f;
-                if (hasNormals)
-                    readVector(normView, index, 3, out);
-                else if ((int)index >= 0 && (int)index < vertexSourceCount)
+                if (hasNormals) {
+                    readAttribute(normView, index, 3, out, legacyNormalized);
+                    if (normView.componentType != 5126)
+                        normalizeDirection(out);
+                } else if ((int)index >= 0 && (int)index < vertexSourceCount)
                     std::copy(&generatedNormals[int(index) * 3], &generatedNormals[int(index) * 3] + 3, out);
             };
 
@@ -3055,7 +3323,7 @@ bool GltfShape::parseFile() {
                     float p[3][3] = {}, t[3][2] = {};
                     const unsigned int ids[3] = {i0, i1, i2};
                     for (int k = 0; k < 3; ++k) {
-                        if (!readVector(posView, ids[k], 3, p[k]) || !readVector(uvView, ids[k], 2, t[k]))
+                        if (!readPosition(posView, ids[k], p[k]) || !readCoordinates(uvView, ids[k], t[k]))
                             return;
                     }
                     const float e1[3] = {p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]};
@@ -3118,22 +3386,27 @@ bool GltfShape::parseFile() {
                 const unsigned int srcIndex = indexedDraw ? sourceOf[size_t(outIndex)] : unsigned(outIndex);
                 float *vertex = &vertices[size_t(outIndex) * stride];
                 // Position, normal, texture coordinates, alpha.
-                readVector(posView, srcIndex, 3, vertex);
+                readPosition(posView, srcIndex, vertex);
                 sourceNormal(srcIndex, vertex + 3);
                 if (hasUV)
-                    readVector(uvView, srcIndex, 2, vertex + 6);
+                    readCoordinates(uvView, srcIndex, vertex + 6);
                 // TSRE's texture upload path keeps Qt's scanline order (top-to-bottom).
                 // This matches glTF sample assets without any extra UV flipping here.
                 vertex[8] = mat.alphaAttr;
                 // Tangent with handedness, second texture coordinates, colour.
                 float *tangent = vertex + 9;
                 tangent[0] = 1.0f; tangent[3] = 1.0f;
-                if (hasTangents)
-                    readVector(tangentView, srcIndex, 4, tangent);
-                else if (!generatedTangents.isEmpty() && (int)srcIndex < vertexSourceCount)
+                if (hasTangents) {
+                    readAttribute(tangentView, srcIndex, 4, tangent, legacyNormalized);
+                    // Quantized: a unit vector again, w its sign.
+                    if (tangentView.componentType != 5126) {
+                        normalizeDirection(tangent);
+                        tangent[3] = tangent[3] < 0.0f ? -1.0f : 1.0f;
+                    }
+                } else if (!generatedTangents.isEmpty() && (int)srcIndex < vertexSourceCount)
                     std::copy(&generatedTangents[int(srcIndex) * 4], &generatedTangents[int(srcIndex) * 4] + 4, tangent);
                 if (hasUV1)
-                    readVector(uv1View, srcIndex, 2, vertex + 13);
+                    readCoordinates(uv1View, srcIndex, vertex + 13);
                 float *color = vertex + 15;
                 color[0] = color[1] = color[2] = color[3] = 1.0f;
                 if (hasColors)
@@ -3229,6 +3502,8 @@ bool GltfShape::parseFile() {
                     const size_t v = indexedDraw ? size_t(drawIndices[size_t(i)]) : size_t(i);
                     kept.insert(kept.end(), vertices.begin() + v * stride, vertices.begin() + v * stride + 3);
                 }
+                if (cpuVertices)
+                    keptVertices[qint64(mi) << 32 | qint64(mesh->primitives.size())] = expanded();
             }
 
             // Emissive surfaces light their surroundings (task 21). A map
@@ -3240,6 +3515,8 @@ bool GltfShape::parseFile() {
                 surface.vertices = vertices.data();
                 surface.vertexCount = outVertCount;
                 surface.stride = stride;
+                if (meshUnits.value(mi) > 0.0f)
+                    surface.unit = meshUnits[mi];
                 if (indexedDraw) {
                     surface.indices = drawIndices.data();
                     surface.indexCount = int(drawIndices.size());
@@ -3381,7 +3658,12 @@ bool GltfShape::parseFile() {
             if (unit.meshIndex >= 0 && unit.meshIndex < meshes.size() && meshes[unit.meshIndex] != nullptr
                     && unit.primitiveIndex >= 0 && unit.primitiveIndex < meshes[unit.meshIndex]->primitives.size())
                 surface = meshes[unit.meshIndex]->primitives[unit.primitiveIndex]->material.surface;
-            const auto key = std::make_pair(unit.nodeIndex, surface);
+            // A decode leaf's triangles belong to its parent (task shapes 23).
+            const GltfNode &drawing = model.nodes[unit.nodeIndex];
+            const int parent = nodeParents.value(unit.nodeIndex, -1);
+            const int owner = decodeLeaf(drawing.name, parent, !drawing.children.isEmpty(), drawing.mesh >= 0)
+                    ? parent : unit.nodeIndex;
+            const auto key = std::make_pair(owner, surface);
             auto found = partOf.find(key);
             if (found == partOf.end()) {
                 found = partOf.emplace(key, cpuParts.size()).first;
@@ -3392,6 +3674,35 @@ bool GltfShape::parseFile() {
             }
             std::vector<float> &into = cpuParts[found->second].triangles;
             into.insert(into.end(), cpuTriangleData.begin() + long(first), cpuTriangleData.end());
+        }
+    }
+
+    // readPrimitives: level 0's unskinned primitives, per node drawing one,
+    // the placements of a mesh sharing its vertices.
+    cpuPrimitiveData.clear();
+    if (cpuVertices) {
+        QHash<qint64, std::shared_ptr<const std::vector<float>>> shared;
+        for (const DrawUnit &unit : drawUnits) {
+            const qint64 key = qint64(unit.meshIndex) << 32 | qint64(unit.primitiveIndex);
+            const auto kept = keptVertices.find(key);
+            if (unit.skin >= 0 || unit.frame >= 0 || !unit.drawnAt(0) || kept == keptVertices.end()
+                    || unit.nodeIndex < 0 || unit.nodeIndex >= nodeWorldMatrices.size()
+                    || nodeWorldMatrices[unit.nodeIndex] == nullptr)
+                continue;
+            std::shared_ptr<const std::vector<float>> &vertices = shared[key];
+            if (!vertices)
+                vertices = std::make_shared<const std::vector<float>>(std::move(kept.value()));
+            CpuPrimitive primitive;
+            primitive.node = unit.nodeIndex;
+            const GltfNode &drawing = model.nodes[unit.nodeIndex];
+            const int parent = nodeParents.value(unit.nodeIndex, -1);
+            primitive.owner = decodeLeaf(drawing.name, parent, !drawing.children.isEmpty(), drawing.mesh >= 0)
+                    ? parent : unit.nodeIndex;
+            primitive.mesh = unit.meshIndex;
+            primitive.primitive = unit.primitiveIndex;
+            std::copy(nodeWorldMatrices[unit.nodeIndex], nodeWorldMatrices[unit.nodeIndex] + 16, primitive.matrix);
+            primitive.vertices = vertices;
+            cpuPrimitiveData.push_back(std::move(primitive));
         }
     }
 

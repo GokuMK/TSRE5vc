@@ -151,6 +151,33 @@ public:
     static bool cpuTriangleParts(const QString &path, const QString &texPath, std::vector<TrianglePart> &parts);
     static bool readTriangles(const QString &path, const QString &texPath, std::vector<float> &triangles,
                               QString *walk = nullptr);
+    // Level 0's unskinned primitives as built for drawing (task shapes 23:
+    // what decoding made of a file), on any thread: per node drawing one,
+    // the node the hierarchy lists it under (a decode leaf's parent), the
+    // node's matrix to the shape's space, and its vertices in the PBR
+    // layout, three a triangle, in its mesh's space (shared by the mesh's
+    // placements).
+    struct CpuPrimitive {
+        int node = -1;
+        int owner = -1;
+        int mesh = -1;
+        int primitive = -1;
+        float matrix[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        std::shared_ptr<const std::vector<float>> vertices;
+    };
+    static bool readPrimitives(const QString &path, const QString &texPath, std::vector<CpuPrimitive> &primitives);
+    // What the last load read and decoded (task shapes 23): the JSON and
+    // buffers it held once decoded (its staging), the bytes it allocated
+    // for meshopt fallback buffers, the compressed views and their bytes,
+    // and the time decoding them took.
+    struct LoadStats {
+        qint64 stagingBytes = 0;
+        qint64 decodedBytes = 0;
+        qint64 compressedBytes = 0;
+        int compressedViews = 0;
+        double decodeMs = 0.0;
+    };
+    const LoadStats &lastLoadStats() const { return loadStats; }
     void dropSkinnedSource() { bakeSource.reset(); }
     bool setLoadOptions(const ShapeLoadOptions &options) override;
 
@@ -309,6 +336,10 @@ private:
     // Level 0's triangles by node and surface (cpuTriangleParts).
     std::vector<TrianglePart> cpuParts;
     std::vector<float> cpuTriangleData;
+    // readPrimitives: level 0's primitives' vertices kept too.
+    bool cpuVertices = false;
+    std::vector<CpuPrimitive> cpuPrimitiveData;
+    LoadStats loadStats;
     QString walkRole;
     StateAnimation &animationOf(unsigned int stateId);
     // The state's copies of a level's packets, posed.

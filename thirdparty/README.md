@@ -9,6 +9,7 @@ changes TSRE made; to update one, follow its README.
 |---|---|---|---|
 | `earcut/` | earcut.hpp, polygon triangulation | ISC | no |
 | `lua/` | Lua 5.5, scripting (compiled as C++) | MIT | no |
+| `meshoptimizer/` | meshoptimizer 1.3, decoding meshopt-compressed glTF (its codecs' files) | MIT | no |
 | `miniaudio/` | miniaudio, audio playback | public domain or MIT-0 | no |
 | `miniz/` | miniz, deflate and ZIP | MIT | yes, listed in its README |
 | `ozz-animation/` | ozz-animation 0.16.0, skeletal animation (base, runtime, offline builders) | MIT | no |
@@ -18,6 +19,7 @@ changes TSRE made; to update one, follow its README.
 | `zstd/` | zstd 1.6.0, Zstandard for KTX2 textures (part of its `lib/`) | BSD (of BSD or GPLv2) | no |
 
 `thirdparty/` is an include root: include them as `<earcut/earcut.hpp>`,
+`<meshoptimizer/meshoptimizer.h>` (through `tsre_meshopt`),
 `<miniaudio/miniaudio.h>`, `<miniz/miniz.h>`, stb_vorbis through
 `src/tsre/sound/StbVorbisConfig.h`; Lua's headers through
 `src/tsre/script/LuaApi.h`, RmlUi's as `<RmlUi/Core.h>` (its `Include/` is

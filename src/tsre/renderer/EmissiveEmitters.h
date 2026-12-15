@@ -41,6 +41,9 @@ struct Surface {
     const QImage *map = nullptr;
     // Texture coordinate transform as rows of a 2 x 3 matrix.
     float uvTransform[6] = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    // Metres per unit of the vertices' space (a quantized glTF mesh's
+    // decoding scale, task shapes 23): the cells are measured in metres.
+    float unit = 1.0f;
 };
 
 // Emitters in the surface's space, at most maxEmitters (coarser cells when
