@@ -1229,23 +1229,28 @@ Consist with this file name already exist. Overwrite?
         <source>Texture compression: zstd © Meta Platforms, Inc. and affiliates, &lt;a href=&quot;zstd&quot;&gt;BSD licence&lt;/a&gt;.</source>
         <translation>Texture compression: zstd © Meta Platforms, Inc. and affiliates, &lt;a href=&quot;zstd&quot;&gt;BSD licence&lt;/a&gt;.</translation>
     </message>
-    <message id="route.editor.about.window.label.rmlui">
+    <message id="route.editor.about.window.label.meshoptimizer">
         <location filename="../src/routeEditor/AboutWindow.cpp" line="98"/>
+        <source>Geometry compression: meshoptimizer © 2016-2026 Arseny Kapoulkine, &lt;a href=&quot;meshoptimizer&quot;&gt;MIT licence&lt;/a&gt;.</source>
+        <translation>Geometry compression: meshoptimizer © 2016-2026 Arseny Kapoulkine, &lt;a href=&quot;meshoptimizer&quot;&gt;MIT licence&lt;/a&gt;.</translation>
+    </message>
+    <message id="route.editor.about.window.label.rmlui">
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="108"/>
         <source>Game UI: RmlUi © The RmlUi Team, &lt;a href=&quot;rmlui&quot;&gt;MIT licence&lt;/a&gt;.</source>
         <translation>Game UI: RmlUi © The RmlUi Team, &lt;a href=&quot;rmlui&quot;&gt;MIT licence&lt;/a&gt;.</translation>
     </message>
     <message id="route.editor.about.window.label.style100">
-        <location filename="../src/routeEditor/AboutWindow.cpp" line="114"/>
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="124"/>
         <source>People&apos;s animations: &lt;a href=&quot;https://www.ianxmason.com/100style/&quot;&gt;The 100STYLE Dataset&lt;/a&gt; © Ian Mason, &lt;a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;&gt;CC BY 4.0&lt;/a&gt;, cut into loops and retargeted.</source>
         <translation>People&apos;s animations: &lt;a href=&quot;https://www.ianxmason.com/100style/&quot;&gt;The 100STYLE Dataset&lt;/a&gt; © Ian Mason, &lt;a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;&gt;CC BY 4.0&lt;/a&gt;, cut into loops and retargeted.</translation>
     </message>
     <message id="route.editor.about.window.label.fonts">
-        <location filename="../src/routeEditor/AboutWindow.cpp" line="121"/>
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="131"/>
         <source>UI fonts: PxPlus IBM VGA 8x16 from &lt;a href=&quot;https://int10h.org/oldschool-pc-fonts/&quot;&gt;The Ultimate Oldschool PC Font Pack&lt;/a&gt; © VileR, &lt;a href=&quot;https://creativecommons.org/licenses/by-sa/4.0/&quot;&gt;CC BY-SA 4.0&lt;/a&gt;; Noto, Liberation, DejaVu, DINish, DSEG, Doto and Pixellari under their open font licences.</source>
         <translation>UI fonts: PxPlus IBM VGA 8x16 from &lt;a href=&quot;https://int10h.org/oldschool-pc-fonts/&quot;&gt;The Ultimate Oldschool PC Font Pack&lt;/a&gt; © VileR, &lt;a href=&quot;https://creativecommons.org/licenses/by-sa/4.0/&quot;&gt;CC BY-SA 4.0&lt;/a&gt;; Noto, Liberation, DejaVu, DINish, DSEG, Doto and Pixellari under their open font licences.</translation>
     </message>
     <message id="route.editor.about.window.button.browse">
-        <location filename="../src/routeEditor/AboutWindow.cpp" line="130"/>
+        <location filename="../src/routeEditor/AboutWindow.cpp" line="140"/>
         <location filename="../src/tsre/tests/RmlUiTestSuite.cpp" line="365"/>
         <source>Close</source>
         <translation>Close</translation>
@@ -2933,153 +2938,153 @@ Consist with this file name already exist. Overwrite?
         <translation>Procedural terrain</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.undo">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8813"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8833"/>
         <source>&amp;Undo</source>
         <translation>&amp;Undo</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5941"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5961"/>
         <source>OSM Data</source>
         <translation>OSM Data</translation>
     </message>
     <message id="route.editor.glwidget.walk.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1083"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1087"/>
         <source>Walk</source>
         <translation>Walk</translation>
     </message>
     <message id="route.editor.glwidget.walk.no.place">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1085"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="1089"/>
         <source>No place to stand near the camera: within the route&apos;s reach of a track, on a floor where a person fits. Fly nearer to a track.</source>
         <translation>No place to stand near the camera: within the route&apos;s reach of a track, on a floor where a person fits. Fly nearer to a track.</translation>
     </message>
     <message id="displays.focus.hint">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4647"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4667"/>
         <source>E: look closer</source>
         <translation>E: look closer</translation>
     </message>
     <message id="displays.focus.look">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4741"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="4761"/>
         <source>Look closer</source>
         <translation>Look closer</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.no.directory">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5946"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5966"/>
         <source>Set the OpenStreetMap data directory first, in Settings &gt; Maps and geodata &gt; Geodata. It holds the .osm.pbf files downloaded for your area, for example from Geofabrik.</source>
         <translation>Set the OpenStreetMap data directory first, in Settings &gt; Maps and geodata &gt; Geodata. It holds the .osm.pbf files downloaded for your area, for example from Geofabrik.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.osm.no.reference">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5952"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="5972"/>
         <source>This route has no geographic reference, so OSM data cannot be placed on it.</source>
         <translation>This route has no geographic reference, so OSM data cannot be placed on it.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6449"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6469"/>
         <source>Imagery</source>
         <translation>Imagery</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.no.reference">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6452"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6472"/>
         <source>This route has no geographic reference, so imagery cannot be placed on it.</source>
         <translation>This route has no geographic reference, so imagery cannot be placed on it.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.imagery.no.source">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6454"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6474"/>
         <source>No imagery source can be shown: %1</source>
         <translation>No imagery source can be shown: %1</translation>
     </message>
     <message id="route.editor.map.measure.distance">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6506"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6526"/>
         <source>Measure Distance</source>
         <translation>Measure Distance</translation>
     </message>
     <message id="route.editor.map.shunting.to.here">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6530"/>
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6556"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6550"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6576"/>
         <source>Shunting Path to Here</source>
         <translation>Shunting Path to Here</translation>
     </message>
     <message id="route.editor.map.shunting.end">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6535"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6555"/>
         <source>End Shunting</source>
         <translation>End Shunting</translation>
     </message>
     <message id="route.editor.map.shunting.no.track">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6558"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="6578"/>
         <source>No track at the pointer: right-click on a track.</source>
         <translation>No track at the pointer: right-click on a track.</translation>
     </message>
     <message id="route.editor.glwidget.undo.title">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8742"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8762"/>
         <source>Undo</source>
         <translation>Undo</translation>
     </message>
     <message id="route.editor.glwidget.undo.activity.locked">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8744"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8764"/>
         <source>The last change is to the activity: it can be undone when the simulation stops.</source>
         <translation>The last change is to the activity: it can be undone when the simulation stops.</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.copy">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8819"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8839"/>
         <source>&amp;Copy</source>
         <translation>&amp;Copy</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.paste">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8825"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8845"/>
         <source>&amp;Paste</source>
         <translation>&amp;Paste</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.similar.1x1">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8831"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8851"/>
         <source>&amp;Select Similar 1x1</source>
         <translation>&amp;Select Similar 1x1</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.similar.3x3">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8837"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8857"/>
         <source>&amp;Select Similar 3x3</source>
         <translation>&amp;Select Similar 3x3</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.select.tool">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8843"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8863"/>
         <source>&amp;Select Tool</source>
         <translation>&amp;Select Tool</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.terrain.object">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8849"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8869"/>
         <source>&amp;Set Terrain to Object</source>
         <translation>&amp;Set Terrain to Object</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.position.terrain">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8855"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8875"/>
         <source>&amp;Set position to Terrain</source>
         <translation>&amp;Set position to Terrain</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.set.rotation.terrain">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8861"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8881"/>
         <source>&amp;Set rotation to Terrain</source>
         <translation>&amp;Set rotation to Terrain</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8867"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8887"/>
         <source>&amp;Pick for placement</source>
         <translation>&amp;Pick for placement</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.rotation.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8873"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8893"/>
         <source>&amp;Pick rotation for placement</source>
         <translation>&amp;Pick rotation for placement</translation>
     </message>
     <message id="route.editor.route.editor.glwidget.action.pick.elevation.for.placement">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8879"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8899"/>
         <source>&amp;Pick elevation for placement</source>
         <translation>&amp;Pick elevation for placement</translation>
     </message>
     <message id="route.editor.context.object">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8891"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8911"/>
         <source>Object: %1</source>
         <translation>Object: %1</translation>
     </message>
     <message id="route.editor.context.no.tool">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8909"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8929"/>
         <source>No Tool</source>
         <translation>No Tool</translation>
     </message>
@@ -3257,7 +3262,7 @@ Choose No to fill the whole tile with the selected material instead.</translatio
         <translation>&amp;Nearest TDB/RDB Vector</translation>
     </message>
     <message id="route.editor.context.edit">
-        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8927"/>
+        <location filename="../src/routeEditor/RouteEditorGLWidget.cpp" line="8947"/>
         <source>Edit</source>
         <translation>Edit</translation>
     </message>
@@ -13816,12 +13821,12 @@ Now TSRE will download app data.</translation>
         <translation>&amp;Reverse Selected</translation>
     </message>
     <message id="tsre.world.route.dialog.title.procedural.terrain">
-        <location filename="../src/tsre/world/Route.cpp" line="333"/>
+        <location filename="../src/tsre/world/Route.cpp" line="339"/>
         <source>Procedural terrain</source>
         <translation>Procedural terrain</translation>
     </message>
     <message id="tsre.world.route.title.tdb.error">
-        <location filename="../src/tsre/world/Route.cpp" line="568"/>
+        <location filename="../src/tsre/world/Route.cpp" line="723"/>
         <source>TDB Error</source>
         <translation>TDB Error</translation>
     </message>
@@ -19179,12 +19184,12 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>Shape %1: its light&apos;s ShapeHierarchy %2 is not one of the shape&apos;s matrices; the light hangs on its root.</translation>
     </message>
     <message id="shapelights.problem.selflit">
-        <location filename="../src/tsre/shape/ShapeLights.cpp" line="674"/>
+        <location filename="../src/tsre/shape/ShapeLights.cpp" line="678"/>
         <source>ESD_TSRESelfLit %1 is neither On nor Off; On used</source>
         <translation>ESD_TSRESelfLit %1 is neither On nor Off; On used</translation>
     </message>
     <message id="shapelights.schedule.unknown">
-        <location filename="../src/tsre/shape/ShapeLights.cpp" line="699"/>
+        <location filename="../src/tsre/shape/ShapeLights.cpp" line="703"/>
         <source>Shape %1: its ESD_TSRELightSchedule (glTF: TSRE_lightSchedule) is none of Night, Always and Default; it is ignored.</source>
         <translation>Shape %1: its ESD_TSRELightSchedule (glTF: TSRE_lightSchedule) is none of Night, Always and Default; it is ignored.</translation>
     </message>
@@ -19330,12 +19335,12 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>A display&apos;s &lt;start&gt; has no end: its app shows at %1 s (its last step&apos;s).</translation>
     </message>
     <message id="displays.power.none">
-        <location filename="../src/tsre/ui/UiRouteDisplays.cpp" line="548"/>
+        <location filename="../src/tsre/ui/UiRouteDisplays.cpp" line="552"/>
         <source>A cab display&apos;s Power names %1, which its vehicle does not publish: the display counts as on.</source>
         <translation>A cab display&apos;s Power names %1, which its vehicle does not publish: the display counts as on.</translation>
     </message>
     <message id="displays.document.load">
-        <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="886"/>
+        <location filename="../src/tsre/ui/UiDisplayDocument.cpp" line="1098"/>
         <source>The display document %1 did not load (its errors are in the log).</source>
         <translation>The display document %1 did not load (its errors are in the log).</translation>
     </message>
@@ -19812,228 +19817,228 @@ Missing local elevation files (downloaded automatically when supported):
         <translation>The route %1 is not in the game root.</translation>
     </message>
     <message id="ui.explore.mp.drives">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="318"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="319"/>
         <source>drives %1</source>
         <translation>drives %1</translation>
     </message>
     <message id="ui.explore.mp.walking">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="325"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="326"/>
         <source>walking</source>
         <translation>walking</translation>
     </message>
     <message id="ui.explore.mp.you">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="329"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="330"/>
         <source>you</source>
         <translation>you</translation>
     </message>
     <message id="ui.explore.mp.players">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="335"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="336"/>
         <source>Players: %1</source>
         <translation>Players: %1</translation>
     </message>
     <message id="ui.explore.mp.choose.station">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="428"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="429"/>
         <source>Choose a station.</source>
         <translation>Choose a station.</translation>
     </message>
     <message id="ui.explore.mp.choose.train">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="435"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="436"/>
         <source>Choose a train.</source>
         <translation>Choose a train.</translation>
     </message>
     <message id="ui.explore.mp.not.drivable">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="441"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="442"/>
         <source>No engine drives this train.</source>
         <translation>No engine drives this train.</translation>
     </message>
     <message id="ui.explore.mp.not.shared">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="448"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="449"/>
         <source>Driven by %1; its cab is not shared.</source>
         <translation>Driven by %1; its cab is not shared.</translation>
     </message>
     <message id="ui.explore.mp.not.on.track.now">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="457"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="458"/>
         <source>Not on the track now.</source>
         <translation>Not on the track now.</translation>
     </message>
     <message id="ui.explore.mp.not.on.track">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="460"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="461"/>
         <source>Starts at %1: not on the track yet.</source>
         <translation>Starts at %1: not on the track yet.</translation>
     </message>
     <message id="ui.explore.mp.by.name">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="484"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="485"/>
         <location filename="../src/tsre/tests/ExploreWindowTestSuite.cpp" line="501"/>
         <source>By your name</source>
         <translation>By your name</translation>
     </message>
     <message id="ui.explore.mp.title">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="489"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="490"/>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message id="ui.explore.mp.running">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="223"/>
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="519"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="224"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="531"/>
         <source>running</source>
         <translation>running</translation>
     </message>
     <message id="ui.explore.mp.running.to">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="226"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="227"/>
         <source>running to a time</source>
         <translation>running to a time</translation>
     </message>
     <message id="ui.explore.mp.paused">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="227"/>
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="521"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="228"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="533"/>
         <source>paused</source>
         <translation>paused</translation>
     </message>
     <message id="ui.explore.mp.status.offline.short">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="236"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="237"/>
         <source>offline</source>
         <translation>offline</translation>
     </message>
     <message id="ui.explore.mp.status.on.short">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="239"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="240"/>
         <source>on</source>
         <translation>on</translation>
     </message>
     <message id="ui.explore.mp.status.players.short">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="241"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="242"/>
         <source>players: %1</source>
         <translation>players: %1</translation>
     </message>
     <message id="ui.explore.mp.status.checking">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="248"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="249"/>
         <source>Asking the server…</source>
         <translation>Asking the server…</translation>
     </message>
     <message id="ui.explore.mp.status.off">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="251"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="252"/>
         <source>Off: %1</source>
         <translation>Off: %1</translation>
     </message>
     <message id="ui.explore.mp.status.on">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="254"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="255"/>
         <source>On: %1</source>
         <translation>On: %1</translation>
     </message>
     <message id="ui.explore.mp.status.registered">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="256"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="257"/>
         <source>registered users only</source>
         <translation>registered users only</translation>
     </message>
     <message id="ui.explore.mp.status.no.run">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="260"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="261"/>
         <source>no run</source>
         <translation>no run</translation>
     </message>
     <message id="ui.explore.mp.status.run">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="263"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="264"/>
         <source>%1 at %2, %3</source>
         <translation>%1 at %2, %3</translation>
     </message>
     <message id="ui.explore.mp.status.online">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="265"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="266"/>
         <source>On: %1, %2; players: %3</source>
         <translation>On: %1, %2; players: %3</translation>
     </message>
     <message id="ui.explore.mp.preparing">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="527"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="539"/>
         <source>Preparing the server&apos;s run…</source>
         <translation>Preparing the server&apos;s run…</translation>
     </message>
     <message id="ui.explore.mp.no.run">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="529"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="541"/>
         <source>No run on the server: its console starts one.</source>
         <translation>No run on the server: its console starts one.</translation>
     </message>
     <message id="ui.explore.mp.station.none">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="552"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="564"/>
         <source>Choose a station</source>
         <translation>Choose a station</translation>
     </message>
     <message id="ui.explore.mp.character.title">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="564"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="576"/>
         <source>Your character</source>
         <translation>Your character</translation>
     </message>
     <message id="ui.explore.mp.station.title">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="570"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="582"/>
         <source>Station</source>
         <translation>Station</translation>
     </message>
     <message id="ui.explore.mp.connecting">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="844"/>
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1191"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="856"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1203"/>
         <source>Connecting to %1: %2 s</source>
         <translation>Connecting to %1: %2 s</translation>
     </message>
     <message id="ui.explore.mp.loading">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="846"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="858"/>
         <source>Loading the route %1: %2 s</source>
         <translation>Loading the route %1: %2 s</translation>
     </message>
     <message id="ui.explore.mp.server.default">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="917"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="929"/>
         <source>Server</source>
         <translation>Server</translation>
     </message>
     <message id="ui.explore.mp.error.no.server">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1048"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1060"/>
         <source>Add a server first.</source>
         <translation>Add a server first.</translation>
     </message>
     <message id="ui.explore.mp.error.no.address">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1053"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1065"/>
         <source>Type the server&apos;s address (host:port).</source>
         <translation>Type the server&apos;s address (host:port).</translation>
     </message>
     <message id="ui.explore.mp.error.no.user">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1058"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1070"/>
         <source>Type your user name.</source>
         <translation>Type your user name.</translation>
     </message>
     <message id="ui.explore.error.route.load">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1099"/>
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1125"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1111"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1137"/>
         <location filename="../src/explore/ExploreRun.cpp" line="477"/>
         <source>The route %1 did not load.</source>
         <translation>The route %1 did not load.</translation>
     </message>
     <message id="ui.explore.mp.route.switched">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1108"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1120"/>
         <source>The server serves the route %1 now.</source>
         <translation>The server serves the route %1 now.</translation>
     </message>
     <message id="ui.explore.mp.error.no.route">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1116"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1128"/>
         <source>The route %1 the server serves is not in this game root.</source>
         <translation>The route %1 the server serves is not in this game root.</translation>
     </message>
     <message id="ui.explore.mp.refreshing">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1136"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1148"/>
         <source>Connected again: the route is read again from the server; choose again.</source>
         <translation>Connected again: the route is read again from the server; choose again.</translation>
     </message>
     <message id="ui.explore.mp.kicked">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1152"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1164"/>
         <source>The server disconnected you: %1</source>
         <translation>The server disconnected you: %1</translation>
     </message>
     <message id="ui.explore.mp.refused">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1154"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1166"/>
         <source>The server refused you: %1</source>
         <translation>The server refused you: %1</translation>
     </message>
     <message id="ui.explore.mp.connection.lost">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1169"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1181"/>
         <source>The connection to the server was lost; trying again.</source>
         <translation>The connection to the server was lost; trying again.</translation>
     </message>
     <message id="ui.explore.mp.connection.back">
-        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1171"/>
+        <location filename="../src/explore/ExploreMultiplayer.cpp" line="1183"/>
         <source>Connected to the server again.</source>
         <translation>Connected to the server again.</translation>
     </message>

@@ -6,7 +6,10 @@ same day: implement `KHR_mesh_quantization` for the Y coaches of assets-gen,
 then `EXT_meshopt_compression`; "First step review only", then "start branch
 and the work". Steps 1, 2, 3 and 5 done 2026-12-15; step 4 deferred:
 whole-object shared quantization is being considered ("I would leave
-renderer support for later, when it's decided").
+renderer support for later, when it's decided"). Steps 1, 2, 3 and 5
+merged into main 2026-12-15 (the user: "Ok, merge, write handoff task,
+prepare for yours but pause then for now"); step 4 continues on the same
+branch.
 
 ## Goal
 The Y coaches (assets-gen `trains/pl-hcp-y`) load in TSRE from their
@@ -248,10 +251,6 @@ read, so compare within a texture kind):
   closer to the sign than the rounding.
 - Step 4 waits for the quantization scheme (whole-object shared or per
   mesh).
-- The About window's meshoptimizer line (`route.editor.about.window.label.meshoptimizer`)
-  needs its catalogue entries at the merge (lupdate); Polish: "Kompresja
-  geometrii: meshoptimizer © 2016-2026 Arseny Kapoulkine, <a
-  href="meshoptimizer">licencja MIT</a>."
 - JSON parsing is a third to two fifths of a coach's load (above). The
   user's direction (2026-12-15): two paths, as for S shapes (SFileLegacy
   and SFileComplex Compact against SFileComplex's full document): TSRE's
