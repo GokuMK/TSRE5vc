@@ -86,6 +86,20 @@ else()
     target_compile_options(tsre_zstd PRIVATE -w)
 endif()
 
+# meshoptimizer 1.3 (thirdparty/meshoptimizer): the vertex and index codecs'
+# decoders for meshopt-compressed glTF (src/tsre/shape/GltfShape). Its
+# warnings are not ours to fix.
+add_library(tsre_meshopt STATIC
+    "./thirdparty/meshoptimizer/vertexcodec.cpp"
+    "./thirdparty/meshoptimizer/indexcodec.cpp"
+    "./thirdparty/meshoptimizer/vertexfilter.cpp")
+target_include_directories(tsre_meshopt SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty")
+if(MSVC)
+    target_compile_options(tsre_meshopt PRIVATE /w)
+else()
+    target_compile_options(tsre_meshopt PRIVATE -w)
+endif()
+
 # RmlUi 6.3 (thirdparty/rmlui) for the game UI (src/tsre/ui): its core, Lua
 # plugin and debugger, Lua compiled as C++. Its own font engine (enabled by
 # RMLUI_FONT_ENGINE_FREETYPE, after the library it normally uses) gets its
@@ -265,6 +279,8 @@ qt_add_resources(TSRE5vc rmlui_licence PREFIX "/licences/rmlui"
     "thirdparty/rmlui/Include/RmlUi/Core/Containers/LICENSE.txt" "thirdparty/rmlui/Source/Debugger/LICENSE.txt")
 qt_add_resources(TSRE5vc zstd_licence PREFIX "/licences/zstd"
     BASE "thirdparty/zstd" FILES "thirdparty/zstd/LICENSE")
+qt_add_resources(TSRE5vc meshopt_licence PREFIX "/licences/meshoptimizer"
+    BASE "thirdparty/meshoptimizer" FILES "thirdparty/meshoptimizer/LICENSE.md")
 target_include_directories(TSRE5vc PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -272,7 +288,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
 endif()
 
 target_link_libraries(TSRE5vc PRIVATE Qt6::Network Qt6::Widgets Qt6::OpenGL Qt6::OpenGLWidgets Qt6::WebSockets
-    Qt6::GuiPrivate Qt6::ShaderTools Qt6::ShaderToolsPrivate Threads::Threads ${CMAKE_DL_LIBS} tsre_lua tsre_rmlui tsre_ozz tsre_recast tsre_zstd)
+    Qt6::GuiPrivate Qt6::ShaderTools Qt6::ShaderToolsPrivate Threads::Threads ${CMAKE_DL_LIBS} tsre_lua tsre_rmlui tsre_ozz tsre_recast tsre_zstd tsre_meshopt)
 # miniaudio and stb_vorbis are not ours to fix: no warnings from their
 # implementations.
 if(MSVC)

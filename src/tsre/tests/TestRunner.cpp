@@ -127,6 +127,7 @@
 #include <tsre/tests/NightTexturesTestSuite.h>
 #include <tsre/tests/GltfLodTestSuite.h>
 #include <tsre/tests/GltfQuantizationTestSuite.h>
+#include <tsre/tests/GltfLoadBenchSuite.h>
 #include <tsre/tests/GltfSkinTestSuite.h>
 #include <tsre/tests/HumansCrowdTestSuite.h>
 #include <tsre/tests/CharacterBodyTestSuite.h>
@@ -4682,6 +4683,7 @@ QStringList TsreTests::listSuites() {
         "night-textures",
         "gltf-lod",
         "gltf-quantization",
+        "gltf-load",
         "gltf-skin",
         "humans-crowd",
         "character-body",
@@ -4931,6 +4933,8 @@ int TsreTests::run(const TestRunOptions &opts) {
         return runGltfLodSuite(opts.verbose);
     if (suite == "gltf-quantization")
         return runGltfQuantizationSuite(opts.casesFile, opts.verbose);
+    if (suite == "gltf-load")
+        return runGltfLoadBenchSuite(opts.casesFile, opts.verbose);
     if (suite == "gltf-skin")
         return runGltfSkinSuite(opts.verbose);
     if (suite == "humans-crowd")

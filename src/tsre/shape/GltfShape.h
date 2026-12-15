@@ -166,6 +166,18 @@ public:
         std::shared_ptr<const std::vector<float>> vertices;
     };
     static bool readPrimitives(const QString &path, const QString &texPath, std::vector<CpuPrimitive> &primitives);
+    // What the last load read and decoded (task shapes 23): the JSON and
+    // buffers it held once decoded (its staging), the bytes it allocated
+    // for meshopt fallback buffers, the compressed views and their bytes,
+    // and the time decoding them took.
+    struct LoadStats {
+        qint64 stagingBytes = 0;
+        qint64 decodedBytes = 0;
+        qint64 compressedBytes = 0;
+        int compressedViews = 0;
+        double decodeMs = 0.0;
+    };
+    const LoadStats &lastLoadStats() const { return loadStats; }
     void dropSkinnedSource() { bakeSource.reset(); }
     bool setLoadOptions(const ShapeLoadOptions &options) override;
 
@@ -327,6 +339,7 @@ private:
     // readPrimitives: level 0's primitives' vertices kept too.
     bool cpuVertices = false;
     std::vector<CpuPrimitive> cpuPrimitiveData;
+    LoadStats loadStats;
     QString walkRole;
     StateAnimation &animationOf(unsigned int stateId);
     // The state's copies of a level's packets, posed.

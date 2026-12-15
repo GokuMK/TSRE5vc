@@ -4,6 +4,7 @@
 #include <tsre/renderer/RenderItem.h>
 #include <tsre/renderer/RenderQueue.h>
 #include <tsre/shape/GltfShape.h>
+#include <meshoptimizer/meshoptimizer.h>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -108,6 +109,17 @@ struct Variant {
     int uvType = 5126;
     float uvScale = 1.0f;
     QStringList used, required;
+    // Meshopt-compressed views (EXT_meshopt_compression, or KHR with the
+    // vertex codec's version 1) decoded into a fallback buffer; indices as
+    // INDICES or TRIANGLES; BYTE normals through the octahedral filter; a
+    // fallback buffer naming a file that is not there; the first stream
+    // declared shorter by `truncate` bytes.
+    bool meshopt = false;
+    bool khr = false;
+    QString indexMode = "INDICES";
+    bool octahedralNormals = false;
+    bool fallbackUri = false;
+    int truncate = 0;
 };
 
 float decodeScale(const Variant &v) {
@@ -126,18 +138,19 @@ void append(QByteArray &out, T value) {
 QByteArray glbFile(const Variant &v) {
     const Geometry &g = v.geometry;
     const int count = int(g.positions.size() / 3);
-    QByteArray bin;
-    QJsonArray views, accessors;
-    auto addView = [&](const QByteArray &data, int stride, int target) {
-        while (bin.size() % 4)
-            bin.append('\0');
-        QJsonObject view{{"buffer", 0}, {"byteOffset", int(bin.size())}, {"byteLength", int(data.size())},
-                         {"target", target}};
-        if (stride > 0)
-            view["byteStride"] = stride;
-        bin.append(data);
-        views.append(view);
-        return int(views.size()) - 1;
+    // The views as written, before they are laid out (plain or meshopt).
+    struct RawView {
+        QByteArray data;
+        int byteStride;
+        int elementSize;
+        int target;
+        QString filter;
+    };
+    std::vector<RawView> raw;
+    QJsonArray accessors;
+    auto addView = [&](const QByteArray &data, int stride, int target, int elementSize, const QString &filter = "NONE") {
+        raw.push_back({data, stride, elementSize, target, filter});
+        return int(raw.size()) - 1;
     };
     auto addAccessor = [&](int view, int componentType, bool normalized, int elements, const char *type,
                            const QJsonArray &min = {}, const QJsonArray &max = {}) {
@@ -162,7 +175,7 @@ QByteArray glbFile(const Variant &v) {
             low.append(g.min[c]);
             high.append(g.max[c]);
         }
-        positionAccessor = addAccessor(addView(positions, 0, 34962), 5126, false, count, "VEC3",
+        positionAccessor = addAccessor(addView(positions, 0, 34962, 12), 5126, false, count, "VEC3",
                                        v.boundsInFile ? low : QJsonArray(), high);
     } else {
         const float range = v.positions == Positions::Normalized16 ? 65535.0f : 16383.0f;
@@ -180,23 +193,30 @@ QByteArray glbFile(const Variant &v) {
             low.append(codeLow[c]);
             high.append(codeHigh[c]);
         }
-        positionAccessor = addAccessor(addView(positions, 8, 34962), 5123, v.positions == Positions::Normalized16,
+        positionAccessor = addAccessor(addView(positions, 8, 34962, 8), 5123, v.positions == Positions::Normalized16,
                                        count, "VEC3", v.boundsInFile ? low : QJsonArray(), high);
     }
 
     QByteArray normals;
     int normalAccessor = -1;
-    if (v.byteNormals) {
+    if (v.octahedralNormals) {
+        std::vector<float> unit;
+        for (int i = 0; i < count; ++i)
+            unit.insert(unit.end(), {g.normals[size_t(i) * 3], g.normals[size_t(i) * 3 + 1], g.normals[size_t(i) * 3 + 2], 0.0f});
+        normals.resize(count * 4);
+        meshopt_encodeFilterOct(normals.data(), size_t(count), 4, 8, unit.data());
+        normalAccessor = addAccessor(addView(normals, 4, 34962, 4, "OCTAHEDRAL"), 5120, true, count, "VEC3");
+    } else if (v.byteNormals) {
         for (int i = 0; i < count; ++i) {
             for (int c = 0; c < 3; ++c)
                 append(normals, qint8(std::lround(g.normals[size_t(i) * 3 + c] * 127.0f)));
             append(normals, qint8(0));
         }
-        normalAccessor = addAccessor(addView(normals, 4, 34962), 5120, true, count, "VEC3");
+        normalAccessor = addAccessor(addView(normals, 4, 34962, 4), 5120, true, count, "VEC3");
     } else {
         for (float f : g.normals)
             append(normals, f);
-        normalAccessor = addAccessor(addView(normals, 0, 34962), 5126, false, count, "VEC3");
+        normalAccessor = addAccessor(addView(normals, 0, 34962, 12), 5126, false, count, "VEC3");
     }
 
     QByteArray uvs;
@@ -208,7 +228,7 @@ QByteArray glbFile(const Variant &v) {
         else
             append(uvs, f);
     }
-    const int uvAccessor = addAccessor(addView(uvs, 0, 34962), v.uvType, false, count, "VEC2");
+    const int uvAccessor = addAccessor(addView(uvs, 0, 34962, v.uvType == 5126 ? 8 : 4), v.uvType, false, count, "VEC2");
 
     QByteArray indices;
     for (quint32 i : g.indices) {
@@ -219,8 +239,9 @@ QByteArray glbFile(const Variant &v) {
         else
             append(indices, quint16(i));
     }
-    const int indexAccessor = addAccessor(addView(indices, 0, 34963), v.indexType, false, int(g.indices.size()),
-                                          "SCALAR");
+    const int indexSize = v.indexType == 5121 ? 1 : v.indexType == 5125 ? 4 : 2;
+    const int indexAccessor = addAccessor(addView(indices, 0, 34963, indexSize), v.indexType, false,
+                                          int(g.indices.size()), "SCALAR");
 
     QJsonObject primitive{{"attributes", QJsonObject{{"POSITION", positionAccessor}, {"NORMAL", normalAccessor},
                                                      {"TEXCOORD_0", uvAccessor}}},
@@ -250,8 +271,71 @@ QByteArray glbFile(const Variant &v) {
                                  {"translation", QJsonArray{g.min[0], g.min[1], g.min[2]}},
                                  {"scale", QJsonArray{s, s, s}}});
 
+    // The views laid out: in the binary chunk, or (meshopt) decoded into
+    // buffer 1 from streams in the binary chunk.
+    QByteArray bin;
+    QJsonArray views;
+    qint64 fallbackSize = 0;
+    const QString meshoptName = v.khr ? "KHR_meshopt_compression" : "EXT_meshopt_compression";
+    meshopt_encodeVertexVersion(v.khr ? 1 : 0);
+    for (const RawView &r : raw) {
+        while (bin.size() % 4)
+            bin.append('\0');
+        if (!v.meshopt) {
+            QJsonObject view{{"buffer", 0}, {"byteOffset", int(bin.size())}, {"byteLength", int(r.data.size())},
+                             {"target", r.target}};
+            if (r.byteStride > 0)
+                view["byteStride"] = r.byteStride;
+            bin.append(r.data);
+            views.append(view);
+            continue;
+        }
+        const size_t elements = size_t(r.data.size() / r.elementSize);
+        const bool index = r.target == 34963;
+        QByteArray stream;
+        if (index) {
+            const std::vector<unsigned int> values(g.indices.begin(), g.indices.end());
+            const bool triangles = v.indexMode == "TRIANGLES";
+            stream.resize(qsizetype(triangles ? meshopt_encodeIndexBufferBound(values.size(), size_t(count))
+                                              : meshopt_encodeIndexSequenceBound(values.size(), size_t(count))));
+            auto *out = reinterpret_cast<unsigned char *>(stream.data());
+            stream.resize(qsizetype(triangles ? meshopt_encodeIndexBuffer(out, size_t(stream.size()), values.data(), values.size())
+                                              : meshopt_encodeIndexSequence(out, size_t(stream.size()), values.data(), values.size())));
+        } else {
+            stream.resize(qsizetype(meshopt_encodeVertexBufferBound(elements, size_t(r.elementSize))));
+            stream.resize(qsizetype(meshopt_encodeVertexBuffer(reinterpret_cast<unsigned char *>(stream.data()),
+                                                               size_t(stream.size()), r.data.constData(), elements,
+                                                               size_t(r.elementSize))));
+        }
+        while (fallbackSize % 4)
+            ++fallbackSize;
+        QJsonObject compressed{{"buffer", 0}, {"byteOffset", int(bin.size())},
+                               {"byteLength", int(stream.size()) - (views.isEmpty() ? v.truncate : 0)},
+                               {"byteStride", r.elementSize}, {"count", int(elements)},
+                               {"mode", index ? v.indexMode : QString("ATTRIBUTES")}};
+        if (r.filter != "NONE")
+            compressed["filter"] = r.filter;
+        QJsonObject view{{"buffer", 1}, {"byteOffset", int(fallbackSize)}, {"byteLength", int(r.data.size())},
+                         {"target", r.target}, {"extensions", QJsonObject{{meshoptName, compressed}}}};
+        if (!index)
+            view["byteStride"] = r.elementSize;
+        bin.append(stream);
+        fallbackSize += r.data.size();
+        views.append(view);
+    }
     while (bin.size() % 4)
         bin.append('\0');
+    QJsonArray buffers{QJsonObject{{"byteLength", int(bin.size())}}};
+    QStringList used = v.used, required = v.required;
+    if (v.meshopt) {
+        QJsonObject fallback{{"byteLength", int(fallbackSize)},
+                             {"extensions", QJsonObject{{meshoptName, QJsonObject{{"fallback", true}}}}}};
+        if (v.fallbackUri)
+            fallback["uri"] = "missing-fallback.bin";
+        buffers.append(fallback);
+        used.append(meshoptName);
+        required.append(meshoptName);
+    }
     QJsonObject root{{"asset", QJsonObject{{"version", "2.0"}}},
                      {"scene", 0},
                      {"scenes", QJsonArray{QJsonObject{{"nodes", QJsonArray{0}}}}},
@@ -259,13 +343,13 @@ QByteArray glbFile(const Variant &v) {
                      {"meshes", meshes},
                      {"accessors", accessors},
                      {"bufferViews", views},
-                     {"buffers", QJsonArray{QJsonObject{{"byteLength", int(bin.size())}}}}};
+                     {"buffers", buffers}};
     if (v.emissive)
         root["materials"] = QJsonArray{QJsonObject{{"emissiveFactor", QJsonArray{1.0, 0.8, 0.6}}}};
-    if (!v.used.isEmpty())
-        root["extensionsUsed"] = QJsonArray::fromStringList(v.used);
-    if (!v.required.isEmpty())
-        root["extensionsRequired"] = QJsonArray::fromStringList(v.required);
+    if (!used.isEmpty())
+        root["extensionsUsed"] = QJsonArray::fromStringList(used);
+    if (!required.isEmpty())
+        root["extensionsRequired"] = QJsonArray::fromStringList(required);
 
     QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
     while (json.size() % 4)
@@ -388,6 +472,50 @@ double angle(const float *a, const float *b) {
 
 float columnScale(const float *m) {
     return m == nullptr ? 1.0f : std::sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+}
+
+// Triangles of two lists (cornerFloats floats a corner, three corners a
+// triangle) that differ beyond tolerance, each allowed to start at another
+// of its corners (meshopt's TRIANGLES mode may rotate them); -1 when the
+// lists differ in length.
+qint64 rotatedDifferences(const std::vector<float> &a, const std::vector<float> &b, int cornerFloats, float tolerance) {
+    if (a.size() != b.size())
+        return -1;
+    const size_t triangle = size_t(3 * cornerFloats);
+    qint64 differing = 0;
+    for (size_t t = 0; t + triangle <= a.size(); t += triangle) {
+        bool match = false;
+        for (int r = 0; r < 3 && !match; ++r) {
+            bool same = true;
+            for (int k = 0; k < 3 && same; ++k)
+                for (int c = 0; c < cornerFloats && same; ++c)
+                    same = std::abs(a[t + size_t(k * cornerFloats + c)] - b[t + size_t(((k + r) % 3) * cornerFloats + c)])
+                            <= tolerance;
+            match = same;
+        }
+        if (!match)
+            ++differing;
+    }
+    return differing;
+}
+
+// Placements of two readPrimitives lists that differ (other node, mesh,
+// matrix or vertices beyond tolerance, triangles perhaps rotated); -1 when
+// the lists differ in length.
+qint64 primitiveDifferences(const std::vector<GltfShape::CpuPrimitive> &a, const std::vector<GltfShape::CpuPrimitive> &b,
+                            float tolerance) {
+    if (a.size() != b.size())
+        return -1;
+    qint64 differing = 0;
+    for (size_t i = 0; i < a.size(); ++i) {
+        const GltfShape::CpuPrimitive &x = a[i], &y = b[i];
+        const bool same = x.node == y.node && x.owner == y.owner && x.mesh == y.mesh && x.primitive == y.primitive
+                && std::equal(x.matrix, x.matrix + 16, y.matrix) && x.vertices && y.vertices
+                && rotatedDifferences(*x.vertices, *y.vertices, RenderItem::PBR, tolerance) == 0;
+        if (!same)
+            ++differing;
+    }
+    return differing;
 }
 
 // A shape loaded as drawn, timed.
@@ -614,19 +742,46 @@ void compareCoach(TokenTest::Suite &test, const QString &name, const QString &co
                                  .arg(lights).arg(tangentsOff).arg(readMs, 0, 'f', 0);
 }
 
-// A Khronos sample's glTF-Quantized variant (gltfpack: positions as
-// UNSIGNED_SHORT codes under the node's transform, BYTE normals, texture
-// coordinates through KHR_texture_transform) against its glTF.
-void compareSample(TokenTest::Suite &test, const QString &models, const QString &model) {
-    const QString control = models + "/" + model + "/glTF/" + model + ".gltf";
-    const QString quantized = models + "/" + model + "/glTF-Quantized/" + model + ".gltf";
-    if (!QFileInfo::exists(control) || !QFileInfo::exists(quantized)) {
-        test.check(false, QString("sample %1: glTF and glTF-Quantized present").arg(model));
+// A file against another holding the same decoded data (a coach's
+// meshopt-png against its quantized-png): packets, emitters and every
+// placement's vertices exactly; the loads' times and what they staged.
+void compareExact(TokenTest::Suite &test, const QString &label, const QString &controlPath, const QString &path) {
+    const Drawn c = drawnShape(controlPath);
+    const Drawn d = drawnShape(path);
+    test.check(c.shape->isLoaded() && d.shape->isLoaded(), label + "both files load");
+    if (!c.shape->isLoaded() || !d.shape->isLoaded())
+        return;
+    const QVector<int> pairs = pairPackets(c.packets, d.packets, 0.0f);
+    int lightsC = 0, lightsD = 0;
+    for (const RenderItem *item : c.packets)
+        lightsC += item->lights.size();
+    for (const RenderItem *item : d.packets)
+        lightsD += item->lights.size();
+    test.check(c.packets.size() == d.packets.size() && !pairs.contains(-1) && lightsC == lightsD,
+               label + QString("%1 packets and %2 emitters, exactly the control's").arg(d.packets.size()).arg(lightsD));
+    std::vector<GltfShape::CpuPrimitive> cp, dp;
+    GltfShape::readPrimitives(controlPath, QFileInfo(controlPath).path(), cp);
+    GltfShape::readPrimitives(path, QFileInfo(path).path(), dp);
+    test.check(!dp.empty() && primitiveDifferences(cp, dp, 0.0f) == 0,
+               label + QString("%1 placements' vertices exactly the control's").arg(dp.size()));
+    const GltfShape::LoadStats &sc = c.shape->lastLoadStats(), &sd = d.shape->lastLoadStats();
+    qInfo().noquote() << "[tests:gltf-quantization]" << label
+                      << QString("load %1 ms control, %2 ms; %3 views decoded from %4 to %5 bytes in %6 ms; staged %7 "
+                                 "against %8 bytes")
+                                 .arg(c.ms, 0, 'f', 0).arg(d.ms, 0, 'f', 0).arg(sd.compressedViews).arg(sd.compressedBytes)
+                                 .arg(sd.decodedBytes).arg(sd.decodeMs, 0, 'f', 2).arg(sd.stagingBytes).arg(sc.stagingBytes);
+}
+
+// A Khronos sample's variant (gltfpack: quantized, perhaps meshopt-
+// compressed with filters) against its plain file: bounds, triangles and
+// their area, or (skinned) the corners drawn (gltfpack merges primitives).
+void compareSample(TokenTest::Suite &test, const QString &label, const QString &control, const QString &variant) {
+    if (!QFileInfo::exists(control) || !QFileInfo::exists(variant)) {
+        test.check(false, label + "both files present");
         return;
     }
     const Drawn c = drawnShape(control);
-    const Drawn q = drawnShape(quantized);
-    const QString label = QString("sample %1: ").arg(model);
+    const Drawn q = drawnShape(variant);
     test.check(c.shape->isLoaded() && q.shape->isLoaded(), label + "both load");
     if (!c.shape->isLoaded() || !q.shape->isLoaded())
         return;
@@ -639,12 +794,86 @@ void compareSample(TokenTest::Suite &test, const QString &models, const QString 
     test.check(bounds <= 2e-3f * extent, label + QString("bounds within %1 of its size").arg(bounds / extent));
     std::vector<float> tc, tq;
     GltfShape::readTriangles(control, QFileInfo(control).path(), tc);
-    GltfShape::readTriangles(quantized, QFileInfo(quantized).path(), tq);
+    GltfShape::readTriangles(variant, QFileInfo(variant).path(), tq);
+    if (tc.empty() && tq.empty()) {
+        qint64 cornersC = 0, cornersQ = 0;
+        for (const RenderItem *item : c.packets)
+            cornersC += item->mesh.count;
+        for (const RenderItem *item : q.packets)
+            cornersQ += item->mesh.count;
+        test.check(cornersQ > 0 && cornersQ == cornersC,
+                   label + QString("%1 corners drawn (skinned, in %2 packets) against %3 (in %4)")
+                                   .arg(cornersQ).arg(q.packets.size()).arg(cornersC).arg(c.packets.size()));
+        return;
+    }
     const double ac = area(tc), aq = area(tq);
     test.check(!tq.empty() && tq.size() <= tc.size() && tq.size() * 1000 >= tc.size() * 995
                        && std::abs(aq - ac) <= 5e-3 * ac,
                label + QString("%1 triangles against %2, area within %3").arg(tq.size() / 9).arg(tc.size() / 9)
                                .arg(std::abs(aq - ac) / ac));
+}
+
+// MeshoptCubeTest (KHR_meshopt_compression: every mode and filter). Its
+// glTF variant keeps the decoded data in a fallback file: read as a plain
+// buffer (the extension taken out of a copy) it must give what decoding
+// gives; as it is, its fallback file is not read but decoded into.
+void meshoptCube(TokenTest::Suite &test, const QString &models, const QTemporaryDir &dir) {
+    const QString decodedPath = models + "/MeshoptCubeTest/glTF-Meshopt/MeshoptCubeTest.gltf";
+    const QString fallbackDir = models + "/MeshoptCubeTest/glTF";
+    if (!QFileInfo::exists(decodedPath) || !QFileInfo::exists(fallbackDir + "/MeshoptCubeTest.gltf")) {
+        test.check(false, "MeshoptCubeTest: glTF-Meshopt and glTF present");
+        return;
+    }
+    const QString copyDir = dir.filePath("MeshoptCubeTest");
+    QDir().mkpath(copyDir);
+    for (const QString &name : QDir(fallbackDir).entryList(QDir::Files))
+        if (name != "MeshoptCubeTest.gltf")
+            QFile::copy(fallbackDir + "/" + name, copyDir + "/" + name);
+    QFile source(fallbackDir + "/MeshoptCubeTest.gltf");
+    QJsonObject root;
+    if (source.open(QIODevice::ReadOnly))
+        root = QJsonDocument::fromJson(source.readAll()).object();
+    auto strip = [](QJsonObject o) {
+        QJsonObject extensions = o.value("extensions").toObject();
+        extensions.remove("KHR_meshopt_compression");
+        if (extensions.isEmpty())
+            o.remove("extensions");
+        else
+            o["extensions"] = extensions;
+        return o;
+    };
+    for (const char *list : {"bufferViews", "buffers"}) {
+        QJsonArray items = root.value(list).toArray();
+        for (int i = 0; i < items.size(); ++i)
+            items[i] = strip(items[i].toObject());
+        root[list] = items;
+    }
+    QStringList used;
+    for (const QJsonValue &name : root.value("extensionsUsed").toArray())
+        if (name.toString() != "KHR_meshopt_compression")
+            used.push_back(name.toString());
+    root["extensionsUsed"] = QJsonArray::fromStringList(used);
+    const QString plainPath = copyDir + "/MeshoptCubeTest.gltf";
+    QFile plain(plainPath);
+    if (plain.open(QIODevice::WriteOnly))
+        plain.write(QJsonDocument(root).toJson());
+    plain.close();
+
+    const Drawn decoded = drawnShape(decodedPath);
+    const GltfShape::LoadStats stats = decoded.shape->isLoaded() ? decoded.shape->lastLoadStats() : GltfShape::LoadStats();
+    test.check(decoded.shape->isLoaded() && stats.compressedViews == 60,
+               QString("MeshoptCubeTest: loads, %1 views decoded (ATTRIBUTES, TRIANGLES, INDICES; octahedral, "
+                       "quaternion, exponential and colour filters)").arg(stats.compressedViews));
+    std::vector<GltfShape::CpuPrimitive> fromStreams, fromFallback, asItIs;
+    GltfShape::readPrimitives(decodedPath, QFileInfo(decodedPath).path(), fromStreams);
+    GltfShape::readPrimitives(plainPath, copyDir, fromFallback);
+    GltfShape::readPrimitives(fallbackDir + "/MeshoptCubeTest.gltf", fallbackDir, asItIs);
+    const qint64 differing = primitiveDifferences(fromFallback, fromStreams, 1e-5f);
+    test.check(!fromStreams.empty() && differing == 0,
+               QString("MeshoptCubeTest: %1 placements decoded as its fallback data holds them (%2 differ)")
+                       .arg(fromStreams.size()).arg(differing));
+    test.check(primitiveDifferences(asItIs, fromStreams, 0.0f) == 0,
+               "MeshoptCubeTest: its glTF variant decoded into the fallback buffer, as glTF-Meshopt");
 }
 
 }
@@ -829,11 +1058,71 @@ int TsreTests::runGltfQuantizationSuite(const QString &packing, bool verbose) {
         test.check(same, "an emissive lens 8 cm wide: one light, as the control's");
     }
 
-    // Khronos' quantized samples, when TSRE_GLTF_SAMPLE_ASSETS is set.
+    // Meshopt (step 5): the quantized door compressed, decoded exactly.
+    {
+        Variant plain;
+        plain.positions = Positions::Normalized16;
+        plain.byteNormals = true;
+        plain.used = plain.required = quantization;
+        Variant packed = plain;
+        packed.meshopt = true;
+        const Loaded p = load(dir, "meshopt-control.glb", plain);
+        const Loaded m = load(dir, "meshopt-indices.glb", packed);
+        const GltfShape::LoadStats stats = m.shape->isLoaded() ? m.shape->lastLoadStats() : GltfShape::LoadStats();
+        test.check(m.shape->isLoaded() && stats.compressedViews == 4 && stats.decodedBytes > 0 && !p.triangles.empty()
+                           && m.triangles == p.triangles && primitiveDifferences(m.primitives, p.primitives, 0.0f) == 0,
+                   "EXT_meshopt_compression, ATTRIBUTES and INDICES into a fallback buffer: exactly the quantized file");
+
+        Variant triangles = packed;
+        triangles.khr = true;
+        triangles.indexMode = "TRIANGLES";
+        triangles.indexType = 5125;
+        triangles.octahedralNormals = true;
+        const Loaded t = load(dir, "meshopt-triangles.glb", triangles);
+        float normals = std::numeric_limits<float>::infinity();
+        if (t.primitives.size() == 1 && t.primitives[0].vertices) {
+            const std::vector<float> &v = *t.primitives[0].vertices;
+            normals = 0.0f;
+            for (size_t i = 0; i + RenderItem::PBR <= v.size(); i += RenderItem::PBR)
+                normals = std::max({normals, std::abs(v[i + 3]), std::abs(v[i + 4] - 0.6f), std::abs(v[i + 5] - 0.8f)});
+        }
+        test.check(t.shape->isLoaded() && rotatedDifferences(t.triangles, p.triangles, 3, 0.0f) == 0 && normals <= 0.02f,
+                   QString("KHR_meshopt_compression (vertex codec 1), TRIANGLES of 32-bit indices, octahedral "
+                           "normals: the same triangles, normals within %1").arg(normals));
+
+        Variant two = packed;
+        two.twoDoors = true;
+        const Loaded d = load(dir, "meshopt-two.glb", two);
+        test.check(d.packets.size() == 2 && d.packets[0]->mesh.handle == d.packets[1]->mesh.handle,
+                   "a compressed mesh drawn by two leaves: one GPU mesh");
+
+        Variant truncated = packed;
+        truncated.truncate = 8;
+        const Loaded broken = load(dir, "meshopt-truncated.glb", truncated);
+        test.check(!broken.shape->isLoaded() && broken.shape->hasLoadFailed(), "a stream cut short: not loaded");
+
+        Variant missing = packed;
+        missing.fallbackUri = true;
+        const Loaded named = load(dir, "meshopt-fallback-uri.glb", missing);
+        test.check(named.shape->isLoaded() && named.triangles == p.triangles,
+                   "a fallback buffer naming a file that is not there: not read, decoded into");
+    }
+
+    // Khronos' samples, when TSRE_GLTF_SAMPLE_ASSETS is set: quantized
+    // (gltfpack), meshopt with filters.
     const QString samples = qEnvironmentVariable("TSRE_GLTF_SAMPLE_ASSETS");
-    if (!samples.isEmpty() && QFileInfo::exists(samples + "/Models"))
+    if (!samples.isEmpty() && QFileInfo::exists(samples + "/Models")) {
+        const QString models = samples + "/Models";
         for (const char *model : {"Duck", "Avocado", "Lantern", "AnimatedMorphCube"})
-            compareSample(test, samples + "/Models", model);
+            compareSample(test, QString("sample %1 glTF-Quantized: ").arg(model),
+                          QString("%1/%2/glTF/%2.gltf").arg(models, model),
+                          QString("%1/%2/glTF-Quantized/%2.gltf").arg(models, model));
+        for (const char *model : {"DragonAttenuation", "BrainStem"})
+            compareSample(test, QString("sample %1 glTF-Meshopt-EXT: ").arg(model),
+                          QString("%1/%2/glTF-Binary/%2.glb").arg(models, model),
+                          QString("%1/%2/glTF-Meshopt-EXT/%2.gltf").arg(models, model));
+        meshoptCube(test, models, dir);
+    }
 
     // assets-gen's coaches, with --test-cases naming its packing folder.
     if (!packing.isEmpty()) {
@@ -843,17 +1132,24 @@ int TsreTests::runGltfQuantizationSuite(const QString &packing, bool verbose) {
         for (const QString &file : files) {
             const QString name = QFileInfo(file).completeBaseName();
             compareCoach(test, name, packing + "/reuse/" + file, quantizedDir.filePath(file));
-            // Its BC7 version (TSRE_texture_ktx2, not read yet): the same
+            // Its meshopt version: exactly quantized-png's decoded data.
+            const QString meshoptPng = packing + "/meshopt-png/" + file;
+            if (QFileInfo::exists(meshoptPng))
+                compareExact(test, QString("coach %1 meshopt-png: ").arg(name), quantizedDir.filePath(file), meshoptPng);
+            // Its BC7 versions (TSRE_texture_ktx2, not read yet): the same
             // geometry, drawn untextured.
-            const QString bc7 = packing + "/quantized/" + file;
-            if (!QFileInfo::exists(bc7))
-                continue;
-            const Drawn drawn = drawnShape(bc7);
-            std::vector<float> png, packed;
+            std::vector<float> png;
             GltfShape::readTriangles(quantizedDir.filePath(file), quantizedDir.path(), png);
-            GltfShape::readTriangles(bc7, QFileInfo(bc7).path(), packed);
-            test.check(drawn.shape->isLoaded() && !png.empty() && packed == png,
-                       QString("coach %1: its BC7 file loads, its triangles those of quantized-png").arg(name));
+            for (const char *folder : {"quantized", "meshopt"}) {
+                const QString bc7 = packing + "/" + folder + "/" + file;
+                if (!QFileInfo::exists(bc7))
+                    continue;
+                const Drawn drawn = drawnShape(bc7);
+                std::vector<float> packed;
+                GltfShape::readTriangles(bc7, QFileInfo(bc7).path(), packed);
+                test.check(drawn.shape->isLoaded() && !png.empty() && packed == png,
+                           QString("coach %1 %2 (BC7): loads, its triangles those of quantized-png").arg(name, folder));
+            }
         }
     }
     return test.finish();

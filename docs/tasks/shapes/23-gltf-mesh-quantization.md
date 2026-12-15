@@ -4,7 +4,9 @@ Status: being built on `feature/gltf-quantization` (worktree
 `../TSRE5vc-gltf-quantization`), started 2026-12-15. The user's request the
 same day: implement `KHR_mesh_quantization` for the Y coaches of assets-gen,
 then `EXT_meshopt_compression`; "First step review only", then "start branch
-and the work".
+and the work". Steps 1, 2 and 5 done 2026-12-15; step 4 deferred: whole-object
+shared quantization is being considered ("I would leave renderer support for
+later, when it's decided"); step 3 next.
 
 ## Goal
 The Y coaches (assets-gen `trains/pl-hcp-y`) load in TSRE from their
@@ -96,13 +98,21 @@ display checks wait for glTF rolling stock.
    cells are measured in metres (the scale of the node drawing the mesh).
 3. **The coaches in the Shape Viewer**: reuse against quantized-png images,
    bounds, picking names, load time and memory.
-4. **Packed GPU vertices**: a packed `MeshData` format, its attributes in
-   the QRhi pipelines (`UShort4` positions divided in the shader,
-   `UNormByte4` normals with the sign rebuilt) and the native renderer,
-   shader variants by define; residency measured on both GPUs.
+4. **Packed GPU vertices** (deferred until the quantization scheme is
+   chosen): a packed `MeshData` format, its attributes in the QRhi
+   pipelines (`UShort4` positions divided in the shader, `UNormByte4`
+   normals with the sign rebuilt) and the native renderer, shader variants
+   by define; residency measured on both GPUs. The decoding transform
+   lives in node matrices in any `KHR_mesh_quantization` file, per mesh or
+   shared, so this step does not depend on that choice.
 5. **Meshopt**: each compressed view decoded once into its buffer
-   (meshoptimizer's decoder in `thirdparty/`), the views and accessors then
-   read as usual; load time and peak memory measured.
+   (meshoptimizer 1.3's decoders in `thirdparty/meshoptimizer`), the views
+   and accessors then read as usual; every mode (`ATTRIBUTES`,
+   `TRIANGLES`, `INDICES`) and filter (octahedral, quaternion, exponential,
+   colour), `EXT_` and `KHR_meshopt_compression`; a fallback buffer is
+   allocated at its declared size and its own file, if any, never read. A
+   view whose ranges, mode, filter or stream are wrong refuses the file with
+   a warning. Load time and peak memory measured (`gltf-load`).
 
 ## Checks
 - `--test-suite=gltf-quantization`: synthetic files (normalized and
@@ -114,6 +124,10 @@ display checks wait for glTF rolling stock.
   `--test-cases=<assets-gen>/build/trains/pl-hcp-y/packing`, each coach's
   quantized-png file against its reuse file, placement by placement, and
   its BC7 file's triangles against quantized-png's.
+- `--test-suite=gltf-load --test-cases="<file or folder>;..."`: cold and
+  warm load times, meshopt decoding, staged bytes and peak memory per load
+  (Linux: page cache evicted with `posix_fadvise`, peak by
+  `/proc/self/clear_refs`); `TSRE_GLTF_LOAD_ROUNDS` rounds, 5 by default.
 - The coaches on screen: see step 3.
 
 ## Results
@@ -158,13 +172,68 @@ glTF scaled at its nodes (authored in centimetres under a 0.01 scale)
 gets cells of 0.5 m rather than 0.5 of its units, so fewer and stronger
 emitters than on main. No test content has one; the light suites pass.
 
+### Step 5: meshopt (2026-12-15, tsre-dev)
+
+`gltf-quantization` now 94 checks (38 synthetic, 21 on Khronos' samples,
+35 on the coaches). Synthetic: the quantized door meshopt-compressed
+(`EXT_`, `ATTRIBUTES` and `INDICES`) decodes to exactly the quantized
+file; `KHR_` with the vertex codec's version 1, `TRIANGLES` of 32-bit
+indices and octahedral normals gives the same triangles (perhaps rotated,
+as that mode allows) and normals within 0.0025; two leaves drawing it share
+one GPU mesh; a stream cut short refuses the file; a fallback buffer naming
+a missing file loads. Khronos: MeshoptCubeTest's 60 views (every mode and
+filter) decode to what its glTF variant's fallback file holds, read as a
+plain buffer; DragonAttenuation and BrainStem glTF-Meshopt-EXT against
+their GLBs (triangles and area, or the corners drawn of the skinned
+BrainStem, whose primitives gltfpack merges). The coaches' meshopt-png
+files give exactly quantized-png's packets, emitters and every placement's
+vertices; their BC7 meshopt files quantized-png's triangles. Skipping the
+octahedral filter fails two checks; reading the fallback buffer's file
+fails every meshopt load.
+
+Loads (`gltf-load`, 7 rounds, medians; Ryzen 9 3900X, NVMe, PPT 75 W;
+offscreen, no GPU upload; PNG textures decoded in the load, BC7 ones not
+read, so compare within a texture kind):
+
+| File | MiB | Cold ms | Warm ms | Decode ms | Staged MiB | Peak MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| 174A-10 reuse | 30.83 | 349.8 | 337.2 | | 30.83 | 160 |
+| 174A-10 quantized-png | 20.01 | 404.6 | 387.7 | | 20.01 | 157 |
+| 174A-10 meshopt-png | 13.34 | 397.0 | 386.1 | 7.50 | 24.91 | 162-171 |
+| 174A-10 quantized (BC7) | 20.18 | 279.6 | 269.0 | | 20.18 | 157 |
+| 174A-10 meshopt (BC7) | 13.51 | 268.0 | 264.9 | 6.15 | 25.07 | 163 |
+| 111A-20 reuse | 35.88 | 405.1 | 394.7 | | 35.88 | 183 |
+| 111A-20 quantized-png | 24.16 | 457.0 | 450.0 | | 24.16 | 183 |
+| 111A-20 meshopt-png | 15.03 | 448.7 | 442.3 | 7.67 | 29.94 | 187 |
+| 111A-20 quantized (BC7) | 24.42 | 301.3 | 293.5 | | 24.42 | 177 |
+| 111A-20 meshopt (BC7) | 15.29 | 294.2 | 284.5 | 7.66 | 30.20 | 180 |
+
+- Meshopt costs no load time here: decoding (4 or 5 views, 12.1 or
+  15.6 MB, about 1.6-2.0 GB/s with the fallback buffer's allocation) is
+  paid back by the smaller file. It stages more: the compressed streams
+  stay in the binary chunk (with the images) beside the decoded buffer,
+  +4.9 MiB on 174A-10.
+- The peak over a load, 157-187 MiB, is the vertices being built, not the
+  file: no variant's peak differs beyond the runs' spread (about 10 MiB).
+- A cold load (the file out of the page cache) adds 3-17 ms.
+- Quantized loads take 50-55 ms longer than reuse, all of it in the JSON:
+  timed by phase (5 rounds, 174A-10 warm), reading the file 15.5 / 11.6 /
+  7.2 ms (reuse / quantized-png / meshopt-png), Qt's JSON parser 62 / 83 /
+  79 ms, TSRE's walk over the parsed model 50 / 72 / 68 ms, building the
+  meshes 192 / 197 / 194 ms (decoding quantized attributes costs nothing
+  measurable). The decode leaves double the nodes (9,862 to 19,489) and
+  the JSON (5.71 to 7.28 MiB). A scheme with fewer nodes loads faster; so
+  would a faster JSON path for every glTF.
+
 ## Open
 
-- Paused 2026-12-15 at the user's request (RAM check after the bit flip
-  in a generated file) after steps 1 and 2. Next: step 3 on screen in a
-  nested KWin, then step 4.
+- Step 3: the coaches on screen (reuse, quantized-png, meshopt-png) in a
+  nested KWin.
+- Step 4 waits for the quantization scheme (whole-object shared or per
+  mesh).
+- The About window's licence line for meshoptimizer (a new translated
+  text): at the merge, with the translations.
+- JSON parsing is a third to two fifths of a coach's load (above): a
+  candidate for its own task.
 - `quantized/` and `meshopt/` (BC7) need `TSRE_texture_ktx2`: textures
   task 05; meanwhile drawn untextured.
-- Khronos' meshopt samples use filters (octahedral normals and so on),
-  which the coaches' profile does not: decide in step 5 whether to decode
-  them (meshoptimizer has the filters) or refuse such files.

@@ -15,6 +15,7 @@
 #include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -31,6 +32,7 @@
 #include <tsre/math3d/GLMatrix.h>
 #include <tsre/ogl/GLUU.h>
 #include <tsre/renderer/EmissiveEmitters.h>
+#include <meshoptimizer/meshoptimizer.h>
 #include <tsre/renderer/Mesh.h>
 #include <tsre/renderer/RenderItem.h>
 #include <tsre/renderer/Renderer.h>
@@ -350,6 +352,10 @@ static bool readAttribute(const AccessorView &view, unsigned int index, int comp
 
 struct GltfBuffer {
     QByteArray data;
+    qint64 byteLength = 0;
+    // A meshopt fallback buffer (task shapes 23): filled by decoding the
+    // views compressed into it; its own file, if any, is not read.
+    bool fallback = false;
 };
 
 struct GltfBufferView {
@@ -357,6 +363,15 @@ struct GltfBufferView {
     int byteOffset = 0;
     int byteLength = 0;
     int byteStride = 0;
+    // EXT_ or KHR_meshopt_compression (task shapes 23): the compressed
+    // stream this view is decoded from, in buffer meshoptBuffer (-1: none).
+    int meshoptBuffer = -1;
+    qint64 meshoptOffset = 0;
+    qint64 meshoptLength = 0;
+    int meshoptStride = 0;
+    int meshoptCount = 0;
+    QString meshoptMode;
+    QString meshoptFilter;
 };
 
 struct GltfAccessor {
@@ -943,6 +958,14 @@ static void parseModelFromRoot(const QJsonObject& root, GltfModel& model) {
 
     const QJsonArray buffers = root.value("buffers").toArray();
     model.buffers.resize(buffers.size());
+    for (int i = 0; i < buffers.size(); i++) {
+        const QJsonObject o = buffers[i].toObject();
+        model.buffers[i].byteLength = o.value("byteLength").toInteger(0);
+        const QJsonObject extensions = o.value("extensions").toObject();
+        for (const char *name : {"EXT_meshopt_compression", "KHR_meshopt_compression"})
+            if (extensions.value(name).toObject().value("fallback").toBool(false))
+                model.buffers[i].fallback = true;
+    }
 
     const QJsonArray bufferViews = root.value("bufferViews").toArray();
     model.bufferViews.resize(bufferViews.size());
@@ -952,6 +975,20 @@ static void parseModelFromRoot(const QJsonObject& root, GltfModel& model) {
         model.bufferViews[i].byteOffset = o.value("byteOffset").toInt(0);
         model.bufferViews[i].byteLength = o.value("byteLength").toInt(0);
         model.bufferViews[i].byteStride = o.value("byteStride").toInt(0);
+        const QJsonObject extensions = o.value("extensions").toObject();
+        QJsonObject meshopt = extensions.value("EXT_meshopt_compression").toObject();
+        if (meshopt.isEmpty())
+            meshopt = extensions.value("KHR_meshopt_compression").toObject();
+        if (!meshopt.isEmpty()) {
+            GltfBufferView &view = model.bufferViews[i];
+            view.meshoptBuffer = meshopt.value("buffer").toInt(-1);
+            view.meshoptOffset = meshopt.value("byteOffset").toInteger(0);
+            view.meshoptLength = meshopt.value("byteLength").toInteger(0);
+            view.meshoptStride = meshopt.value("byteStride").toInt(0);
+            view.meshoptCount = meshopt.value("count").toInt(0);
+            view.meshoptMode = meshopt.value("mode").toString();
+            view.meshoptFilter = meshopt.value("filter").toString("NONE");
+        }
     }
 
     const QJsonArray accessors = root.value("accessors").toArray();
@@ -1665,6 +1702,7 @@ void GltfShape::adopt(ComplexShape &copy) {
     std::swap(bakeSource, o->bakeSource);
     std::swap(nodeNames, o->nodeNames);
     std::swap(nodeParents, o->nodeParents);
+    std::swap(loadStats, o->loadStats);
     std::swap(shapeLights, o->shapeLights);
     std::swap(extension, o->extension);
     std::swap(lodLevels, o->lodLevels);
@@ -2530,7 +2568,76 @@ void GltfShape::appendLevel(GltfShape &level, int index, int lastLevel) {
     }
 }
 
+// Decodes the meshopt-compressed buffer views into their buffers, each view
+// once (task shapes 23); a buffer without data (a fallback) is allocated at
+// its declared size. False, with a warning, when a view's ranges, mode,
+// filter or stream are wrong.
+static bool decodeMeshoptViews(GltfModel &model, const QString &pathid, GltfShape::LoadStats &stats) {
+    QElapsedTimer timer;
+    timer.start();
+    for (int i = 0; i < model.bufferViews.size(); ++i) {
+        const GltfBufferView &view = model.bufferViews[i];
+        if (view.meshoptBuffer < 0)
+            continue;
+        auto fail = [&](const QString &why) {
+            qWarning().noquote() << "glTF:" << pathid << "meshopt buffer view" << i << why << "- not loaded";
+            return false;
+        };
+        if (view.meshoptBuffer >= model.buffers.size() || view.buffer < 0 || view.buffer >= model.buffers.size())
+            return fail("names no buffer");
+        const qint64 stride = view.meshoptStride, count = view.meshoptCount;
+        const QString &mode = view.meshoptMode, &filter = view.meshoptFilter;
+        const bool attributes = mode == "ATTRIBUTES", triangles = mode == "TRIANGLES", indices = mode == "INDICES";
+        if (!attributes && !triangles && !indices)
+            return fail("has mode " + mode);
+        if (attributes ? stride <= 0 || stride > 256 || stride % 4 != 0 : stride != 2 && stride != 4)
+            return fail(QString("has byteStride %1 for %2").arg(stride).arg(mode));
+        if (count <= 0 || (triangles && count % 3 != 0) || count * stride != view.byteLength)
+            return fail(QString("has count %1 x byteStride %2, not its byteLength %3").arg(count).arg(stride)
+                                .arg(view.byteLength));
+        const bool filterFits = filter == "NONE"
+                || (attributes
+                    && ((filter == "OCTAHEDRAL" && (stride == 4 || stride == 8)) || (filter == "QUATERNION" && stride == 8)
+                        || filter == "EXPONENTIAL" || (filter == "COLOR" && (stride == 4 || stride == 8))));
+        if (!filterFits)
+            return fail(QString("has filter %1 for %2 of byteStride %3").arg(filter, mode).arg(stride));
+        GltfBuffer &target = model.buffers[view.buffer];
+        if (target.data.isEmpty()) {
+            if (target.byteLength <= 0)
+                return fail("writes into a buffer without byteLength");
+            target.data = QByteArray(qsizetype(target.byteLength), '\0');
+            stats.decodedBytes += target.byteLength;
+        }
+        if (view.byteOffset < 0 || qint64(view.byteOffset) + view.byteLength > target.data.size())
+            return fail("writes past its buffer");
+        unsigned char *destination = reinterpret_cast<unsigned char *>(target.data.data()) + view.byteOffset;
+        const QByteArray &source = model.buffers[view.meshoptBuffer].data;
+        if (view.meshoptOffset < 0 || view.meshoptLength <= 0 || view.meshoptOffset + view.meshoptLength > source.size())
+            return fail("reads past its compressed buffer");
+        const unsigned char *stream = reinterpret_cast<const unsigned char *>(source.constData()) + view.meshoptOffset;
+        const size_t length = size_t(view.meshoptLength);
+        const int result = attributes ? meshopt_decodeVertexBuffer(destination, size_t(count), size_t(stride), stream, length)
+                : triangles           ? meshopt_decodeIndexBuffer(destination, size_t(count), size_t(stride), stream, length)
+                                      : meshopt_decodeIndexSequence(destination, size_t(count), size_t(stride), stream, length);
+        if (result != 0)
+            return fail(QString("does not decode (meshoptimizer: %1)").arg(result));
+        if (filter == "OCTAHEDRAL")
+            meshopt_decodeFilterOct(destination, size_t(count), size_t(stride));
+        else if (filter == "QUATERNION")
+            meshopt_decodeFilterQuat(destination, size_t(count), size_t(stride));
+        else if (filter == "EXPONENTIAL")
+            meshopt_decodeFilterExp(destination, size_t(count), size_t(stride));
+        else if (filter == "COLOR")
+            meshopt_decodeFilterColor(destination, size_t(count), size_t(stride));
+        ++stats.compressedViews;
+        stats.compressedBytes += view.meshoptLength;
+    }
+    stats.decodeMs = timer.nsecsElapsed() / 1e6;
+    return true;
+}
+
 bool GltfShape::parseFile() {
+    loadStats = LoadStats();
     const QString ext = pathid.section('.', -1, -1).toLower();
     const QString assetDir = QFileInfo(pathid).absolutePath();
 
@@ -2567,9 +2674,9 @@ bool GltfShape::parseFile() {
         "KHR_lights_punctual", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission",
         "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_specular",
         "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_volume",
-        "KHR_mesh_quantization", "KHR_texture_transform", "MSFT_lod"};
-    static const QSet<QString> geometry = {"KHR_draco_mesh_compression", "EXT_meshopt_compression",
-                                           "KHR_meshopt_compression"};
+        "KHR_mesh_quantization", "KHR_texture_transform", "MSFT_lod", "EXT_meshopt_compression",
+        "KHR_meshopt_compression"};
+    static const QSet<QString> geometry = {"KHR_draco_mesh_compression"};
     QStringList unreadable, undecodable;
     for (const QString &name : model.extensionsRequired)
         if (geometry.contains(name))
@@ -2590,6 +2697,8 @@ bool GltfShape::parseFile() {
     for (int i = 0; i < jsonBuffers.size(); i++) {
         const QJsonObject bo = jsonBuffers[i].toObject();
         const QString uri = bo.value("uri").toString();
+        if (i < model.buffers.size() && model.buffers[i].fallback)
+            continue;
 
         if (uri.isEmpty()) {
             if (ext == "glb" && i == 0) {
@@ -2619,6 +2728,12 @@ bool GltfShape::parseFile() {
             return false;
         }
     }
+
+    if (!decodeMeshoptViews(model, pathid, loadStats))
+        return false;
+    loadStats.stagingBytes = jsonBytes.size();
+    for (const GltfBuffer &buffer : model.buffers)
+        loadStats.stagingBytes += buffer.data.size();
 
     // Node names + parents (for viewer hierarchy).
     nodeNames.clear();
